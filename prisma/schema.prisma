@@ -1,0 +1,204 @@
+// Sitare — Content Intelligence. PostgreSQL schema.
+// Uses Prisma 6 PostgreSQL driver adapter.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Workspace {
+  id          String   @id @default(cuid())
+  name        String
+  industry    String
+  location    String
+  description String
+  handle      String
+  followers   Int      @default(0)
+  platforms   String[]
+  timezone    String   @default("Asia/Kolkata")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  posts        Post[]
+  metrics      DailyMetric[]
+  trends       Trend[]
+  competitors  Competitor[]
+  calendar     CalendarItem[]
+  chatMessages ChatMessage[]
+  memberships  WorkspaceMembership[]
+}
+
+enum WorkspaceRole {
+  OWNER
+  MEMBER
+  VIEWER
+}
+
+model User {
+  id        String   @id
+  email     String   @unique
+  fullName  String?
+  avatarUrl String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships WorkspaceMembership[]
+}
+
+model WorkspaceMembership {
+  id          String        @id @default(cuid())
+  userId      String
+  workspaceId String
+  role        WorkspaceRole @default(MEMBER)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workspaceId])
+  @@index([workspaceId])
+  @@index([userId])
+}
+
+model Post {
+  id               String    @id @default(cuid())
+  workspaceId      String
+  workspace        Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  title            String
+  caption          String
+  platform         String
+  format           String
+  category         String
+  thumbnailColor   String    @default("#6d5dfc")
+  thumbnailEmoji   String    @default("✨")
+  hashtags         String[]
+  publishedAt      DateTime
+  hour             Int
+  reach            Int
+  impressions      Int
+  likes            Int
+  comments         Int
+  shares           Int
+  saves            Int
+  views            Int?
+  engagementRate   Float
+  performanceScore Int
+  hookStrength     Int       @default(50)
+  createdAt        DateTime  @default(now())
+
+  @@index([workspaceId, publishedAt])
+}
+
+model DailyMetric {
+  id            String    @id @default(cuid())
+  workspaceId   String
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  date          DateTime  @db.Date
+  reach         Int
+  impressions   Int
+  engagement    Int
+  followers     Int
+  followerDelta Int
+  posts         Int
+  profileVisits Int
+
+  @@unique([workspaceId, date])
+}
+
+model Trend {
+  id                String     @id @default(cuid())
+  workspaceId       String?
+  workspace         Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name              String
+  type              String
+  description       String
+  trendScore        Int
+  growthRate        Int
+  competition       Int
+  industryRelevance Int
+  opportunityScore  Int
+  label             String
+  volume            Int
+  history           Int[]
+  platforms         String[]
+  peakWindow        String?
+  contentIdeas      String[]
+  relatedHashtags   String[]
+  updatedAt         DateTime   @updatedAt
+}
+
+model Competitor {
+  id                String    @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name              String
+  handle            String
+  platform          String
+  location          String
+  followers         Int
+  followerHistory   Int[]
+  postsPerWeek      Float
+  avgEngagementRate Float
+  avgReach          Int
+  topTopics         String[]
+  formatMix         Json
+  categoryMix       Json
+  trendAdoption     Int
+  color             String    @default("#a78bfa")
+  addedAt           DateTime  @default(now())
+
+  posts CompetitorPost[]
+}
+
+model CompetitorPost {
+  id             String     @id @default(cuid())
+  competitorId   String
+  competitor     Competitor @relation(fields: [competitorId], references: [id], onDelete: Cascade)
+  title          String
+  format         String
+  category       String
+  platform       String
+  publishedAt    DateTime
+  likes          Int
+  comments       Int
+  shares         Int
+  reach          Int
+  engagementRate Float
+}
+
+model CalendarItem {
+  id             String    @id @default(cuid())
+  workspaceId    String
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  title          String
+  date           DateTime  @db.Date
+  time           String?
+  platform       String
+  format         String
+  category       String
+  status         String    @default("idea")
+  notes          String?
+  predictedScore Int?
+  source         String    @default("manual")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([workspaceId, date])
+}
+
+model ChatMessage {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  role        String
+  content     String
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, createdAt])
+}

@@ -1,0 +1,356 @@
+You are a senior full-stack engineer and AI product designer. Build a complete, polished MVP for an AI-powered SaaS platform called Sitare — Content Intelligence.
+
+Product
+
+Sitare helps businesses, clinics, doctors, and personal brands make better social media decisions.
+
+The platform should answer:
+
+What should I post?
+What topics are trending in my industry?
+Will this content perform?
+Why is my content not growing?
+What are competitors doing?
+What should my content strategy be?
+
+Tagline:
+
+Know What Content Will Work Before You Post.
+
+---
+
+Tech Stack
+
+Use:
+
+Next.js + TypeScript
+Tailwind CSS
+shadcn/ui
+Framer Motion
+Recharts
+PostgreSQL + Prisma
+Zod validation
+AI provider abstraction supporting Claude/Gemini/OpenAI
+
+Create clean, modular, production-quality code.
+
+---
+
+Main Pages
+
+1. Landing Page
+
+Modern AI SaaS landing page with:
+
+Hero section
+Product features
+How it works
+Target industries
+Dashboard preview
+CTA: Try Demo
+
+Design should feel premium, similar to Linear/Vercel/Stripe dashboards.
+
+---
+
+2. Dashboard
+
+Create an analytics dashboard showing:
+
+Total Reach
+Engagement Rate
+Follower Growth
+Content Performance Score
+
+Include:
+
+Growth charts
+Best performing posts
+AI Content Score
+AI-generated insights
+Recommended actions
+
+Example insight:
+
+"Educational reels perform 42% better than promotional content."
+
+---
+
+3. Content Analytics
+
+Show all content with:
+
+Thumbnail
+Content title
+Platform
+Reach
+Likes
+Comments
+Shares
+Saves
+Performance Score
+
+Include filters, search, sorting, charts, and AI analysis.
+
+---
+
+4. Trend Discovery
+
+Create a trend intelligence engine.
+
+Show trending:
+
+Topics
+Hashtags
+Reel formats
+Industry trends
+Seasonal opportunities
+
+Each trend should have:
+
+Trend Score
+Growth Rate
+Competition
+Industry Relevance
+Opportunity Score
+
+Labels:
+
+Rising
+Growing
+Exploding
+Early Opportunity
+
+AI should recommend content ideas for each trend.
+
+---
+
+5. AI Content Generator
+
+User selects:
+
+Industry
+Platform
+Content Type
+Target Audience
+Tone
+
+Generate:
+
+Hook
+Content Idea
+Reel Script
+Scene Breakdown
+Caption
+Hashtags
+CTA
+
+---
+
+6. Content Performance Predictor
+
+User enters a content idea.
+
+AI predicts:
+
+Content Potential Score
+Expected Reach
+Expected Engagement
+Virality Probability
+
+
+Analyze factors:
+
+Hook strength
+Trend relevance
+Audience interest
+Competition
+Format
+Posting time
+
+Also suggest improvements.
+
+---
+
+7. Competitor Intelligence
+
+Allow users to add competitors.
+
+Analyze:
+
+Posting frequency
+Engagement
+Best performing content
+Popular topics
+Growth patterns
+Trend adoption
+
+Include comparison charts and AI-generated content gap analysis.
+
+---
+
+8. AI Content Calendar
+
+Create monthly and weekly calendar views.
+
+Allow:
+
+Add ideas
+Drag/drop content
+Schedule posts
+
+Statuses:
+
+Idea → Draft → Ready → Scheduled → Published
+
+Add:
+
+Generate Monthly Content Strategy
+
+AI should generate a 30-day personalized content plan.
+
+---
+
+9. AI Strategist Chat
+
+Create an AI assistant called:
+
+Sitare AI Strategist
+
+It should answer questions like:
+
+What should I post this week?
+Why are my reels not performing?
+Give me content ideas.
+What trends should I use?
+How can I improve engagement?
+
+---
+
+Demo Data
+
+The application must work without external APIs initially.
+
+Create realistic seeded data for:
+
+SmileCare Dental Clinic
+Location: Varanasi
+Industry: Healthcare/Dental
+
+Generate:
+
+50 social media posts
+6 months analytics
+12 trends
+5 competitors
+Realistic charts and metrics
+
+Include a Demo Mode accessible without login.
+
+---
+
+Sidebar
+
+Navigation:
+
+Overview
+Analytics
+Content Ideas
+Trends
+Predict Performance
+Competitors
+Content Calendar
+AI Generator
+AI Strategist
+Settings
+
+---
+
+Design
+
+Use a premium dark-mode-first dashboard.
+
+Style:
+
+Clean
+Minimal
+Modern
+Data-rich
+Purple/blue accent colors
+Smooth animations
+Responsive
+Professional
+
+Avoid excessive gradients.
+
+---
+
+AI Architecture
+
+Create reusable services:
+
+analyzeContent()
+discoverTrends()
+generateContentIdeas()
+predictPerformance()
+analyzeCompetitors()
+generateContentStrategy()
+optimizeContent()
+
+Initially use mock AI responses where API keys are unavailable.
+
+Create an architecture that allows easy replacement with real Claude/Gemini/OpenAI APIs.
+
+---
+
+Prediction Logic
+
+Create a heuristic Content Performance Score based on:
+
+Hook Strength
+Trend Score
+Industry Relevance
+Audience Interest
+Competition
+Format
+Posting Time
+
+Score from 0–100.
+
+Make predictions explainable.
+
+---
+
+Development Instructions
+
+Build the project systematically:
+
+1. Setup architecture and folder structure.
+2. Create database schema.
+3. Build design system.
+4. Create dashboard layout and sidebar.
+5. Add realistic demo data.
+6. Build Dashboard.
+7. Build Analytics.
+8. Build Trends.
+9. Build AI Generator.
+10. Build Performance Predictor.
+11. Build Competitors.
+12. Build Calendar.
+13. Build AI Strategist.
+
+Do not stop at planning or boilerplate.
+
+Build functional pages with realistic interactions, loading states, empty states, and responsive design.
+
+Check TypeScript and lint errors during implementation.
+
+The final result should be an investor-demo-ready SaaS MVP that feels like a combination of:
+
+Social Media Analytics + AI Content Strategist + Trend Intelligence + Content Performance Prediction
+
+Product name:
+
+SITARE — Content Intelligence
+
+Know What Content Will Work Before You Post.

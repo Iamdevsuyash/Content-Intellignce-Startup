@@ -1,0 +1,157 @@
+"use server";
+
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { getRepository } from "@/lib/data";
+import { DEMO_COOKIE } from "@/lib/demo/mode";
+import { getCurrentUser, WORKSPACE_COOKIE } from "@/lib/auth/session";
+import type { Industry, Platform } from "@/lib/types";
+
+export interface AuthActionResult {
+  success?: boolean;
+  error?: string;
+}
+
+export async function signInAction(prevState: unknown, formData: FormData): Promise<AuthActionResult> {
+  const email = formData.get("email") as string;
+  const password = formData.get("password") as string;
+
+  if (!email || !password) {
+    return { error: "Email and password are required" };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  // Clear demo cookie if any
+  const cookieStore = await cookies();
+  cookieStore.delete(DEMO_COOKIE);
+
+  redirect("/dashboard");
+}
+
+export async function signUpAction(prevState: unknown, formData: FormData): Promise<AuthActionResult> {
+  const email = formData.get("email") as string;
+  const password = formData.get("password") as string;
+  const fullName = formData.get("fullName") as string;
+
+  if (!email || !password) {
+    return { error: "Email and password are required" };
+  }
+
+  if (password.length < 6) {
+    return { error: "Password must be at least 6 characters long" };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: {
+      data: {
+        full_name: fullName,
+      },
+    },
+  });
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  // If email confirmation is required and session is null
+  if (data.user && !data.session) {
+    return {
+      success: true,
+      error: "Account created! Please check your email to confirm your account, then sign in.",
+    };
+  }
+
+  // Clear demo cookie
+  const cookieStore = await cookies();
+  cookieStore.delete(DEMO_COOKIE);
+
+  redirect("/onboarding");
+}
+
+export async function signOutAction() {
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+
+  const cookieStore = await cookies();
+  cookieStore.delete(WORKSPACE_COOKIE);
+  cookieStore.delete(DEMO_COOKIE);
+
+  redirect("/login");
+}
+
+export async function switchWorkspaceAction(workspaceId: string) {
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect("/login");
+  }
+
+  const repo = await getRepository();
+  const role = await repo.getUserMembership(user.id, workspaceId);
+  if (!role) {
+    throw new Error("You do not have access to this workspace");
+  }
+
+  const cookieStore = await cookies();
+  cookieStore.set(WORKSPACE_COOKIE, workspaceId, {
+    path: "/",
+    sameSite: "lax",
+    maxAge: 60 * 60 * 24 * 365,
+  });
+
+  redirect("/dashboard");
+}
+
+export async function createWorkspaceAction(prevState: unknown, formData: FormData): Promise<AuthActionResult> {
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect("/login");
+  }
+
+  const name = (formData.get("name") as string)?.trim();
+  const industry = (formData.get("industry") as Industry) ?? "healthcare-clinic";
+  const location = (formData.get("location") as string)?.trim() ?? "India";
+  const description = (formData.get("description") as string)?.trim() ?? "";
+  const handle = (formData.get("handle") as string)?.trim() ?? `@${name.toLowerCase().replace(/\s+/g, "")}`;
+  const platformsSelected = formData.getAll("platforms") as Platform[];
+  const platforms = platformsSelected.length > 0 ? platformsSelected : ["instagram" as Platform];
+
+  if (!name) {
+    return { error: "Business name is required" };
+  }
+
+  try {
+    const repo = await getRepository();
+    const ws = await repo.createWorkspace(user.id, {
+      name,
+      industry,
+      location,
+      description: description || `${name} - ${industry}`,
+      handle: handle.startsWith("@") ? handle : `@${handle}`,
+      followers: 0,
+      platforms,
+      timezone: "Asia/Kolkata",
+    });
+
+    const cookieStore = await cookies();
+    cookieStore.set(WORKSPACE_COOKIE, ws.id, {
+      path: "/",
+      sameSite: "lax",
+      maxAge: 60 * 60 * 24 * 365,
+    });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Failed to create workspace";
+    return { error: message };
+  }
+
+  redirect("/dashboard");
+}

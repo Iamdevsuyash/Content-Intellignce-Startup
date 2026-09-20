@@ -1,0 +1,53 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { useLocalStorage } from "@/hooks/use-local-storage";
+import type { User, Workspace, WorkspaceRole } from "@/lib/types";
+import { Sidebar } from "./sidebar";
+import { Topbar } from "./topbar";
+
+interface AppShellProps {
+  workspace: Workspace;
+  mode: "demo" | "workspace";
+  user?: User | null;
+  role?: WorkspaceRole | null;
+  memberships?: Array<{ role: WorkspaceRole; workspace: Workspace }>;
+  children: ReactNode;
+}
+
+const COLLAPSE_KEY = "sitare.sidebar.collapsed";
+
+export function AppShell({ workspace, mode, user, role, memberships = [], children }: AppShellProps) {
+  const [collapsed, setCollapsed] = useLocalStorage<boolean>(COLLAPSE_KEY, false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const toggle = () => setCollapsed((c) => !c);
+
+  return (
+    <div className="flex h-dvh w-full overflow-hidden bg-background">
+      <div className="hidden lg:block">
+        <Sidebar workspace={workspace} role={role} collapsed={collapsed} onToggle={toggle} />
+      </div>
+      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+        <SheetContent side="left" className="w-64 p-0" showCloseButton={false}>
+          <SheetTitle className="sr-only">Navigation</SheetTitle>
+          <Sidebar workspace={workspace} role={role} collapsed={false} onToggle={toggle} onNavigate={() => setMobileOpen(false)} className="w-full" />
+        </SheetContent>
+      </Sheet>
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Topbar
+          workspace={workspace}
+          mode={mode}
+          user={user}
+          role={role}
+          memberships={memberships}
+          onOpenMobileNav={() => setMobileOpen(true)}
+        />
+        <main className="flex-1 overflow-y-auto scrollbar-thin">
+          <div className="mx-auto w-full max-w-[1440px] px-4 py-6 md:px-6 lg:px-8">{children}</div>
+        </main>
+      </div>
+    </div>
+  );
+}
