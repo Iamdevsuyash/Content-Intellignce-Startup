@@ -7,6 +7,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { FEATURES } from "@/lib/features";
 import { NAV_ITEMS } from "@/lib/navigation";
 import type { User, Workspace, WorkspaceRole } from "@/lib/types";
 import { signOutAction, switchWorkspaceAction } from "@/lib/auth/actions";
@@ -69,14 +70,21 @@ export function Topbar({ workspace, mode, user, role, memberships = [], onOpenMo
         <Search className="size-5" />
       </Button>
 
-      {mode === "demo" && (
+      {mode === "demo" ? (
         <Button asChild size="sm" className="hidden gap-1.5 sm:inline-flex">
           <Link href="/login">
             <Sparkles className="size-4" />
             Sign In to Save
           </Link>
         </Button>
-      )}
+      ) : FEATURES.strategist ? (
+        <Button asChild size="sm" className="hidden gap-1.5 sm:inline-flex">
+          <Link href="/strategist">
+            <Sparkles className="size-4" />
+            Ask Strategist
+          </Link>
+        </Button>
+      ) : null}
 
       <Button variant="ghost" size="icon" aria-label="Notifications" className="relative">
         <Bell className="size-5" />

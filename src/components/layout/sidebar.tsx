@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 import { ChevronsLeft, ChevronsRight } from "lucide-react";
 import { Logo } from "@/components/shared/logo";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { HOME_PATH } from "@/lib/features";
 import { NAV_ITEMS } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import type { Workspace, WorkspaceRole } from "@/lib/types";
@@ -30,7 +31,7 @@ export function Sidebar({ workspace, role, collapsed, onToggle, onNavigate, clas
       )}
     >
       <div className={cn("flex h-16 items-center border-b border-sidebar-border px-4", collapsed && "justify-center px-0")}>
-        <Link href="/generator" className="flex items-center gap-2.5" onClick={onNavigate}>
+        <Link href={HOME_PATH} className="flex items-center gap-2.5" onClick={onNavigate}>
           <Logo className="size-8" />
           {!collapsed && (
             <div className="leading-tight">
