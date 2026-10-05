@@ -14,10 +14,9 @@ const COLUMNS = [
   {
     title: "Platform",
     links: [
-      { label: "Overview", href: "/dashboard" },
-      { label: "Trends", href: "/trends" },
-      { label: "Predict performance", href: "/predict" },
-      { label: "AI Strategist", href: "/strategist" },
+      { label: "Content ideas", href: "/ideas" },
+      { label: "AI generator", href: "/generator" },
+      { label: "Brand assets", href: "/assets" },
     ],
   },
   {
