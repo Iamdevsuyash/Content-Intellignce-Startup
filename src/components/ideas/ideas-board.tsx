@@ -20,6 +20,9 @@ import { FEATURES } from "@/lib/features";
 import { CONTENT_FORMATS, FORMAT_META, type CalendarItem, type ContentCategory, type ContentFormat, type Platform, type TrendLabel } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+/** Formats the generator scripts for filming; the rest it turns into a finished image post. */
+const SCRIPT_FORMATS = new Set<ContentFormat>(["reel", "video", "text"]);
+
 export interface IdeaCard {
   id: string;
   title: string;
@@ -160,7 +163,7 @@ export function IdeasBoard({ ideas, trends }: { ideas: IdeaCard[]; trends: Trend
         actions={
           <Button asChild size="sm">
             <Link href="/generator">
-              <Wand2 className="size-3.5" /> Open AI Generator
+              <Wand2 className="size-3.5" /> Create a post
             </Link>
           </Button>
         }
@@ -314,7 +317,7 @@ function IdeaCardView({ idea, index, added, onAdd }: { idea: IdeaCard; index: nu
         <div className="flex flex-wrap gap-1.5 border-t border-border pt-3">
           <Button asChild size="xs" variant="secondary">
             <Link href={`/generator?topic=${encodeURIComponent(idea.title)}&contentType=${idea.format}`}>
-              <Wand2 className="size-3" /> Script it
+              <Wand2 className="size-3" /> {SCRIPT_FORMATS.has(idea.format) ? "Script it" : "Make post"}
             </Link>
           </Button>
           {FEATURES.predict && (

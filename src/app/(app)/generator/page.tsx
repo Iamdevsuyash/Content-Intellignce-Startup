@@ -1,32 +1,80 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { Clapperboard, ImageIcon } from "lucide-react";
 import { GeneratorWorkbench } from "@/components/generator/generator-workbench";
+import { topicSuggestions } from "@/components/generator/post/model";
+import { PostStudio } from "@/components/generator/post/post-studio";
 import { PageHeader } from "@/components/shared/page-header";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { requireWorkspace } from "@/lib/auth/session";
+import { getRepository } from "@/lib/data";
+import { failIfStale } from "@/lib/pipeline";
+import { SCENE_ASSET_TYPES } from "@/lib/pipeline/schemas";
 import GeneratorLoading from "./loading";
 
-export const metadata: Metadata = { title: "AI Generator" };
+export const metadata: Metadata = { title: "Create a post" };
 
-export default async function GeneratorPage() {
-  const { workspace } = await requireWorkspace();
+/** Idea formats that need a filming script rather than a finished image. */
+const SCRIPT_FORMATS = new Set(["reel", "video", "text"]);
+
+export default async function GeneratorPage({ searchParams }: { searchParams: Promise<{ topic?: string; contentType?: string }> }) {
+  const ctx = await requireWorkspace();
+  const { workspace } = ctx;
   if (!workspace) throw new Error("Workspace missing");
+  const params = await searchParams;
+  const lockedReason =
+    ctx.mode === "demo" ? "This is a demo — sign in to create your own posts" : ctx.role === "VIEWER" ? "Viewers can look at posts but not create them" : undefined;
+
+  const repo = await getRepository();
+  const [generations, assets] = await Promise.all([
+    repo.listGenerations(workspace.id, { limit: 30 }).then((list) => Promise.all(list.map((g) => failIfStale(g)))),
+    repo.listAssets(workspace.id),
+  ]);
+  const photos = assets
+    .filter((a) => (SCENE_ASSET_TYPES as readonly string[]).includes(a.type))
+    .map((a) => ({ id: a.id, type: a.type, description: a.description }));
+  const recentTopics = [...new Set(generations.map((g) => g.input.topic))].slice(0, 2);
+  const tab = params.contentType && SCRIPT_FORMATS.has(params.contentType) ? "script" : "post";
 
   return (
-    <>
+    <Tabs defaultValue={tab} className="gap-0">
       <PageHeader
-        title="AI Content Generator"
-        description="Pick your industry, platform and tone — Sitare writes the hook, script, scene breakdown, caption and hashtags, scored before you shoot."
+        title="Create a post"
+        description="Tell Sitare what to post about. It writes the words, designs the image in your brand and checks it before you share."
+        actions={
+          <TabsList>
+            <TabsTrigger value="post" className="gap-1.5 px-3">
+              <ImageIcon className="size-3.5" /> Image post
+            </TabsTrigger>
+            <TabsTrigger value="script" className="gap-1.5 px-3">
+              <Clapperboard className="size-3.5" /> Reel script
+            </TabsTrigger>
+          </TabsList>
+        }
       />
-      <Suspense fallback={<GeneratorLoading />}>
-        <GeneratorWorkbench
-          workspace={{
-            name: workspace.name,
-            industry: workspace.industry,
-            location: workspace.location,
-            platforms: workspace.platforms,
-          }}
+      <TabsContent value="post">
+        <PostStudio
+          initialGenerations={generations}
+          business={{ name: workspace.name, location: workspace.location, logoAssetId: workspace.brand.logoAssetId }}
+          photos={photos}
+          platforms={workspace.platforms}
+          defaultTopic={tab === "post" ? (params.topic ?? "") : ""}
+          suggestions={topicSuggestions(workspace.brand, recentTopics)}
+          lockedReason={lockedReason}
         />
-      </Suspense>
-    </>
+      </TabsContent>
+      <TabsContent value="script">
+        <Suspense fallback={<GeneratorLoading />}>
+          <GeneratorWorkbench
+            workspace={{
+              name: workspace.name,
+              industry: workspace.industry,
+              location: workspace.location,
+              platforms: workspace.platforms,
+            }}
+          />
+        </Suspense>
+      </TabsContent>
+    </Tabs>
   );
 }

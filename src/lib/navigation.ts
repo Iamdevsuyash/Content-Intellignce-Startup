@@ -32,7 +32,7 @@ const ALL_NAV_ITEMS: NavItem[] = [
   { label: "Predict Performance", href: "/predict", icon: Gauge, description: "Score an idea before you post", feature: "predict" },
   { label: "Competitors", href: "/competitors", icon: Users, description: "Benchmark and content gap analysis", feature: "competitors" },
   { label: "Content Calendar", href: "/calendar", icon: CalendarDays, description: "Plan, drag, schedule and publish", feature: "calendar" },
-  { label: "AI Generator", href: "/generator", icon: Sparkles, description: "Hooks, scripts, captions and hashtags", badge: "AI" },
+  { label: "Create Post", href: "/generator", icon: Sparkles, description: "Branded posts, captions and reel scripts", badge: "AI" },
   { label: "AI Strategist", href: "/strategist", icon: Bot, description: "Chat with your content strategist", badge: "AI", feature: "strategist" },
   { label: "Brand Assets", href: "/assets", icon: Images, description: "Logo, photos and generated images" },
   { label: "Settings", href: "/settings", icon: Settings, description: "Workspace and AI provider" },

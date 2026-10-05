@@ -1,0 +1,62 @@
+"use client";
+
+import { formatDistanceToNowStrict } from "date-fns";
+import { AlertTriangle, Loader2 } from "lucide-react";
+import { assetFileUrl } from "@/components/assets/asset-thumb";
+import type { ContentGeneration } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import { isActive } from "./api";
+
+/** "Your posts" gallery: one tile per post (its newest version), like a recent-designs grid. */
+export function PostHistory({ posts, activeId, onSelect }: { posts: ContentGeneration[][]; activeId: string | null; onSelect: (id: string) => void }) {
+  if (!posts.length) return null;
+  return (
+    <section className="space-y-3">
+      <h3 className="text-base font-semibold">Your posts</h3>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
+        {posts.map((versions) => {
+          const latest = versions.at(-1)!;
+          const shown = isActive(latest) || latest.status === "failed" ? (versions.findLast((v) => v.status === "completed") ?? latest) : latest;
+          const selected = versions.some((v) => v.id === activeId);
+          return (
+            <button
+              key={versions[0].id}
+              type="button"
+              onClick={() => onSelect(latest.id)}
+              className={cn(
+                "group overflow-hidden rounded-xl border bg-card text-left transition-all",
+                selected ? "border-primary ring-2 ring-primary/30" : "border-border hover:border-foreground/20 hover:shadow-sm",
+              )}
+            >
+              <div className="relative aspect-[4/5] bg-muted">
+                {shown.status === "completed" && shown.outputAssetId ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- auth-gated file route
+                  <img src={assetFileUrl(shown.outputAssetId)} alt={shown.input.topic} loading="lazy" className="size-full object-cover text-transparent" />
+                ) : null}
+                {isActive(latest) && (
+                  <span className="absolute inset-x-2 bottom-2 flex items-center justify-center gap-1.5 rounded-full bg-background/90 px-2 py-1 text-[11px] font-medium shadow-sm">
+                    <Loader2 className="size-3 animate-spin text-primary" /> Making…
+                  </span>
+                )}
+                {latest.status === "failed" && (
+                  <span className="absolute inset-x-2 bottom-2 flex items-center justify-center gap-1.5 rounded-full bg-background/90 px-2 py-1 text-[11px] font-medium text-destructive shadow-sm">
+                    <AlertTriangle className="size-3" /> Didn&apos;t finish
+                  </span>
+                )}
+                {versions.length > 1 && (
+                  <span className="absolute right-1.5 top-1.5 rounded-full bg-background/90 px-1.5 py-0.5 text-[10px] font-semibold shadow-sm">{versions.length} versions</span>
+                )}
+              </div>
+              <div className="space-y-0.5 px-2.5 py-2">
+                <div className="line-clamp-1 text-xs font-medium">{latest.input.topic}</div>
+                <div className="text-[11px] text-muted-foreground" suppressHydrationWarning>
+                  {formatDistanceToNowStrict(new Date(latest.createdAt), { addSuffix: true })}
+                </div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
