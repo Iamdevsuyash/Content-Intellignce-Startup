@@ -256,3 +256,7 @@ and produce:
 A publishable, branded image or 15–30 second social-media video.
 
 The output quality is more important than the number of features.
+
+MVP scope: `main` ships only Business Profile, Brand Assets, Content Ideas and the AI Generator.
+Other modules live on `feature/*` branches behind flags in `src/lib/features.ts`;
+see docs/MVP_SCOPE.md before adding features to `main`.

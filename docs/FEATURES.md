@@ -1,5 +1,9 @@
 # Sitare — Feature Reference
 
+> **MVP scope:** `main` ships only `/onboarding`, `/settings`, `/assets`, `/ideas` and `/generator`.
+> The Overview, Analytics, Trends, Predict, Competitors, Calendar and Strategist routes below live on
+> `feature/*` branches; see [MVP_SCOPE.md](MVP_SCOPE.md).
+
 Route-by-route description of what was built, the data it uses, and the AI endpoints it calls. All routes work in Demo Mode without a database or API key.
 
 ## `/` — Landing page

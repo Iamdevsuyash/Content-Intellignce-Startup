@@ -38,6 +38,7 @@ To use a real LLM, open **Settings → AI Provider** in the app and paste a Clau
 | [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) | Install, run, and configure the project on a new machine |
 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Use the product — a walkthrough of every page |
 | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | Understand every environment variable, the AI provider system and key rotation |
+| [docs/MVP_SCOPE.md](docs/MVP_SCOPE.md) | See what ships on `main` and how to merge optional modules back from their `feature/*` branches |
 | [docs/FEATURES.md](docs/FEATURES.md) | See a route-by-route feature reference |
 | [docs/API.md](docs/API.md) | Call the HTTP API (all routes with request/response examples) |
 | [docs/DATA_MODEL.md](docs/DATA_MODEL.md) | Understand the domain types, Prisma schema and demo dataset |

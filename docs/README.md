@@ -9,6 +9,7 @@ Start with the top-level [README](../README.md). Then:
 - [Deployment](DEPLOYMENT.md) — Vercel, Docker, Node
 
 **Understanding the product**
+- [MVP scope](MVP_SCOPE.md) — what ships on `main`, optional modules on `feature/*` branches
 - [Features](FEATURES.md) — route-by-route reference
 - [Data model](DATA_MODEL.md) — domain types, Prisma schema, demo dataset
 - [Data sources](DATA_SOURCES.md) — platform API research and ingestion roadmap
