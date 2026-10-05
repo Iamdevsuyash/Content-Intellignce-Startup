@@ -1,0 +1,30 @@
+/**
+ * Optional product modules. The MVP ships with these off; each one lives on its own
+ * `feature/<key>` branch, which restores the module's pages, components and API routes
+ * and flips its flag here. Kept pages check these flags instead of linking to the
+ * module directly, so the branches merge independently and without conflicts.
+ *
+ * Keep one flag per line with a comment line in between: git then merges flag flips
+ * from different branches cleanly. See docs/MVP_SCOPE.md.
+ */
+export const FEATURES: Record<FeatureKey, boolean> = {
+  /** Overview dashboard (/dashboard) — branch feature/dashboard */
+  dashboard: false,
+  /** Content analytics (/analytics) — branch feature/analytics */
+  analytics: false,
+  /** Trend discovery page (/trends) — branch feature/trends */
+  trends: false,
+  /** Performance predictor (/predict) — branch feature/predict */
+  predict: false,
+  /** Competitor benchmarking (/competitors) — branch feature/competitors */
+  competitors: false,
+  /** Content calendar and 30-day strategy (/calendar) — branch feature/calendar */
+  calendar: false,
+  /** AI strategist chat (/strategist) — branch feature/strategist */
+  strategist: false,
+};
+
+export type FeatureKey = "dashboard" | "analytics" | "trends" | "predict" | "competitors" | "calendar" | "strategist";
+
+/** Where sign-in, onboarding and the demo entry land. */
+export const HOME_PATH = FEATURES.dashboard ? "/dashboard" : "/generator";

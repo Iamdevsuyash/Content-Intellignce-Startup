@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, CornerDownLeft } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { FEATURES, type FeatureKey } from "@/lib/features";
 import { NAV_ITEMS } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
@@ -12,9 +13,14 @@ interface Props {
   onOpenChange: (open: boolean) => void;
 }
 
-const QUICK_ACTIONS = [
+const ALL_QUICK_ACTIONS: { label: string; href: string; hint: string; feature?: FeatureKey }[] = [
   { label: "Generate a reel script", href: "/generator", hint: "AI Generator" },
+  { label: "Predict an idea's performance", href: "/predict", hint: "Predictor", feature: "predict" },
+  { label: "Generate 30-day content strategy", href: "/calendar?generate=1", hint: "Calendar", feature: "calendar" },
+  { label: "What should I post this week?", href: "/strategist?q=What%20should%20I%20post%20this%20week%3F", hint: "Strategist", feature: "strategist" },
 ];
+
+const QUICK_ACTIONS = ALL_QUICK_ACTIONS.filter((a) => !a.feature || FEATURES[a.feature]);
 
 export function CommandPalette({ open, onOpenChange }: Props) {
   const router = useRouter();
