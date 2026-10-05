@@ -30,7 +30,7 @@ export function Sidebar({ workspace, role, collapsed, onToggle, onNavigate, clas
       )}
     >
       <div className={cn("flex h-16 items-center border-b border-sidebar-border px-4", collapsed && "justify-center px-0")}>
-        <Link href="/generator" className="flex items-center gap-2.5" onClick={onNavigate}>
+        <Link href="/dashboard" className="flex items-center gap-2.5" onClick={onNavigate}>
           <Logo className="size-8" />
           {!collapsed && (
             <div className="leading-tight">

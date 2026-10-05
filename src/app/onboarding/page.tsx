@@ -12,7 +12,7 @@ export default async function OnboardingPage() {
   const repo = await getRepository();
   const memberships = await repo.getUserWorkspaces(user.id);
   if (memberships.length > 0) {
-    redirect("/generator");
+    redirect("/dashboard");
   }
 
   return (
