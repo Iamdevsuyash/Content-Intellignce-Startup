@@ -55,6 +55,17 @@ The Workers AI free plan includes 10,000 neurons/day: roughly 60 FLUX.2 klein 4B
 1088×1344, or about 170 FLUX.1 schnell images. `costUsd` on each result is the list price at paid
 rates, even when usage is within the free allocation.
 
+### Composer, web search and customer links
+
+| Variable | Default | Description |
+|---|---|---|
+| `COMPOSER_REMOTE_FONTS` | `true` | `false` stops the composer fetching brand fonts from Google Fonts (uses the bundled font). |
+| `WEB_SEARCH_PROVIDER` | auto | `tavily`, `brave` or `none`. If unset, the first provider with a key is used, else none. Used by the Business Co-worker; without it the co-worker relies on the curated industry playbooks and workspace data. |
+| `TAVILY_API_KEY` | unset | Tavily search API key (free tier available). |
+| `BRAVE_SEARCH_API_KEY` | unset | Brave Search API subscription token. |
+| `NEXT_PUBLIC_SITE_URL` | request origin | Public base URL used in customer portal links (`/c/<token>`) sent over WhatsApp/SMS. Set it in production behind proxies. |
+| `SITARE_DEMO_GENERATION` | auto | `true`/`false`: whether signed-out demo visitors may generate posts and try customer features. Auto = allowed only while the in-memory dataset is active. |
+
 ### Runtime
 
 | Variable | Description |

@@ -39,7 +39,7 @@ Browser ── page (RSC) ──► getRepository() ──► StaticRepository |
 - **Repository boundary.** Pages never import Prisma directly. Swapping the demo dataset for PostgreSQL (or a live ingestion pipeline) is confined to `src/lib/data`.
 - **Demo Mode.** `/demo` sets a cookie and lands on the dashboard; there is no auth in the MVP. The shell shows a "Demo mode" badge.
 
-## Content generation pipeline (in progress)
+## Content generation pipeline
 
 The first format is a branded 1080×1350 image post. See `docs/research/GENERATION_TOOLING.md` for the tool choices.
 
@@ -57,4 +57,34 @@ Generator UI ──POST──► create ContentGeneration (queued) ──► aft
 
 - Asset files sit behind a storage interface (`src/lib/storage/`: private Supabase Storage bucket, or the local filesystem in development). The browser never gets a storage URL directly; `/api/assets/[id]/file` checks workspace access first.
 
-Status: data model (brand profile, `Asset`, `ContentGeneration`), repository methods, storage and asset upload (Brand Assets page, logo picker), image providers, and the script, storyboard and asset-selection stages are in place; composer, quality check, orchestrator and generator UI are next.
+Status: complete for image posts — composer (`compose/`), quality check with routed retries, orchestrator (`orchestrator.ts`), job API (`/api/generations`) and the Generator → Branded post tab. See GENERATION_PIPELINE_PLAN.md.
+
+## Business Co-worker
+
+An assistant for the business owner (`src/lib/coworker/`), started when a business registers
+(`createWorkspaceAction` → `after()` → `buildCoworkerBrief`) and shown at `/coworker`.
+
+```
+business profile + curated industry playbook + Sitare trends + web results (optional)
+        └──► runAITask (provider-agnostic, playbook mock) ──► CoworkerBrief row ──► /coworker
+```
+
+- Web search sits behind `src/lib/web/search.ts` (Tavily or Brave, chosen by env); it never throws and the browser never calls it.
+- `playbooks.ts` holds per-industry trends, pre-packed products to stock, competitive moves and customer-tip topics, so the co-worker is useful with no keys at all.
+- Chat (`/api/coworker/chat`) adds the brief, account context and — for "latest/trend/price" questions — a web search, and returns the sources it used.
+
+## Customer Assistant
+
+Each business can talk to its own customers or patients (`src/lib/customers/`, `/customers`).
+
+```
+business ──send tip / reminder / note / prescription──► CustomerMessage ──► /c/<token> (private portal)
+                                                                              │
+customer ──question──► /api/portal/<token> ──► emergency rule? ──► assistant (grounded) ──► reply stored
+```
+
+- Consent is required to add a customer and to send messages; withdrawing it blocks sending; delete erases the customer and messages (DPDP Act 2023 / Rules 2025).
+- Portal access is a random 32-character token per customer (rotatable). The portal view never includes the business's private notes. Pages are `noindex` with `no-referrer`.
+- Prescriptions are structured (items, dose, frequency, duration, advice, follow-up) and require the doctor's name and registration number; only healthcare workspaces may send them.
+- The assistant answers only from the business profile, the business's own rules and the messages this customer received. It restates prescriptions verbatim, never changes doses or suggests medicines, and emergency phrases are answered by a fixed 112/108 message without a model call. Portal chat is rate-limited per link.
+- Delivery uses the portal link plus prefilled WhatsApp/SMS/email links from the business's own phone, so no messaging API is needed; a WhatsApp Business API sender can be added later behind `shareLinks`.

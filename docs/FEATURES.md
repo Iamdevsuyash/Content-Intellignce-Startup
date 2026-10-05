@@ -59,6 +59,19 @@ Route handler that sets the `sitare_mode=demo` cookie and redirects to `/dashboa
 - Output (`POST /api/ai/generate`): hook (+ alternative hooks to swap in), content idea, reel script, scene breakdown table, caption, hashtags, CTA, predicted score. Copy buttons, copy all, regenerate, predict, add to calendar; session history.
 - Optimize tab (`POST /api/ai/optimize`): paste content + goal → optimized version, changes (what/why), hook options, hashtags, score before → after.
 
+- **Branded post** tab (`?tab=post`): topic, platform, tone, direction and an optional photo → background pipeline (copy, layout, photo choice or AI visual, brand composition, quality check) with live progress → 1080×1350 PNG, caption and hashtags, quality report, download, regenerate from any stage with feedback. Backed by `/api/generations`.
+
+## `/coworker` — Business Co-worker
+- Built automatically when a business registers (new owners land here with a welcome note).
+- Brief: summary, trends coming in the field (with sources when web search is configured), pre-packed products worth stocking, competitive moves with priorities (tick off as done), a Mon–Sat plan, post ideas (open the Generator) and customer-tip ideas (open Customers). Refresh rebuilds it.
+- Chat about trends, stock, competitors, pricing or customer messages; replies cite web sources when used.
+
+## `/customers` — Customers / Patients
+- Customer list with consent status and unread counts; add with recorded consent; private notes for personalisation.
+- Send AI-drafted (reviewed) tips, reminders, notes and — for clinics — structured prescriptions with the doctor's registration number. After sending: WhatsApp / SMS / email links to notify them.
+- "Send to all" broadcast (consented only, optional tag filter); assistant settings (on/off, name, greeting, rules); rotate a link; withdraw consent; delete (erases data).
+- Each customer's private page `/c/<token>`: their prescriptions, tips and reminders in the business's colours, and a chat with the business's assistant.
+
 ## `/strategist` — Sitare AI Strategist
 - Chat UI with markdown rendering (safe React renderer), typing indicator, suggestion chips for the core questions, `?q=` auto-send, localStorage-persisted conversation, New chat.
 - Context panel with 30-day stats and top trend; every reply shows the provider badge. Backed by `POST /api/ai/chat`.

@@ -20,6 +20,15 @@ One run of the content generation pipeline. `format` (`image_post` for the MVP),
 
 Stages run in order: `script → storyboard → asset_selection → image_generation → composition → quality_check` (`GENERATION_STAGES`).
 
+### CoworkerBrief
+The Business Co-worker's brief per workspace (newest first): `status` (`generating`/`ready`/`failed`), `content` (validated by `coworkerBriefContentSchema`: summary, trends, products, moves, weeklyPlan, contentIdeas, customerTipIdeas), `sources` (web results), `provider`.
+
+### Customer and CustomerMessage
+A business's customers or patients: contact details, private `notes` and `tags` (never shown in the portal), `consentAt`/`consentNote` (null = no consent, sending blocked), unique secret `accessToken` for the portal, `lastSeenAt`. Messages: `kind` (`tip`, `reminder`, `note`, `prescription`, `chat`), `sender` (`business`, `customer`, `assistant`), `title`, `body`, `data` (a `PrescriptionData` for prescriptions), `readAt`. Deleting a customer cascades to their messages.
+
+### AssistantSettings
+One row per workspace (defaults when absent): `enabled`, `name`, `greeting`, `instructions` for the customer-facing assistant.
+
 ### Post
 A published piece of content.
 

@@ -157,3 +157,30 @@ The file itself, after the same workspace access check. With Supabase storage th
 
 The finished PNG is served by `GET /api/assets/[outputAssetId]/file`. AI provider headers
 (`x-sitare-ai-*`) are honoured as for the other AI routes.
+
+## Business co-worker
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| `GET` | `/api/coworker/brief` | — | Latest brief; builds one if none exists (or a build died) |
+| `POST` | `/api/coworker/brief` | — | Rebuild in the background (`202`) |
+| `POST` | `/api/coworker/chat` | `{ messages: [{role, content}], web? }` | `{ reply, sources }` |
+
+## Customers and the customer assistant
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| `GET` | `/api/customers` | — | List with `portalUrl`, `unread`, `lastMessageAt` |
+| `POST` | `/api/customers` | `{ name, phone?, email?, notes?, tags?, consent: true, consentNote? }` | Consent is required |
+| `GET` | `/api/customers/[id]` | — | `{ customer, messages }`; marks the customer's messages read |
+| `PATCH` | `/api/customers/[id]` | any of the create fields; `consent: false` withdraws | |
+| `DELETE` | `/api/customers/[id]` | — | Erases the customer and their messages |
+| `POST` | `/api/customers/[id]/messages` | `{ kind: "tip"\|"reminder"\|"note", title, body }` or `{ kind: "prescription", prescription: { doctorName, registrationNumber, diagnosis?, items[], advice?, followUp? } }` | `403` without consent; prescriptions only for healthcare. Returns WhatsApp/SMS/email share links |
+| `POST` | `/api/customers/[id]/rotate-link` | — | New portal token |
+| `POST` | `/api/customers/tips` | `{ topic, customerId?, kind? }` | AI draft only; nothing is sent |
+| `POST` | `/api/customers/broadcast` | `{ kind, title, body, customerIds?, tag? }` | `{ sent, skippedNoConsent }` |
+| `GET`/`PUT` | `/api/assistant/settings` | `{ enabled?, name?, greeting?, instructions? }` | |
+| `GET` | `/api/portal/[token]` | — | Public, token-authenticated portal view (no private notes) |
+| `POST` | `/api/portal/[token]` | `{ message }` | Assistant reply; 10 messages/min per link; emergencies get a fixed 112/108 reply |
+
+Write endpoints accept signed-in members (not viewers); demo visitors may use them while the in-memory dataset is active.

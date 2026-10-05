@@ -16,6 +16,10 @@ An honest map of what is real, what is simulated, and what should come next. Use
 | PostgreSQL schema, seed, repository | Real, type-checked; not exercised against a live database in the original build session |
 
 
+| Branded image-post generation (copy → layout → photo/AI visual → brand composition → QC) | Real; mock providers without keys |
+| Business Co-worker brief and chat | Real; curated playbooks offline, LLM + optional web search when configured |
+| Customer/patient portal with tips, reminders, prescriptions and an assistant | Real; delivery by link + WhatsApp/SMS deep links |
+
 ## What is simulated
 
 | Area | How it is simulated | Path to real |
@@ -37,6 +41,12 @@ An honest map of what is real, what is simulated, and what should come next. Use
 - **No streaming.** Chat responses arrive whole; a typing indicator covers the wait.
 - **Predictor is heuristic.** Directionally right and explainable, but not trained on outcomes yet.
 - **Not visually regression-tested.** Verification covered typecheck, lint, unit tests, a production build and a route-level smoke test, not screenshots.
+
+- **Customer messaging is pull-based.** Customers see messages when they open their link; the business notifies them with a WhatsApp/SMS deep link from its own phone. Automatic push needs the WhatsApp Business (Cloud) API and approved templates.
+- **Portal tokens are stored as-is** (like a share link) so the business can re-copy the link. Rotate a link if it was sent to the wrong person. Hashing tokens would mean links can be shown only once.
+- **The portal rate limit is per process.** Multi-instance deployments need a shared store.
+- **LLM token cost is not tracked per stage**; only image cost is counted in `ContentGeneration.costUsd`.
+- **Prescriptions are delivered, not signed.** They are records of what the practitioner wrote; a digitally signed e-prescription (and ABDM integration) is a follow-up.
 
 ## Roadmap
 
