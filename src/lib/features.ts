@@ -19,7 +19,7 @@ export const FEATURES: Record<FeatureKey, boolean> = {
   /** Competitor benchmarking (/competitors) — branch feature/competitors */
   competitors: false,
   /** Content calendar and 30-day strategy (/calendar) — branch feature/calendar */
-  calendar: false,
+  calendar: true,
   /** AI strategist chat (/strategist) — branch feature/strategist */
   strategist: false,
 };
