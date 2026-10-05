@@ -117,6 +117,18 @@ Add one. Body `{ "name": "Dentzz", "handle": "dentzz.varanasi", "platform": "ins
 ### `DELETE /api/competitors`
 Body `{ "id": "comp_1" }`.
 
+### `GET /api/assets`
+All assets of the workspace, newest first. Optional `?type=logo|photo|product|team|video|marketing|generated`.
+
+### `POST /api/assets`
+`multipart/form-data` upload (members and owners). Fields: `file` (PNG, JPEG or WebP, ≤ 8 MB, 32–8000 px per side, ≤ 40 MP), `type` (`logo|photo|product|team|marketing`), optional `description` (≤ 500 chars) and `tags` (comma-separated, ≤ 20). The format and dimensions are read from the file bytes, not from the client's content type. Returns `201` with the created asset; invalid files return `422`.
+
+### `GET|PATCH|DELETE /api/assets/[id]`
+`GET` returns one asset. `PATCH` body: any of `{ "type", "description", "tags": [] }`; generated assets cannot change type. `DELETE` removes the row and the stored file, and clears the workspace logo if it pointed at this asset. Assets of other workspaces return `404`.
+
+### `GET /api/assets/[id]/file`
+The file itself, after the same workspace access check. With Supabase storage this is a `302` to a short-lived signed URL; with local storage the bytes are streamed (`Cache-Control: private`).
+
 ---
 
 ## Other routes

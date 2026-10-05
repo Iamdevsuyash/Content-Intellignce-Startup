@@ -15,7 +15,8 @@
     "db:studio": "prisma studio",
     "test": "tsx --conditions=react-server --test tests/*.test.ts",
     "check": "npm run typecheck && npm run lint && npm run test",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "image:test": "tsx --conditions=react-server scripts/test-image.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^6.19.3",

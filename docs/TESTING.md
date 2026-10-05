@@ -38,6 +38,15 @@ Verification for this MVP is deliberately lightweight and offline: static analys
 All nine services run in mock mode against the demo workspace and their outputs are validated against the same Zod schemas used for live LLM output:
 `analyzeContent`, `analyzePost`, `discoverTrends`, `generateContentIdeas`, `predictPerformance`, `analyzeCompetitors`, `generateContentStrategy`, `optimizeContent`, `strategistChat` (all six core questions).
 
+### `tests/brand-assets-generations.test.ts`
+Brand profile form parsing, brand defaults/merging, and workspace scoping of assets and generations.
+
+### `tests/asset-storage.test.ts`
+Image format and dimension detection from file headers (PNG, JPEG, WebP), upload limits, asset metadata validation, the local storage driver (including path-traversal rejection) and logo selection in the brand form.
+
+### `tests/pipeline-stages.test.ts`
+Script and storyboard stages: deterministic, schema-valid mocks built from the workspace (no hard-coded business data), brand/tone/language/feedback injected into prompts (LLM stubbed at `fetch`), hashtag normalisation, mock fallback on invalid model JSON, storyboard text always copied from the script with headline and CTA guaranteed, logo placement dropped when no logo exists, and text-free background prompts with the brand palette.
+
 ## Latest full run (2026-09-04)
 
 | Check | Result |

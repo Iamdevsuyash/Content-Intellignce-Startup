@@ -10,6 +10,16 @@ Two representations exist and are kept in sync:
 ### Workspace
 One brand/account. `id`, `name`, `industry` (see Industry list), `location`, `description`, `handle`, `followers`, `platforms[]`, `timezone`.
 
+**Brand profile** (`Workspace.brand` in the domain type, flat columns in PostgreSQL): `services[]`, `targetAudience`, `usp`, `goals[]`, `tone`, `language`, `colors[]` (hex, primary first; column `brandColors`), `headingFont`, `bodyFont` (from `BRAND_FONTS`), `guidelines` (column `brandGuidelines`), `logoAssetId`. Defaults come from `DEFAULT_BRAND`. Edited in Settings → Business & brand (owners only) and injected into every AI prompt via `summarizeContext`. A separate `BrandProfile` table is deferred until brands need versioning or multiple kits.
+
+### Asset
+A business-owned or generated media file. `type` (logo · photo · product · team · video · marketing · generated), `source` (upload · generated · stock), `storagePath` (key in the storage backend, not a URL), `mimeType`, `width?`, `height?`, `bytes`, `description`, `tags[]`, `attribution?` (required credit for stock), `usageCount`, `lastUsedAt?`. Embeddings are deferred.
+
+### ContentGeneration
+One run of the content generation pipeline. `format` (`image_post` for the MVP), `input` (JSON: `topic`, `platform`, `tone?`, `notes?`, `assetIds?`), `status` (queued · running · completed · failed), `currentStage`, `stages` (JSON map keyed by stage: `status`, `output`, `provider`, `model`, `costUsd`, `latencyMs`, `attempts`, `error?`, timestamps), `outputAssetId` (the final rendered Asset), `costUsd` (total), `version` and `parentId` (regenerations create a new version linked to its parent), `createdById`, `completedAt`.
+
+Stages run in order: `script → storyboard → asset_selection → image_generation → composition → quality_check` (`GENERATION_STAGES`).
+
 ### Post
 A published piece of content.
 
@@ -78,7 +88,12 @@ Invariants are checked by `tests/demo-data.test.ts`.
 getWorkspace · listPosts · getPost · listMetrics · listTrends
 listCompetitors · addCompetitor · removeCompetitor
 listCalendar · upsertCalendarItem · upsertCalendarItems · deleteCalendarItem
+upsertUser · getUser · createWorkspace · updateWorkspace · getUserWorkspaces · getUserMembership
+listAssets · getAsset · createAsset · updateAsset · deleteAsset · markAssetsUsed
+createGeneration · getGeneration · listGenerations · updateGeneration
 ```
+
+Asset and generation methods are always scoped by `workspaceId`; an id from another workspace behaves as not found. Both tables have RLS policies matching the other workspace-scoped tables.
 
 `getRepository()` in `src/lib/data/index.ts` returns the Prisma implementation when `DATABASE_URL` is set and a `SELECT 1` succeeds, otherwise the static implementation. The choice is cached per process.
 

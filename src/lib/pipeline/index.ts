@@ -1,0 +1,12 @@
+/**
+ * Content generation pipeline — stages run in `GENERATION_STAGES` order (see `@/lib/types`).
+ * Each stage is a plain async function that takes the previous stages' outputs and returns
+ * schema-valid output plus provider metadata; the orchestrator (Step 6) persists them in
+ * `ContentGeneration.stages`.
+ */
+import "server-only";
+
+export { runScriptStage, mockScript } from "./stages/script";
+export { runStoryboardStage, buildStoryboard, buildBackgroundPrompt, type StoryboardStageInput } from "./stages/storyboard";
+export type { StageOptions } from "./stages/options";
+export * from "./schemas";

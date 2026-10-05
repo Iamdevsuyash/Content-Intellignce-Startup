@@ -1,4 +1,22 @@
-import type { CalendarItem, Competitor, DailyMetric, Post, Trend, User, Workspace, WorkspaceRole } from "@/lib/types";
+import type {
+  Asset,
+  AssetInput,
+  AssetType,
+  AssetUpdate,
+  CalendarItem,
+  Competitor,
+  ContentGeneration,
+  DailyMetric,
+  GenerationCreate,
+  GenerationUpdate,
+  Post,
+  Trend,
+  User,
+  Workspace,
+  WorkspaceInput,
+  WorkspaceRole,
+  WorkspaceUpdate,
+} from "@/lib/types";
 
 /**
  * Data access contract. Two implementations exist:
@@ -21,8 +39,23 @@ export interface Repository {
   deleteCalendarItem(workspaceId: string, itemId: string): Promise<void>;
   upsertUser(user: { id: string; email: string; fullName?: string | null; avatarUrl?: string | null }): Promise<User>;
   getUser(userId: string): Promise<User | null>;
-  createWorkspace(userId: string, data: Omit<Workspace, "id">): Promise<Workspace>;
-  updateWorkspace(workspaceId: string, data: Partial<Omit<Workspace, "id">>): Promise<Workspace>;
+  createWorkspace(userId: string, data: WorkspaceInput): Promise<Workspace>;
+  updateWorkspace(workspaceId: string, data: WorkspaceUpdate): Promise<Workspace>;
   getUserWorkspaces(userId: string): Promise<Array<{ role: WorkspaceRole; workspace: Workspace }>>;
   getUserMembership(userId: string, workspaceId: string): Promise<WorkspaceRole | null>;
+
+  // Assets — every method is scoped to the workspace; a foreign id behaves as "not found".
+  listAssets(workspaceId: string, filter?: { type?: AssetType }): Promise<Asset[]>;
+  getAsset(workspaceId: string, assetId: string): Promise<Asset | null>;
+  createAsset(workspaceId: string, data: AssetInput): Promise<Asset>;
+  updateAsset(workspaceId: string, assetId: string, data: AssetUpdate): Promise<Asset | null>;
+  deleteAsset(workspaceId: string, assetId: string): Promise<void>;
+  /** Increments usageCount and sets lastUsedAt for each asset. */
+  markAssetsUsed(workspaceId: string, assetIds: string[]): Promise<void>;
+
+  // Content generations
+  createGeneration(workspaceId: string, data: GenerationCreate): Promise<ContentGeneration>;
+  getGeneration(workspaceId: string, generationId: string): Promise<ContentGeneration | null>;
+  listGenerations(workspaceId: string, options?: { limit?: number }): Promise<ContentGeneration[]>;
+  updateGeneration(workspaceId: string, generationId: string, data: GenerationUpdate): Promise<ContentGeneration | null>;
 }

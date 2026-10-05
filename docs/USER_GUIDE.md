@@ -115,9 +115,13 @@ A chat assistant that knows your numbers. Ask things like:
 
 Answers cite your account's real metrics and end with concrete steps. Suggestion chips get you started; **Enter** sends, **Shift+Enter** adds a line. The conversation is kept in your browser; **New chat** clears it. The side panel shows quick stats and shortcut questions.
 
+## Brand Assets (`/assets`)
+
+Upload your logo and real photos of your business, products and team (PNG, JPEG or WebP, up to 8 MB each). Drop several files at once; the type, description and tags you enter apply to all of them. Good descriptions and tags help the generator pick the right photo for a topic. Hover a card to edit or delete it. Members and owners can upload; the demo workspace and viewers are read-only.
+
 ## Settings (`/settings`)
 
-- **Workspace**: profile details (read-only in the demo).
+- **Business & brand**: business profile, tone, fonts, colours, guidelines and **logo** (pick from the logos uploaded in Brand Assets). Owners only; read-only in the demo.
 - **AI Provider**: choose Claude, OpenAI, Gemini, auto-detect or offline; set a model; paste one or more keys (comma-separated for rotation); optional base URL for gateways. **Test connection** calls the provider once. A status card shows what the server itself has configured (keys are masked).
 - **Data**: what the demo dataset contains and **Reset local data**, which clears everything Sitare stored in your browser.
 - **Appearance**: dark (default) or light theme.

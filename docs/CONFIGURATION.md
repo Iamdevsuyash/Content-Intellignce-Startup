@@ -13,6 +13,16 @@ Copy `.env.example` to `.env`. Next.js loads it automatically; Prisma and the se
 | `DATABASE_URL` | unset | PostgreSQL connection string, e.g. `postgresql://user:pass@localhost:5432/sitare`. When set and reachable, the Prisma repository is used. When unset or unreachable, the in-memory demo repository is used and a warning is logged. |
 | `SITARE_FORCE_STATIC` | unset | Set to `true` to ignore `DATABASE_URL` and always use the demo dataset. |
 
+### Asset storage
+
+Uploaded and generated asset files live in a storage backend (`src/lib/storage/`); the database holds only the key (`Asset.storagePath`).
+
+| Variable | Default | Description |
+|---|---|---|
+| `STORAGE_DRIVER` | auto | `supabase` or `local`. If unset, `supabase` when `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are set, otherwise `local`. |
+| `SUPABASE_STORAGE_BUCKET` | `assets` | Private bucket used by the Supabase driver. Created on the first upload if it does not exist. Files are reached only through `/api/assets/[id]/file`, which checks workspace membership and redirects to a 5-minute signed URL. |
+| `STORAGE_LOCAL_DIR` | `.data/storage` | Directory used by the local driver (gitignored). Single-server development only; it does not work on serverless or multi-instance hosts. |
+
 ### AI
 
 | Variable | Default | Description |
@@ -26,6 +36,24 @@ Copy `.env.example` to `.env`. Next.js loads it automatically; Prisma and the se
 | `AI_BASE_URL` | provider default | Override the API base URL (e.g. an OpenAI-compatible gateway or proxy). |
 | `ANTHROPIC_BASE_URL` / `OPENAI_BASE_URL` / `GEMINI_BASE_URL` | provider default | Provider-specific base URL overrides. |
 | `AI_FALLBACK_TO_MOCK` | `true` | When `false`, provider errors are returned to the client instead of silently using the offline mock. Useful in production to notice outages. |
+
+### Image generation
+
+Image providers are configured separately from the LLM, so text and images can come from
+different vendors. Code lives in `src/lib/ai/image/`.
+
+| Variable | Default | Description |
+|---|---|---|
+| `IMAGE_PROVIDER` | auto | `cloudflare` or `mock`. If unset, Cloudflare is used when its credentials exist, otherwise the mock. |
+| `IMAGE_MODEL` | per provider | Cloudflare default: `@cf/black-forest-labs/flux-2-klein-4b` (Apache 2.0, honours width/height). `@cf/black-forest-labs/flux-1-schnell` is cheaper but always 1024×1024. |
+| `CLOUDFLARE_ACCOUNT_ID` | unset | Workers AI account id (dashboard → Workers AI → *Use REST API*). |
+| `CLOUDFLARE_API_TOKEN` | unset | API token with the *Workers AI* permission. |
+| `CLOUDFLARE_AI_BASE_URL` | `https://api.cloudflare.com/client/v4/accounts/{id}/ai/run` | Optional override, e.g. a Cloudflare AI Gateway URL. The model id is appended. |
+| `IMAGE_FALLBACK_TO_MOCK` | value of `AI_FALLBACK_TO_MOCK` | When `false`, image provider errors are thrown instead of returning the gradient mock. |
+
+The Workers AI free plan includes 10,000 neurons/day: roughly 60 FLUX.2 klein 4B images at
+1088×1344, or about 170 FLUX.1 schnell images. `costUsd` on each result is the list price at paid
+rates, even when usage is within the free allocation.
 
 ### Runtime
 
@@ -80,6 +108,18 @@ Each provider is a small `fetch` implementation of the `AIProvider` interface in
 | `gemini` | `POST {base}/models/{model}:generateContent` (`x-goog-api-key`) | Uses `systemInstruction` and `responseMimeType: application/json`. |
 
 To add a provider, see [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md#adding-an-ai-provider).
+
+Image providers implement `ImageProvider` in `src/lib/ai/image/providers/` and are called only
+through `generateImage()` (timeout, retries on 429/5xx, mock fallback):
+
+| Provider | Endpoint | Notes |
+|---|---|---|
+| `cloudflare` | `POST {base}/{model}` (`Authorization: Bearer`) | FLUX.2 models take multipart form data (`prompt`, `width`, `height`; size rounded to multiples of 16, 256–1920). FLUX.1 schnell takes JSON (`prompt`, `steps`). The returned base64 image is sniffed for its real format and size. |
+| `mock` | none | Deterministic diagonal gradient PNG at the requested size, using the request palette. |
+
+Adding Gemini or OpenAI images: add the name to `ImageProviderName` and `DEFAULT_IMAGE_MODELS`
+(`types.ts`), write `providers/<name>.ts`, register it in `generate.ts`, and add its credential
+check in `config.ts`. Callers do not change.
 
 ## Browser storage keys
 

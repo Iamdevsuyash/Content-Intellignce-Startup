@@ -45,3 +45,6 @@ next-env.d.ts
 
 # keep the example env file in the repo
 !.env.example
+
+# local asset storage (STORAGE_DRIVER=local)
+/.data/

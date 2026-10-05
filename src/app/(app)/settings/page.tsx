@@ -10,21 +10,28 @@ import { requireWorkspace } from "@/lib/auth/session";
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
-  const { workspace } = await requireWorkspace();
+  const ctx = await requireWorkspace();
+  const { workspace } = ctx;
   if (!workspace) throw new Error("Workspace missing");
+  const lockedReason =
+    ctx.mode === "demo" ? "Demo workspace — sign in to edit" : ctx.role !== "OWNER" ? "Only owners can edit" : undefined;
   const repo = await getRepository();
-  const [posts, metrics, trends, competitors] = await Promise.all([
+  const [posts, metrics, trends, competitors, logoAssets, currentLogo] = await Promise.all([
     repo.listPosts(workspace.id),
     repo.listMetrics(workspace.id),
     repo.listTrends(workspace.id),
     repo.listCompetitors(workspace.id),
+    repo.listAssets(workspace.id, { type: "logo" }),
+    workspace.brand.logoAssetId ? repo.getAsset(workspace.id, workspace.brand.logoAssetId) : null,
   ]);
+  // Keep the current logo selectable even if its asset type was later changed.
+  const logos = currentLogo && !logoAssets.some((a) => a.id === currentLogo.id) ? [currentLogo, ...logoAssets] : logoAssets;
 
   return (
     <>
       <PageHeader title="Settings" description="Workspace details, AI provider configuration, data and appearance." />
       <div className="mx-auto max-w-3xl space-y-6">
-        <WorkspaceSettings workspace={workspace} />
+        <WorkspaceSettings workspace={workspace} logos={logos} lockedReason={lockedReason} />
         <AIProviderSettings />
         <DataSettings
           workspaceName={workspace.name}

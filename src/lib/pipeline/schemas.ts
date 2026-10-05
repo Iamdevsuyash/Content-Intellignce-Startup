@@ -1,0 +1,114 @@
+/**
+ * Stage output contracts for the content generation pipeline.
+ *
+ * Hard limits here are what the composer can physically lay out; the prompts ask for tighter
+ * targets (`COPY_TARGETS`), and the quality-check stage enforces those and routes failures back.
+ * Keeping the schemas lenient means a slightly long headline is fixed by a retry, not replaced
+ * by the mock.
+ */
+import { z } from "zod";
+
+/** Canvas for the image-post format (Instagram 4:5). */
+export const IMAGE_POST_SIZE = { width: 1080, height: 1350 } as const;
+
+/** Copy lengths the prompts ask for (characters). Quality check enforces these. */
+export const COPY_TARGETS = { headline: 40, supportingLine: 90, cta: 24 } as const;
+
+const hashtag = z
+  .string()
+  .transform((t) => t.trim().replace(/^#+/, "").replace(/\s+/g, ""))
+  .pipe(z.string().min(2).max(40));
+
+/* ---------------------------------- script ---------------------------------- */
+
+export const postScriptSchema = z.object({
+  /** On-image headline. */
+  headline: z.string().trim().min(3).max(80),
+  /** On-image line under the headline; may be empty for very bold posts. */
+  supportingLine: z.string().trim().max(160),
+  /** On-image call to action, button-sized. */
+  cta: z.string().trim().min(2).max(40),
+  /** Post caption (not on the image). */
+  caption: z.string().trim().min(20).max(2200),
+  /** Without the leading #. */
+  hashtags: z.array(hashtag).min(3).max(15),
+  /** Accessibility description of the finished post. */
+  altText: z.string().trim().min(10).max(300),
+});
+export type PostScript = z.infer<typeof postScriptSchema>;
+
+/* ---------------------------------- storyboard ---------------------------------- */
+
+/**
+ * Layouts the composer implements. Descriptions are shown to the LLM so it can pick one.
+ * Adding a layout means adding it here and in the composer.
+ */
+export const POST_TEMPLATES = {
+  "full-bleed": "Image fills the canvas; a soft gradient behind the text keeps it readable. Best for strong, simple photos.",
+  split: "Image fills the top ~60%; the text sits on a solid brand-colour panel below. Best for busy photos or long supporting lines.",
+  framed: "Solid brand-colour background with the image inset as a rounded card; text above and below. Best for products and portraits.",
+} as const;
+export type PostTemplate = keyof typeof POST_TEMPLATES;
+export const POST_TEMPLATE_IDS = Object.keys(POST_TEMPLATES) as [PostTemplate, ...PostTemplate[]];
+
+/** Asset types a scene can be filled with (logos and generated images are handled separately). */
+export const SCENE_ASSET_TYPES = ["photo", "product", "team", "marketing"] as const;
+export const TEXT_ROLES = ["headline", "supporting", "cta"] as const;
+export type TextRole = (typeof TEXT_ROLES)[number];
+
+const sceneVisualDraftSchema = z.object({
+  /** What the image shows, in plain words. Asset selection matches this against asset metadata. */
+  description: z.string().trim().min(10).max(400),
+  /** Asset types that would suit this scene, best first. */
+  preferredAssetTypes: z.array(z.enum(SCENE_ASSET_TYPES)).max(4).default([]),
+  /** Scene description for the image model (subject, setting, lighting, style). No text. */
+  imagePrompt: z.string().trim().min(10).max(600),
+});
+
+/** What the LLM returns. Text is not copied by the model; code fills it from the script. */
+export const storyboardDraftSchema = z.object({
+  scenes: z
+    .array(
+      z.object({
+        template: z.enum(POST_TEMPLATE_IDS),
+        visual: sceneVisualDraftSchema,
+        /** Where the text block goes; the template may constrain it. */
+        textPosition: z.enum(["top", "center", "bottom"]).default("bottom"),
+        colorScheme: z.enum(["dark", "light", "brand"]).default("brand"),
+        logoPlacement: z.enum(["top-left", "top-right", "bottom-left", "bottom-right", "none"]).default("top-left"),
+        /** Text roles to show, in reading order. Headline is always added if missing. */
+        textRoles: z.array(z.enum(TEXT_ROLES)).min(1).max(3).default(["headline", "supporting", "cta"]),
+      }),
+    )
+    .min(1)
+    .max(1), // image_post is one scene; video will lift this
+  /** One line on why this layout fits the topic and assets. */
+  rationale: z.string().trim().max(400).default(""),
+});
+export type StoryboardDraft = z.infer<typeof storyboardDraftSchema>;
+
+/** Final storyboard stored in `stages.storyboard.output` and consumed by later stages. */
+export const sceneSchema = z.object({
+  id: z.string(),
+  /** Seconds on screen; null for still images. */
+  durationSec: z.number().positive().nullable(),
+  template: z.enum(POST_TEMPLATE_IDS),
+  visual: sceneVisualDraftSchema.extend({
+    /** `imagePrompt` plus brand palette and composition rules; sent to `generateImage` as-is. */
+    backgroundPrompt: z.string().min(10),
+  }),
+  textPosition: z.enum(["top", "center", "bottom"]),
+  colorScheme: z.enum(["dark", "light", "brand"]),
+  logoPlacement: z.enum(["top-left", "top-right", "bottom-left", "bottom-right", "none"]),
+  textZones: z.array(z.object({ role: z.enum(TEXT_ROLES), text: z.string().min(1) })).min(1),
+});
+export type Scene = z.infer<typeof sceneSchema>;
+
+export const storyboardSchema = z.object({
+  format: z.literal("image_post"),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  scenes: z.array(sceneSchema).min(1),
+  rationale: z.string(),
+});
+export type Storyboard = z.infer<typeof storyboardSchema>;

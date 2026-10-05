@@ -1,5 +1,38 @@
-import type { PrismaClient } from "@prisma/client";
-import type { CalendarItem, CalendarStatus, Competitor, ContentCategory, ContentFormat, DailyMetric, Industry, Platform, Post, Trend, TrendLabel, TrendType, User, Workspace, WorkspaceRole } from "@/lib/types";
+import type { Asset as AssetRow, ContentGeneration as GenerationRow, Prisma, PrismaClient, Workspace as WorkspaceRow } from "@prisma/client";
+import type {
+  Asset,
+  AssetInput,
+  AssetSource,
+  AssetType,
+  AssetUpdate,
+  BrandFont,
+  BrandProfile,
+  CalendarItem,
+  CalendarStatus,
+  Competitor,
+  ContentCategory,
+  ContentFormat,
+  ContentGeneration,
+  DailyMetric,
+  GenerationCreate,
+  GenerationFormat,
+  GenerationInput,
+  GenerationStage,
+  GenerationStatus,
+  GenerationUpdate,
+  Industry,
+  Platform,
+  Post,
+  Tone,
+  Trend,
+  TrendLabel,
+  TrendType,
+  User,
+  Workspace,
+  WorkspaceInput,
+  WorkspaceRole,
+  WorkspaceUpdate,
+} from "@/lib/types";
 import type { Repository } from "./repository";
 
 /**
@@ -12,18 +45,7 @@ export class PrismaRepository implements Repository {
 
   async getWorkspace(workspaceId: string): Promise<Workspace | null> {
     const w = await this.prisma.workspace.findUnique({ where: { id: workspaceId } });
-    if (!w) return null;
-    return {
-      id: w.id,
-      name: w.name,
-      industry: w.industry as Industry,
-      location: w.location,
-      description: w.description,
-      handle: w.handle,
-      followers: w.followers,
-      platforms: w.platforms as Platform[],
-      timezone: w.timezone,
-    };
+    return w ? toWorkspace(w) : null;
   }
 
   async listPosts(workspaceId: string): Promise<Post[]> {
@@ -254,7 +276,7 @@ export class PrismaRepository implements Repository {
     };
   }
 
-  async createWorkspace(userId: string, data: Omit<Workspace, "id">): Promise<Workspace> {
+  async createWorkspace(userId: string, data: WorkspaceInput): Promise<Workspace> {
     const created = await this.prisma.$transaction(async (tx) => {
       const ws = await tx.workspace.create({
         data: {
@@ -266,6 +288,7 @@ export class PrismaRepository implements Repository {
           followers: data.followers ?? 0,
           platforms: data.platforms ?? ["instagram"],
           timezone: data.timezone ?? "Asia/Kolkata",
+          ...brandToColumns(data.brand ?? {}),
         },
       });
       await tx.workspaceMembership.create({
@@ -278,20 +301,10 @@ export class PrismaRepository implements Repository {
       return ws;
     });
 
-    return {
-      id: created.id,
-      name: created.name,
-      industry: created.industry as Industry,
-      location: created.location,
-      description: created.description,
-      handle: created.handle,
-      followers: created.followers,
-      platforms: created.platforms as Platform[],
-      timezone: created.timezone,
-    };
+    return toWorkspace(created);
   }
 
-  async updateWorkspace(workspaceId: string, data: Partial<Omit<Workspace, "id">>): Promise<Workspace> {
+  async updateWorkspace(workspaceId: string, data: WorkspaceUpdate): Promise<Workspace> {
     const updated = await this.prisma.workspace.update({
       where: { id: workspaceId },
       data: {
@@ -303,19 +316,10 @@ export class PrismaRepository implements Repository {
         ...(data.followers !== undefined ? { followers: data.followers } : {}),
         ...(data.platforms ? { platforms: data.platforms } : {}),
         ...(data.timezone ? { timezone: data.timezone } : {}),
+        ...(data.brand ? brandToColumns(data.brand) : {}),
       },
     });
-    return {
-      id: updated.id,
-      name: updated.name,
-      industry: updated.industry as Industry,
-      location: updated.location,
-      description: updated.description,
-      handle: updated.handle,
-      followers: updated.followers,
-      platforms: updated.platforms as Platform[],
-      timezone: updated.timezone,
-    };
+    return toWorkspace(updated);
   }
 
   async getUserWorkspaces(userId: string): Promise<Array<{ role: WorkspaceRole; workspace: Workspace }>> {
@@ -326,17 +330,7 @@ export class PrismaRepository implements Repository {
     });
     return memberships.map((m) => ({
       role: m.role as WorkspaceRole,
-      workspace: {
-        id: m.workspace.id,
-        name: m.workspace.name,
-        industry: m.workspace.industry as Industry,
-        location: m.workspace.location,
-        description: m.workspace.description,
-        handle: m.workspace.handle,
-        followers: m.workspace.followers,
-        platforms: m.workspace.platforms as Platform[],
-        timezone: m.workspace.timezone,
-      },
+      workspace: toWorkspace(m.workspace),
     }));
   }
 
@@ -351,4 +345,165 @@ export class PrismaRepository implements Repository {
     });
     return (membership?.role as WorkspaceRole) ?? null;
   }
+  async listAssets(workspaceId: string, filter?: { type?: AssetType }): Promise<Asset[]> {
+    const rows = await this.prisma.asset.findMany({
+      where: { workspaceId, ...(filter?.type ? { type: filter.type } : {}) },
+      orderBy: { createdAt: "desc" },
+    });
+    return rows.map(toAsset);
+  }
+
+  async getAsset(workspaceId: string, assetId: string): Promise<Asset | null> {
+    const row = await this.prisma.asset.findFirst({ where: { id: assetId, workspaceId } });
+    return row ? toAsset(row) : null;
+  }
+
+  async createAsset(workspaceId: string, data: AssetInput): Promise<Asset> {
+    const row = await this.prisma.asset.create({ data: { workspaceId, ...data } });
+    return toAsset(row);
+  }
+
+  async updateAsset(workspaceId: string, assetId: string, data: AssetUpdate): Promise<Asset | null> {
+    const { count } = await this.prisma.asset.updateMany({ where: { id: assetId, workspaceId }, data });
+    return count ? this.getAsset(workspaceId, assetId) : null;
+  }
+
+  async deleteAsset(workspaceId: string, assetId: string) {
+    await this.prisma.asset.deleteMany({ where: { id: assetId, workspaceId } });
+  }
+
+  async markAssetsUsed(workspaceId: string, assetIds: string[]) {
+    if (assetIds.length === 0) return;
+    await this.prisma.asset.updateMany({
+      where: { workspaceId, id: { in: assetIds } },
+      data: { usageCount: { increment: 1 }, lastUsedAt: new Date() },
+    });
+  }
+
+  async createGeneration(workspaceId: string, data: GenerationCreate): Promise<ContentGeneration> {
+    const row = await this.prisma.contentGeneration.create({
+      data: {
+        workspaceId,
+        format: data.format,
+        input: data.input as unknown as Prisma.InputJsonValue,
+        createdById: data.createdById ?? null,
+        parentId: data.parentId ?? null,
+        version: data.version ?? 1,
+        stages: (data.stages ?? {}) as Prisma.InputJsonValue,
+      },
+    });
+    return toGeneration(row);
+  }
+
+  async getGeneration(workspaceId: string, generationId: string): Promise<ContentGeneration | null> {
+    const row = await this.prisma.contentGeneration.findFirst({ where: { id: generationId, workspaceId } });
+    return row ? toGeneration(row) : null;
+  }
+
+  async listGenerations(workspaceId: string, options?: { limit?: number }): Promise<ContentGeneration[]> {
+    const rows = await this.prisma.contentGeneration.findMany({
+      where: { workspaceId },
+      orderBy: { createdAt: "desc" },
+      take: options?.limit ?? 50,
+    });
+    return rows.map(toGeneration);
+  }
+
+  async updateGeneration(workspaceId: string, generationId: string, data: GenerationUpdate): Promise<ContentGeneration | null> {
+    const { stages, completedAt, ...rest } = data;
+    const { count } = await this.prisma.contentGeneration.updateMany({
+      where: { id: generationId, workspaceId },
+      data: {
+        ...rest,
+        ...(stages !== undefined ? { stages: stages as Prisma.InputJsonValue } : {}),
+        ...(completedAt !== undefined ? { completedAt: completedAt ? new Date(completedAt) : null } : {}),
+      },
+    });
+    return count ? this.getGeneration(workspaceId, generationId) : null;
+  }
+}
+
+function toWorkspace(w: WorkspaceRow): Workspace {
+  return {
+    id: w.id,
+    name: w.name,
+    industry: w.industry as Industry,
+    location: w.location,
+    description: w.description,
+    handle: w.handle,
+    followers: w.followers,
+    platforms: w.platforms as Platform[],
+    timezone: w.timezone,
+    brand: {
+      services: w.services,
+      targetAudience: w.targetAudience,
+      usp: w.usp,
+      goals: w.goals,
+      tone: w.tone as Tone,
+      language: w.language,
+      colors: w.brandColors,
+      headingFont: w.headingFont as BrandFont,
+      bodyFont: w.bodyFont as BrandFont,
+      guidelines: w.brandGuidelines,
+      logoAssetId: w.logoAssetId,
+    },
+  };
+}
+
+/** Maps a (partial) BrandProfile to Workspace columns, skipping fields that are not provided. */
+function brandToColumns(b: Partial<BrandProfile>) {
+  return {
+    ...(b.services !== undefined ? { services: b.services } : {}),
+    ...(b.targetAudience !== undefined ? { targetAudience: b.targetAudience } : {}),
+    ...(b.usp !== undefined ? { usp: b.usp } : {}),
+    ...(b.goals !== undefined ? { goals: b.goals } : {}),
+    ...(b.tone !== undefined ? { tone: b.tone } : {}),
+    ...(b.language !== undefined ? { language: b.language } : {}),
+    ...(b.colors !== undefined ? { brandColors: b.colors } : {}),
+    ...(b.headingFont !== undefined ? { headingFont: b.headingFont } : {}),
+    ...(b.bodyFont !== undefined ? { bodyFont: b.bodyFont } : {}),
+    ...(b.guidelines !== undefined ? { brandGuidelines: b.guidelines } : {}),
+    ...(b.logoAssetId !== undefined ? { logoAssetId: b.logoAssetId } : {}),
+  };
+}
+
+function toAsset(a: AssetRow): Asset {
+  return {
+    id: a.id,
+    workspaceId: a.workspaceId,
+    type: a.type as AssetType,
+    source: a.source as AssetSource,
+    storagePath: a.storagePath,
+    mimeType: a.mimeType,
+    width: a.width,
+    height: a.height,
+    bytes: a.bytes,
+    description: a.description,
+    tags: a.tags,
+    attribution: a.attribution,
+    usageCount: a.usageCount,
+    lastUsedAt: a.lastUsedAt?.toISOString() ?? null,
+    createdAt: a.createdAt.toISOString(),
+  };
+}
+
+function toGeneration(g: GenerationRow): ContentGeneration {
+  return {
+    id: g.id,
+    workspaceId: g.workspaceId,
+    createdById: g.createdById,
+    parentId: g.parentId,
+    version: g.version,
+    format: g.format as GenerationFormat,
+    input: g.input as unknown as GenerationInput,
+    status: g.status as GenerationStatus,
+    currentStage: g.currentStage as GenerationStage | null,
+    stages: (g.stages ?? {}) as ContentGeneration["stages"],
+    outputAssetId: g.outputAssetId,
+    error: g.error,
+    costUsd: g.costUsd,
+    createdAt: g.createdAt.toISOString(),
+    updatedAt: g.updatedAt.toISOString(),
+    completedAt: g.completedAt?.toISOString() ?? null,
+  };
 }

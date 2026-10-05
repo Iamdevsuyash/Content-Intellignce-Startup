@@ -28,6 +28,19 @@ export const demoWorkspace: Workspace = {
   followers: 18420,
   platforms: ["instagram", "facebook", "youtube"],
   timezone: "Asia/Kolkata",
+  brand: {
+    services: ["Dental implants", "Braces & clear aligners", "Teeth whitening", "Root canal treatment", "Paediatric dentistry"],
+    targetAudience: "Families and young professionals in Varanasi who want gentle, trustworthy dental care",
+    usp: "Painless, transparent-priced dentistry with same-day appointments",
+    goals: ["More appointment bookings", "Build trust through education"],
+    tone: "friendly",
+    language: "English",
+    colors: ["#0f766e", "#f0fdfa", "#f59e0b"],
+    headingFont: "Poppins",
+    bodyFont: "Inter",
+    guidelines: "Never promise guaranteed results or show graphic procedures. Prefer real clinic and team photos.",
+    logoAssetId: null,
+  },
 };
 
 /* ---------------------------------------------------------------------------------------------- */

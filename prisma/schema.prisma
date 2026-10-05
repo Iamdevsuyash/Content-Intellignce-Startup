@@ -24,6 +24,19 @@ model Workspace {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  // Brand profile (see BrandProfile in src/lib/types.ts)
+  services        String[] @default([])
+  targetAudience  String   @default("")
+  usp             String   @default("")
+  goals           String[] @default([])
+  tone            String   @default("friendly")
+  language        String   @default("English")
+  brandColors     String[] @default([])
+  headingFont     String   @default("Poppins")
+  bodyFont        String   @default("Inter")
+  brandGuidelines String   @default("")
+  logoAssetId     String?
+
   posts        Post[]
   metrics      DailyMetric[]
   trends       Trend[]
@@ -31,6 +44,8 @@ model Workspace {
   calendar     CalendarItem[]
   chatMessages ChatMessage[]
   memberships  WorkspaceMembership[]
+  assets       Asset[]
+  generations  ContentGeneration[]
 }
 
 enum WorkspaceRole {
@@ -201,4 +216,48 @@ model ChatMessage {
   createdAt   DateTime  @default(now())
 
   @@index([workspaceId, createdAt])
+}
+
+model Asset {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  type        String
+  source      String    @default("upload")
+  storagePath String
+  mimeType    String
+  width       Int?
+  height      Int?
+  bytes       Int       @default(0)
+  description String    @default("")
+  tags        String[]  @default([])
+  attribution String?
+  usageCount  Int       @default(0)
+  lastUsedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, type])
+}
+
+model ContentGeneration {
+  id            String    @id @default(cuid())
+  workspaceId   String
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdById   String?
+  parentId      String?
+  version       Int       @default(1)
+  format        String
+  input         Json
+  status        String    @default("queued")
+  currentStage  String?
+  stages        Json      @default("{}")
+  outputAssetId String?
+  error         String?
+  costUsd       Float     @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  completedAt   DateTime?
+
+  @@index([workspaceId, createdAt])
+  @@index([status, updatedAt])
 }

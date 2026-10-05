@@ -27,6 +27,16 @@ async function main() {
       followers: ds.workspace.followers,
       platforms: ds.workspace.platforms,
       timezone: ds.workspace.timezone,
+      services: ds.workspace.brand.services,
+      targetAudience: ds.workspace.brand.targetAudience,
+      usp: ds.workspace.brand.usp,
+      goals: ds.workspace.brand.goals,
+      tone: ds.workspace.brand.tone,
+      language: ds.workspace.brand.language,
+      brandColors: ds.workspace.brand.colors,
+      headingFont: ds.workspace.brand.headingFont,
+      bodyFont: ds.workspace.brand.bodyFont,
+      brandGuidelines: ds.workspace.brand.guidelines,
     },
   });
 

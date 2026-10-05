@@ -41,7 +41,7 @@ export function summarizeContext(ctx: WorkspaceContext): string {
   const trends = [...ctx.trends].sort((a, b) => b.opportunityScore - a.opportunityScore).slice(0, 6);
 
   return [
-    `BRAND: ${ctx.workspace.name} (${ctx.workspace.handle}) — ${ctx.workspace.industry}, ${ctx.workspace.location}. ${ctx.workspace.description}`,
+    summarizeBusiness(ctx.workspace),
     `FOLLOWERS: ${s.followers}. LAST 30 DAYS: reach ${s.totalReach} (${s.reachDelta >= 0 ? "+" : ""}${s.reachDelta}%), engagement rate ${s.engagementRate}%, follower growth ${s.followerGrowth}, avg content score ${s.contentScore}/100, ${s.postsThisPeriod} posts.`,
     `CATEGORY PERFORMANCE (avg reach / ER / score): ${cats.map((c) => `${c.label}: ${c.avgReach}/${c.avgEngagementRate}%/${c.avgScore} (${c.posts} posts)`).join("; ")}`,
     `FORMAT PERFORMANCE: ${formats.map((f) => `${f.label}: ${f.avgReach} reach, ${f.avgEngagementRate}% ER (${f.posts})`).join("; ")}`,
@@ -50,6 +50,24 @@ export function summarizeContext(ctx: WorkspaceContext): string {
     `TRENDS (opportunity/growth/competition): ${trends.map((t) => `${t.name} [${t.label}] ${t.opportunityScore}/${t.growthRate}%/${t.competition}`).join("; ")}`,
     `COMPETITORS: ${ctx.competitors.map((c) => `${c.name} ${c.followers} followers, ${c.postsPerWeek}/wk, ${c.avgEngagementRate}% ER, topics: ${c.topTopics.join(", ")}`).join("; ")}`,
   ].join("\n");
+}
+
+/** Business identity and brand voice only — for generation prompts that don't need analytics. */
+export function summarizeBusiness(w: Workspace): string {
+  return [`BRAND: ${w.name} (${w.handle}) — ${w.industry}, ${w.location}. ${w.description}`, summarizeBrand(w.brand)].join("\n");
+}
+
+function summarizeBrand(b: Workspace["brand"]): string {
+  return [
+    b.services.length ? `SERVICES: ${b.services.join(", ")}.` : "",
+    b.targetAudience ? `AUDIENCE: ${b.targetAudience}.` : "",
+    b.usp ? `USP: ${b.usp}.` : "",
+    b.goals.length ? `GOALS: ${b.goals.join(", ")}.` : "",
+    `VOICE: ${b.tone} tone, written in ${b.language}.`,
+    b.guidelines ? `BRAND GUIDELINES: ${b.guidelines}` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 export const SYSTEM_PERSONA = `You are Sitare AI Strategist, a senior social media strategist for businesses, clinics and personal brands in India. You are data-driven, specific, and practical. You reference the account's real numbers when relevant, prefer educational and trend-aligned formats, and always give concrete next actions. Never invent metrics not in the context. Keep language crisp and free of fluff.`;

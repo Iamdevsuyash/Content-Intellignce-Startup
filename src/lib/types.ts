@@ -60,6 +60,56 @@ export const INDUSTRIES: { value: Industry; label: string }[] = [
 export type Tone = "professional" | "friendly" | "educational" | "witty" | "inspiring" | "urgent";
 export const TONES: Tone[] = ["professional", "friendly", "educational", "witty", "inspiring", "urgent"];
 
+/** Fonts the composer can render. Each must be available as TTF/OTF/WOFF (Satori does not read WOFF2). */
+export const BRAND_FONTS = [
+  "Inter",
+  "Poppins",
+  "Montserrat",
+  "Roboto",
+  "Open Sans",
+  "Lato",
+  "Oswald",
+  "Playfair Display",
+  "Merriweather",
+  "Lora",
+  "Noto Sans",
+] as const;
+export type BrandFont = (typeof BRAND_FONTS)[number];
+
+/**
+ * Brand identity and business context used by content generation. Stored as columns on Workspace
+ * for now; may move to its own table once brands need versioning or multiple kits.
+ */
+export interface BrandProfile {
+  services: string[];
+  targetAudience: string;
+  usp: string;
+  goals: string[];
+  tone: Tone;
+  language: string;
+  /** Hex colours, primary first. */
+  colors: string[];
+  headingFont: BrandFont;
+  bodyFont: BrandFont;
+  /** Free-text dos and don'ts (claims to avoid, words to use, visual style). */
+  guidelines: string;
+  logoAssetId: string | null;
+}
+
+export const DEFAULT_BRAND: BrandProfile = {
+  services: [],
+  targetAudience: "",
+  usp: "",
+  goals: [],
+  tone: "friendly",
+  language: "English",
+  colors: [],
+  headingFont: "Poppins",
+  bodyFont: "Inter",
+  guidelines: "",
+  logoAssetId: null,
+};
+
 export interface Workspace {
   id: string;
   name: string;
@@ -70,7 +120,113 @@ export interface Workspace {
   followers: number;
   platforms: Platform[];
   timezone: string;
+  brand: BrandProfile;
 }
+
+/** Fields accepted when creating a workspace; brand fields fall back to DEFAULT_BRAND. */
+export type WorkspaceInput = Omit<Workspace, "id" | "brand"> & { brand?: Partial<BrandProfile> };
+export type WorkspaceUpdate = Partial<Omit<Workspace, "id" | "brand">> & { brand?: Partial<BrandProfile> };
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Assets                                                                                          */
+/* ---------------------------------------------------------------------------------------------- */
+
+export type AssetType = "logo" | "photo" | "product" | "team" | "video" | "marketing" | "generated";
+export const ASSET_TYPES: AssetType[] = ["logo", "photo", "product", "team", "video", "marketing", "generated"];
+export type AssetSource = "upload" | "generated" | "stock";
+
+export interface Asset {
+  id: string;
+  workspaceId: string;
+  type: AssetType;
+  source: AssetSource;
+  /** Key in the storage backend, not a public URL. */
+  storagePath: string;
+  mimeType: string;
+  width: number | null;
+  height: number | null;
+  bytes: number;
+  description: string;
+  tags: string[];
+  /** Required credit line for stock assets (e.g. "Photo by X on Pexels"). */
+  attribution: string | null;
+  usageCount: number;
+  lastUsedAt: string | null;
+  createdAt: string;
+}
+
+export type AssetInput = Omit<Asset, "id" | "workspaceId" | "usageCount" | "lastUsedAt" | "createdAt">;
+export type AssetUpdate = Partial<Pick<Asset, "type" | "description" | "tags">>;
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Content generation                                                                              */
+/* ---------------------------------------------------------------------------------------------- */
+
+export type GenerationFormat = "image_post";
+
+/** Pipeline stages in execution order. Regeneration restarts from any stage. */
+export const GENERATION_STAGES = [
+  "script",
+  "storyboard",
+  "asset_selection",
+  "image_generation",
+  "composition",
+  "quality_check",
+] as const;
+export type GenerationStage = (typeof GENERATION_STAGES)[number];
+
+export type GenerationStatus = "queued" | "running" | "completed" | "failed";
+export type StageStatus = "pending" | "running" | "completed" | "failed" | "skipped";
+
+export interface StageRecord {
+  status: StageStatus;
+  /** Stage-specific output, validated by the stage that produced it. */
+  output?: unknown;
+  provider?: string;
+  model?: string;
+  costUsd: number;
+  latencyMs: number;
+  attempts: number;
+  error?: string;
+  startedAt?: string;
+  completedAt?: string;
+}
+
+export interface GenerationInput {
+  topic: string;
+  platform: Platform;
+  tone?: Tone;
+  /** Extra direction from the user (offer, event, date). */
+  notes?: string;
+  /** Assets the user wants used; the asset-selection stage may add more. */
+  assetIds?: string[];
+}
+
+export interface ContentGeneration {
+  id: string;
+  workspaceId: string;
+  createdById: string | null;
+  /** Previous version this one was regenerated from. */
+  parentId: string | null;
+  version: number;
+  format: GenerationFormat;
+  input: GenerationInput;
+  status: GenerationStatus;
+  currentStage: GenerationStage | null;
+  stages: Partial<Record<GenerationStage, StageRecord>>;
+  outputAssetId: string | null;
+  error: string | null;
+  costUsd: number;
+  createdAt: string;
+  updatedAt: string;
+  completedAt: string | null;
+}
+
+export type GenerationCreate = Pick<ContentGeneration, "format" | "input"> &
+  Partial<Pick<ContentGeneration, "createdById" | "parentId" | "version" | "stages">>;
+export type GenerationUpdate = Partial<
+  Pick<ContentGeneration, "status" | "currentStage" | "stages" | "outputAssetId" | "error" | "costUsd" | "completedAt">
+>;
 
 export interface Post {
   id: string;
