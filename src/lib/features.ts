@@ -21,7 +21,7 @@ export const FEATURES: Record<FeatureKey, boolean> = {
   /** Content calendar and 30-day strategy (/calendar) — branch feature/calendar */
   calendar: false,
   /** AI strategist chat (/strategist) — branch feature/strategist */
-  strategist: false,
+  strategist: true,
 };
 
 export type FeatureKey = "dashboard" | "analytics" | "trends" | "predict" | "competitors" | "calendar" | "strategist";
