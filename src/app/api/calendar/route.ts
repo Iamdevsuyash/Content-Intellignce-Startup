@@ -33,7 +33,7 @@ export async function GET(req: Request) {
 /** Upsert one or many items. */
 export async function POST(req: Request) {
   try {
-    const { workspaceId } = await resolveWorkspaceFromRequest(req, { requireWrite: true });
+    const { workspaceId } = await resolveWorkspaceFromRequest(req, { requireWrite: true, allowDemoWrite: true });
     const body = await parseBody(req, z.union([itemSchema, z.array(itemSchema).max(100)]));
     const repo = await getRepository();
     const items = (Array.isArray(body) ? body : [body]).map((i) => ({ ...i, workspaceId }) as CalendarItem);
@@ -45,7 +45,7 @@ export async function POST(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
-    const { workspaceId } = await resolveWorkspaceFromRequest(req, { requireWrite: true });
+    const { workspaceId } = await resolveWorkspaceFromRequest(req, { requireWrite: true, allowDemoWrite: true });
     const { id } = await parseBody(req, z.object({ id: z.string().min(1) }));
     const repo = await getRepository();
     await repo.deleteCalendarItem(workspaceId, id);

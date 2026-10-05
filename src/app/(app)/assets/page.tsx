@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { AssetLibrary } from "@/components/assets/asset-library";
 import { PageHeader } from "@/components/shared/page-header";
 import { requireWorkspace } from "@/lib/auth/session";
+import { demoWritesAllowed } from "@/lib/api";
 import { getRepository } from "@/lib/data";
 
 export const metadata: Metadata = { title: "Brand Assets" };
@@ -11,7 +12,11 @@ export default async function AssetsPage() {
   const { workspace } = ctx;
   if (!workspace) throw new Error("Workspace missing");
   const lockedReason =
-    ctx.mode === "demo" ? "Demo workspace — sign in to upload assets" : ctx.role === "VIEWER" ? "Viewers can't change assets" : undefined;
+    ctx.mode === "demo"
+      ? (await demoWritesAllowed())
+        ? undefined
+        : "Demo workspace — sign in to upload assets"
+      : ctx.role === "VIEWER" ? "Viewers can't change assets" : undefined;
   const repo = await getRepository();
   const assets = await repo.listAssets(workspace.id);
 

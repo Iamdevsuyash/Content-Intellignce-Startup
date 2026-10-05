@@ -31,7 +31,7 @@ export async function GET(req: Request) {
  */
 export async function POST(req: Request) {
   try {
-    const { workspaceId } = await resolveWorkspaceFromRequest(req, { requireWrite: true });
+    const { workspaceId } = await resolveWorkspaceFromRequest(req, { requireWrite: true, allowDemoWrite: true });
     const input = await parseBody(req, addSchema);
     const repo = await getRepository();
     const created = await repo.addCompetitor(workspaceId, synthesiseCompetitor(input));
@@ -43,7 +43,7 @@ export async function POST(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
-    const { workspaceId } = await resolveWorkspaceFromRequest(req, { requireWrite: true });
+    const { workspaceId } = await resolveWorkspaceFromRequest(req, { requireWrite: true, allowDemoWrite: true });
     const { id } = await parseBody(req, z.object({ id: z.string().min(1) }));
     const repo = await getRepository();
     await repo.removeCompetitor(workspaceId, id);

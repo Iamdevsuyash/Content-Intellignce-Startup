@@ -115,7 +115,7 @@ export async function resolveWorkspaceFromRequest(
  * Demo visitors may run write-type features that only touch their own in-memory data (e.g.
  * content generation) when the in-memory dataset is active, or when SITARE_DEMO_GENERATION=true.
  */
-async function demoWritesAllowed() {
+export async function demoWritesAllowed() {
   if (process.env.SITARE_DEMO_GENERATION === "false") return false;
   if (process.env.SITARE_DEMO_GENERATION === "true") return true;
   return (await getRepository()).kind === "static";
