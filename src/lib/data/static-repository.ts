@@ -86,7 +86,7 @@ export class StaticRepository implements Repository {
     this.calendarOverrides.set(workspaceId, list.filter((i) => i.id !== itemId));
   }
 
-  async upsertUser(user: { id: string; email: string; fullName?: string | null; avatarUrl?: string | null }): Promise<User> {
+  async upsertUser(user: { id: string; email: string; fullName?: string | null; avatarUrl?: string | null; emailVerified?: boolean }): Promise<User> {
     const existing = this.userStore.get(user.id);
     const now = new Date().toISOString();
     const updated: User = {

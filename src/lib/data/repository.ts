@@ -37,7 +37,11 @@ export interface Repository {
   upsertCalendarItem(workspaceId: string, item: CalendarItem): Promise<CalendarItem>;
   upsertCalendarItems(workspaceId: string, items: CalendarItem[]): Promise<CalendarItem[]>;
   deleteCalendarItem(workspaceId: string, itemId: string): Promise<void>;
-  upsertUser(user: { id: string; email: string; fullName?: string | null; avatarUrl?: string | null }): Promise<User>;
+  /**
+   * Sync the signed-in auth user. `emailVerified` lets an existing row with the same email but an
+   * older id (the auth account was deleted and recreated) be moved to the new id.
+   */
+  upsertUser(user: { id: string; email: string; fullName?: string | null; avatarUrl?: string | null; emailVerified?: boolean }): Promise<User>;
   getUser(userId: string): Promise<User | null>;
   createWorkspace(userId: string, data: WorkspaceInput): Promise<Workspace>;
   updateWorkspace(workspaceId: string, data: WorkspaceUpdate): Promise<Workspace>;

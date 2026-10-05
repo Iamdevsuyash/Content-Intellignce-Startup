@@ -238,21 +238,22 @@ export class PrismaRepository implements Repository {
     await this.prisma.calendarItem.deleteMany({ where: { id: itemId, workspaceId } });
   }
 
-  async upsertUser(data: { id: string; email: string; fullName?: string | null; avatarUrl?: string | null }): Promise<User> {
-    const row = await this.prisma.user.upsert({
-      where: { id: data.id },
-      create: {
-        id: data.id,
-        email: data.email,
-        fullName: data.fullName ?? null,
-        avatarUrl: data.avatarUrl ?? null,
-      },
-      update: {
-        email: data.email,
-        ...(data.fullName !== undefined ? { fullName: data.fullName } : {}),
-        ...(data.avatarUrl !== undefined ? { avatarUrl: data.avatarUrl } : {}),
-      },
-    });
+  async upsertUser(data: { id: string; email: string; fullName?: string | null; avatarUrl?: string | null; emailVerified?: boolean }): Promise<User> {
+    const profile = {
+      ...(data.fullName !== undefined ? { fullName: data.fullName } : {}),
+      ...(data.avatarUrl !== undefined ? { avatarUrl: data.avatarUrl } : {}),
+    };
+    let row;
+    try {
+      row = await this.prisma.user.upsert({
+        where: { id: data.id },
+        create: { id: data.id, email: data.email, fullName: data.fullName ?? null, avatarUrl: data.avatarUrl ?? null },
+        update: { email: data.email, ...profile },
+      });
+    } catch (err) {
+      if ((err as { code?: string }).code !== "P2002") throw err;
+      row = await this.reclaimUserByEmail(data, profile);
+    }
     return {
       id: row.id,
       email: row.email,
@@ -261,6 +262,34 @@ export class PrismaRepository implements Repository {
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };
+  }
+
+  /**
+   * Another row already holds this email under a different id: the auth account was deleted and
+   * created again (Supabase issues a new id). Move that row, with its memberships (FK cascades on
+   * update) and the generations it created, to the new id — but only for a verified email, so
+   * signing up with someone else's address can't take over their workspaces.
+   */
+  private async reclaimUserByEmail(data: { id: string; email: string; emailVerified?: boolean }, profile: { fullName?: string | null; avatarUrl?: string | null }) {
+    const [byEmail, byId] = await Promise.all([
+      this.prisma.user.findUnique({ where: { email: data.email } }),
+      this.prisma.user.findUnique({ where: { id: data.id } }),
+    ]);
+    if (!byEmail || byEmail.id === data.id) throw new Error("Could not save the signed-in user; please try again.");
+    if (byId) {
+      // Both rows exist (the email moved between accounts): keep this account, leave its email as is.
+      console.warn(`[sitare/auth] user ${data.id} signed in with an email held by user ${byEmail.id}; email not updated.`);
+      return this.prisma.user.update({ where: { id: data.id }, data: profile });
+    }
+    if (!data.emailVerified) {
+      throw new Error("An account with this email already exists. Confirm your email address, then sign in again.");
+    }
+    const [row] = await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: byEmail.id }, data: { id: data.id, ...profile } }),
+      this.prisma.contentGeneration.updateMany({ where: { createdById: byEmail.id }, data: { createdById: data.id } }),
+    ]);
+    console.info(`[sitare/auth] moved user ${byEmail.id} to recreated auth id ${data.id}.`);
+    return row;
   }
 
   async getUser(userId: string): Promise<User | null> {
