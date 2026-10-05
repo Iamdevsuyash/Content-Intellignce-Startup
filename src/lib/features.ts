@@ -9,7 +9,7 @@
  */
 export const FEATURES: Record<FeatureKey, boolean> = {
   /** Overview dashboard (/dashboard) — branch feature/dashboard */
-  dashboard: false,
+  dashboard: true,
   /** Content analytics (/analytics) — branch feature/analytics */
   analytics: false,
   /** Trend discovery page (/trends) — branch feature/trends */
