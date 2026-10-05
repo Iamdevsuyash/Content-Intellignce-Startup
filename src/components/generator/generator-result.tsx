@@ -1,8 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { CalendarPlus, Gauge, RefreshCw, Sparkles } from "lucide-react";
-import Link from "next/link";
+import { CalendarPlus, RefreshCw, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -89,8 +88,6 @@ export function GeneratorResult({ generation, loading, error, onRegenerate, onSw
     }
   };
 
-  const predictHref = `/predict?idea=${encodeURIComponent(`${result.hook} ${result.idea}`)}&platform=${input.platform}&format=${input.contentType}`;
-
   return (
     <motion.div key={generation.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className={loading ? "space-y-4 opacity-60" : "space-y-4"}>
       {error && <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</div>}
@@ -121,11 +118,6 @@ export function GeneratorResult({ generation, loading, error, onRegenerate, onSw
           <CopyButton text={allText} label="Copy all" className="text-foreground" />
           <Button variant="outline" size="sm" className="gap-1.5" onClick={onRegenerate} disabled={loading}>
             <RefreshCw className="size-3.5" /> Regenerate
-          </Button>
-          <Button variant="outline" size="sm" className="gap-1.5" asChild>
-            <Link href={predictHref}>
-              <Gauge className="size-3.5" /> Predict performance
-            </Link>
           </Button>
           <Button size="sm" className="gap-1.5" onClick={addToCalendar} disabled={adding}>
             <CalendarPlus className="size-3.5" /> {adding ? "Adding…" : "Add to calendar"}

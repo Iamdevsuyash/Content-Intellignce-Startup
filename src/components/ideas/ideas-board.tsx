@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { CalendarPlus, Check, Gauge, Lightbulb, RefreshCw, Search, Sparkles, TrendingUp, Wand2 } from "lucide-react";
+import { CalendarPlus, Check, Lightbulb, RefreshCw, Search, Sparkles, TrendingUp, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { AIMetaBadge } from "@/components/shared/ai-meta";
 import { CategoryBadge, FormatBadge, PlatformBadge, ScorePill, TrendLabelBadge } from "@/components/shared/badges";
@@ -302,11 +302,6 @@ function IdeaCardView({ idea, index, added, onAdd }: { idea: IdeaCard; index: nu
           <Button asChild size="xs" variant="secondary">
             <Link href={`/generator?topic=${encodeURIComponent(idea.title)}&contentType=${idea.format}`}>
               <Wand2 className="size-3" /> Script it
-            </Link>
-          </Button>
-          <Button asChild size="xs" variant="ghost">
-            <Link href={`/predict?idea=${encodeURIComponent(idea.title)}&format=${idea.format}`}>
-              <Gauge className="size-3" /> Predict
             </Link>
           </Button>
           <Button size="xs" variant={added ? "outline" : "ghost"} className="ml-auto" onClick={onAdd} disabled={added}>
