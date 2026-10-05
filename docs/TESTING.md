@@ -50,6 +50,25 @@ Script and storyboard stages: deterministic, schema-valid mocks built from the w
 ### `tests/asset-selection.test.ts`
 Asset-selection stage: keyword extraction, upscale/crop fit per template slot, filtering of logos, generated, video and too-small assets, usage penalty, the business's own pick used without a model call, generation without a model call when nothing is usable, mock rule choice, logo resolution, the keyed LLM shortlist mapped back to real ids (stubbed at `fetch`), LLM choosing to generate, and fallback to the rule choice on an unknown key.
 
+### `tests/image-providers.test.ts`
+Image-provider layer with `fetch` stubbed: provider/model resolution from env, Cloudflare request shapes per model (multipart klein, JSON schnell), size rounding, retries on rate limits then mock fallback with `fallbackReason`, no retry on client errors, list-price cost, and the deterministic mock PNG.
+
+### `tests/composer.test.ts`
+Composer: readable text colours for any brand colour and scheme, default palette, word-boundary wrapping and font-size fitting, layout geometry (text, image and logo inside the canvas without overlap, image slots matching `TEMPLATE_IMAGE_SLOTS`), and every template rendered to a 1080×1350 JPEG with ≥ 4.5:1 text contrast.
+
+### `tests/generation-pipeline.test.ts`
+End-to-end pipeline with offline providers (local storage in a temp dir, `fetch` stubbed): profile + assets + topic → stored, branded 1080×1350 post with logo, QC report and the photo marked used; generated background when no photo fits; a QC copy failure routed back to the script without a new storyboard or image (LLM cost tracked from token usage); delivery with the report after `MAX_QC_ROUNDS`; a failed stage fails the job; regeneration with edited text, a different photo and from an unfinished source; stale jobs.
+
+## Run 2026-10-06
+
+| Check | Result |
+|---|---|
+| `npm run check` | typecheck 0 errors, lint 0 problems, 90 tests in 28 suites pass |
+| `next build` | Compiled successfully; all `/api/generations` routes built, no warnings from app code |
+| Dev-server smoke | `/generator` and `GET /api/generations` → 200; `POST /api/generations` in demo mode → 401 (generating requires sign-in) |
+
+Not verified in this run: a signed-in generation in the browser, real Cloudflare images and live LLM calls (no credentials in the session).
+
 ## Latest full run (2026-09-04)
 
 | Check | Result |

@@ -55,6 +55,15 @@ The Workers AI free plan includes 10,000 neurons/day: roughly 60 FLUX.2 klein 4B
 1088×1344, or about 170 FLUX.1 schnell images. `costUsd` on each result is the list price at paid
 rates, even when usage is within the free allocation.
 
+### Post composition
+
+| Variable | Default | Description |
+|---|---|---|
+| `FONT_CACHE_DIR` | `.data/fonts` | Disk cache for brand fonts. The composer fetches each brand font (and a Noto Sans family for non-Latin text) as TTF from Google Fonts on first use and keeps it in memory and here. Without network access the bundled fallback font is used and quality check warns. A read-only filesystem only loses the disk cache. |
+
+LLM stage cost (`StageRecord.costUsd`) is estimated from the provider's reported token usage at
+list prices in `src/lib/ai/pricing.ts`; unknown models count as $0. Update the table when prices change.
+
 ### Runtime
 
 | Variable | Description |

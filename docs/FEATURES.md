@@ -59,6 +59,10 @@ Route handler that sets the `sitare_mode=demo` cookie and redirects to `/dashboa
 - **Generate Monthly Content Strategy** (`POST /api/ai/strategy`, also opened by `?generate=1`): options (start date, days, posts/week, goals, platforms) → theme, pillars, weekly cadence, week-grouped plan with hooks and predicted scores → "Add all to calendar".
 
 ## `/generator` — AI Content Generator
+- **Image post** tab (default): one question (what the post is about), optional photo strip (*Auto* by default), offer/tone/platform under *More options*. Starts `POST /api/generations` and polls `GET /api/generations/[id]` every 1.5 s with an order-tracking style checklist.
+- Result: feed-style preview of the branded 1080×1350 post with caption and hashtags; quality verdict in plain words (*Let Sitare try to fix it* regenerates from the stage QC blamed); Download, Copy caption, Share on phones.
+- Changes create a new version (`POST /api/generations/[id]/regenerate`): *Change the words* (same image), *Different picture*, *New design*, *Write it again*, each with an optional note. Version pills per post; *Your posts* gallery; *How this post was made* shows the photo choice, every QC check, per-stage provider/model/time and cost.
+- **Reel script** tab: the original workbench below.
 - Inputs: industry, platform, content type, target audience, tone, optional topic (prefilled from `?topic=&contentType=`).
 - Output (`POST /api/ai/generate`): hook (+ alternative hooks to swap in), content idea, reel script, scene breakdown table, caption, hashtags, CTA, predicted score. Copy buttons, copy all, regenerate, predict, add to calendar; session history.
 - Optimize tab (`POST /api/ai/optimize`): paste content + goal → optimized version, changes (what/why), hook options, hashtags, score before → after.
@@ -89,5 +93,8 @@ Route handler that sets the `sitare_mode=demo` cookie and redirects to `/dashboa
 | `/api/ai/config` | GET/POST | — | config description / connection test |
 | `/api/calendar` | GET/POST/DELETE | CalendarItem \| CalendarItem[] / `{id}` | items |
 | `/api/competitors` | GET/POST/DELETE | add input / `{id}` | competitors |
+| `/api/generations` | GET/POST | — / `{topic, platform?, tone?, notes?, assetIds?}` | ContentGeneration[] / queued ContentGeneration (202) |
+| `/api/generations/[id]` | GET | — | ContentGeneration (poll) |
+| `/api/generations/[id]/regenerate` | POST | `{fromStage?, feedback?, edits?, differentPhoto?}` | new version (202) |
 
 Every AI response is `{ data, meta: { provider, model, mock, latencyMs, fallbackReason? } }`. Provider overrides travel in the `x-sitare-ai-*` headers.

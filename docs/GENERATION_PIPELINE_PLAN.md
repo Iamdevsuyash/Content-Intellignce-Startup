@@ -66,9 +66,8 @@ Regeneration creates a new version (`parentId`) and restarts from any stage.
   filter, edit and delete. Read-only for demo and viewers.
 - Logo picker in Settings → Business & brand (sets `logoAssetId`, verified to belong to the workspace).
 - Tests: `tests/asset-storage.test.ts`.
-- **Not yet:** video upload (needs direct-to-storage uploads; the 10 MB request limit applies),
-  EXIF orientation (stored dimensions are pre-rotation), and WebP decoding in the composer (Step 5
-  must confirm Satori support or convert).
+- **Not yet:** video upload (needs direct-to-storage uploads; the 10 MB request limit applies).
+  Stored dimensions are pre-EXIF-rotation; the composer rotates and converts WebP itself (Step 5).
 
 ### ✅ Step 3 — Script and storyboard stages (done)
 - `src/lib/pipeline/schemas.ts`: `postScriptSchema` (headline, supporting line, CTA, caption,
@@ -89,8 +88,7 @@ Regeneration creates a new version (`parentId`) and restarts from any stage.
 - Deterministic mocks derived from the workspace (CTA from goals/tone, hashtags from topic,
   industry and city; template from available assets).
 - Tests: `tests/pipeline-stages.test.ts`.
-- **Not yet:** token usage/cost per LLM stage — `runAITask` drops `usage`; Step 6 should surface
-  it for `StageRecord.costUsd`.
+- LLM token usage and cost per stage were added in Step 6.
 
 ### ✅ Step 4 — Image providers and asset selection (done; paid adapters optional)
 - ✅ `src/lib/ai/image/`: `ImageProvider` interface and `generateImage()` (per-attempt timeout,
@@ -122,21 +120,77 @@ Regeneration creates a new version (`parentId`) and restarts from any stage.
 - Note: the composer (Step 5) must crop to cover 1080×1350, because providers may return a
   different size (klein: 1088×1344; schnell: 1024×1024).
 
-### ⬜ Step 5 — Composer and brand templates
-- `next/og` renderer, brand font loading (TTF/OTF/WOFF), 2–3 layouts, logo placement,
-  output saved as a `generated` Asset.
+### ✅ Step 5 — Composer and brand templates (done)
+- `src/lib/pipeline/compose/`: `composeScene()` renders with `next/og` (Satori + Resvg) and
+  re-encodes the result as a 1080×1350 JPEG (quality 92, 4:4:4).
+- Three layouts (`templates.tsx`, geometry in `layout.ts`): `full-bleed`, `split`, `framed`, laid out
+  to `TEMPLATE_IMAGE_SLOTS`. Font sizes are chosen per text role to stay within a line budget
+  (`fitFontSize`, estimated glyph widths per brand font).
+- Images (`images.ts`, `sharp`, now a direct dependency): EXIF-rotated, cover-cropped to the slot
+  with sharp's attention strategy (handles klein's 1088×1344 and schnell's 1024×1024), WebP
+  converted, so Satori only sees JPEG/PNG. Logo fitted into a 200×72 box on a contrasting chip.
+- Readability: on `full-bleed`, the scrim behind the text is the weakest one that gives ≥ 4.8:1
+  contrast against the brightest tenth of the photo under the text. Palette and readable text
+  colours come from the brand colours (`colors.ts`, WCAG maths).
+- Fonts (`fonts.ts`): brand fonts fetched as TTF from Google Fonts, cached in memory and on disk
+  (`FONT_CACHE_DIR`); Noto Sans families added for Devanagari, Bengali, Tamil and other scripts.
+  Offline → bundled fallback font, reported in `report.fontsMissing`.
+- `runCompositionStage` saves the post as a `generated` Asset (`saveGeneratedAsset`) in the
+  generation's storage folder, with the script's alt text as description. Returns a
+  `CompositionReport` (contrast, scrim, font sizes/lines, logo, missing fonts) for quality check.
+- `runImageGenerationStage` draws backgrounds at the template's slot size only for scenes asset
+  selection could not fill, stored under the generation folder so composition can re-run for free.
+- Tests: `tests/composer.test.ts` (palette contrast for any brand colour, text fitting, layout
+  bounds/overlap, every template rendered).
 
-### ⬜ Step 6 — Quality check and orchestrator
-- Deterministic + LLM checks; route failures back to the responsible stage (bounded retries).
-- Orchestrator in `src/lib/pipeline/`; job endpoints (`POST` create, `GET` status,
-  `POST` regenerate-from-stage); `after()` execution; stale-job detection.
+### ✅ Step 6 — Quality check and orchestrator (done)
+- `runQualityCheckStage`: deterministic checks (copy lengths vs `COPY_TARGETS`, CTA present, typeset
+  text identical to the script, text fit, text and CTA contrast, size, file size ≤ 8 MB, logo,
+  fonts, image source, photo resolution) plus an LLM copy review (relevance, brand voice, clarity,
+  spelling, safety, copy/visual consistency). Each failure names the stage that owns it;
+  `retryStage` is the earliest one and `feedback` collects its fix instructions. Warnings do not block.
+- `src/lib/pipeline/orchestrator.ts`: `runGeneration` runs from the first unfinished stage and
+  persists every stage record (status, output, provider, model, cost, latency, attempts) as it
+  goes. QC failures go back to `retryStage` with feedback, at most `MAX_QC_ROUNDS` (2) times; after
+  that the post is delivered with its report. A copy-only failure rewrites the script and
+  re-typesets the same layout and image (no new storyboard or image). Superseded compositions are
+  deleted; chosen assets are marked used on completion. Never throws: failures are persisted on the
+  stage and the job.
+- LLM cost: `runAITask` now returns `usage` and a list-price `costUsd` (`src/lib/ai/pricing.ts`);
+  stage cost accumulates across attempts, `ContentGeneration.costUsd` is the total.
+- Regeneration (`createRegeneration`): new version with `parentId`, copies finished stages before
+  `fromStage`; `edits` re-typesets edited copy (restarts at composition); `differentPhoto` excludes
+  the previous photo. The source version is never changed.
+- Job health: `failIfStale` fails queued/running jobs not updated for 10 min (checked on every
+  read); at most `MAX_ACTIVE_PER_WORKSPACE` (3) active jobs per workspace.
+- API: `GET/POST /api/generations`, `GET /api/generations/[id]`,
+  `POST /api/generations/[id]/regenerate` — `202` + `after(() => runGeneration(...))`, see API.md.
+- Tests: `tests/generation-pipeline.test.ts`.
 
-### ⬜ Step 7 — Generator UI
-- Topic in → stage progress (polling) → preview → regenerate from a stage → download.
-  Generation history per workspace.
+### ✅ Step 7 — Generator UI (done)
+- `/generator` ("Create Post" in the nav) has an **Image post** tab (default) and the existing
+  **Reel script** workbench; Ideas opens the tab that matches the idea's format.
+- `src/components/generator/post/`: designed for owners of small/local businesses, not AI power
+  users — one question up front, optional photo strip (**Auto** default), offer/tone/platform folded
+  under *More options*; no stage or model names in the main flow (`STAGE_LABELS` in `model.ts`).
+- Progress: order-tracking checklist polled every 1.5 s, elapsed time, "you can leave this page".
+- Result: feed-style preview (profile row, image, caption + hashtags); QC verdict in plain words with
+  *Let Sitare try to fix it* (regenerates from `retryStage` with the report's feedback); placeholder
+  notice when the mock image was used; Download, Copy caption, and Web Share (files) on phones —
+  the caption is copied first because Instagram drops shared text.
+- Changes map to regeneration: *Change the words* → `edits` (composition only, no new image),
+  *Different picture* → `asset_selection` + `differentPhoto`, *New design* → `storyboard`,
+  *Write it again* → `script`; optional note becomes stage feedback. Failed jobs offer *Try again*
+  from the failed stage. Version pills per chain; *Your posts* gallery groups versions by `parentId`.
+- *How this post was made* (collapsed): photo reason, every QC check, per-stage provider/model/time, cost.
+- **Not yet:** UI translation (Hindi etc.), image-level before/after compare, deleting posts.
 
-### ⬜ Step 8 — Docs and tests
-- Update ARCHITECTURE / DATA_MODEL / API docs; end-to-end test with mock providers.
+### ✅ Step 8 — Docs and tests (done)
+- ARCHITECTURE, DATA_MODEL, API, CONFIGURATION, FEATURES and TESTING updated.
+- End-to-end test with offline providers (`tests/generation-pipeline.test.ts`): profile + assets +
+  topic → stored 1080×1350 post; generated background when no photo fits; QC copy failure routed
+  back to the script without a new image; delivery after `MAX_QC_ROUNDS`; failed stage; regeneration
+  with edits / different photo / unfinished source; stale jobs.
 
 ## Risks
 
@@ -147,7 +201,10 @@ Regeneration creates a new version (`parentId`) and restarts from any stage.
 - Generation + QC can take 30–60 s; fine on a long-running server, may hit serverless limits.
 - Demo mode is read-only, so generating requires sign-in (or a demo-only exception).
 - QC reviews copy only; image-aware (vision) QC is a follow-up.
-- `sharp` is not a direct dependency; add it if post-processing needs it.
+- `sharp` is a native dependency; the deploy target must support its prebuilt binaries
+  (Linux/macOS/Windows x64 and arm64 are covered).
+- Brand fonts need outbound access to Google Fonts on first use; a read-only filesystem only loses
+  the disk cache.
 
 ## Later (out of MVP scope)
 

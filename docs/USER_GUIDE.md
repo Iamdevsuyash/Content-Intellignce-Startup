@@ -41,7 +41,7 @@ A ranked board of things to make next.
 
 - **AI recommendations**: ideas grouped by trend with a hook, format and "why now". **Regenerate** for a fresh set.
 - **Trend-backed ideas**: curated ideas for every active trend, each with a predicted score.
-- Filter by format or search. On every idea: **Script it** (opens the AI Generator prefilled), **Predict** (opens the predictor prefilled), **Add to calendar** (creates an Idea for tomorrow evening).
+- Filter by format or search. On every idea: **Make post** for image/carousel/story ideas or **Script it** for reels and videos (opens Create Post prefilled), **Predict** (opens the predictor prefilled), **Add to calendar** (creates an Idea for tomorrow evening).
 
 ## Trends (`/trends`)
 
@@ -89,9 +89,25 @@ Plan and schedule.
 - **Edit**: click an item to open the editor — title, date, time, platform, format, category, status, notes and predicted score. **Mark as <next status>** advances it through Idea → Draft → Ready → Scheduled → Published. Delete asks for confirmation.
 - **Generate Monthly Content Strategy**: choose start date, length (14/21/30 days), posts per week, goals and platforms. The AI returns a theme, content pillars with their share, a weekly cadence and a full day-by-day plan with hooks and predicted scores. **Add all to calendar** drops them in as Ideas.
 
-## AI Generator (`/generator`)
+## Create Post (`/generator`)
 
-**Generate tab**
+**Image post tab** (default)
+
+1. Type what you want to post about, or tap a suggestion (your services and recent topics).
+   Optionally pick one of your photos (**Auto** lets Sitare choose) and open **More options** for an
+   offer/date to mention, a tone, or another platform.
+2. **Create my post** starts the job. A checklist shows each step in plain words (writing, design,
+   photo, picture, branding, quality check); you can leave the page and come back.
+3. The finished post appears in a feed-style preview with its caption. It says **Ready to post** when
+   every check passed, or lists what to look at (with **Let Sitare try to fix it**).
+4. **Download image** and **Copy caption**. On phones, **Share to WhatsApp / Instagram** hands the
+   image to the app and copies the caption so you can paste it.
+5. **Want to change something?** — **Change the words** (edit the text yourself, same picture),
+   **Try a different picture**, **Try a new design** or **Write it again**, each with an optional note.
+   Every change is a new version; the version pills switch between them.
+6. **Your posts** shows every post (newest version first). Demo and viewers can look but not create.
+
+**Reel script tab** (opened automatically from reel/video ideas)
 
 1. Choose industry, platform, content type, target audience and tone; optionally give a topic.
 2. **Generate** produces a complete content pack: hook (with alternative hooks you can swap in), content idea, script, scene-by-scene breakdown (duration, visual, audio), caption, hashtags, CTA and a predicted score.
