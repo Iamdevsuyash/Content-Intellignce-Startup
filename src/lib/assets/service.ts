@@ -51,3 +51,44 @@ export async function deleteAssetAndFile(workspaceId: string, assetId: string): 
   await storage.delete(asset.storagePath).catch((err) => console.warn("[sitare/assets] failed to delete file", asset.storagePath, err));
   return true;
 }
+
+/**
+ * Stores pipeline output and creates its `generated` Asset row, at a caller-chosen path (inside the
+ * generation's folder). Same cleanup rule as uploads: no file without a row.
+ */
+export async function saveGeneratedAsset(
+  workspaceId: string,
+  storagePath: string,
+  file: { bytes: Uint8Array; mimeType: string; width: number; height: number },
+  metadata: { description: string; tags: string[] },
+): Promise<Asset> {
+  const storage = await getStorage();
+  await storage.put(storagePath, file.bytes, file.mimeType);
+  try {
+    const repo = await getRepository();
+    return await repo.createAsset(workspaceId, {
+      type: "generated",
+      source: "generated",
+      storagePath,
+      mimeType: file.mimeType,
+      width: file.width,
+      height: file.height,
+      bytes: file.bytes.length,
+      description: metadata.description.slice(0, 500),
+      tags: metadata.tags.slice(0, 20),
+      attribution: null,
+    });
+  } catch (err) {
+    await storage.delete(storagePath).catch(() => undefined);
+    throw err;
+  }
+}
+
+/** Reads an asset's file from storage; null when the row or the file is missing. */
+export async function readAssetBytes(workspaceId: string, assetId: string): Promise<Uint8Array | null> {
+  const repo = await getRepository();
+  const asset = await repo.getAsset(workspaceId, assetId);
+  if (!asset) return null;
+  const storage = await getStorage();
+  return storage.get(asset.storagePath);
+}

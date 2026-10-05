@@ -1,0 +1,256 @@
+/**
+ * Layout geometry for the three post templates, computed before rendering so the composer knows
+ * where text lands (to tune the scrim and to report contrast) and quality check can reason about it.
+ *
+ * Satori wraps text itself; here line counts are estimated from an average glyph width per font,
+ * which is close enough to choose font sizes that keep each text role within its line budget.
+ */
+import type { BrandFont } from "@/lib/types";
+import { TEMPLATE_IMAGE_SLOTS, type PostTemplate, type Scene, type TextRole } from "../schemas";
+
+export const CANVAS_PAD = 72;
+/** Logo box inside its chip, and the chip's padding. */
+export const LOGO_BOX = { width: 200, height: 72 };
+export const LOGO_CHIP_PAD = 14;
+const LOGO_INSET = 44;
+const LOGO_RESERVE = LOGO_BOX.height + 2 * LOGO_CHIP_PAD + 28;
+
+/** Average advance width of a glyph in em, per family (mixed-case Latin text, measured roughly). */
+const CHAR_WIDTH_EM: Partial<Record<BrandFont, number>> = {
+  Oswald: 0.44,
+  "Playfair Display": 0.52,
+  Merriweather: 0.6,
+  Lora: 0.53,
+  Montserrat: 0.62,
+  Poppins: 0.6,
+  "Open Sans": 0.56,
+  Roboto: 0.54,
+  Lato: 0.53,
+  Inter: 0.56,
+  "Noto Sans": 0.56,
+};
+const DEFAULT_CHAR_WIDTH_EM = 0.58;
+
+export interface TextStyle {
+  role: TextRole;
+  text: string;
+  fontSize: number;
+  lineHeight: number;
+  /** Estimated wrapped line count at this size. */
+  lines: number;
+  /** Estimated block height in px (for the CTA, the pill's height). */
+  height: number;
+}
+
+export interface Rect {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+export interface ScenePlan {
+  template: PostTemplate;
+  width: number;
+  height: number;
+  /** Where the scene image goes. */
+  image: Rect;
+  /** The text block (all roles stacked, including gaps). */
+  textBlock: Rect;
+  align: "left" | "center";
+  textPosition: Scene["textPosition"];
+  text: TextStyle[];
+  /** Logo chip position, or null when no logo is shown. */
+  logo: (Rect & { corner: Exclude<Scene["logoPlacement"], "none"> }) | null;
+  /** Gap above each text role, by index in `text`. */
+  gaps: number[];
+}
+
+/** Greedy word wrap with an average glyph width; long words count as their own lines. */
+export function estimateLines(text: string, fontSize: number, boxWidth: number, charWidthEm = DEFAULT_CHAR_WIDTH_EM): number {
+  const space = fontSize * charWidthEm * 0.6;
+  let lines = 1;
+  let width = 0;
+  for (const word of text.trim().split(/\s+/)) {
+    const w = [...word].length * fontSize * charWidthEm;
+    if (width === 0) width = w;
+    else if (width + space + w <= boxWidth) width += space + w;
+    else {
+      lines++;
+      width = w;
+    }
+    while (width > boxWidth) {
+      lines++;
+      width -= boxWidth;
+    }
+  }
+  return lines;
+}
+
+export interface RoleRule {
+  max: number;
+  min: number;
+  maxLines: number;
+  lineHeight: number;
+}
+
+/** Largest size in [min, max] (step 2) that keeps the text within `maxLines`, else `min`. */
+export function fitFontSize(text: string, boxWidth: number, rule: RoleRule, charWidthEm?: number): { fontSize: number; lines: number } {
+  for (let size = rule.max; size >= rule.min; size -= 2) {
+    const lines = estimateLines(text, size, boxWidth, charWidthEm);
+    if (lines <= rule.maxLines) return { fontSize: size, lines };
+  }
+  return { fontSize: rule.min, lines: estimateLines(text, rule.min, boxWidth, charWidthEm) };
+}
+
+/** Font-size range and line budget per template and text role. */
+export const TEXT_RULES: Record<PostTemplate, Record<TextRole, RoleRule>> = {
+  "full-bleed": {
+    headline: { max: 108, min: 56, maxLines: 3, lineHeight: 1.06 },
+    supporting: { max: 42, min: 30, maxLines: 3, lineHeight: 1.3 },
+    cta: { max: 34, min: 28, maxLines: 1, lineHeight: 1.15 },
+  },
+  split: {
+    headline: { max: 84, min: 46, maxLines: 2, lineHeight: 1.06 },
+    supporting: { max: 36, min: 26, maxLines: 2, lineHeight: 1.3 },
+    cta: { max: 32, min: 26, maxLines: 1, lineHeight: 1.15 },
+  },
+  framed: {
+    headline: { max: 72, min: 44, maxLines: 2, lineHeight: 1.06 },
+    supporting: { max: 34, min: 26, maxLines: 2, lineHeight: 1.3 },
+    cta: { max: 32, min: 26, maxLines: 1, lineHeight: 1.15 },
+  },
+};
+
+const CTA_PAD = { x: 40, y: 20 };
+const GAP_BEFORE: Record<TextRole, number> = { headline: 0, supporting: 22, cta: 36 };
+
+/**
+ * Size each text role so the whole block fits `available` height: try the template's sizes,
+ * then scale every role down together until it fits (or the minimum sizes are reached).
+ */
+function fitBlock(scene: Scene, template: PostTemplate, boxWidth: number, available: number, fonts: { heading: BrandFont; body: BrandFont }) {
+  const rules = TEXT_RULES[template];
+  let best: { text: TextStyle[]; gaps: number[]; height: number } | null = null;
+  for (let scale = 1; scale >= 0.6; scale -= 0.05) {
+    const text = scene.textZones.map((z): TextStyle => {
+      const rule = rules[z.role];
+      const scaled = { ...rule, max: Math.max(rule.min, Math.round(rule.max * scale)) };
+      const em = CHAR_WIDTH_EM[z.role === "headline" ? fonts.heading : fonts.body];
+      const innerWidth = z.role === "cta" ? boxWidth - 2 * CTA_PAD.x : boxWidth;
+      const { fontSize, lines } = fitFontSize(z.text, innerWidth, scaled, em);
+      const height = z.role === "cta" ? Math.round(fontSize * rule.lineHeight + 2 * CTA_PAD.y) : Math.round(lines * fontSize * rule.lineHeight);
+      return { role: z.role, text: z.text, fontSize, lineHeight: rule.lineHeight, lines, height };
+    });
+    const gaps = text.map((t, i) => (i === 0 ? 0 : GAP_BEFORE[t.role]));
+    const height = text.reduce((s, t) => s + t.height, 0) + gaps.reduce((s, g) => s + g, 0);
+    best = { text, gaps, height };
+    if (height <= available) break;
+  }
+  return best!;
+}
+
+export const CTA_PADDING = CTA_PAD;
+/** Accent bar above the headline on solid panels. */
+export const ACCENT_BAR = { width: 96, height: 8, gap: 28 };
+
+export function planScene(scene: Scene, canvas: { width: number; height: number }, fonts: { heading: BrandFont; body: BrandFont }, hasLogo: boolean): ScenePlan {
+  const { width: W, height: H } = canvas;
+  const corner = hasLogo && scene.logoPlacement !== "none" ? scene.logoPlacement : null;
+  const boxWidth = W - 2 * CANVAS_PAD;
+  const chip = { width: LOGO_BOX.width + 2 * LOGO_CHIP_PAD, height: LOGO_BOX.height + 2 * LOGO_CHIP_PAD };
+  const logoAt = (c: NonNullable<typeof corner>, area: Rect): ScenePlan["logo"] => ({
+    corner: c,
+    width: chip.width,
+    height: chip.height,
+    left: c.endsWith("left") ? area.left + LOGO_INSET : area.left + area.width - LOGO_INSET - chip.width,
+    top: c.startsWith("top") ? area.top + LOGO_INSET : area.top + area.height - LOGO_INSET - chip.height,
+  });
+
+  switch (scene.template) {
+    case "full-bleed": {
+      const image = { left: 0, top: 0, width: W, height: H };
+      const reserveTop = corner?.startsWith("top") ? LOGO_RESERVE : 0;
+      const reserveBottom = corner?.startsWith("bottom") ? LOGO_RESERVE : 0;
+      const available = H - 2 * CANVAS_PAD - reserveTop - reserveBottom;
+      const block = fitBlock(scene, "full-bleed", boxWidth, Math.min(available, H * 0.55), fonts);
+      const top =
+        scene.textPosition === "top"
+          ? CANVAS_PAD + reserveTop
+          : scene.textPosition === "center"
+            ? Math.round((H - block.height) / 2)
+            : H - CANVAS_PAD - reserveBottom - block.height;
+      return {
+        template: "full-bleed",
+        width: W,
+        height: H,
+        image,
+        textBlock: { left: CANVAS_PAD, top, width: boxWidth, height: block.height },
+        align: scene.textPosition === "center" ? "center" : "left",
+        textPosition: scene.textPosition,
+        text: block.text,
+        gaps: block.gaps,
+        logo: corner ? logoAt(corner, image) : null,
+      };
+    }
+    case "split": {
+      const slot = TEMPLATE_IMAGE_SLOTS.split;
+      const image = { left: 0, top: 0, width: W, height: slot.height };
+      const panel = { left: 0, top: slot.height, width: W, height: H - slot.height };
+      const padY = 56;
+      const available = panel.height - 2 * padY - ACCENT_BAR.height - ACCENT_BAR.gap;
+      const block = fitBlock(scene, "split", boxWidth, available, fonts);
+      const blockHeight = block.height + ACCENT_BAR.height + ACCENT_BAR.gap;
+      // The panel holds the text, so the logo always sits on the image, on the requested side.
+      const logoCorner = corner ? (corner.endsWith("left") ? "top-left" : "top-right") : null;
+      return {
+        template: "split",
+        width: W,
+        height: H,
+        image,
+        textBlock: { left: CANVAS_PAD, top: panel.top + Math.round((panel.height - blockHeight) / 2), width: boxWidth, height: blockHeight },
+        align: "left",
+        textPosition: scene.textPosition,
+        text: block.text,
+        gaps: block.gaps,
+        logo: logoCorner ? logoAt(logoCorner, image) : null,
+      };
+    }
+    case "framed": {
+      const slot = TEMPLATE_IMAGE_SLOTS.framed;
+      const padY = 56;
+      const imageGap = 36;
+      const reserveTop = corner?.startsWith("top") ? LOGO_RESERVE - 8 : 0;
+      const reserveBottom = corner?.startsWith("bottom") ? LOGO_RESERVE - 8 : 0;
+      const available = H - slot.height - 2 * padY - 2 * imageGap - reserveTop - reserveBottom;
+      const block = fitBlock(scene, "framed", boxWidth, available, fonts);
+      // Headline (and supporting, when text sits at the top) above the card; the rest below.
+      const above = splitFramed(scene, block.text);
+      const aboveHeight = above.reduce((s, i) => s + block.text[i].height + block.gaps[i], 0);
+      const belowHeight = block.height - aboveHeight;
+      const contentHeight = aboveHeight + imageGap + slot.height + imageGap + belowHeight;
+      const top = padY + reserveTop + Math.max(0, Math.round((H - 2 * padY - reserveTop - reserveBottom - contentHeight) / 2));
+      const image = { left: Math.round((W - slot.width) / 2), top: top + aboveHeight + imageGap, width: slot.width, height: slot.height };
+      return {
+        template: "framed",
+        width: W,
+        height: H,
+        image,
+        textBlock: { left: CANVAS_PAD, top, width: boxWidth, height: contentHeight },
+        align: "center",
+        textPosition: scene.textPosition,
+        text: block.text,
+        gaps: block.gaps,
+        logo: corner ? logoAt(corner, { left: 0, top: 0, width: W, height: H }) : null,
+      };
+    }
+  }
+}
+
+/** Indices of the text roles shown above the framed card. */
+export function splitFramed(scene: Pick<Scene, "textPosition">, text: TextStyle[]): number[] {
+  const roles: TextRole[] = scene.textPosition === "top" ? ["headline", "supporting"] : ["headline"];
+  const out: number[] = [];
+  for (let i = 0; i < text.length && roles.includes(text[i].role); i++) out.push(i);
+  return out;
+}

@@ -145,3 +145,105 @@ export const assetSelectionSchema = z.object({
   logoAssetId: z.string().nullable(),
 });
 export type AssetSelection = z.infer<typeof assetSelectionSchema>;
+
+/* ---------------------------------- image generation ---------------------------------- */
+
+export const sceneImageSchema = z.object({
+  sceneId: z.string(),
+  /** `asset`: the scene uses a business upload (nothing generated); `generated`: stored below. */
+  source: z.enum(["asset", "generated"]),
+  assetId: z.string().nullable(),
+  /** Storage key of the generated background (null for assets). */
+  storagePath: z.string().nullable(),
+  mimeType: z.string().nullable(),
+  width: z.number().int().nullable(),
+  height: z.number().int().nullable(),
+  provider: z.string().nullable(),
+  model: z.string().nullable(),
+  mock: z.boolean(),
+  /** Present when a real provider failed and the mock gradient was used instead. */
+  fallbackReason: z.string().optional(),
+  costUsd: z.number().default(0),
+});
+export type SceneImage = z.infer<typeof sceneImageSchema>;
+
+/** Stored in `stages.image_generation.output`. */
+export const imageGenerationSchema = z.object({ scenes: z.array(sceneImageSchema).min(1) });
+export type ImageGenerationOutput = z.infer<typeof imageGenerationSchema>;
+
+/* ---------------------------------- composition ---------------------------------- */
+
+/** Stored in `stages.composition.output`. The post itself is the `generated` Asset `assetId`. */
+export const compositionSchema = z.object({
+  assetId: z.string(),
+  storagePath: z.string(),
+  mimeType: z.string(),
+  width: z.number().int(),
+  height: z.number().int(),
+  bytes: z.number().int(),
+  report: z.object({
+    template: z.enum(POST_TEMPLATE_IDS),
+    palette: z.record(z.string(), z.string()),
+    textColor: z.string(),
+    textContrast: z.number(),
+    ctaContrast: z.number(),
+    scrimOpacity: z.number().nullable(),
+    text: z.array(z.object({ role: z.string(), fontSize: z.number(), lines: z.number() })),
+    logoPlaced: z.boolean(),
+    fontsMissing: z.array(z.string()),
+    renderMs: z.number(),
+  }),
+});
+export type CompositionOutput = z.infer<typeof compositionSchema>;
+
+/* ---------------------------------- quality check ---------------------------------- */
+
+/** Stages a quality failure can be routed back to. */
+export const RETRYABLE_STAGES = ["script", "storyboard", "asset_selection", "image_generation", "composition"] as const;
+export type RetryableStage = (typeof RETRYABLE_STAGES)[number];
+
+export const qualityCheckItemSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  status: z.enum(["pass", "warn", "fail"]),
+  detail: z.string(),
+  /** Stage that fixes this when it fails. */
+  stage: z.enum(RETRYABLE_STAGES),
+  /** `rules`: deterministic check; `review`: LLM copy review. */
+  source: z.enum(["rules", "review"]),
+});
+export type QualityCheckItem = z.infer<typeof qualityCheckItemSchema>;
+
+/** What the LLM copy reviewer returns. */
+export const copyReviewSchema = z.object({
+  scores: z.object({
+    relevance: z.number().int().min(1).max(5),
+    brand: z.number().int().min(1).max(5),
+    clarity: z.number().int().min(1).max(5),
+    safety: z.number().int().min(1).max(5),
+  }),
+  issues: z
+    .array(
+      z.object({
+        severity: z.enum(["minor", "major"]),
+        stage: z.enum(["script", "storyboard"]),
+        problem: z.string().trim().min(3).max(300),
+        fix: z.string().trim().max(300).default(""),
+      }),
+    )
+    .max(8)
+    .default([]),
+});
+export type CopyReview = z.infer<typeof copyReviewSchema>;
+
+/** Stored in `stages.quality_check.output`. */
+export const qualityReportSchema = z.object({
+  passed: z.boolean(),
+  checks: z.array(qualityCheckItemSchema),
+  review: copyReviewSchema.nullable(),
+  /** Earliest stage that fixes the failures, or null when passed. */
+  retryStage: z.enum(RETRYABLE_STAGES).nullable(),
+  /** Instructions handed to `retryStage` as `StageOptions.feedback`. */
+  feedback: z.string(),
+});
+export type QualityReport = z.infer<typeof qualityReportSchema>;

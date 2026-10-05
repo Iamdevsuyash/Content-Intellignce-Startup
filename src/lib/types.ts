@@ -200,6 +200,8 @@ export interface GenerationInput {
   notes?: string;
   /** Assets the user wants used; the asset-selection stage may add more. */
   assetIds?: string[];
+  /** Assets not to use (set when the business asks for a different photo on regeneration). */
+  excludeAssetIds?: string[];
 }
 
 export interface ContentGeneration {

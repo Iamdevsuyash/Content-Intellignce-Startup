@@ -93,26 +93,40 @@ export async function runStoryboardStage(args: StoryboardStageInput, opts: Stage
  * prompt with the brand palette and composition rules.
  */
 export function buildStoryboard(draft: StoryboardDraft, script: PostScript, workspace: Workspace): Storyboard {
-  const textFor: Record<TextRole, string> = { headline: script.headline, supporting: script.supportingLine, cta: script.cta };
   const hasLogo = Boolean(workspace.brand.logoAssetId);
 
-  const scenes: Scene[] = draft.scenes.map((s, i) => {
-    let roles = [...new Set(s.textRoles)].filter((r) => textFor[r].trim());
-    if (!roles.includes("headline")) roles = ["headline", ...roles];
-    if (!roles.includes("cta")) roles = [...roles, "cta"];
-    return {
-      id: `scene-${i + 1}`,
-      durationSec: null,
-      template: s.template,
-      visual: { ...s.visual, backgroundPrompt: buildBackgroundPrompt(s, workspace) },
-      textPosition: s.textPosition,
-      colorScheme: s.colorScheme,
-      logoPlacement: hasLogo ? s.logoPlacement : "none",
-      textZones: roles.map((role) => ({ role, text: textFor[role] })),
-    };
-  });
+  const scenes: Scene[] = draft.scenes.map((s, i) => ({
+    id: `scene-${i + 1}`,
+    durationSec: null,
+    template: s.template,
+    visual: { ...s.visual, backgroundPrompt: buildBackgroundPrompt(s, workspace) },
+    textPosition: s.textPosition,
+    colorScheme: s.colorScheme,
+    logoPlacement: hasLogo ? s.logoPlacement : "none",
+    textZones: textZonesFor(s.textRoles, script),
+  }));
 
   return storyboardSchema.parse({ format: "image_post", ...IMAGE_POST_SIZE, scenes, rationale: draft.rationale });
+}
+
+/**
+ * Re-typeset an existing storyboard with new copy (edited by the business, or rewritten after a
+ * quality-check rejection) while keeping its layout and visuals, so no image is regenerated.
+ */
+export function applyScriptToStoryboard(storyboard: Storyboard, script: PostScript): Storyboard {
+  return storyboardSchema.parse({
+    ...storyboard,
+    scenes: storyboard.scenes.map((s) => ({ ...s, textZones: textZonesFor(s.textZones.map((z) => z.role), script) })),
+  });
+}
+
+/** Text zones in the requested order: empty copy dropped, headline and CTA always present. */
+function textZonesFor(requested: TextRole[], script: PostScript): Scene["textZones"] {
+  const textFor: Record<TextRole, string> = { headline: script.headline, supporting: script.supportingLine, cta: script.cta };
+  let roles = [...new Set(requested)].filter((r) => textFor[r].trim());
+  if (!roles.includes("headline")) roles = ["headline", ...roles];
+  if (!roles.includes("cta")) roles = [...roles, "cta"];
+  return roles.map((role) => ({ role, text: textFor[role] }));
 }
 
 /**

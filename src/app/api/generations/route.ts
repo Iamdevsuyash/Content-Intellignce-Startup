@@ -1,0 +1,56 @@
+import { after } from "next/server";
+import { z } from "zod";
+import { overridesFromHeaders } from "@/lib/ai/config";
+import { ApiError, fail, ok, parseBody, resolveWorkspaceFromRequest } from "@/lib/api";
+import { getRepository } from "@/lib/data";
+import { MAX_ACTIVE_PER_WORKSPACE, countActiveGenerations, failIfStale, runGeneration } from "@/lib/pipeline";
+import { PLATFORMS, TONES } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+/** Generation runs after the response (see `after()`); this bounds it on hosts that honour it. */
+export const maxDuration = 300;
+
+const createSchema = z.object({
+  topic: z.string().trim().min(3).max(300),
+  platform: z.enum(PLATFORMS).default("instagram"),
+  tone: z.enum(TONES).optional(),
+  notes: z.string().trim().max(500).optional(),
+  assetIds: z.array(z.string().min(1)).max(5).optional(),
+});
+
+/** Generation history for the workspace, newest first. */
+export async function GET(req: Request) {
+  try {
+    const { workspaceId } = await resolveWorkspaceFromRequest(req);
+    const limit = Math.min(50, Math.max(1, Number(new URL(req.url).searchParams.get("limit")) || 20));
+    const repo = await getRepository();
+    const list = await repo.listGenerations(workspaceId, { limit });
+    return ok(await Promise.all(list.map((g) => failIfStale(g))));
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+/** Start a branded image post. Returns 202 with the queued job; poll `GET /api/generations/[id]`. */
+export async function POST(req: Request) {
+  try {
+    const { workspaceId, userId } = await resolveWorkspaceFromRequest(req, { requireWrite: true });
+    const input = await parseBody(req, createSchema);
+    const repo = await getRepository();
+
+    if (input.assetIds?.length) {
+      const owned = await Promise.all(input.assetIds.map((id) => repo.getAsset(workspaceId, id)));
+      if (owned.some((a) => !a)) throw new ApiError("One of the chosen assets does not exist in this workspace.");
+    }
+    if ((await countActiveGenerations(workspaceId)) >= MAX_ACTIVE_PER_WORKSPACE) {
+      throw new ApiError(`At most ${MAX_ACTIVE_PER_WORKSPACE} posts can be generated at once; wait for one to finish.`, 429);
+    }
+
+    const generation = await repo.createGeneration(workspaceId, { format: "image_post", input, createdById: userId });
+    const overrides = overridesFromHeaders(req.headers);
+    after(() => runGeneration(workspaceId, generation.id, { overrides }));
+    return ok(generation, undefined, { status: 202 });
+  } catch (err) {
+    return fail(err);
+  }
+}

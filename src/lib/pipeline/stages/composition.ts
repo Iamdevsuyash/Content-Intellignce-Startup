@@ -1,0 +1,61 @@
+/**
+ * `composition` stage — typeset the approved copy, the scene image and the logo into the final
+ * post (see `../compose`), and save it as a `generated` Asset.
+ */
+import { readAssetBytes, saveGeneratedAsset } from "@/lib/assets/service";
+import { getStorage } from "@/lib/storage";
+import type { Workspace } from "@/lib/types";
+import { composeScene } from "../compose";
+import { compositionSchema, type AssetSelection, type CompositionOutput, type ImageGenerationOutput, type PostScript, type Storyboard } from "../schemas";
+import { generationFolder } from "./image-generation";
+
+export interface CompositionStageInput {
+  workspace: Workspace;
+  generationId: string;
+  script: PostScript;
+  storyboard: Storyboard;
+  selection: AssetSelection;
+  images: ImageGenerationOutput;
+}
+
+export async function runCompositionStage({ workspace, generationId, script, storyboard, selection, images }: CompositionStageInput): Promise<CompositionOutput> {
+  const scene = storyboard.scenes[0]; // image_post has one scene
+  const sceneImage = images.scenes.find((s) => s.sceneId === scene.id);
+  if (!sceneImage) throw new Error(`No image for ${scene.id}; re-run image generation.`);
+
+  let imageBytes: Uint8Array | null;
+  if (sceneImage.source === "asset" && sceneImage.assetId) {
+    imageBytes = await readAssetBytes(workspace.id, sceneImage.assetId);
+    if (!imageBytes) throw new Error("The chosen business photo no longer exists; re-run asset selection.");
+  } else {
+    imageBytes = sceneImage.storagePath ? await (await getStorage()).get(sceneImage.storagePath) : null;
+    if (!imageBytes) throw new Error("The generated background is missing from storage; re-run image generation.");
+  }
+
+  // A deleted logo just means no logo, not a failed post.
+  const logoBytes = selection.logoAssetId ? await readAssetBytes(workspace.id, selection.logoAssetId) : null;
+
+  const post = await composeScene({
+    scene,
+    canvas: { width: storyboard.width, height: storyboard.height },
+    brand: workspace.brand,
+    image: imageBytes,
+    logo: logoBytes,
+  });
+
+  const storagePath = `${generationFolder(workspace.id, generationId)}/post-${Date.now()}.jpg`;
+  const asset = await saveGeneratedAsset(workspace.id, storagePath, post, {
+    description: script.altText,
+    tags: ["post", ...script.hashtags.slice(0, 8)],
+  });
+
+  return compositionSchema.parse({
+    assetId: asset.id,
+    storagePath,
+    mimeType: post.mimeType,
+    width: post.width,
+    height: post.height,
+    bytes: post.bytes.length,
+    report: post.report,
+  });
+}

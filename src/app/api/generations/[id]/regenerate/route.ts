@@ -1,0 +1,67 @@
+import { after } from "next/server";
+import { z } from "zod";
+import { overridesFromHeaders } from "@/lib/ai/config";
+import { ApiError, fail, ok, parseBody, resolveWorkspaceFromRequest } from "@/lib/api";
+import {
+  MAX_ACTIVE_PER_WORKSPACE,
+  RegenerateError,
+  countActiveGenerations,
+  createRegeneration,
+  runGeneration,
+} from "@/lib/pipeline";
+import { GENERATION_STAGES, type ContentGeneration } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 300;
+
+const regenerateSchema = z.object({
+  fromStage: z.enum(GENERATION_STAGES).default("script"),
+  feedback: z.string().trim().max(500).optional(),
+  differentPhoto: z.boolean().optional(),
+  edits: z
+    .object({
+      headline: z.string(),
+      supportingLine: z.string(),
+      cta: z.string(),
+      caption: z.string(),
+      hashtags: z.array(z.string()),
+    })
+    .partial()
+    .optional(),
+});
+
+/**
+ * Create the next version of a post, restarting from a stage (`fromStage`), with optional
+ * feedback for that stage, or with edited text (`edits`, re-typesets the same layout and image).
+ * Returns 202 with the new version; the source version is never changed.
+ */
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const { workspaceId, userId } = await resolveWorkspaceFromRequest(req, { requireWrite: true });
+    const { id } = await params;
+    const body = await parseBody(req, regenerateSchema);
+    if ((await countActiveGenerations(workspaceId)) >= MAX_ACTIVE_PER_WORKSPACE) {
+      throw new ApiError(`At most ${MAX_ACTIVE_PER_WORKSPACE} posts can be generated at once; wait for one to finish.`, 429);
+    }
+
+    let generation;
+    try {
+      generation = await createRegeneration(workspaceId, id, { ...body, edits: body.edits && Object.keys(body.edits).length ? body.edits : undefined, createdById: userId });
+    } catch (err) {
+      if (err instanceof RegenerateError) throw new ApiError(err.message, err.message === "Generation not found" ? 404 : 409);
+      throw err;
+    }
+
+    const overrides = overridesFromHeaders(req.headers);
+    // Feedback goes to the stage the new version actually restarts from.
+    const feedback = body.feedback ? { [firstPending(generation.stages)]: body.feedback } : {};
+    after(() => runGeneration(workspaceId, generation.id, { overrides, feedback }));
+    return ok(generation, undefined, { status: 202 });
+  } catch (err) {
+    return fail(err);
+  }
+}
+
+function firstPending(stages: ContentGeneration["stages"]) {
+  return GENERATION_STAGES.find((s) => stages[s]?.status !== "completed" && stages[s]?.status !== "skipped") ?? "script";
+}

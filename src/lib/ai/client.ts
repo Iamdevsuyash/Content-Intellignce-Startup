@@ -4,6 +4,7 @@ import { geminiProvider } from "./providers/gemini";
 import { openaiProvider } from "./providers/openai";
 import { reportKeyFailure, reportKeySuccess, resolveProviderConfig, type AIRequestOverrides } from "./config";
 import { parseJsonWith } from "./json";
+import { estimateLLMCostUsd } from "./pricing";
 import { AIProviderError, type AICompletionRequest, type AICompletionResult, type AIProvider, type AIProviderName } from "./types";
 
 const REGISTRY: Record<Exclude<AIProviderName, "mock">, AIProvider> = {
@@ -56,6 +57,10 @@ export interface AITaskResult<T> {
     latencyMs: number;
     /** Present when a real provider was attempted but the mock was used instead. */
     fallbackReason?: string;
+    /** Token usage as reported by the provider (absent for mock output). */
+    usage?: { inputTokens?: number; outputTokens?: number };
+    /** List-price estimate in USD from `usage`; absent for mock output and unknown models. */
+    costUsd?: number;
   };
 }
 
@@ -90,7 +95,10 @@ export async function runAITask<T>(args: RunAITaskArgs<T>): Promise<AITaskResult
       { overrides: args.overrides },
     );
     const data = parseJsonWith(args.schema, res.text);
-    return { data, meta: { provider: res.provider, model: res.model, mock: false, latencyMs: res.latencyMs } };
+    return {
+      data,
+      meta: { provider: res.provider, model: res.model, mock: false, latencyMs: res.latencyMs, usage: res.usage, costUsd: estimateLLMCostUsd(res.model, res.usage) },
+    };
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
     if (!fallbackAllowed) throw err;

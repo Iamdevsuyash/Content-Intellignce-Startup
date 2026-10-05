@@ -1,13 +1,13 @@
 /**
  * Content generation pipeline — stages run in `GENERATION_STAGES` order (see `@/lib/types`).
  * Each stage is a plain async function that takes the previous stages' outputs and returns
- * schema-valid output plus provider metadata; the orchestrator (Step 6) persists them in
- * `ContentGeneration.stages`.
+ * schema-valid output plus provider metadata; the orchestrator (`./orchestrator.ts`) runs them in
+ * order, routes quality-check failures back and persists everything in `ContentGeneration.stages`.
  */
 import "server-only";
 
 export { runScriptStage, mockScript } from "./stages/script";
-export { runStoryboardStage, buildStoryboard, buildBackgroundPrompt, type StoryboardStageInput } from "./stages/storyboard";
+export { runStoryboardStage, buildStoryboard, buildBackgroundPrompt, applyScriptToStoryboard, type StoryboardStageInput } from "./stages/storyboard";
 export {
   runAssetSelectionStage,
   rankAssets,
@@ -17,5 +17,20 @@ export {
   type AssetSelectionStageInput,
   type AssetSelectionResult,
 } from "./stages/asset-selection";
+export { runImageGenerationStage, generationFolder, type ImageGenerationStageInput } from "./stages/image-generation";
+export { runCompositionStage, type CompositionStageInput } from "./stages/composition";
+export { runQualityCheckStage, ruleChecks, mockReview, summarize, type QualityCheckStageInput } from "./stages/quality-check";
+export {
+  runGeneration,
+  createRegeneration,
+  failIfStale,
+  countActiveGenerations,
+  RegenerateError,
+  MAX_QC_ROUNDS,
+  MAX_ACTIVE_PER_WORKSPACE,
+  type RunGenerationOptions,
+  type RegenerateRequest,
+} from "./orchestrator";
+export { composeScene, type ComposedPost, type CompositionReport } from "./compose";
 export type { StageOptions } from "./stages/options";
 export * from "./schemas";
