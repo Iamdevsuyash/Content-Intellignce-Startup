@@ -120,11 +120,13 @@ export interface Workspace {
   followers: number;
   platforms: Platform[];
   timezone: string;
+  /** Subscription plan id (see `@/lib/plans`); unknown values behave as "starter". */
+  plan: string;
   brand: BrandProfile;
 }
 
 /** Fields accepted when creating a workspace; brand fields fall back to DEFAULT_BRAND. */
-export type WorkspaceInput = Omit<Workspace, "id" | "brand"> & { brand?: Partial<BrandProfile> };
+export type WorkspaceInput = Omit<Workspace, "id" | "brand" | "plan"> & { plan?: string; brand?: Partial<BrandProfile> };
 export type WorkspaceUpdate = Partial<Omit<Workspace, "id" | "brand">> & { brand?: Partial<BrandProfile> };
 
 /* ---------------------------------------------------------------------------------------------- */
@@ -572,3 +574,80 @@ export interface AssistantSettings {
 }
 
 export type AssistantSettingsUpdate = Partial<Pick<AssistantSettings, "enabled" | "name" | "greeting" | "instructions">>;
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Stock & margins                                                                                 */
+/* ---------------------------------------------------------------------------------------------- */
+
+export interface Product {
+  id: string;
+  workspaceId: string;
+  name: string;
+  category: string;
+  /** Unit the price refers to, e.g. "pack", "strip", "kg". */
+  unit: string;
+  mrp: number;
+  /** What the business actually charges (≤ MRP). */
+  sellingPrice: number;
+  stock: number;
+  reorderLevel: number;
+  /** Units sold per month (estimate or from billing); drives "worth carrying". */
+  monthlySales: number;
+  /** Nearest expiry of the stock on hand (YYYY-MM-DD), for medicines and food. */
+  expiryDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ProductInput = Omit<Product, "id" | "workspaceId" | "createdAt" | "updatedAt">;
+
+export interface SupplierQuote {
+  id: string;
+  workspaceId: string;
+  productId: string;
+  /** Wholesaler / distributor / stockist name. */
+  supplier: string;
+  phone: string;
+  /** Invoice price per unit before schemes. */
+  costPrice: number;
+  /** "Buy X get Y free" scheme, e.g. 10 + 1. 0 = none. */
+  schemeBuy: number;
+  schemeFree: number;
+  /** Extra cash/trade discount on the invoice, in percent. */
+  discountPct: number;
+  /** Days of credit the supplier gives. */
+  creditDays: number;
+  minOrderQty: number;
+  notes: string;
+  updatedAt: string;
+}
+
+export type SupplierQuoteInput = Omit<SupplierQuote, "id" | "workspaceId" | "productId" | "updatedAt">;
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Appointments                                                                                    */
+/* ---------------------------------------------------------------------------------------------- */
+
+export type AppointmentStatus = "booked" | "confirmed" | "completed" | "no-show" | "cancelled";
+export const APPOINTMENT_STATUSES: AppointmentStatus[] = ["booked", "confirmed", "completed", "no-show", "cancelled"];
+
+export interface Appointment {
+  id: string;
+  workspaceId: string;
+  customerId: string;
+  /** ISO date-time. */
+  startsAt: string;
+  durationMin: number;
+  service: string;
+  status: AppointmentStatus;
+  /** When a reminder was last sent (opened in WhatsApp/SMS). */
+  remindedAt: string | null;
+  /** Next visit due (recall / review), YYYY-MM-DD. */
+  followUpOn: string | null;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type AppointmentInput = Pick<Appointment, "customerId" | "startsAt" | "durationMin" | "service" | "status" | "followUpOn" | "notes">;
+export type AppointmentUpdate = Partial<AppointmentInput & Pick<Appointment, "remindedAt">>;

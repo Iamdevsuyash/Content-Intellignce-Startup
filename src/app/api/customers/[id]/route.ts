@@ -1,4 +1,4 @@
-import { ApiError, fail, ok, parseBody, resolveWorkspaceFromRequest } from "@/lib/api";
+import { ApiError, fail, ok, parseBody, resolveWorkspaceFromRequest, requireFeature } from "@/lib/api";
 import { withPortal } from "@/lib/customers/http";
 import { customerPatchSchema } from "@/lib/customers/schemas";
 import { getRepository } from "@/lib/data";
@@ -10,6 +10,7 @@ type Ctx = { params: Promise<{ id: string }> };
 export async function GET(req: Request, { params }: Ctx) {
   try {
     const { workspaceId, isDemo } = await resolveWorkspaceFromRequest(req);
+    await requireFeature(workspaceId, "customers");
     const { id } = await params;
     const repo = await getRepository();
     const customer = await repo.getCustomer(workspaceId, id);
@@ -25,6 +26,7 @@ export async function GET(req: Request, { params }: Ctx) {
 export async function PATCH(req: Request, { params }: Ctx) {
   try {
     const { workspaceId } = await resolveWorkspaceFromRequest(req, { requireWrite: true, allowDemoWrite: true });
+    await requireFeature(workspaceId, "customers");
     const { id } = await params;
     const { consent, ...body } = await parseBody(req, customerPatchSchema);
     const repo = await getRepository();
@@ -48,6 +50,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
 export async function DELETE(req: Request, { params }: Ctx) {
   try {
     const { workspaceId } = await resolveWorkspaceFromRequest(req, { requireWrite: true, allowDemoWrite: true });
+    await requireFeature(workspaceId, "customers");
     const { id } = await params;
     const repo = await getRepository();
     if (!(await repo.getCustomer(workspaceId, id))) throw new ApiError("Customer not found", 404);

@@ -1,6 +1,7 @@
 import "server-only";
 import { isRegulatedHealth } from "@/lib/coworker/playbooks";
 import { getRepository } from "@/lib/data";
+import { hasFeature } from "@/lib/plans";
 import type { Customer, CustomerMessage } from "@/lib/types";
 import { assistantGreeting, assistantName } from "./service";
 
@@ -38,7 +39,7 @@ export async function loadPortal(token: string, opts: { markRead?: boolean } = {
       healthcare: isRegulatedHealth(workspace.industry),
     },
     customer: { firstName: customer.name.split(" ")[0] },
-    assistant: { enabled: settings.enabled, name: assistantName(settings, workspace), greeting: assistantGreeting(settings, workspace, customer) },
+    assistant: { enabled: settings.enabled && hasFeature(workspace, "customers"), name: assistantName(settings, workspace), greeting: assistantGreeting(settings, workspace, customer) },
     messages: messages.map(({ id, kind, sender, title, body, data, createdAt, readAt }) => ({ id, kind, sender, title, body, data, createdAt, readAt })),
     customerRecord: customer,
   };

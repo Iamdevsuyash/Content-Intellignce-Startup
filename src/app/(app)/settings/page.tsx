@@ -3,7 +3,9 @@ import { AIProviderSettings } from "@/components/settings/ai-provider-settings";
 import { AppearanceSettings } from "@/components/settings/appearance-settings";
 import { DataSettings } from "@/components/settings/data-settings";
 import { WorkspaceSettings } from "@/components/settings/workspace-settings";
+import Link from "next/link";
 import { PageHeader } from "@/components/shared/page-header";
+import { normalizePlan, PLANS } from "@/lib/plans";
 import { getRepository } from "@/lib/data";
 import { requireWorkspace } from "@/lib/auth/session";
 
@@ -29,7 +31,13 @@ export default async function SettingsPage() {
 
   return (
     <>
-      <PageHeader title="Settings" description="Workspace details, AI provider configuration, data and appearance." />
+      <PageHeader title="Settings" description="Workspace details, plan, AI provider configuration, data and appearance." />
+      <Link href="/plan" className="hover:bg-muted mb-6 flex items-center justify-between rounded-lg border px-4 py-3 text-sm">
+        <span>
+          Plan: <span className="font-medium">{PLANS[normalizePlan(workspace.plan)].name}</span>
+        </span>
+        <span className="text-primary">Compare plans →</span>
+      </Link>
       <div className="mx-auto max-w-3xl space-y-6">
         <WorkspaceSettings workspace={workspace} logos={logos} lockedReason={lockedReason} />
         <AIProviderSettings />

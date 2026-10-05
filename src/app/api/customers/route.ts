@@ -1,4 +1,4 @@
-import { fail, ok, parseBody, resolveWorkspaceFromRequest } from "@/lib/api";
+import { fail, ok, parseBody, resolveWorkspaceFromRequest, requireFeature } from "@/lib/api";
 import { withPortal } from "@/lib/customers/http";
 import { customerCreateSchema } from "@/lib/customers/schemas";
 import { newAccessToken } from "@/lib/customers/service";
@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   try {
     const { workspaceId } = await resolveWorkspaceFromRequest(req);
+    await requireFeature(workspaceId, "customers");
     const repo = await getRepository();
     const customers = await repo.listCustomers(workspaceId);
     const rows = await Promise.all(
@@ -27,6 +28,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const { workspaceId } = await resolveWorkspaceFromRequest(req, { requireWrite: true, allowDemoWrite: true });
+    await requireFeature(workspaceId, "customers");
     const body = await parseBody(req, customerCreateSchema);
     const repo = await getRepository();
     const customer = await repo.createCustomer(workspaceId, {

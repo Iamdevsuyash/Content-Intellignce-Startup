@@ -28,6 +28,7 @@ export const demoWorkspace: Workspace = {
   followers: 18420,
   platforms: ["instagram", "facebook", "youtube"],
   timezone: "Asia/Kolkata",
+  plan: "pro",
   brand: {
     services: ["Dental implants", "Braces & clear aligners", "Teeth whitening", "Root canal treatment", "Paediatric dentistry"],
     targetAudience: "Families and young professionals in Varanasi who want gentle, trustworthy dental care",

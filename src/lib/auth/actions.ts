@@ -142,6 +142,8 @@ export async function createWorkspaceAction(prevState: unknown, formData: FormDa
       followers: 0,
       platforms,
       timezone: "Asia/Kolkata",
+      // New businesses start on Growth so the co-worker and customer assistant work from day one.
+      plan: "growth",
     });
 
     // Start the business co-worker right away: its first brief is ready by the time they look.

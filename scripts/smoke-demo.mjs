@@ -166,5 +166,53 @@ check("broadcast", bc.status === 200 && bc.json.data.sent >= 1, JSON.stringify(b
 const st = await req("PUT", "/api/assistant/settings", { name: "SmileBot", instructions: "Clinic open 10am–8pm" });
 check("assistant settings saved", st.json.data?.name === "SmileBot");
 
+// Stock & margins
+const stock = await req("GET", "/api/stock");
+check("stock analysis", stock.status === 200 && stock.json.data.analyses.length >= 5, JSON.stringify(stock.json.data?.summary));
+const paste = stock.json.data.analyses.find((a) => a.product.id === "prod_demo_paste");
+check("best supplier uses scheme + credit, not cheapest invoice", paste?.best?.quote.supplier === "Kashi Pharma Distributors", paste?.best?.quote.supplier);
+const np = await req("POST", "/api/stock", { name: "Smoke item", mrp: 100, sellingPrice: 95, stock: 2, reorderLevel: 5, monthlySales: 10 });
+check("product added", np.status === 201);
+const nq = await req("POST", `/api/stock/${np.json.data.id}`, { supplier: "Smoke Wholesale", costPrice: 70, creditDays: 15 });
+check("quote added", nq.status === 201);
+const after = await req("GET", "/api/stock");
+const item = after.json.data.analyses.find((a) => a.product.id === np.json.data.id);
+check("new item analysed with reorder", Boolean(item?.best && item.reorder.needed), `${item?.best?.marginPct}%`);
+check("product deleted", (await req("DELETE", `/api/stock/${np.json.data.id}`)).status === 200);
+
+// Appointments
+const appts = await req("GET", "/api/appointments");
+check("appointments + stats", appts.status === 200 && appts.json.data.appointments.length >= 3, JSON.stringify(appts.json.data?.stats));
+check("follow-up due from demo data", appts.json.data.followUps.length >= 1);
+const na = await req("POST", "/api/appointments", { customerId: "cust_demo_priya", startsAt: new Date(Date.now() + 86_400_000).toISOString(), service: "Smoke check" });
+check("appointment booked", na.status === 201);
+const rem = await req("POST", `/api/appointments/${na.json.data.id}`);
+check("reminder link", rem.status === 200 && rem.json.data.whatsapp.startsWith("https://wa.me/91"), rem.json.data?.text?.slice(0, 60));
+const ns = await req("PATCH", `/api/appointments/${na.json.data.id}`, { status: "no-show" });
+check("status updated", ns.json.data?.status === "no-show");
+const badAp = await req("POST", "/api/appointments", { customerId: "nope", startsAt: new Date().toISOString() });
+check("unknown customer rejected", badAp.status === 404);
+
+// Plans: downgrade locks features (API 402 + page shows upgrade), upgrade restores them
+check("plan read", (await req("GET", "/api/plan")).json.data?.plan === "pro");
+await req("PUT", "/api/plan", { plan: "starter" });
+const locked = await req("GET", "/api/stock");
+check("starter: stock locked (402)", locked.status === 402, locked.json.error);
+check("starter: co-worker locked (402)", (await req("POST", "/api/coworker/chat", { messages: [{ role: "user", content: "hi" }] })).status === 402);
+check("starter: content still works", (await req("GET", "/api/generations")).status === 200);
+const page = await req("GET", "/stock", undefined, true);
+check("starter: /stock shows upgrade card", (await page.text()).replace(/<!-- -->/g, "").includes("Unlock with"));
+const portalLocked = await req("GET", "/api/portal/demo-patient-priya");
+check("starter: portal still shows messages, assistant off", portalLocked.status === 200 && portalLocked.json.data.assistant.enabled === false);
+await req("PUT", "/api/plan", { plan: "growth" });
+check("growth (clinic): appointments on", (await req("GET", "/api/appointments")).status === 200);
+check("growth (clinic): pharmacy stock still Pro", (await req("GET", "/api/stock")).status === 402);
+await req("PUT", "/api/plan", { plan: "pro" });
+check("pro: stock back", (await req("GET", "/api/stock")).status === 200);
+for (const p of ["/stock", "/appointments", "/plan", "/plan?feature=stock", "/settings", "/coworker", "/customers"]) {
+  const r = await req("GET", p, undefined, true);
+  check(`page ${p}`, r.status === 200, String(r.status));
+}
+
 console.log(failures ? `\n${failures} FAILED` : "\nALL PASSED");
 process.exit(failures ? 1 : 0);

@@ -1,4 +1,11 @@
 import type {
+  Appointment,
+  AppointmentInput,
+  AppointmentUpdate,
+  Product,
+  ProductInput,
+  SupplierQuote,
+  SupplierQuoteInput,
   AssistantSettings,
   AssistantSettingsUpdate,
   CoworkerBrief,
@@ -90,4 +97,20 @@ export interface Repository {
   // Customer-facing assistant settings (defaults when never saved)
   getAssistantSettings(workspaceId: string): Promise<AssistantSettings>;
   saveAssistantSettings(workspaceId: string, data: AssistantSettingsUpdate): Promise<AssistantSettings>;
+
+  // Stock & margins
+  listProducts(workspaceId: string): Promise<Product[]>;
+  getProduct(workspaceId: string, productId: string): Promise<Product | null>;
+  createProduct(workspaceId: string, data: ProductInput): Promise<Product>;
+  updateProduct(workspaceId: string, productId: string, data: Partial<ProductInput>): Promise<Product | null>;
+  deleteProduct(workspaceId: string, productId: string): Promise<void>;
+  listSupplierQuotes(workspaceId: string, productId?: string): Promise<SupplierQuote[]>;
+  upsertSupplierQuote(workspaceId: string, productId: string, data: SupplierQuoteInput & { id?: string }): Promise<SupplierQuote>;
+  deleteSupplierQuote(workspaceId: string, quoteId: string): Promise<void>;
+
+  // Appointments (customerId must belong to the workspace)
+  listAppointments(workspaceId: string, range?: { from?: string; to?: string }): Promise<Appointment[]>;
+  createAppointment(workspaceId: string, data: AppointmentInput): Promise<Appointment>;
+  updateAppointment(workspaceId: string, appointmentId: string, data: AppointmentUpdate): Promise<Appointment | null>;
+  deleteAppointment(workspaceId: string, appointmentId: string): Promise<void>;
 }

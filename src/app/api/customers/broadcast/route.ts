@@ -1,4 +1,4 @@
-import { fail, ok, parseBody, resolveWorkspaceFromRequest } from "@/lib/api";
+import { fail, ok, parseBody, resolveWorkspaceFromRequest, requireFeature } from "@/lib/api";
 import { broadcastSchema } from "@/lib/customers/schemas";
 import { getRepository } from "@/lib/data";
 
@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   try {
     const { workspaceId, userId } = await resolveWorkspaceFromRequest(req, { requireWrite: true, allowDemoWrite: true });
+    await requireFeature(workspaceId, "customers");
     const body = await parseBody(req, broadcastSchema);
     const repo = await getRepository();
     const all = await repo.listCustomers(workspaceId);

@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
-import { ChevronsLeft, ChevronsRight } from "lucide-react";
+import { ChevronsLeft, ChevronsRight, Lock } from "lucide-react";
 import { Logo } from "@/components/shared/logo";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { NAV_ITEMS } from "@/lib/navigation";
+import { navFor } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import type { Workspace, WorkspaceRole } from "@/lib/types";
 
@@ -42,17 +42,18 @@ export function Sidebar({ workspace, role, collapsed, onToggle, onNavigate, clas
       </div>
 
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-2 py-3 scrollbar-thin">
-        {NAV_ITEMS.map((item) => {
+        {navFor(workspace).map((item) => {
           const active = pathname === item.href || pathname.startsWith(item.href + "/");
           const Icon = item.icon;
           const link = (
             <Link
               key={item.href}
-              href={item.href}
+              href={item.locked ? `/plan?feature=${item.feature}` : item.href}
               onClick={onNavigate}
               className={cn(
                 "group relative flex items-center gap-3 rounded-md px-2.5 py-2 text-[13.5px] font-medium text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground",
                 active && "text-sidebar-foreground",
+                item.locked && "opacity-55",
                 collapsed && "justify-center px-0",
               )}
             >
@@ -67,7 +68,9 @@ export function Sidebar({ workspace, role, collapsed, onToggle, onNavigate, clas
               {!collapsed && (
                 <span className="relative z-10 flex flex-1 items-center justify-between">
                   {item.label}
-                  {item.badge && (
+                  {item.locked ? (
+                    <Lock className="size-3 text-muted-foreground" aria-label="Upgrade to unlock" />
+                  ) : item.badge && (
                     <span className="rounded-sm bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">{item.badge}</span>
                   )}
                 </span>

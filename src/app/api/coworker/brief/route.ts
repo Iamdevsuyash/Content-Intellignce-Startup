@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { overridesFromHeaders } from "@/lib/ai/config";
-import { fail, ok, resolveWorkspaceFromRequest } from "@/lib/api";
+import { fail, ok, resolveWorkspaceFromRequest, requireFeature } from "@/lib/api";
 import { buildCoworkerBrief } from "@/lib/coworker/service";
 import { getRepository } from "@/lib/data";
 
@@ -14,6 +14,7 @@ const STALE_MS = 3 * 60_000;
 export async function GET(req: Request) {
   try {
     const { workspaceId } = await resolveWorkspaceFromRequest(req);
+    await requireFeature(workspaceId, "coworker");
     const repo = await getRepository();
     const latest = await repo.getLatestBrief(workspaceId);
     const stale = latest?.status === "generating" && Date.now() - Date.parse(latest.updatedAt) > STALE_MS;
@@ -29,6 +30,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const { workspaceId } = await resolveWorkspaceFromRequest(req, { requireWrite: true, allowDemoWrite: true });
+    await requireFeature(workspaceId, "coworker");
     const overrides = overridesFromHeaders(req.headers);
     const repo = await getRepository();
     const placeholder = await repo.getLatestBrief(workspaceId);
