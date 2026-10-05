@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getRepository } from "@/lib/data";
 import { DEMO_COOKIE } from "@/lib/demo/mode";
+import { HOME_PATH } from "@/lib/features";
 import { getCurrentUser, WORKSPACE_COOKIE } from "@/lib/auth/session";
 import type { Industry, Platform } from "@/lib/types";
 
@@ -32,7 +33,7 @@ export async function signInAction(prevState: unknown, formData: FormData): Prom
   const cookieStore = await cookies();
   cookieStore.delete(DEMO_COOKIE);
 
-  redirect("/generator");
+  redirect(HOME_PATH);
 }
 
 export async function signUpAction(prevState: unknown, formData: FormData): Promise<AuthActionResult> {
@@ -108,7 +109,7 @@ export async function switchWorkspaceAction(workspaceId: string) {
     maxAge: 60 * 60 * 24 * 365,
   });
 
-  redirect("/generator");
+  redirect(HOME_PATH);
 }
 
 export async function createWorkspaceAction(prevState: unknown, formData: FormData): Promise<AuthActionResult> {
@@ -153,5 +154,5 @@ export async function createWorkspaceAction(prevState: unknown, formData: FormDa
     return { error: message };
   }
 
-  redirect("/generator");
+  redirect(HOME_PATH);
 }

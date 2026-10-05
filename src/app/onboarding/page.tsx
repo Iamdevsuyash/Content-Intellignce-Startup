@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getRepository } from "@/lib/data";
+import { HOME_PATH } from "@/lib/features";
 import { OnboardingForm } from "./onboarding-form";
 
 export default async function OnboardingPage() {
@@ -12,7 +13,7 @@ export default async function OnboardingPage() {
   const repo = await getRepository();
   const memberships = await repo.getUserWorkspaces(user.id);
   if (memberships.length > 0) {
-    redirect("/generator");
+    redirect(HOME_PATH);
   }
 
   return (
