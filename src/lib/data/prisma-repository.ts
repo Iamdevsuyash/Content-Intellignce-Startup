@@ -1,5 +1,27 @@
-import type { Asset as AssetRow, ContentGeneration as GenerationRow, Prisma, PrismaClient, Workspace as WorkspaceRow } from "@prisma/client";
 import type {
+  Asset as AssetRow,
+  AssistantSettings as AssistantRow,
+  ContentGeneration as GenerationRow,
+  CoworkerBrief as BriefRow,
+  Customer as CustomerRow,
+  CustomerMessage as CustomerMessageRow,
+  Prisma,
+  PrismaClient,
+  Workspace as WorkspaceRow,
+} from "@prisma/client";
+import type {
+  AssistantSettings,
+  AssistantSettingsUpdate,
+  CoworkerBrief,
+  CoworkerBriefUpdate,
+  Customer,
+  CustomerInput,
+  CustomerMessage,
+  CustomerMessageInput,
+  CustomerMessageKind,
+  CustomerMessageSender,
+  CustomerUpdate,
+  WebSource,
   Asset,
   AssetInput,
   AssetSource,
@@ -421,6 +443,121 @@ export class PrismaRepository implements Repository {
     });
     return count ? this.getGeneration(workspaceId, generationId) : null;
   }
+  /* ---------------------------------- co-worker ---------------------------------- */
+
+  async createBrief(workspaceId: string): Promise<CoworkerBrief> {
+    return toBrief(await this.prisma.coworkerBrief.create({ data: { workspaceId } }));
+  }
+
+  async updateBrief(workspaceId: string, briefId: string, data: CoworkerBriefUpdate): Promise<CoworkerBrief | null> {
+    const { count } = await this.prisma.coworkerBrief.updateMany({
+      where: { id: briefId, workspaceId },
+      data: {
+        ...(data.status !== undefined ? { status: data.status } : {}),
+        ...(data.content !== undefined ? { content: data.content as Prisma.InputJsonValue } : {}),
+        ...(data.sources !== undefined ? { sources: data.sources as unknown as Prisma.InputJsonValue } : {}),
+        ...(data.provider !== undefined ? { provider: data.provider } : {}),
+        ...(data.error !== undefined ? { error: data.error } : {}),
+      },
+    });
+    if (!count) return null;
+    const row = await this.prisma.coworkerBrief.findFirst({ where: { id: briefId, workspaceId } });
+    return row ? toBrief(row) : null;
+  }
+
+  async getLatestBrief(workspaceId: string): Promise<CoworkerBrief | null> {
+    const row = await this.prisma.coworkerBrief.findFirst({ where: { workspaceId }, orderBy: { createdAt: "desc" } });
+    return row ? toBrief(row) : null;
+  }
+
+  /* ---------------------------------- customers ---------------------------------- */
+
+  async listCustomers(workspaceId: string): Promise<Customer[]> {
+    const rows = await this.prisma.customer.findMany({ where: { workspaceId }, orderBy: { updatedAt: "desc" } });
+    return rows.map(toCustomer);
+  }
+
+  async getCustomer(workspaceId: string, customerId: string): Promise<Customer | null> {
+    const row = await this.prisma.customer.findFirst({ where: { id: customerId, workspaceId } });
+    return row ? toCustomer(row) : null;
+  }
+
+  async getCustomerByToken(accessToken: string): Promise<Customer | null> {
+    const row = await this.prisma.customer.findUnique({ where: { accessToken } });
+    return row ? toCustomer(row) : null;
+  }
+
+  async createCustomer(workspaceId: string, data: CustomerInput & { accessToken: string }): Promise<Customer> {
+    const row = await this.prisma.customer.create({ data: { workspaceId, ...data, consentAt: data.consentAt ? new Date(data.consentAt) : null } });
+    return toCustomer(row);
+  }
+
+  async updateCustomer(workspaceId: string, customerId: string, data: CustomerUpdate): Promise<Customer | null> {
+    const { consentAt, lastSeenAt, ...rest } = data;
+    const { count } = await this.prisma.customer.updateMany({
+      where: { id: customerId, workspaceId },
+      data: {
+        ...rest,
+        ...(consentAt !== undefined ? { consentAt: consentAt ? new Date(consentAt) : null } : {}),
+        ...(lastSeenAt !== undefined ? { lastSeenAt: lastSeenAt ? new Date(lastSeenAt) : null } : {}),
+        updatedAt: new Date(),
+      },
+    });
+    return count ? this.getCustomer(workspaceId, customerId) : null;
+  }
+
+  async deleteCustomer(workspaceId: string, customerId: string) {
+    await this.prisma.customer.deleteMany({ where: { id: customerId, workspaceId } });
+  }
+
+  async listCustomerMessages(workspaceId: string, customerId: string, options?: { limit?: number }): Promise<CustomerMessage[]> {
+    const rows = await this.prisma.customerMessage.findMany({
+      where: { workspaceId, customerId },
+      orderBy: { createdAt: "desc" },
+      take: options?.limit ?? 500,
+    });
+    return rows.reverse().map(toCustomerMessage);
+  }
+
+  async addCustomerMessage(workspaceId: string, customerId: string, data: CustomerMessageInput): Promise<CustomerMessage> {
+    const customer = await this.getCustomer(workspaceId, customerId);
+    if (!customer) throw new Error("Customer not found");
+    const [row] = await this.prisma.$transaction([
+      this.prisma.customerMessage.create({
+        data: {
+          workspaceId,
+          customerId,
+          kind: data.kind,
+          sender: data.sender,
+          title: data.title,
+          body: data.body,
+          data: data.data as Prisma.InputJsonValue,
+          createdById: data.createdById ?? null,
+        },
+      }),
+      this.prisma.customer.update({ where: { id: customerId }, data: { updatedAt: new Date() } }),
+    ]);
+    return toCustomerMessage(row);
+  }
+
+  async markCustomerMessagesRead(workspaceId: string, customerId: string, senders: CustomerMessage["sender"][]) {
+    await this.prisma.customerMessage.updateMany({
+      where: { workspaceId, customerId, readAt: null, sender: { in: senders } },
+      data: { readAt: new Date() },
+    });
+  }
+
+  /* ---------------------------------- assistant ---------------------------------- */
+
+  async getAssistantSettings(workspaceId: string): Promise<AssistantSettings> {
+    const row = await this.prisma.assistantSettings.findUnique({ where: { workspaceId } });
+    return row ? toAssistant(row) : { workspaceId, enabled: true, name: "", greeting: "", instructions: "", updatedAt: new Date(0).toISOString() };
+  }
+
+  async saveAssistantSettings(workspaceId: string, data: AssistantSettingsUpdate): Promise<AssistantSettings> {
+    const row = await this.prisma.assistantSettings.upsert({ where: { workspaceId }, create: { workspaceId, ...data }, update: data });
+    return toAssistant(row);
+  }
 }
 
 function toWorkspace(w: WorkspaceRow): Workspace {
@@ -506,4 +643,56 @@ function toGeneration(g: GenerationRow): ContentGeneration {
     updatedAt: g.updatedAt.toISOString(),
     completedAt: g.completedAt?.toISOString() ?? null,
   };
+}
+
+function toBrief(b: BriefRow): CoworkerBrief {
+  return {
+    id: b.id,
+    workspaceId: b.workspaceId,
+    status: b.status as CoworkerBrief["status"],
+    content: b.content ?? null,
+    sources: (Array.isArray(b.sources) ? b.sources : []) as unknown as WebSource[],
+    provider: b.provider,
+    error: b.error,
+    createdAt: b.createdAt.toISOString(),
+    updatedAt: b.updatedAt.toISOString(),
+  };
+}
+
+function toCustomer(c: CustomerRow): Customer {
+  return {
+    id: c.id,
+    workspaceId: c.workspaceId,
+    name: c.name,
+    phone: c.phone,
+    email: c.email,
+    notes: c.notes,
+    tags: c.tags,
+    consentAt: c.consentAt?.toISOString() ?? null,
+    consentNote: c.consentNote,
+    accessToken: c.accessToken,
+    lastSeenAt: c.lastSeenAt?.toISOString() ?? null,
+    createdAt: c.createdAt.toISOString(),
+    updatedAt: c.updatedAt.toISOString(),
+  };
+}
+
+function toCustomerMessage(m: CustomerMessageRow): CustomerMessage {
+  return {
+    id: m.id,
+    workspaceId: m.workspaceId,
+    customerId: m.customerId,
+    kind: m.kind as CustomerMessageKind,
+    sender: m.sender as CustomerMessageSender,
+    title: m.title,
+    body: m.body,
+    data: (m.data && typeof m.data === "object" && !Array.isArray(m.data) ? m.data : {}) as Record<string, unknown>,
+    createdById: m.createdById,
+    readAt: m.readAt?.toISOString() ?? null,
+    createdAt: m.createdAt.toISOString(),
+  };
+}
+
+function toAssistant(a: AssistantRow): AssistantSettings {
+  return { workspaceId: a.workspaceId, enabled: a.enabled, name: a.name, greeting: a.greeting, instructions: a.instructions, updatedAt: a.updatedAt.toISOString() };
 }

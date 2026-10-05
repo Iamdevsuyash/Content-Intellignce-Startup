@@ -1,4 +1,13 @@
 import type {
+  AssistantSettings,
+  AssistantSettingsUpdate,
+  CoworkerBrief,
+  CoworkerBriefUpdate,
+  Customer,
+  CustomerInput,
+  CustomerMessage,
+  CustomerMessageInput,
+  CustomerUpdate,
   Asset,
   AssetInput,
   AssetType,
@@ -58,4 +67,27 @@ export interface Repository {
   getGeneration(workspaceId: string, generationId: string): Promise<ContentGeneration | null>;
   listGenerations(workspaceId: string, options?: { limit?: number }): Promise<ContentGeneration[]>;
   updateGeneration(workspaceId: string, generationId: string, data: GenerationUpdate): Promise<ContentGeneration | null>;
+
+  // Business co-worker briefs (newest first)
+  createBrief(workspaceId: string): Promise<CoworkerBrief>;
+  updateBrief(workspaceId: string, briefId: string, data: CoworkerBriefUpdate): Promise<CoworkerBrief | null>;
+  getLatestBrief(workspaceId: string): Promise<CoworkerBrief | null>;
+
+  // Customers / patients — workspace-scoped, except the portal lookup by secret token.
+  listCustomers(workspaceId: string): Promise<Customer[]>;
+  getCustomer(workspaceId: string, customerId: string): Promise<Customer | null>;
+  /** Portal access: finds a customer by their secret token across workspaces. */
+  getCustomerByToken(accessToken: string): Promise<Customer | null>;
+  createCustomer(workspaceId: string, data: CustomerInput & { accessToken: string }): Promise<Customer>;
+  updateCustomer(workspaceId: string, customerId: string, data: CustomerUpdate): Promise<Customer | null>;
+  deleteCustomer(workspaceId: string, customerId: string): Promise<void>;
+  /** Oldest first. */
+  listCustomerMessages(workspaceId: string, customerId: string, options?: { limit?: number }): Promise<CustomerMessage[]>;
+  addCustomerMessage(workspaceId: string, customerId: string, data: CustomerMessageInput): Promise<CustomerMessage>;
+  /** Marks unread messages from the given senders as read. */
+  markCustomerMessagesRead(workspaceId: string, customerId: string, senders: CustomerMessage["sender"][]): Promise<void>;
+
+  // Customer-facing assistant settings (defaults when never saved)
+  getAssistantSettings(workspaceId: string): Promise<AssistantSettings>;
+  saveAssistantSettings(workspaceId: string, data: AssistantSettingsUpdate): Promise<AssistantSettings>;
 }

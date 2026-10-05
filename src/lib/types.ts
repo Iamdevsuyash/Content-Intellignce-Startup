@@ -465,3 +465,110 @@ export type ActiveWorkspaceContext =
       role: null;
       memberships: [];
     };
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Business co-worker                                                                              */
+/* ---------------------------------------------------------------------------------------------- */
+
+export type BriefStatus = "generating" | "ready" | "failed";
+
+export interface WebSource {
+  title: string;
+  url: string;
+  snippet: string;
+}
+
+/** The co-worker's business brief: trends, products to stock, competitive moves, weekly plan. */
+export interface CoworkerBrief {
+  id: string;
+  workspaceId: string;
+  status: BriefStatus;
+  /** Validated by `coworkerBriefContentSchema` in `@/lib/coworker/schemas`; null while generating. */
+  content: unknown;
+  sources: WebSource[];
+  provider: string | null;
+  error: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type CoworkerBriefUpdate = Partial<Pick<CoworkerBrief, "status" | "content" | "sources" | "provider" | "error">>;
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Customers / patients and the per-business assistant                                             */
+/* ---------------------------------------------------------------------------------------------- */
+
+export interface Customer {
+  id: string;
+  workspaceId: string;
+  name: string;
+  phone: string;
+  email: string;
+  /** Business-only notes (condition, preferences). Shown to the assistant for this customer only. */
+  notes: string;
+  tags: string[];
+  /** When the customer agreed to receive messages and have their data processed (DPDP). */
+  consentAt: string | null;
+  consentNote: string;
+  /** Secret for the customer's private portal link (`/c/<token>`). Rotating it revokes old links. */
+  accessToken: string;
+  lastSeenAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type CustomerInput = Pick<Customer, "name" | "phone" | "email" | "notes" | "tags" | "consentAt" | "consentNote">;
+export type CustomerUpdate = Partial<CustomerInput & Pick<Customer, "accessToken" | "lastSeenAt">>;
+
+export type CustomerMessageKind = "tip" | "prescription" | "reminder" | "note" | "chat";
+export const CUSTOMER_MESSAGE_KINDS: CustomerMessageKind[] = ["tip", "prescription", "reminder", "note", "chat"];
+export type CustomerMessageSender = "business" | "customer" | "assistant";
+
+export interface PrescriptionItem {
+  medicine: string;
+  dose: string;
+  frequency: string;
+  duration: string;
+  instructions: string;
+}
+
+export interface PrescriptionData {
+  doctorName: string;
+  /** Medical council registration number — required on Indian prescriptions. */
+  registrationNumber: string;
+  diagnosis: string;
+  items: PrescriptionItem[];
+  advice: string;
+  followUp: string;
+}
+
+export interface CustomerMessage {
+  id: string;
+  workspaceId: string;
+  customerId: string;
+  kind: CustomerMessageKind;
+  sender: CustomerMessageSender;
+  title: string;
+  body: string;
+  /** Kind-specific payload, e.g. PrescriptionData for prescriptions. */
+  data: Record<string, unknown>;
+  createdById: string | null;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export type CustomerMessageInput = Pick<CustomerMessage, "kind" | "sender" | "title" | "body" | "data"> & { createdById?: string | null };
+
+/** How the business's customer-facing assistant behaves. */
+export interface AssistantSettings {
+  workspaceId: string;
+  enabled: boolean;
+  /** Display name, e.g. "SmileCare Assistant". Empty → "<business> Assistant". */
+  name: string;
+  greeting: string;
+  /** Extra rules from the business (hours, what not to discuss, escalation number). */
+  instructions: string;
+  updatedAt: string;
+}
+
+export type AssistantSettingsUpdate = Partial<Pick<AssistantSettings, "enabled" | "name" | "greeting" | "instructions">>;

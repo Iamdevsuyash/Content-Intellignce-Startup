@@ -37,15 +37,19 @@ model Workspace {
   brandGuidelines String   @default("")
   logoAssetId     String?
 
-  posts        Post[]
-  metrics      DailyMetric[]
-  trends       Trend[]
-  competitors  Competitor[]
-  calendar     CalendarItem[]
-  chatMessages ChatMessage[]
-  memberships  WorkspaceMembership[]
-  assets       Asset[]
-  generations  ContentGeneration[]
+  posts            Post[]
+  metrics          DailyMetric[]
+  trends           Trend[]
+  competitors      Competitor[]
+  calendar         CalendarItem[]
+  chatMessages     ChatMessage[]
+  memberships      WorkspaceMembership[]
+  assets           Asset[]
+  generations      ContentGeneration[]
+  briefs           CoworkerBrief[]
+  customers        Customer[]
+  customerMessages CustomerMessage[]
+  assistant        AssistantSettings?
 }
 
 enum WorkspaceRole {
@@ -260,4 +264,69 @@ model ContentGeneration {
 
   @@index([workspaceId, createdAt])
   @@index([status, updatedAt])
+}
+
+model CoworkerBrief {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  status      String    @default("generating")
+  content     Json?
+  sources     Json      @default("[]")
+  provider    String?
+  error       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([workspaceId, createdAt])
+}
+
+model Customer {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  phone       String    @default("")
+  email       String    @default("")
+  notes       String    @default("")
+  tags        String[]  @default([])
+  consentAt   DateTime?
+  consentNote String    @default("")
+  accessToken String    @unique
+  lastSeenAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  messages CustomerMessage[]
+
+  @@index([workspaceId, updatedAt])
+}
+
+model CustomerMessage {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  customerId  String
+  customer    Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  kind        String
+  sender      String
+  title       String    @default("")
+  body        String
+  data        Json      @default("{}")
+  createdById String?
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([customerId, createdAt])
+  @@index([workspaceId, createdAt])
+}
+
+model AssistantSettings {
+  workspaceId  String    @id
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  enabled      Boolean   @default(true)
+  name         String    @default("")
+  greeting     String    @default("")
+  instructions String    @default("")
+  updatedAt    DateTime  @updatedAt
 }
