@@ -10,7 +10,7 @@ export default function NotFound() {
       <p className="max-w-sm text-sm text-muted-foreground">The page you are looking for does not exist or has moved.</p>
       <div className="flex gap-2">
         <Button asChild>
-          <Link href="/dashboard">Go to dashboard</Link>
+          <Link href="/generator">Back to the app</Link>
         </Button>
         <Button asChild variant="outline">
           <Link href="/">Back to website</Link>
