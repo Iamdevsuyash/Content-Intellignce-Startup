@@ -20,6 +20,15 @@ One run of the content generation pipeline. `format` (`image_post` for the MVP),
 
 Stages run in order: `script → storyboard → asset_selection → image_generation → composition → quality_check` (`GENERATION_STAGES`).
 
+### Plans
+`Workspace.plan` (`starter` / `growth` / `pro`, default `starter`; new sign-ups get `growth`; existing workspaces were migrated to `growth`). Feature access is computed in `src/lib/plans.ts` from the plan and the segment (clinic for `healthcare-*` industries, else business).
+
+### Product and SupplierQuote
+Items the business sells (`mrp`, `sellingPrice`, `stock`, `reorderLevel`, `monthlySales`, nearest `expiryDate`) and wholesaler quotes per item (`costPrice`, `schemeBuy`/`schemeFree`, `discountPct`, `creditDays`, `minOrderQty`). Margins and verdicts are computed on read by `src/lib/stock/margins.ts`, never stored.
+
+### Appointment
+Per customer: `startsAt`, `durationMin`, `service`, `status` (`booked`, `confirmed`, `completed`, `no-show`, `cancelled`), `remindedAt`, `followUpOn`. Deleting a customer deletes their appointments.
+
 ### CoworkerBrief
 The Business Co-worker's brief per workspace (newest first): `status` (`generating`/`ready`/`failed`), `content` (validated by `coworkerBriefContentSchema`: summary, trends, products, moves, weeklyPlan, contentIdeas, customerTipIdeas), `sources` (web results), `provider`.
 

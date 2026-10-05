@@ -184,3 +184,32 @@ The finished PNG is served by `GET /api/assets/[outputAssetId]/file`. AI provide
 | `POST` | `/api/portal/[token]` | `{ message }` | Assistant reply; 10 messages/min per link; emergencies get a fixed 112/108 reply |
 
 Write endpoints accept signed-in members (not viewers); demo visitors may use them while the in-memory dataset is active.
+
+## Plans
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| `GET` | `/api/plan` | — | `{ plan, segment, plans }` |
+| `PUT` | `/api/plan` | `{ plan: "starter"\|"growth"\|"pro" }` | Owner (or demo). No payment integration yet |
+
+Routes for plan-gated features return **402** with an upgrade message when the plan lacks the feature (see `src/lib/plans.ts`).
+
+## Stock & margins (feature `stock`)
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| `GET` | `/api/stock` | — | `{ analyses: [{ product, quotes, best, verdict, reason, monthlyProfit, switchSaving, reorder, expiry }], summary }` |
+| `POST` | `/api/stock` | `{ name, mrp, sellingPrice, category?, unit?, stock?, reorderLevel?, monthlySales?, expiryDate? }` | Create item |
+| `PATCH` | `/api/stock/[id]` | any item field | |
+| `POST` | `/api/stock/[id]` | `{ id?, supplier, costPrice, schemeBuy?, schemeFree?, discountPct?, creditDays?, minOrderQty?, phone?, notes? }` | Add (or update with `id`) a supplier quote |
+| `DELETE` | `/api/stock/[id]` | — | Delete item; `?quote=<id>` deletes one quote |
+
+## Appointments (feature `appointments`)
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| `GET` | `/api/appointments?from&to` | — | `{ appointments (with customer name/phone), stats, followUps }` |
+| `POST` | `/api/appointments` | `{ customerId, startsAt, service?, durationMin?, status?, followUpOn?, notes? }` | |
+| `PATCH` | `/api/appointments/[id]` | any field | e.g. `{ status: "no-show" }` |
+| `POST` | `/api/appointments/[id]` | — | Marks reminded; returns `{ text, whatsapp }` link. Needs consent + phone |
+| `DELETE` | `/api/appointments/[id]` | — | |

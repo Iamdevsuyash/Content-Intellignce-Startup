@@ -72,6 +72,17 @@ Route handler that sets the `sitare_mode=demo` cookie and redirects to `/dashboa
 - "Send to all" broadcast (consented only, optional tag filter); assistant settings (on/off, name, greeting, rules); rotate a link; withdraw consent; delete (erases data).
 - Each customer's private page `/c/<token>`: their prescriptions, tips and reminders in the business's colours, and a chat with the business's assistant.
 
+## `/appointments` — Appointments
+- KPI tiles: today, no-show rate (30 days), reminders needed in 48 h, follow-ups due.
+- Day-grouped list with status picker and one-tap **Remind** (opens WhatsApp with a prefilled message; marked "Reminded"). "Did they come?" prompt for past open visits. Follow-ups due with **Invite**. New appointment dialog.
+
+## `/stock` — Stock & Margins (Pharmacy Stock for clinics)
+- KPI tiles: profit per month, "you could save" by switching suppliers, reorder count, expiring items.
+- Item table with best buy, true margin, monthly profit, stock/expiry flags and verdict; expand for the supplier comparison, add quotes, update stock and sales. One WhatsApp order button per best supplier for items to reorder.
+
+## `/plan` — Plans
+- Three plan cards per segment with included features; `?feature=` highlights the plan that unlocks it. Locked sidebar items and gated pages link here.
+
 ## `/strategist` — Sitare AI Strategist
 - Chat UI with markdown rendering (safe React renderer), typing indicator, suggestion chips for the core questions, `?q=` auto-send, localStorage-persisted conversation, New chat.
 - Context panel with 30-day stats and top trend; every reply shows the provider badge. Backed by `POST /api/ai/chat`.

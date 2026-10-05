@@ -20,3 +20,8 @@ Start with the top-level [README](../README.md). Then:
 - [API reference](API.md) — HTTP routes with examples
 - [Testing](TESTING.md) — checks and verification status
 - [Build log](BUILD_LOG.md) — how the MVP was built
+
+## Sales
+
+- [Sitare for Clinics](sales/CLINICS.md) — pitch, plans, feature status, demo script
+- [Sitare for Businesses](sales/BUSINESSES.md) — pitch, plans, feature status, demo script
