@@ -1,6 +1,5 @@
 import {
   BarChart3,
-  Bot,
   CalendarDays,
   Gauge,
   Images,
@@ -30,7 +29,6 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Competitors", href: "/competitors", icon: Users, description: "Benchmark and content gap analysis" },
   { label: "Content Calendar", href: "/calendar", icon: CalendarDays, description: "Plan, drag, schedule and publish" },
   { label: "AI Generator", href: "/generator", icon: Sparkles, description: "Hooks, scripts, captions and hashtags", badge: "AI" },
-  { label: "AI Strategist", href: "/strategist", icon: Bot, description: "Chat with your content strategist", badge: "AI" },
   { label: "Brand Assets", href: "/assets", icon: Images, description: "Logo, photos and generated images" },
   { label: "Settings", href: "/settings", icon: Settings, description: "Workspace and AI provider" },
 ];

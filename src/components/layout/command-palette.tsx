@@ -16,7 +16,6 @@ const QUICK_ACTIONS = [
   { label: "Generate a reel script", href: "/generator", hint: "AI Generator" },
   { label: "Predict an idea's performance", href: "/predict", hint: "Predictor" },
   { label: "Generate 30-day content strategy", href: "/calendar?generate=1", hint: "Calendar" },
-  { label: "What should I post this week?", href: "/strategist?q=What%20should%20I%20post%20this%20week%3F", hint: "Strategist" },
 ];
 
 export function CommandPalette({ open, onOpenChange }: Props) {

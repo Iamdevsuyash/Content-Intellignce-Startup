@@ -69,18 +69,11 @@ export function Topbar({ workspace, mode, user, role, memberships = [], onOpenMo
         <Search className="size-5" />
       </Button>
 
-      {mode === "demo" ? (
+      {mode === "demo" && (
         <Button asChild size="sm" className="hidden gap-1.5 sm:inline-flex">
           <Link href="/login">
             <Sparkles className="size-4" />
             Sign In to Save
-          </Link>
-        </Button>
-      ) : (
-        <Button asChild size="sm" className="hidden gap-1.5 sm:inline-flex">
-          <Link href="/strategist">
-            <Sparkles className="size-4" />
-            Ask Strategist
           </Link>
         </Button>
       )}
