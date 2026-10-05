@@ -1,5 +1,7 @@
 "use server";
 
+import { after } from "next/server";
+import { buildCoworkerBrief } from "@/lib/coworker/service";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -142,6 +144,9 @@ export async function createWorkspaceAction(prevState: unknown, formData: FormDa
       timezone: "Asia/Kolkata",
     });
 
+    // Start the business co-worker right away: its first brief is ready by the time they look.
+    after(() => buildCoworkerBrief(ws.id).catch((e) => console.error("[sitare/coworker]", e)));
+
     const cookieStore = await cookies();
     cookieStore.set(WORKSPACE_COOKIE, ws.id, {
       path: "/",
@@ -153,5 +158,5 @@ export async function createWorkspaceAction(prevState: unknown, formData: FormDa
     return { error: message };
   }
 
-  redirect("/dashboard");
+  redirect("/coworker?welcome=1");
 }
