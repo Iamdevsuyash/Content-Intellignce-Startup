@@ -1,5 +1,4 @@
 import {
-  BarChart3,
   CalendarDays,
   Gauge,
   Images,
@@ -21,7 +20,6 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { label: "Overview", href: "/dashboard", icon: LayoutDashboard, description: "Reach, engagement, growth and AI insights" },
-  { label: "Analytics", href: "/analytics", icon: BarChart3, description: "Every post, filtered, sorted and explained" },
   { label: "Content Ideas", href: "/ideas", icon: Lightbulb, description: "AI-recommended ideas ranked by opportunity" },
   { label: "Trends", href: "/trends", icon: TrendingUp, description: "Trend intelligence engine" },
   { label: "Predict Performance", href: "/predict", icon: Gauge, description: "Score an idea before you post" },
