@@ -1,4 +1,5 @@
 import {
+  CalendarDays,
   Images,
   Lightbulb,
   Settings,
@@ -16,6 +17,7 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { label: "Content Ideas", href: "/ideas", icon: Lightbulb, description: "AI-recommended ideas ranked by opportunity" },
+  { label: "Content Calendar", href: "/calendar", icon: CalendarDays, description: "Plan, drag, schedule and publish" },
   { label: "AI Generator", href: "/generator", icon: Sparkles, description: "Hooks, scripts, captions and hashtags", badge: "AI" },
   { label: "Brand Assets", href: "/assets", icon: Images, description: "Logo, photos and generated images" },
   { label: "Settings", href: "/settings", icon: Settings, description: "Workspace and AI provider" },

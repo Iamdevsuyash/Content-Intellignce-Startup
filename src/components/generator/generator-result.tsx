@@ -1,7 +1,10 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { RefreshCw, Sparkles } from "lucide-react";
+import { CalendarPlus, RefreshCw, Sparkles } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { toast } from "sonner";
 import { AIMetaBadge } from "@/components/shared/ai-meta";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ScoreRing, scoreLabel } from "@/components/shared/score-ring";
@@ -22,7 +25,16 @@ interface Props {
   onSwapHook: (hook: string) => void;
 }
 
+function tomorrow() {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
 export function GeneratorResult({ generation, loading, error, onRegenerate, onSwapHook }: Props) {
+  const [adding, setAdding] = useState(false);
+  const router = useRouter();
+
   if (loading && !generation) return <ResultSkeleton />;
 
   if (!generation) {
@@ -46,6 +58,35 @@ export function GeneratorResult({ generation, loading, error, onRegenerate, onSw
     `HASHTAGS\n${result.hashtags.map((h) => `#${h}`).join(" ")}`,
     `CTA\n${result.cta}`,
   ].join("\n\n");
+
+  const addToCalendar = async () => {
+    setAdding(true);
+    try {
+      const res = await fetch("/api/calendar", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          id: `cal_${Date.now()}`,
+          title: result.hook.slice(0, 80),
+          date: tomorrow(),
+          time: "19:00",
+          platform: input.platform,
+          format: input.contentType,
+          category: "educational",
+          status: "draft",
+          notes: result.caption,
+          predictedScore: result.predictedScore,
+          source: "ai",
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to add");
+      toast.success("Added to calendar as a draft", { description: `Scheduled for tomorrow at 7:00 PM on ${PLATFORM_META[input.platform].label}.`, action: { label: "Open", onClick: () => router.push("/calendar") } });
+    } catch {
+      toast.error("Could not add to calendar");
+    } finally {
+      setAdding(false);
+    }
+  };
 
   return (
     <motion.div key={generation.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className={loading ? "space-y-4 opacity-60" : "space-y-4"}>
@@ -77,6 +118,9 @@ export function GeneratorResult({ generation, loading, error, onRegenerate, onSw
           <CopyButton text={allText} label="Copy all" className="text-foreground" />
           <Button variant="outline" size="sm" className="gap-1.5" onClick={onRegenerate} disabled={loading}>
             <RefreshCw className="size-3.5" /> Regenerate
+          </Button>
+          <Button size="sm" className="gap-1.5" onClick={addToCalendar} disabled={adding}>
+            <CalendarPlus className="size-3.5" /> {adding ? "Adding…" : "Add to calendar"}
           </Button>
         </div>
       </Card>

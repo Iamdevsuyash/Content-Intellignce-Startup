@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { Lightbulb, RefreshCw, Search, Sparkles, TrendingUp, Wand2 } from "lucide-react";
+import { CalendarPlus, Check, Lightbulb, RefreshCw, Search, Sparkles, TrendingUp, Wand2 } from "lucide-react";
+import { toast } from "sonner";
 import { AIMetaBadge } from "@/components/shared/ai-meta";
 import { CategoryBadge, FormatBadge, PlatformBadge, ScorePill, TrendLabelBadge } from "@/components/shared/badges";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -15,7 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { callAI, type AIMeta } from "@/lib/ai/browser";
 import type { TrendDiscovery } from "@/lib/ai/schemas";
 import { fmtNum } from "@/lib/analytics/aggregate";
-import { CONTENT_FORMATS, FORMAT_META, type ContentCategory, type ContentFormat, type Platform, type TrendLabel } from "@/lib/types";
+import { CONTENT_FORMATS, FORMAT_META, type CalendarItem, type ContentCategory, type ContentFormat, type Platform, type TrendLabel } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export interface IdeaCard {
@@ -44,9 +45,37 @@ interface TrendSummary {
   platforms: Platform[];
 }
 
+function tomorrow() {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+async function addToCalendar(idea: IdeaCard) {
+  const item: CalendarItem = {
+    id: `cal_${Date.now()}`,
+    workspaceId: "ws_smilecare",
+    title: idea.title,
+    date: tomorrow(),
+    time: "19:00",
+    platform: "instagram",
+    format: idea.format,
+    category: idea.source === "trend" ? "trend" : idea.category === "promotional" ? "educational" : idea.category,
+    status: "idea",
+    predictedScore: idea.score,
+    source: idea.source,
+  };
+  const res = await fetch("/api/calendar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(item) });
+  if (!res.ok) {
+    const j = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(j.error ?? "Could not add to calendar");
+  }
+}
+
 export function IdeasBoard({ ideas, trends }: { ideas: IdeaCard[]; trends: TrendSummary[] }) {
   const [search, setSearch] = useState("");
   const [format, setFormat] = useState<ContentFormat | "all">("all");
+  const [added, setAdded] = useState<Set<string>>(new Set());
   const [discovery, setDiscovery] = useState<TrendDiscovery | null>(null);
   const [meta, setMeta] = useState<AIMeta | null>(null);
   const [loading, setLoading] = useState(true);
@@ -111,6 +140,16 @@ export function IdeasBoard({ ideas, trends }: { ideas: IdeaCard[]; trends: Trend
     filteredAI.forEach((i) => map.set(i.trendId, [...(map.get(i.trendId) ?? []), i]));
     return [...map.entries()];
   }, [filteredAI]);
+
+  const onAdd = async (idea: IdeaCard) => {
+    try {
+      await addToCalendar(idea);
+      setAdded((s) => new Set(s).add(idea.id));
+      toast.success("Added to calendar", { description: `"${idea.title}" scheduled as an idea for tomorrow at 7 PM.` });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not add to calendar");
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -189,7 +228,7 @@ export function IdeasBoard({ ideas, trends }: { ideas: IdeaCard[]; trends: Trend
                   <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                     <AnimatePresence>
                       {list.map((idea, i) => (
-                        <IdeaCardView key={idea.id} idea={idea} index={i} />
+                        <IdeaCardView key={idea.id} idea={idea} index={i} added={added.has(idea.id)} onAdd={() => onAdd(idea)} />
                       ))}
                     </AnimatePresence>
                   </div>
@@ -212,7 +251,7 @@ export function IdeasBoard({ ideas, trends }: { ideas: IdeaCard[]; trends: Trend
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             <AnimatePresence>
               {filteredIdeas.map((idea, i) => (
-                <IdeaCardView key={idea.id} idea={idea} index={i} />
+                <IdeaCardView key={idea.id} idea={idea} index={i} added={added.has(idea.id)} onAdd={() => onAdd(idea)} />
               ))}
             </AnimatePresence>
           </div>
@@ -234,7 +273,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
   );
 }
 
-function IdeaCardView({ idea, index }: { idea: IdeaCard; index: number }) {
+function IdeaCardView({ idea, index, added, onAdd }: { idea: IdeaCard; index: number; added: boolean; onAdd: () => void }) {
   return (
     <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98 }} transition={{ delay: Math.min(index, 8) * 0.04 }}>
       <Card className="flex h-full flex-col gap-3 p-4">
@@ -264,6 +303,10 @@ function IdeaCardView({ idea, index }: { idea: IdeaCard; index: number }) {
             <Link href={`/generator?topic=${encodeURIComponent(idea.title)}&contentType=${idea.format}`}>
               <Wand2 className="size-3" /> Script it
             </Link>
+          </Button>
+          <Button size="xs" variant={added ? "outline" : "ghost"} className="ml-auto" onClick={onAdd} disabled={added}>
+            {added ? <Check className="size-3 text-success" /> : <CalendarPlus className="size-3" />}
+            {added ? "Added" : "Add to calendar"}
           </Button>
         </div>
       </Card>
