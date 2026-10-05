@@ -92,7 +92,7 @@ Regeneration creates a new version (`parentId`) and restarts from any stage.
 - **Not yet:** token usage/cost per LLM stage — `runAITask` drops `usage`; Step 6 should surface
   it for `StageRecord.costUsd`.
 
-### 🟡 Step 4 — Image providers and asset selection (providers done)
+### ✅ Step 4 — Image providers and asset selection (done; paid adapters optional)
 - ✅ `src/lib/ai/image/`: `ImageProvider` interface and `generateImage()` (per-attempt timeout,
   retries on 429/5xx/network errors, mock fallback with `fallbackReason`, list-price `costUsd`).
 - ✅ Cloudflare Workers AI adapter (fetch, no SDK): FLUX.2 [klein] 4B by default (multipart,
@@ -104,7 +104,21 @@ Regeneration creates a new version (`parentId`) and restarts from any stage.
 - ✅ Tests: `tests/image-providers.test.ts` (fetch stubbed, no network).
 - ⬜ Gemini and OpenAI image adapters — optional; add when a paid tier is wanted. Steps are in
   CONFIGURATION.md → *Provider adapters*; callers do not change.
-- ⬜ Asset-selection stage (prefer authentic assets; generate when none fit).
+- ✅ `runAssetSelectionStage({ workspace, input, storyboard, assets }, opts)` in
+  `src/lib/pipeline/stages/asset-selection.ts`, output `assetSelectionSchema` (per scene:
+  `source` asset/generate, `assetId`, `method` user/rules/llm, `reason`, scored `candidates`;
+  plus `logoAssetId`). An asset the business picked is used without a model call (flagged if
+  low-resolution). Otherwise rules keep uploaded PNG/JPEG/WebP photo/product/team/marketing
+  images that need ≤ 1.5× upscale for the template's `TEMPLATE_IMAGE_SLOTS`, and score them on
+  preferred type, keyword overlap with scene + topic (tags weigh double), crop fit and prior
+  usage. Nothing usable → generate, no model call. Otherwise the LLM picks from a top-6
+  shortlist (short keys `A1…`, not real ids) or chooses `generate`; an invalid answer falls back
+  to the rule choice (top asset if it shares words with the scene or is a preferred type).
+- ✅ Tests: `tests/asset-selection.test.ts`.
+- Note: `TEMPLATE_IMAGE_SLOTS` (full-bleed 1080×1350, split 1080×810, framed 880×700) is the
+  contract the composer (Step 5) must lay out to, or update together with it.
+- Note: the orchestrator (Step 6) should call `repo.markAssetsUsed` for the chosen assets once a
+  post completes, so usage-based rotation works.
 - Note: the composer (Step 5) must crop to cover 1080×1350, because providers may return a
   different size (klein: 1088×1344; schnell: 1024×1024).
 

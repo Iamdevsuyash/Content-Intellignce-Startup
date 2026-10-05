@@ -112,3 +112,36 @@ export const storyboardSchema = z.object({
   rationale: z.string(),
 });
 export type Storyboard = z.infer<typeof storyboardSchema>;
+
+/* ---------------------------------- asset selection ---------------------------------- */
+
+/**
+ * Area each template fills with the scene image, in canvas pixels. Asset selection uses it to
+ * reject photos that would be upscaled too far or cropped badly; the composer lays out to it.
+ */
+export const TEMPLATE_IMAGE_SLOTS: Record<PostTemplate, { width: number; height: number }> = {
+  "full-bleed": { width: 1080, height: 1350 },
+  split: { width: 1080, height: 810 },
+  framed: { width: 880, height: 700 },
+};
+
+export const sceneAssetChoiceSchema = z.object({
+  sceneId: z.string(),
+  /** `asset`: use a business upload; `generate`: the image-generation stage draws the background. */
+  source: z.enum(["asset", "generate"]),
+  assetId: z.string().nullable(),
+  /** Who decided: the business picked it, rules alone, or the LLM over a rule-built shortlist. */
+  method: z.enum(["user", "rules", "llm"]),
+  reason: z.string(),
+  /** Shortlisted assets, best rule score first (empty when nothing was usable). */
+  candidates: z.array(z.object({ assetId: z.string(), score: z.number() })),
+});
+export type SceneAssetChoice = z.infer<typeof sceneAssetChoiceSchema>;
+
+/** Stored in `stages.asset_selection.output`. */
+export const assetSelectionSchema = z.object({
+  scenes: z.array(sceneAssetChoiceSchema).min(1),
+  /** Logo to place, or null when no scene shows one or the logo asset no longer exists. */
+  logoAssetId: z.string().nullable(),
+});
+export type AssetSelection = z.infer<typeof assetSelectionSchema>;

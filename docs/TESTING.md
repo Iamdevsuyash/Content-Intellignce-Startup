@@ -47,6 +47,9 @@ Image format and dimension detection from file headers (PNG, JPEG, WebP), upload
 ### `tests/pipeline-stages.test.ts`
 Script and storyboard stages: deterministic, schema-valid mocks built from the workspace (no hard-coded business data), brand/tone/language/feedback injected into prompts (LLM stubbed at `fetch`), hashtag normalisation, mock fallback on invalid model JSON, storyboard text always copied from the script with headline and CTA guaranteed, logo placement dropped when no logo exists, and text-free background prompts with the brand palette.
 
+### `tests/asset-selection.test.ts`
+Asset-selection stage: keyword extraction, upscale/crop fit per template slot, filtering of logos, generated, video and too-small assets, usage penalty, the business's own pick used without a model call, generation without a model call when nothing is usable, mock rule choice, logo resolution, the keyed LLM shortlist mapped back to real ids (stubbed at `fetch`), LLM choosing to generate, and fallback to the rule choice on an unknown key.
+
 ## Latest full run (2026-09-04)
 
 | Check | Result |

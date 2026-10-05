@@ -8,5 +8,14 @@ import "server-only";
 
 export { runScriptStage, mockScript } from "./stages/script";
 export { runStoryboardStage, buildStoryboard, buildBackgroundPrompt, type StoryboardStageInput } from "./stages/storyboard";
+export {
+  runAssetSelectionStage,
+  rankAssets,
+  ruleChoice,
+  isSceneAsset,
+  slotFit,
+  type AssetSelectionStageInput,
+  type AssetSelectionResult,
+} from "./stages/asset-selection";
 export type { StageOptions } from "./stages/options";
 export * from "./schemas";
