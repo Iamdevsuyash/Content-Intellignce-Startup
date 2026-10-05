@@ -145,3 +145,15 @@ The file itself, after the same workspace access check. With Supabase storage th
 // 404
 { "error": "Post not found" }
 ```
+
+## Content generation (branded image posts)
+
+| Method | Path | Body / query | Notes |
+|---|---|---|---|
+| `GET` | `/api/generations?limit=20` | — | Recent generations (stale running jobs are marked failed) |
+| `POST` | `/api/generations` | `{ topic, platform?, tone?, notes?, assetIds? }` | `202` with the queued job; the pipeline runs in the background |
+| `GET` | `/api/generations/[id]` | — | Poll status, `currentStage`, per-stage records, `outputAssetId` |
+| `POST` | `/api/generations/[id]/regenerate` | `{ fromStage, feedback?, notes?, assetIds? }` | New version reusing stages before `fromStage`; `409` while the parent runs |
+
+The finished PNG is served by `GET /api/assets/[outputAssetId]/file`. AI provider headers
+(`x-sitare-ai-*`) are honoured as for the other AI routes.

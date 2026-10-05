@@ -19,3 +19,15 @@ export {
 } from "./stages/asset-selection";
 export type { StageOptions } from "./stages/options";
 export * from "./schemas";
+export { runQualityCheckStage, deterministicChecks, buildReport, type QualityReport, type QcIssue } from "./stages/quality-check";
+export { composePost, composerSupports } from "./compose/render";
+export {
+  createGenerationJob,
+  createRegeneration,
+  runGeneration,
+  failIfStale,
+  generationScript,
+  MAX_QC_RETRIES,
+  type CompositionOutput,
+  type ImageGenerationOutput,
+} from "./orchestrator";
