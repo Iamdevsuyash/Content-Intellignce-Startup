@@ -221,9 +221,7 @@ export function IdeasBoard({ ideas, trends }: { ideas: IdeaCard[]; trends: Trend
                 <div key={trendId}>
                   <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
                     <TrendingUp className="size-3.5 text-muted-foreground" />
-                    <Link href={`/trends?trend=${trendId}`} className="font-medium hover:underline">
-                      {t?.name}
-                    </Link>
+                    <span className="font-medium">{t?.name}</span>
                     {t && <TrendLabelBadge label={t.label} />}
                     {t && <span className="text-muted-foreground">Opportunity {t.opportunityScore}/100</span>}
                   </div>
@@ -294,10 +292,10 @@ function IdeaCardView({ idea, index, added, onAdd }: { idea: IdeaCard; index: nu
         </div>
         <p className="line-clamp-3 flex-1 text-xs leading-relaxed text-muted-foreground">{idea.why || `Aligned with "${idea.trendName}".`}</p>
         <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-          <Link href={`/trends?trend=${idea.trendId}`} className="inline-flex min-w-0 items-center gap-1 hover:text-foreground">
+          <span className="inline-flex min-w-0 items-center gap-1">
             <TrendingUp className="size-3 shrink-0" />
             <span className="truncate">{idea.trendName}</span>
-          </Link>
+          </span>
           {idea.expectedReach > 0 && <span className="tabular">~{fmtNum(idea.expectedReach)} reach</span>}
         </div>
         <div className="flex flex-wrap gap-1.5 border-t border-border pt-3">

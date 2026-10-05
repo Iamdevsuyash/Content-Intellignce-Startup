@@ -5,7 +5,6 @@ import {
   Lightbulb,
   Settings,
   Sparkles,
-  TrendingUp,
   type LucideIcon,
 } from "lucide-react";
 
@@ -19,7 +18,6 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
   { label: "Content Ideas", href: "/ideas", icon: Lightbulb, description: "AI-recommended ideas ranked by opportunity" },
-  { label: "Trends", href: "/trends", icon: TrendingUp, description: "Trend intelligence engine" },
   { label: "Predict Performance", href: "/predict", icon: Gauge, description: "Score an idea before you post" },
   { label: "Content Calendar", href: "/calendar", icon: CalendarDays, description: "Plan, drag, schedule and publish" },
   { label: "AI Generator", href: "/generator", icon: Sparkles, description: "Hooks, scripts, captions and hashtags", badge: "AI" },
