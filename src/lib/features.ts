@@ -15,7 +15,7 @@ export const FEATURES: Record<FeatureKey, boolean> = {
   /** Trend discovery page (/trends) — branch feature/trends */
   trends: false,
   /** Performance predictor (/predict) — branch feature/predict */
-  predict: false,
+  predict: true,
   /** Competitor benchmarking (/competitors) — branch feature/competitors */
   competitors: false,
   /** Content calendar and 30-day strategy (/calendar) — branch feature/calendar */
