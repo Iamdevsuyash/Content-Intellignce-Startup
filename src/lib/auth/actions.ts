@@ -32,7 +32,7 @@ export async function signInAction(prevState: unknown, formData: FormData): Prom
   const cookieStore = await cookies();
   cookieStore.delete(DEMO_COOKIE);
 
-  redirect("/dashboard");
+  redirect("/generator");
 }
 
 export async function signUpAction(prevState: unknown, formData: FormData): Promise<AuthActionResult> {
@@ -108,7 +108,7 @@ export async function switchWorkspaceAction(workspaceId: string) {
     maxAge: 60 * 60 * 24 * 365,
   });
 
-  redirect("/dashboard");
+  redirect("/generator");
 }
 
 export async function createWorkspaceAction(prevState: unknown, formData: FormData): Promise<AuthActionResult> {
@@ -153,5 +153,5 @@ export async function createWorkspaceAction(prevState: unknown, formData: FormDa
     return { error: message };
   }
 
-  redirect("/dashboard");
+  redirect("/generator");
 }
