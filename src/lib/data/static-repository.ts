@@ -10,6 +10,11 @@ import {
   type ContentGeneration,
   type GenerationCreate,
   type GenerationUpdate,
+  type LiveTrendInput,
+  type Trend,
+  type TrendSignal,
+  type TrendSignalInput,
+  type TrendSignalSource,
   type User,
   type Workspace,
   type WorkspaceInput,
@@ -32,6 +37,8 @@ export class StaticRepository implements Repository {
   private userWorkspaces = new Map<string, Array<{ role: WorkspaceRole; workspace: Workspace }>>();
   private assets = new Map<string, Asset[]>();
   private generations = new Map<string, ContentGeneration[]>();
+  private trendSignals: TrendSignal[] = [];
+  private liveTrends = new Map<string, Trend[]>();
   private idCounter = 0;
 
   private ds() {
@@ -51,8 +58,10 @@ export class StaticRepository implements Repository {
   async listMetrics() {
     return this.ds().metrics;
   }
-  async listTrends() {
-    return this.ds().trends;
+  async listTrends(workspaceId: string) {
+    const now = new Date().toISOString();
+    const live = (this.liveTrends.get(workspaceId) ?? []).filter((t) => !t.expiresAt || t.expiresAt > now);
+    return [...live, ...this.ds().trends].sort((a, b) => b.opportunityScore - a.opportunityScore);
   }
   async listCompetitors(workspaceId: string) {
     return this.competitorOverrides.get(workspaceId) ?? this.ds().competitors;
@@ -212,5 +221,50 @@ export class StaticRepository implements Repository {
     const updated: ContentGeneration = { ...existing, ...data, updatedAt: new Date().toISOString() };
     this.generations.set(workspaceId, (this.generations.get(workspaceId) ?? []).map((g) => (g.id === generationId ? updated : g)));
     return updated;
+  }
+
+  async listTrendSignals(filter: { regions?: string[]; source?: TrendSignalSource; seenSince?: Date }): Promise<TrendSignal[]> {
+    const since = filter.seenSince?.toISOString();
+    return this.trendSignals.filter(
+      (s) => (!filter.regions || filter.regions.includes(s.region)) && (!filter.source || s.source === filter.source) && (!since || s.lastSeenAt >= since),
+    );
+  }
+
+  async recordTrendSignals(signals: TrendSignalInput[], observedAt: Date) {
+    const at = observedAt.toISOString();
+    let created = 0;
+    let updated = 0;
+    for (const input of signals) {
+      const existing = this.trendSignals.find((s) => s.source === input.source && s.key === input.key && s.region === input.region);
+      if (existing) {
+        Object.assign(existing, { ...input, lastSeenAt: at, seenCount: existing.seenCount + 1 });
+        existing.observations.push({ observedAt: at, traffic: input.traffic });
+        updated++;
+      } else {
+        this.trendSignals.push({ ...input, id: `sig_${Date.now()}_${++this.idCounter}`, firstSeenAt: at, lastSeenAt: at, seenCount: 1, observations: [{ observedAt: at, traffic: input.traffic }] });
+        created++;
+      }
+    }
+    return { created, updated };
+  }
+
+  async pruneTrendSignals(cutoff: Date) {
+    const at = cutoff.toISOString();
+    const today = new Date().toISOString().slice(0, 10);
+    const before = this.trendSignals.length;
+    this.trendSignals = this.trendSignals.filter((s) => s.lastSeenAt >= at || (s.eventDate != null && s.eventDate >= today));
+    for (const s of this.trendSignals) s.observations = s.observations.filter((o) => o.observedAt >= at);
+    return before - this.trendSignals.length;
+  }
+
+  async listAllWorkspaces(): Promise<Workspace[]> {
+    return [this.ds().workspace, ...this.workspaceStore.values()];
+  }
+
+  async replaceLiveTrends(workspaceId: string, trends: LiveTrendInput[]) {
+    this.liveTrends.set(
+      workspaceId,
+      trends.map((t) => ({ ...t, id: `live_${Date.now()}_${++this.idCounter}`, origin: "live" as const })),
+    );
   }
 }

@@ -64,6 +64,24 @@ export const trendDiscoverySchema = z.object({
 });
 export type TrendDiscovery = z.infer<typeof trendDiscoverySchema>;
 
+/* ---------------------------------- matchTrends ---------------------------------- */
+export const trendMatchSchema = z.object({
+  matches: z.array(
+    z.object({
+      id: z.string(),
+      relevance: z.number().min(0).max(100),
+      safe: z.boolean(),
+      safetyReason: z.string().optional(),
+      name: z.string().min(1),
+      angle: z.string(),
+      contentIdeas: z.array(z.string()).max(5),
+      hashtags: z.array(z.string()).max(8).default([]),
+      platforms: z.array(platformSchema).default([]),
+    }),
+  ),
+});
+export type TrendMatch = z.infer<typeof trendMatchSchema>;
+
 /* ---------------------------------- generateContentIdeas ---------------------------------- */
 export const generateInputSchema = z.object({
   industry: z.string().min(2),

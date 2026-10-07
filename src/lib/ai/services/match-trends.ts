@@ -1,0 +1,82 @@
+import type { AIRequestOverrides } from "../config";
+import { runAITask } from "../client";
+import { SYSTEM_PERSONA, summarizeContext, type WorkspaceContext } from "../context";
+import { trendMatchSchema, type TrendMatch } from "../schemas";
+import { tokens } from "@/lib/trends/normalise";
+import { isObviouslyUnsafe } from "@/lib/trends/safety";
+import { workspaceVocabulary } from "@/lib/trends/topics";
+import type { Platform } from "@/lib/types";
+
+/** A trend signal as shown to the model; `id` is a short prompt-local id. */
+export interface TrendCandidate {
+  id: string;
+  title: string;
+  kind: "topic" | "news" | "seasonal";
+  /** e.g. "10000+ searches", "festival on 2026-10-20" */
+  detail: string;
+  headlines: string[];
+}
+
+/**
+ * Score live trend candidates for one business: relevance (0-100), brand safety, and three
+ * content ideas each. One call per workspace per match run.
+ */
+export async function matchTrends(ctx: WorkspaceContext, candidates: TrendCandidate[], overrides?: AIRequestOverrides) {
+  return runAITask<TrendMatch>({
+    task: "matchTrends",
+    schema: trendMatchSchema,
+    overrides,
+    temperature: 0.4,
+    maxTokens: 4000,
+    messages: [
+      { role: "system", content: SYSTEM_PERSONA },
+      {
+        role: "user",
+        content: `These are things trending right now. Decide which ones THIS business can post about naturally, and propose content for those.
+
+For every candidate return {id, relevance, safe, safetyReason?, name, angle, contentIdeas, hashtags, platforms}:
+- relevance 0-100: how naturally the business's audience would accept a post from this business about it. 80+ = direct link to its services or local community; 50-79 = credible angle (seasonal habit, audience interest, light-hearted moment); below 50 = forced. Most news about unrelated sports, celebrities or other cities is below 50.
+- safe=false for tragedies, deaths, accidents, disasters, crime, violence, war, terrorism, communal or religious conflict, partisan politics or elections, legal disputes, health scares that would exploit fear, and anything mocking a person or group. When unsure, safe=false. Explain in safetyReason.
+- name: short display name (max 6 words).
+- angle: one sentence — the link between the trend and the business, and why post now.
+- contentIdeas: 3 specific post ideas for this business (empty when relevance < 50 or unsafe). Never claim endorsement by a person or brand in the trend.
+- hashtags: up to 5, without spaces. platforms: best of instagram|facebook|youtube|linkedin.
+
+Return JSON {matches:[...]} with one entry per candidate.
+
+CANDIDATES:
+${candidates.map((c) => `- ${c.id}: ${c.title} (${c.kind}; ${c.detail})${c.headlines.length ? ` — headlines: ${c.headlines.slice(0, 2).join(" | ")}` : ""}`).join("\n")}
+
+BUSINESS:
+${summarizeContext(ctx)}
+Services: ${ctx.workspace.brand.services.join(", ") || "n/a"}. Audience: ${ctx.workspace.brand.targetAudience || "n/a"}. Location: ${ctx.workspace.location}.`,
+      },
+    ],
+    mock: () => ({ matches: candidates.map((c) => mockMatch(c, ctx)) }),
+  });
+}
+
+/** Offline heuristic: vocabulary overlap for relevance, the keyword prefilter for safety. */
+function mockMatch(c: TrendCandidate, ctx: WorkspaceContext): TrendMatch["matches"][number] {
+  const vocab = new Set(tokens(workspaceVocabulary(ctx.workspace)).filter((t) => t.length > 3));
+  const overlap = tokens([c.title, ...c.headlines].join(" ")).some((t) => vocab.has(t));
+  const relevance = overlap ? 75 : c.kind === "seasonal" ? 60 : 15;
+  const safe = !isObviouslyUnsafe(c.title, ...c.headlines);
+  const brand = ctx.workspace.name;
+  const city = ctx.workspace.location.split(",")[0];
+  const platforms: Platform[] = ctx.workspace.platforms.length ? ctx.workspace.platforms.slice(0, 2) : ["instagram"];
+  return {
+    id: c.id,
+    relevance,
+    safe,
+    safetyReason: safe ? undefined : "Matches the sensitive-topic keyword list.",
+    name: c.title.split(/\s+/).slice(0, 6).join(" "),
+    angle: c.kind === "seasonal" ? `${c.title} is coming up — a timely moment for ${brand} to connect with ${city}.` : `People are searching for "${c.title}" right now; ${brand} can add its expert take.`,
+    contentIdeas:
+      relevance >= 50 && safe
+        ? [`${c.title}: what ${brand} wants you to know`, `${c.title} — 3 quick tips from our team`, `How ${city} is getting ready for ${c.title}`]
+        : [],
+    hashtags: [tokens(c.title).join("").slice(0, 30), tokens(city).join("")].filter(Boolean),
+    platforms,
+  };
+}

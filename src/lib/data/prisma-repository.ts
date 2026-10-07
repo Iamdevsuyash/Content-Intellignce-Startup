@@ -1,4 +1,4 @@
-import type { Asset as AssetRow, ContentGeneration as GenerationRow, Prisma, PrismaClient, Workspace as WorkspaceRow } from "@prisma/client";
+import type { Asset as AssetRow, ContentGeneration as GenerationRow, Prisma, PrismaClient, TrendObservation as ObservationRow, TrendSignal as SignalRow, Workspace as WorkspaceRow } from "@prisma/client";
 import type {
   Asset,
   AssetInput,
@@ -24,8 +24,15 @@ import type {
   Platform,
   Post,
   Tone,
+  LiveTrendInput,
   Trend,
   TrendLabel,
+  TrendNewsItem,
+  TrendOrigin,
+  TrendSignal,
+  TrendSignalInput,
+  TrendSignalKind,
+  TrendSignalSource,
   TrendType,
   User,
   Workspace,
@@ -95,7 +102,10 @@ export class PrismaRepository implements Repository {
   }
 
   async listTrends(workspaceId: string): Promise<Trend[]> {
-    const rows = await this.prisma.trend.findMany({ where: { OR: [{ workspaceId }, { workspaceId: null }] }, orderBy: { opportunityScore: "desc" } });
+    const rows = await this.prisma.trend.findMany({
+      where: { OR: [{ workspaceId }, { workspaceId: null }], AND: [{ OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }] },
+      orderBy: { opportunityScore: "desc" },
+    });
     return rows.map((r) => ({
       id: r.id,
       name: r.name,
@@ -113,6 +123,9 @@ export class PrismaRepository implements Repository {
       peakWindow: r.peakWindow ?? undefined,
       contentIdeas: r.contentIdeas,
       relatedHashtags: r.relatedHashtags,
+      origin: r.origin as TrendOrigin,
+      signalId: r.signalId ?? undefined,
+      expiresAt: r.expiresAt?.toISOString(),
     }));
   }
 
@@ -450,6 +463,88 @@ export class PrismaRepository implements Repository {
     });
     return count ? this.getGeneration(workspaceId, generationId) : null;
   }
+  async listTrendSignals(filter: { regions?: string[]; source?: TrendSignalSource; seenSince?: Date }): Promise<TrendSignal[]> {
+    const rows = await this.prisma.trendSignal.findMany({
+      where: {
+        ...(filter.regions ? { region: { in: filter.regions } } : {}),
+        ...(filter.source ? { source: filter.source } : {}),
+        ...(filter.seenSince ? { lastSeenAt: { gte: filter.seenSince } } : {}),
+      },
+      include: { observations: { orderBy: { observedAt: "asc" } } },
+      orderBy: { lastSeenAt: "desc" },
+    });
+    return rows.map(toTrendSignal);
+  }
+
+  async recordTrendSignals(signals: TrendSignalInput[], observedAt: Date) {
+    let created = 0;
+    let updated = 0;
+    for (const input of signals) {
+      const fields = {
+        title: input.title,
+        kind: input.kind,
+        language: input.language,
+        traffic: input.traffic,
+        newsItems: input.newsItems as unknown as Prisma.InputJsonValue,
+        imageUrl: input.imageUrl ?? null,
+        eventDate: input.eventDate ? new Date(input.eventDate) : null,
+        topic: input.topic ?? null,
+      };
+      const observation = { create: { observedAt, traffic: input.traffic } };
+      const row = await this.prisma.trendSignal.upsert({
+        where: { source_key_region: { source: input.source, key: input.key, region: input.region } },
+        create: { ...fields, source: input.source, key: input.key, region: input.region, firstSeenAt: observedAt, lastSeenAt: observedAt, observations: observation },
+        update: { ...fields, lastSeenAt: observedAt, seenCount: { increment: 1 }, observations: observation },
+        select: { firstSeenAt: true },
+      });
+      if (row.firstSeenAt.getTime() === observedAt.getTime()) created++;
+      else updated++;
+    }
+    return { created, updated };
+  }
+
+  async pruneTrendSignals(cutoff: Date) {
+    const today = new Date(new Date().toISOString().slice(0, 10));
+    const [signals] = await this.prisma.$transaction([
+      this.prisma.trendSignal.deleteMany({ where: { lastSeenAt: { lt: cutoff }, OR: [{ eventDate: null }, { eventDate: { lt: today } }] } }),
+      this.prisma.trendObservation.deleteMany({ where: { observedAt: { lt: cutoff } } }),
+    ]);
+    return signals.count;
+  }
+
+  async listAllWorkspaces(): Promise<Workspace[]> {
+    const rows = await this.prisma.workspace.findMany({ orderBy: { createdAt: "asc" } });
+    return rows.map(toWorkspace);
+  }
+
+  async replaceLiveTrends(workspaceId: string, trends: LiveTrendInput[]) {
+    await this.prisma.$transaction([
+      this.prisma.trend.deleteMany({ where: { workspaceId, origin: "live" } }),
+      this.prisma.trend.createMany({
+        data: trends.map((t) => ({
+          workspaceId,
+          origin: "live",
+          signalId: t.signalId,
+          expiresAt: new Date(t.expiresAt),
+          name: t.name,
+          type: t.type,
+          description: t.description,
+          trendScore: t.trendScore,
+          growthRate: t.growthRate,
+          competition: t.competition,
+          industryRelevance: t.industryRelevance,
+          opportunityScore: t.opportunityScore,
+          label: t.label,
+          volume: t.volume,
+          history: t.history,
+          platforms: t.platforms,
+          peakWindow: t.peakWindow ?? null,
+          contentIdeas: t.contentIdeas,
+          relatedHashtags: t.relatedHashtags,
+        })),
+      }),
+    ]);
+  }
 }
 
 function toWorkspace(w: WorkspaceRow): Workspace {
@@ -534,5 +629,26 @@ function toGeneration(g: GenerationRow): ContentGeneration {
     createdAt: g.createdAt.toISOString(),
     updatedAt: g.updatedAt.toISOString(),
     completedAt: g.completedAt?.toISOString() ?? null,
+  };
+}
+
+function toTrendSignal(r: SignalRow & { observations: ObservationRow[] }): TrendSignal {
+  return {
+    id: r.id,
+    source: r.source as TrendSignalSource,
+    key: r.key,
+    title: r.title,
+    kind: r.kind as TrendSignalKind,
+    region: r.region,
+    language: r.language,
+    traffic: r.traffic,
+    newsItems: (r.newsItems ?? []) as unknown as TrendNewsItem[],
+    imageUrl: r.imageUrl,
+    eventDate: r.eventDate?.toISOString().slice(0, 10) ?? null,
+    topic: r.topic,
+    firstSeenAt: r.firstSeenAt.toISOString(),
+    lastSeenAt: r.lastSeenAt.toISOString(),
+    seenCount: r.seenCount,
+    observations: r.observations.map((o) => ({ observedAt: o.observedAt.toISOString(), traffic: o.traffic })),
   };
 }

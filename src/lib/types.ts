@@ -286,7 +286,60 @@ export interface Trend {
   peakWindow?: string;
   contentIdeas: string[];
   relatedHashtags: string[];
+  /** "seed" for the demo/seeded dataset, "live" for trends matched from fetched signals. */
+  origin?: TrendOrigin;
+  /** The TrendSignal a live trend was matched from. */
+  signalId?: string;
+  /** ISO timestamp after which a live trend is hidden. */
+  expiresAt?: string;
 }
+
+export type TrendOrigin = "seed" | "live";
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Trend signals — raw trending keywords collected by the background fetcher (src/lib/trends)      */
+/* ---------------------------------------------------------------------------------------------- */
+
+export type TrendSignalSource = "google_trends" | "gdelt" | "calendar";
+export type TrendSignalKind = "topic" | "news" | "seasonal";
+
+export interface TrendNewsItem {
+  title: string;
+  url: string;
+  source?: string;
+}
+
+/** One signal as returned by a source, before it is stored. */
+export interface TrendSignalInput {
+  source: TrendSignalSource;
+  /** Normalised key; unique per (source, key, region). */
+  key: string;
+  title: string;
+  kind: TrendSignalKind;
+  /** "IN" for a country, "IN-KA" for a state. */
+  region: string;
+  language: string;
+  /** Approximate search traffic (Google Trends buckets); 0 when the source has none. */
+  traffic: number;
+  newsItems: TrendNewsItem[];
+  imageUrl?: string | null;
+  /** Calendar events: the day it happens (ISO date). */
+  eventDate?: string | null;
+  /** The query or industry that surfaced this signal (GDELT), if any. */
+  topic?: string | null;
+}
+
+export interface TrendSignal extends TrendSignalInput {
+  id: string;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  seenCount: number;
+  /** Traffic observations, oldest first. */
+  observations: Array<{ observedAt: string; traffic: number }>;
+}
+
+/** A matched trend to store for one workspace (see Repository.replaceLiveTrends). */
+export type LiveTrendInput = Omit<Trend, "id" | "origin" | "signalId" | "expiresAt"> & { signalId: string; expiresAt: string };
 
 export interface CompetitorPost {
   id: string;

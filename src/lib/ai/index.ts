@@ -6,6 +6,7 @@
  */
 export { analyzeContent, analyzePost } from "./services/analyze-content";
 export { discoverTrends } from "./services/discover-trends";
+export { matchTrends, type TrendCandidate } from "./services/match-trends";
 export { generateContentIdeas } from "./services/generate-content";
 export { predictPerformance, type Prediction } from "./services/predict-performance";
 export { analyzeCompetitors } from "./services/analyze-competitors";

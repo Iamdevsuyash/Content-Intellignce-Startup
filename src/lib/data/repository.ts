@@ -9,8 +9,12 @@ import type {
   DailyMetric,
   GenerationCreate,
   GenerationUpdate,
+  LiveTrendInput,
   Post,
   Trend,
+  TrendSignal,
+  TrendSignalInput,
+  TrendSignalSource,
   User,
   Workspace,
   WorkspaceInput,
@@ -29,6 +33,7 @@ export interface Repository {
   listPosts(workspaceId: string): Promise<Post[]>;
   getPost(workspaceId: string, postId: string): Promise<Post | null>;
   listMetrics(workspaceId: string): Promise<DailyMetric[]>;
+  /** Seeded/global trends plus the workspace's unexpired live trends. */
   listTrends(workspaceId: string): Promise<Trend[]>;
   listCompetitors(workspaceId: string): Promise<Competitor[]>;
   addCompetitor(workspaceId: string, competitor: Omit<Competitor, "id" | "workspaceId" | "addedAt">): Promise<Competitor>;
@@ -62,4 +67,15 @@ export interface Repository {
   getGeneration(workspaceId: string, generationId: string): Promise<ContentGeneration | null>;
   listGenerations(workspaceId: string, options?: { limit?: number }): Promise<ContentGeneration[]>;
   updateGeneration(workspaceId: string, generationId: string, data: GenerationUpdate): Promise<ContentGeneration | null>;
+
+  // Trend signals (global, written by the background trend fetcher — see src/lib/trends)
+  listTrendSignals(filter: { regions?: string[]; source?: TrendSignalSource; seenSince?: Date }): Promise<TrendSignal[]>;
+  /** Upsert by (source, key, region): bumps lastSeenAt/seenCount and appends an observation. */
+  recordTrendSignals(signals: TrendSignalInput[], observedAt: Date): Promise<{ created: number; updated: number }>;
+  /** Deletes signals not seen since the cutoff (keeping upcoming calendar events) and old observations. */
+  pruneTrendSignals(cutoff: Date): Promise<number>;
+  /** Every workspace, for jobs that run across all of them. */
+  listAllWorkspaces(): Promise<Workspace[]>;
+  /** Replaces the workspace's live trends with a freshly matched set. */
+  replaceLiveTrends(workspaceId: string, trends: LiveTrendInput[]): Promise<void>;
 }
