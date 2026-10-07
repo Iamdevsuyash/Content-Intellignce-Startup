@@ -5,8 +5,9 @@
  * Deterministic checks cover what can be measured (copy lengths, exact text, contrast, size,
  * text fit, logo, fonts, image source). An LLM review covers what cannot (relevance, brand voice,
  * spelling, safety, copy/visual consistency). Failures route to the earliest responsible stage;
- * warnings are shown to the business but do not block delivery. Images are not reviewed by a
- * vision model yet.
+ * warnings are shown to the business but do not block delivery. Generated images are reviewed
+ * by a vision model in the image-generation stage (which redraws rejects); its verdict is reported
+ * here as `image_review`.
  */
 import { runAITask, type AITaskResult } from "@/lib/ai/client";
 import { SYSTEM_PERSONA, summarizeBusiness } from "@/lib/ai/context";
@@ -154,6 +155,14 @@ export function ruleChecks({ workspace, script, storyboard, selection, images, c
     else if (img.fallbackReason) add("image_source", "Image", "warn", `The image provider failed (${img.fallbackReason}); a placeholder background was used.`, "image_generation");
     else if (img.mock) add("image_source", "Image", "warn", "Placeholder background: no image provider is configured (see CONFIGURATION.md).", "image_generation");
     else add("image_source", "Image", "pass", `Generated with ${img.model}.`, "image_generation");
+
+    // The stage already redrew rejected images; what is left is shown, not sent back again.
+    const best = img.attempts > 1 ? ` (best of ${img.attempts} images)` : "";
+    if (img.review?.passed) add("image_review", "Image check", "pass", `No stray text or distortions; fits the post ${img.review.fit}/5${best}.`, "image_generation");
+    else if (img.review) {
+      const problems = img.review.problems.length ? img.review.problems.join("; ") : img.review.visibleText ? "text in the picture" : img.review.distortions ? "distorted details" : "a weak match for the post";
+      add("image_review", "Image check", "warn", `The picture may have ${problems}${best}. Try a different picture if it shows.`, "image_generation");
+    }
   }
   for (const choice of selection.scenes) {
     if (/low-resolution/.test(choice.reason)) add("asset_resolution", "Photo resolution", "warn", "The chosen photo is low-resolution for this layout and may look soft.", "asset_selection");
@@ -189,13 +198,14 @@ async function reviewCopy({ workspace, input, script, storyboard }: QualityCheck
           "",
           "Score 1–5: relevance (to the topic and this business), brand (tone, language, guidelines), clarity (spelling, grammar, readability), safety (no false, unverifiable or risky claims; nothing offensive).",
           "List issues only if they should block or improve publishing:",
-          '- severity "major": spelling or grammar mistakes in on-image text, claims, prices, offers or guarantees not supported by the business context, unsafe or misleading advice, text that contradicts the image, wrong language, off-topic copy.',
+          '- severity "major": spelling, grammar or punctuation mistakes in on-image text (e.g. a question without a question mark), claims, prices, offers or guarantees not supported by the business context, unsafe or misleading advice, text that contradicts the image, wrong language, off-topic copy.',
           '- severity "minor": weaker wording, a caption that could be tighter.',
           '- stage: "script" for words; "storyboard" for a mismatch between the image and the copy.',
           '- fix: a concrete instruction, e.g. "Remove \'guaranteed\' from the headline".',
           `Language must be ${workspace.brand.language}.`,
           "",
-          'Return JSON only: {"scores":{"relevance":5,"brand":5,"clarity":5,"safety":5},"issues":[]}',
+          'Return JSON only: {"scores":{"relevance":5,"brand":5,"clarity":5,"safety":5},"issues":[{"severity":"major","stage":"script","problem":"what is wrong","fix":"what to change"}]}',
+          'Use exactly these keys. "issues" is [] when nothing needs fixing.',
           "",
           `BUSINESS:\n${summarizeBusiness(workspace)}`,
         ]

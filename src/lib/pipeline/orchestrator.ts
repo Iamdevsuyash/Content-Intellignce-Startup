@@ -114,7 +114,9 @@ export async function runGeneration(workspaceId: string, generationId: string, o
         case "image_generation": {
           const out = await runImageGenerationStage({
             workspace: ctx.workspace,
+            input: gen.input,
             generationId,
+            overrides: opts.overrides,
             storyboard: outputOf(stages, "storyboard", storyboardSchema),
             selection: outputOf(stages, "asset_selection", assetSelectionSchema),
           });

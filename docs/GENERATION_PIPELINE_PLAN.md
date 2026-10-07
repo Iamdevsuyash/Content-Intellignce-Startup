@@ -192,6 +192,31 @@ Regeneration creates a new version (`parentId`) and restarts from any stage.
   back to the script without a new image; delivery after `MAX_QC_ROUNDS`; failed stage; regeneration
   with edits / different photo / unfinished source; stale jobs.
 
+### ✅ Image quality pass (2026-10-07)
+A real run (Gemini + FLUX.2 klein) showed the delivered post was mostly mock output, and the image
+model had painted the misspelt topic ("Why gums bleed whle brushhg") into the photo. Fixes:
+- **Gemini thinking models** (2.5+): thinking tokens count against `maxOutputTokens`, so the
+  stages' small caps (300–1200) returned truncated JSON and every LLM stage fell back to its mock.
+  The provider now adds 8192 tokens of headroom and reports truncation as such.
+- **Repair round**: JSON that fails its schema is sent back once with the validation error before
+  the mock is used. Prose fields (rationale, descriptions, image prompts, reviewer notes) are
+  trimmed instead of rejected (`prose()` in `schemas.ts`); published copy keeps hard limits.
+- **Image prompts**: quote marks are stripped and the storyboard is told never to repeat the topic,
+  copy or captions in `imagePrompt` (image models draw them as lettering); the mock no longer quotes
+  the topic. The "No text…" line stays: an A/B on 12 images could not separate the phrasings.
+- **Vision review** of generated backgrounds (`stages/image-review.ts`, 768 px JPEG through the AI
+  abstraction): `visibleText`, `distortions`, `fit` 1–5. Rejects are redrawn with positive fixes
+  (`retryPrompt`) up to `MAX_IMAGE_ATTEMPTS` (3); the best is kept and QC reports it as
+  `image_review` (pass, or a warning that does not send the post back). No vision model (mock, an
+  outage) → the first image is kept unreviewed, so outages never burn image quota. Business photos
+  are not reviewed.
+- **Copy**: headlines keep their question mark; the reviewer treats on-image punctuation mistakes as
+  major.
+- Result on the same inputs: every stage ran on the real model, the background passed review on the
+  first draw, and QC passed.
+- Not yet: reviewing the composed post (text over a face, crop), and cost for Gemini 3.x models
+  (`pricing.ts` has no entry, so their calls report $0).
+
 ## Risks
 
 - Real images need a free Cloudflare account (`CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN`);
@@ -200,7 +225,9 @@ Regeneration creates a new version (`parentId`) and restarts from any stage.
 - The free allocation (10k neurons/day) is per Cloudflare account and shared by all workspaces.
 - Generation + QC can take 30–60 s; fine on a long-running server, may hit serverless limits.
 - Demo mode is read-only, so generating requires sign-in (or a demo-only exception).
-- QC reviews copy only; image-aware (vision) QC is a follow-up.
+- Vision review covers generated backgrounds only, not the composed post or business photos.
+- Gemini's free tier allows ~20 requests per model per day; a post takes 4–7 LLM calls (more when
+  an image is redrawn), so real use needs a paid key or a model with a larger free allowance.
 - `sharp` is a native dependency; the deploy target must support its prebuilt binaries
   (Linux/macOS/Windows x64 and arm64 are covered).
 - Brand fonts need outbound access to Google Fonts on first use; a read-only filesystem only loses

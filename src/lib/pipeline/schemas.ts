@@ -14,6 +14,27 @@ export const IMAGE_POST_SIZE = { width: 1080, height: 1350 } as const;
 /** Copy lengths the prompts ask for (characters). Quality check enforces these. */
 export const COPY_TARGETS = { headline: 40, supportingLine: 90, cta: 24 } as const;
 
+/**
+ * Free prose the model writes for us (reasons, descriptions, prompts, reviewer notes): cut to
+ * `max` characters at a word boundary instead of rejected. Rejecting a whole storyboard because
+ * its rationale ran long swapped it for the mock. Copy that is published keeps hard limits.
+ */
+export function prose(max: number, min = 0) {
+  return z
+    .string()
+    .trim()
+    .transform((s) => clampProse(s, max))
+    .pipe(z.string().min(min));
+}
+
+export function clampProse(s: string, max: number): string {
+  const chars = [...s];
+  if (chars.length <= max) return s;
+  const cut = chars.slice(0, max - 1).join("");
+  const space = cut.lastIndexOf(" ");
+  return (space > max * 0.6 ? cut.slice(0, space) : cut).replace(/[\s,;:.\-–—]+$/u, "") + "…";
+}
+
 const hashtag = z
   .string()
   .transform((t) => t.trim().replace(/^#+/, "").replace(/\s+/g, ""))
@@ -58,11 +79,11 @@ export type TextRole = (typeof TEXT_ROLES)[number];
 
 const sceneVisualDraftSchema = z.object({
   /** What the image shows, in plain words. Asset selection matches this against asset metadata. */
-  description: z.string().trim().min(10).max(400),
+  description: prose(400, 10),
   /** Asset types that would suit this scene, best first. */
   preferredAssetTypes: z.array(z.enum(SCENE_ASSET_TYPES)).max(4).default([]),
   /** Scene description for the image model (subject, setting, lighting, style). No text. */
-  imagePrompt: z.string().trim().min(10).max(600),
+  imagePrompt: prose(600, 10),
 });
 
 /** What the LLM returns. Text is not copied by the model; code fills it from the script. */
@@ -83,7 +104,7 @@ export const storyboardDraftSchema = z.object({
     .min(1)
     .max(1), // image_post is one scene; video will lift this
   /** One line on why this layout fits the topic and assets. */
-  rationale: z.string().trim().max(400).default(""),
+  rationale: prose(400).default(""),
 });
 export type StoryboardDraft = z.infer<typeof storyboardDraftSchema>;
 
@@ -148,6 +169,21 @@ export type AssetSelection = z.infer<typeof assetSelectionSchema>;
 
 /* ---------------------------------- image generation ---------------------------------- */
 
+/**
+ * What a vision model saw in a generated background. Image models draw garbled lettering and
+ * malformed hands; text is typeset by the composer, so any text in the photo is a defect.
+ */
+export const imageReviewSchema = z.object({
+  /** Letters, words, numbers, logos or watermarks anywhere, including garbled pseudo-text. */
+  visibleText: z.boolean(),
+  /** Malformed people or objects: extra or fused fingers, warped faces, melted shapes. */
+  distortions: z.boolean(),
+  /** 1–5: how well the image shows the planned scene for this business (3 = acceptable). */
+  fit: z.number().int().min(1).max(5),
+  problems: z.array(prose(200)).default([]).transform((p) => p.slice(0, 5)),
+});
+export type ImageReview = z.infer<typeof imageReviewSchema>;
+
 export const sceneImageSchema = z.object({
   sceneId: z.string(),
   /** `asset`: the scene uses a business upload (nothing generated); `generated`: stored below. */
@@ -163,7 +199,12 @@ export const sceneImageSchema = z.object({
   mock: z.boolean(),
   /** Present when a real provider failed and the mock gradient was used instead. */
   fallbackReason: z.string().optional(),
+  /** Image generation and review cost across attempts. */
   costUsd: z.number().default(0),
+  /** Images generated for this scene; the best reviewed one is kept. */
+  attempts: z.number().int().positive().default(1),
+  /** Vision review of the kept image; absent for business photos, the mock, or when no model could look. */
+  review: imageReviewSchema.extend({ passed: z.boolean() }).optional(),
 });
 export type SceneImage = z.infer<typeof sceneImageSchema>;
 
@@ -227,12 +268,12 @@ export const copyReviewSchema = z.object({
       z.object({
         severity: z.enum(["minor", "major"]),
         stage: z.enum(["script", "storyboard"]),
-        problem: z.string().trim().min(3).max(300),
-        fix: z.string().trim().max(300).default(""),
+        problem: prose(300, 3),
+        fix: prose(300).default(""),
       }),
     )
-    .max(8)
-    .default([]),
+    .default([])
+    .transform((issues) => issues.slice(0, 8)),
 });
 export type CopyReview = z.infer<typeof copyReviewSchema>;
 

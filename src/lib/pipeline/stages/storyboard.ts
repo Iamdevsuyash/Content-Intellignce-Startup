@@ -64,7 +64,7 @@ export async function runStoryboardStage(args: StoryboardStageInput, opts: Stage
           "Rules:",
           "- visual.description: what the image shows in plain words (subject, setting, mood); used to match business assets.",
           `- visual.preferredAssetTypes: from ${SCENE_ASSET_TYPES.join(", ")}, best first.`,
-          "- visual.imagePrompt: a scene a camera could capture, used if no asset fits: subject, setting, lighting, framing, style. Never ask for text, signage, logos, watermarks, or before/after medical imagery. Prefer real-looking local people and places that suit the audience.",
+          "- visual.imagePrompt: a scene a camera could capture, used if no asset fits: subject, setting, lighting, framing, style. Describe only what is seen: never repeat the topic or copy, quote words, or mention captions, slogans, text, signage, logos or watermarks (image models draw them as garbled lettering). No before/after medical imagery, blood or injuries. Prefer real-looking local people and places that suit the audience.",
           "- textPosition: where the text block sits so it does not cover the subject.",
           "- colorScheme: dark (light text on dark), light (dark text on light) or brand (brand colours).",
           "- textRoles: which copy to show, in reading order; include cta. Drop supporting if the post works better bolder.",
@@ -132,6 +132,7 @@ function textZonesFor(requested: TextRole[], script: PostScript): Scene["textZon
 /**
  * Final prompt for `generateImage`. Brand guidelines are not pasted in: they are free text with
  * negations ("never show…") that diffusion models tend to draw; the LLM already applied them.
+ * Quote marks are dropped: image models render quoted phrases as (misspelt) lettering.
  */
 export function buildBackgroundPrompt(scene: StoryboardDraft["scenes"][number], workspace: Workspace): string {
   const colors = workspace.brand.colors;
@@ -140,7 +141,7 @@ export function buildBackgroundPrompt(scene: StoryboardDraft["scenes"][number], 
       ? `Keep the ${scene.textPosition} third of the frame calm and low-detail for a text overlay; the subject sits away from it.`
       : "Clear, centred subject with breathing room around it.";
   return [
-    scene.visual.imagePrompt.replace(/[.\s]+$/, "") + ".",
+    scene.visual.imagePrompt.replace(/["“”«»]/g, "").replace(/[.\s]+$/, "") + ".",
     `Vertical 4:5 composition. ${space}`,
     colors.length ? `Colour accents that harmonise with ${colors.slice(0, 3).join(", ")}.` : "",
     "Photorealistic, natural light, high detail, professional photography.",
@@ -195,7 +196,8 @@ export function mockStoryboardDraft(workspace: Workspace, input: GenerationInput
         visual: {
           description: `${capitalize(input.topic.trim())} — shown at ${workspace.name}, a ${industry} business in ${city}.`,
           preferredAssetTypes,
-          imagePrompt: `Candid photo for a ${industry} business in ${workspace.location}, illustrating "${input.topic.trim()}": a friendly, real-looking local setting with one clear subject, soft window light, shallow depth of field, modern and clean`,
+          // The topic is a theme, not words to show: quoted or caption-like phrases get drawn as lettering.
+          imagePrompt: `Candid photo at a ${industry} business in ${workspace.location}, on the theme of ${input.topic.trim().replace(/["“”«»?!.]/g, "").toLowerCase()}: a friendly, real-looking local setting with one clear subject, soft window light, shallow depth of field, modern and clean`,
         },
         textPosition: "bottom",
         colorScheme: workspace.brand.colors.length ? "brand" : "dark",

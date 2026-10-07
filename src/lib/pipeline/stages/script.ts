@@ -33,7 +33,7 @@ export async function runScriptStage(
           `TONE: ${tone}. LANGUAGE: ${workspace.brand.language} (all fields, including hashtags where natural).`,
           "",
           "Rules:",
-          `- headline: at most ${COPY_TARGETS.headline} characters (about 3–7 words). Specific to the topic, a hook rather than a label. No hashtags, no emoji, no trailing full stop.`,
+          `- headline: at most ${COPY_TARGETS.headline} characters (about 3–7 words). Specific to the topic, a hook rather than a label. No hashtags, no emoji, no trailing full stop; a question keeps its question mark.`,
           `- supportingLine: at most ${COPY_TARGETS.supportingLine} characters. Adds the payoff or proof the headline promises. Use "" only if the headline fully stands alone.`,
           `- cta: at most ${COPY_TARGETS.cta} characters, an imperative that serves the business goals (e.g. "Book your visit"). No emoji.`,
           "- caption: 60–150 words. Opens with a hook line, gives real value about the topic, ends with the CTA. Emoji sparingly.",
