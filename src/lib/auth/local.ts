@@ -36,7 +36,8 @@ export function localAuthEnabled(): boolean {
 }
 
 function storeFile() {
-  return path.resolve(process.env.LOCAL_AUTH_FILE ?? ".data/local-auth.json");
+  // Runtime-only path: keep the build's file tracer from including the whole project.
+  return path.resolve(/* turbopackIgnore: true */ process.cwd(), process.env.LOCAL_AUTH_FILE ?? ".data/local-auth.json");
 }
 
 function load(): LocalStore {

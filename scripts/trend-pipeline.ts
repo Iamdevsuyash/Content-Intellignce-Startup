@@ -37,7 +37,7 @@ async function main() {
     industry,
     location: arg("location", "Varanasi, Uttar Pradesh")!,
     description: arg("description", "Family dental studio near Lanka, Varanasi: check-ups, whitening, braces and painless root canals.")!,
-    handle: arg("handle", "@kashismile")!,
+    handle: arg("handle", `@${arg("name", "Kashi Smile Dental Studio")!.toLowerCase().replace(/[^a-z0-9]/g, "")}`)!,
     followers: 0,
     platforms: ["instagram"],
     timezone: "Asia/Kolkata",

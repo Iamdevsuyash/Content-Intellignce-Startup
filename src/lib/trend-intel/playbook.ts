@@ -206,7 +206,12 @@ export function ideaFor(t: RankedTrend, workspace: Workspace, city: string, keyw
         .trim();
       const place = area && area.split(" ").length === 1 && !MODIFIERS.has(area) ? cap(area) : city;
       const cityRe = new RegExp(`\\s*\\b${city.toLowerCase()}\\b\\s*`, "i");
-      const withoutCity = q.replace(cityRe, " ").replace(/\s+/g, " ").trim();
+      // "fever doctor in patna" → "fever doctor" (no dangling "in" before the city is re-added).
+      const withoutCity = q
+        .replace(cityRe, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .replace(/\s+(in|at|near|of|for)$/i, "");
       return {
         opportunity,
         hook: /\b(cost|price|fees?|charges?)\b/i.test(q)
@@ -229,7 +234,9 @@ export function ideaFor(t: RankedTrend, workspace: Workspace, city: string, keyw
     case "niche-format": {
       const video = t.kind === "video";
       const generic = GENERIC.has(kw);
-      const brand = workspace.name.split(" ")[0];
+      // Short brand for hooks; a name that starts with the city ("Patna Family Clinic") stays whole.
+      const words = workspace.name.split(" ");
+      const brand = words[0].toLowerCase() === city.toLowerCase() || words[0].length < 4 ? workspace.name : words[0];
       return {
         opportunity,
         hook: generic

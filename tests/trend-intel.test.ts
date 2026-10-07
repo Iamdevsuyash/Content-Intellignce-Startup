@@ -250,6 +250,13 @@ describe("playbook and matching", () => {
     const area = ideaFor(ranked({ title: "dentist varanasi lanka", kind: "search" }), workspace, "Varanasi", kw)!;
     assert.equal(area.hook, "Looking for a dentist in Lanka?");
     for (const i of [aqi, cost, area]) assert.ok(i.hook.length <= 40, i.hook);
+
+    const patna = { ...workspace, name: "Patna Family Clinic", industry: "healthcare-clinic" as const, location: "Patna, Bihar" };
+    const pk = businessKeywords(patna);
+    const fever = ideaFor(ranked({ title: "fever doctor in patna", kind: "search" }), patna, "Patna", pk)!;
+    assert.ok(!/\bin in\b/.test(fever.hook), fever.hook);
+    const day = ideaFor(ranked({ title: "5 tips for your health life style", kind: "video", sources: ["youtube-shorts"] }), patna, "Patna", pk)!;
+    assert.notEqual(day.hook, "A real day at Patna");
   });
 
   it("skips unrelated and unsafe trends", () => {
