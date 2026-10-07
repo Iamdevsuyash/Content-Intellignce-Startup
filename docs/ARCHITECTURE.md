@@ -59,6 +59,24 @@ Generator UI ──POST──► create ContentGeneration (queued) ──► aft
 - Regeneration creates a new version (`parentId`) that copies the finished stages before the restart stage; the source version is never modified.
 - Execution uses a persisted job row + Next.js `after()` + client polling — no external queue while usage is small. Jobs that stop updating for 10 minutes are marked failed on the next read. Switching to a queue later only changes how `runGeneration` is started.
 
+## Trend ingestion
+
+A background trend fetcher feeds Content Ideas with what is trending now. Source research and limits: `docs/research/TREND_SOURCES.md`.
+
+```
+Vercel Cron, hourly   ─► GET /api/cron/trends/fetch ─► src/lib/trends/sources/* ─► normalise + dedupe ─► TrendSignal (+ TrendObservation)
+Vercel Cron, 6-hourly ─► GET /api/cron/trends/match ─► per workspace: candidates ─► matchTrends (1 LLM call) ─► Trend rows, origin "live"
+/ideas · discoverTrends · performance score ─► repo.listTrends (seeded + unexpired live trends)
+```
+
+- **Sources** (`src/lib/trends/sources/`) implement one `TrendSource` interface, like the AI providers: Google Trends "Trending Now" RSS (country, free, no key), GDELT DOC 2.0 (news for each industry Sitare's workspaces are in, outlets in the country, last 24 h) and Calendarific (national and state holidays for the next 60 days, weekly, only with `CALENDARIFIC_API_KEY`). A new source is a new file plus a line in `sources/index.ts`.
+- **Regions** come from the workspaces: the country (`TRENDS_DEFAULT_COUNTRY`, default `IN`) plus the Indian state found in each workspace's location (`IN-UP`). Country-only sources skip state regions.
+- **Ingestion** (`ingest.ts`) is global — signals are stored once and shared by all workspaces. Keys are normalised (lowercase, no punctuation or stopwords, sorted tokens) and near-duplicates from the same source and region (token Jaccard ≥ 0.8, last 7 days) update the existing row. Every fetch appends an observation. Each source runs in its own try/catch; a 429 stops that source for the run. Signals unseen for 14 days are pruned; upcoming calendar events are kept.
+- **Scoring** (`score.ts`, pure) maps signals onto the existing Trend metrics: traffic on a log scale, a 24 h freshness half-life (topics from when they leave the Google feed, news from first seen), velocity = peak traffic in the last 6 h vs the previous 24 h average, and a ramp toward calendar events over the last 21 days. Competition has no measured source yet and uses a per-kind default. Labels and opportunity use the formulas in `src/lib/scoring/trend-metrics.ts` (shared with the demo seed).
+- **Matching** (`match.ts`) picks up to 40 candidates per workspace (its regions, news from its own industry, at most 10 events, cross-source near-duplicates removed), drops obviously unsafe ones with a keyword prefilter (`safety.ts`), then makes one `matchTrends` call (`src/lib/ai/services/match-trends.ts`) that returns relevance, a brand-safety verdict and three ideas per candidate. Safe matches with relevance ≥ 50 become up to 12 live `Trend` rows, replacing the previous set. Topics and news expire after 72 h, events the day after they happen. With no AI provider the deterministic mock (vocabulary overlap) is used.
+- Content Ideas needs no special handling: live trends are ordinary `Trend` rows, and their cards carry a *Live* badge.
+- The cron routes require `Authorization: Bearer $CRON_SECRET` and do nothing in demo mode (no database).
+
 - Asset files sit behind a storage interface (`src/lib/storage/`: private Supabase Storage bucket, or the local filesystem in development). The browser never gets a storage URL directly; `/api/assets/[id]/file` checks workspace access first.
 
 Status: the image-post pipeline is complete end to end (data model, storage and asset upload, all six stages, orchestrator, `/api/generations`, and the *Image post* tab in `/generator`). See `docs/GENERATION_PIPELINE_PLAN.md` for details and what comes next (video).

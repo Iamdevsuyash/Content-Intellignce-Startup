@@ -10,7 +10,7 @@ branch, ready to merge back.
 |---|---|
 | Business & brand profile | `/onboarding`, `/settings` |
 | Brand Assets | `/assets`, `/api/assets/*` |
-| Content Ideas | `/ideas`, `/api/ai/trends` |
+| Content Ideas | `/ideas`, `/api/ai/trends`, trend fetcher `/api/cron/trends/*` |
 | AI Generator (home after sign-in) | `/generator`, `/api/ai/generate`, `/api/ai/optimize` |
 
 Plus the landing page, login/auth, demo mode and `/api/ai/config`.

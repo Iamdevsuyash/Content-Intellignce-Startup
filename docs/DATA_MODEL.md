@@ -39,7 +39,10 @@ A published piece of content.
 One row per workspace per day: `date`, `reach`, `impressions`, `engagement`, `followers`, `followerDelta`, `posts`, `profileVisits`. Unique on `(workspaceId, date)`.
 
 ### Trend
-`name`, `type` (topic · hashtag · format · industry · seasonal), `description`, `trendScore`, `growthRate` (% week over week), `competition`, `industryRelevance`, `opportunityScore`, `label` (Rising · Growing · Exploding · Early Opportunity), `volume`, `history[12]`, `platforms[]`, `peakWindow?`, `contentIdeas[]`, `relatedHashtags[]`. Trends may be global (`workspaceId = null`) or workspace-specific.
+`name`, `type` (topic · hashtag · format · industry · seasonal), `description`, `trendScore`, `growthRate` (% week over week), `competition`, `industryRelevance`, `opportunityScore`, `label` (Rising · Growing · Exploding · Early Opportunity), `volume`, `history[12]`, `platforms[]`, `peakWindow?`, `contentIdeas[]`, `relatedHashtags[]`. Trends may be global (`workspaceId = null`) or workspace-specific. `origin` is `seed` for seeded/demo trends and `live` for trends the background fetcher matched to the workspace (`signalId` points at the TrendSignal, `expiresAt` hides it once stale; `listTrends` filters expired rows).
+
+### TrendSignal and TrendObservation
+Raw trending keywords collected by the trend fetcher (`src/lib/trends`), global — not tied to a workspace. `source` (google_trends · gdelt · calendar), normalised `key`, `title`, `kind` (topic · news · seasonal), `region` (`IN`, `IN-UP`), `language`, `traffic` (Google's approximate searches, 0 when unknown), `newsItems[]` ({title, url, source}), `imageUrl?`, `eventDate?` (calendar), `topic?` (the industry a news query was for), `firstSeenAt`, `lastSeenAt`, `seenCount`. Unique on (`source`, `key`, `region`). Each fetch appends a `TrendObservation` (`observedAt`, `traffic`) used for velocity. RLS is enabled with no client policies: only the server reads and writes these tables.
 
 Derivations: `opportunityScore = 0.30·trendScore + 0.25·min(growth/90,1)·100 + 0.20·(100−competition) + 0.25·industryRelevance`. Label rules are in `src/lib/demo/seed.ts` (`labelFor`).
 
@@ -91,6 +94,7 @@ listCalendar · upsertCalendarItem · upsertCalendarItems · deleteCalendarItem
 upsertUser · getUser · createWorkspace · updateWorkspace · getUserWorkspaces · getUserMembership
 listAssets · getAsset · createAsset · updateAsset · deleteAsset · markAssetsUsed
 createGeneration · getGeneration · listGenerations · updateGeneration
+listTrendSignals · recordTrendSignals · pruneTrendSignals · listAllWorkspaces · replaceLiveTrends
 ```
 
 Asset and generation methods are always scoped by `workspaceId`; an id from another workspace behaves as not found. Both tables have RLS policies matching the other workspace-scoped tables.
@@ -102,7 +106,8 @@ Asset and generation methods are always scoped by `workspaceId`; an id from anot
 ```bash
 npm run db:generate   # regenerate the client after editing schema.prisma
 npm run db:push       # sync schema to the database without migrations (dev)
-npm run db:migrate    # create/apply a migration (recommended for shared DBs)
+npm run db:migrate    # create a migration (needs a shadow DB without Supabase's auth schema: fails against Supabase)
+npm run db:deploy     # apply pending migrations to an existing database such as Supabase
 npm run db:seed       # load the demo dataset (idempotent for the demo workspace)
 npm run db:studio     # browse data
 ```

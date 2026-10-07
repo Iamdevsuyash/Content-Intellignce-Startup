@@ -18,7 +18,8 @@ AI_FALLBACK_TO_MOCK=false        # surface provider outages instead of silent mo
 1. Import the repository. Framework preset: Next.js (auto-detected).
 2. Add the environment variables in *Project → Settings → Environment Variables*.
 3. Build command `npm run build` (default). No special output settings.
-4. If you use a database, run `npm run db:migrate` (or `db:push`) and `npm run db:seed` once against it from your machine or a CI step. Prisma's driver adapter (`pg`) works in Vercel's Node runtime; do not switch API routes to the Edge runtime.
+4. If you use a database, run `npm run db:deploy` (applies pending migrations; `db:migrate` needs a shadow database, which fails on Supabase because the RLS migration references the `auth` schema) and `npm run db:seed` once against it from your machine or a CI step. Prisma's driver adapter (`pg`) works in Vercel's Node runtime; do not switch API routes to the Edge runtime.
+5. Trend fetcher: `vercel.json` schedules `/api/cron/trends/fetch` hourly and `/api/cron/trends/match` every 6 hours. Set `CRON_SECRET` (and optionally `CALENDARIFIC_API_KEY`) in the project. The Hobby plan runs cron jobs at most once a day, so on Hobby change both schedules to daily (e.g. `0 3 * * *` and `30 3 * * *`) or trigger the routes from Supabase `pg_cron` + `pg_net` instead. The match route sets `maxDuration = 300` because it makes one LLM call per workspace.
 
 ## Docker
 
@@ -78,4 +79,5 @@ The app checks the database on the first request. If it is unreachable it logs a
 - **Secrets**: keys entered in *Settings* are stored in the visitor's browser and forwarded per request. For a multi-user product, replace this with server-side per-workspace secrets before launch.
 - **Authentication**: none in the MVP. Put the deployment behind an identity-aware proxy or add auth (see roadmap) before exposing real customer data.
 - **Telemetry**: Next.js collects anonymous build telemetry by default; `npx next telemetry disable` to opt out.
+- **Trend fetcher**: each run logs a `[sitare/trends]` line with per-source status (`ok`, `skipped`, `rate_limited`, `error`). The Google Trends RSS feed is undocumented and can change without notice; GDELT rate-limits by IP (one request per 5 s) and shared serverless IPs can hit it — a rate-limited source is skipped for that run and retried next time. Elsewhere (Docker, VM), call the two routes from any scheduler with the bearer token.
 - **Health check**: `GET /api/ai/config` returns 200 with the active configuration and is cheap to poll.
