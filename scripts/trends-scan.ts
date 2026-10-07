@@ -1,8 +1,10 @@
 /**
  * Live check of every trend source and the full scan → rank → match pipeline (reads .env).
  *
- *   npm run trends:scan -- --industry healthcare-dental --location "Varanasi, Uttar Pradesh" --name "SmileCare Dental"
- *   npm run trends:scan -- --sources reddit,x          (only some sources, no LLM call skipped)
+ *   npm run trends:scan -- --industry dermatologist --city "Kolkata, West Bengal" --name "Glow Skin Clinic"
+ *   npm run trends:scan -- --sources reddit,x          (only some sources)
+ * In PowerShell quote the separator: npm run trends:scan '--' --industry … (see cli-args.ts).
+ * --industry takes an id (healthcare-clinic) or an everyday name (dermatologist, gym, salon, cafe…).
  *
  * Prints per-source health, the top trends and the business matches; writes the full result to
  * .data/trend-scan.json. Exits 1 if fewer than half of the sources returned data.
@@ -11,29 +13,24 @@ import "dotenv/config";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { scanTrends } from "../src/lib/trend-intel/service";
 import { TREND_SOURCE_IDS, type TrendSourceId } from "../src/lib/trend-intel/types";
-import { DEFAULT_BRAND, INDUSTRIES, type Industry, type Workspace } from "../src/lib/types";
-
-function arg(name: string, fallback?: string) {
-  const i = process.argv.indexOf(`--${name}`);
-  return i >= 0 ? process.argv[i + 1] : fallback;
-}
+import { DEFAULT_BRAND, type Workspace } from "../src/lib/types";
+import { arg, industryArg, listArg, locationArg } from "./cli-args";
 
 async function main() {
-  const industry = (arg("industry", "healthcare-dental") as Industry) ?? "healthcare-dental";
-  if (!INDUSTRIES.some((i) => i.value === industry)) throw new Error(`Unknown industry ${industry}`);
+  const { industry, services } = industryArg("healthcare-dental");
   const sources = arg("sources")?.split(",").filter((s): s is TrendSourceId => (TREND_SOURCE_IDS as readonly string[]).includes(s));
   const workspace: Workspace = {
     id: "cli",
-    name: arg("name", "SmileCare Dental Clinic")!,
+    name: arg("name", industry === "healthcare-dental" ? "SmileCare Dental Clinic" : "Local Business")!,
     industry,
-    location: arg("location", "Varanasi, Uttar Pradesh")!,
-    description: arg("description", "Family dental clinic")!,
+    location: locationArg("Varanasi, Uttar Pradesh"),
+    description: arg("description", "")!,
     handle: "@cli",
     followers: 0,
     platforms: ["instagram"],
     timezone: "Asia/Kolkata",
     plan: "growth",
-    brand: { ...DEFAULT_BRAND, services: (arg("services", "") ?? "").split(",").filter(Boolean), tone: "friendly" },
+    brand: { ...DEFAULT_BRAND, services: listArg("services", services), tone: "friendly" },
   };
 
   console.log(`Scanning trends for ${workspace.name} (${industry}) in ${workspace.location}…\n`);

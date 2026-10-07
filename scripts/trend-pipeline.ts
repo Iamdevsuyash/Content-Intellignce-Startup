@@ -17,38 +17,36 @@ import { describeImageConfig } from "../src/lib/ai/image/config";
 import { describeConfig } from "../src/lib/ai/config";
 import { getStorage } from "../src/lib/storage";
 import { matchToGenerationInput, scanTrends } from "../src/lib/trend-intel/service";
-import { INDUSTRIES, type Industry } from "../src/lib/types";
-
-function arg(name: string, fallback?: string) {
-  const i = process.argv.indexOf(`--${name}`);
-  return i >= 0 ? process.argv[i + 1] : fallback;
-}
+import { arg, industryArg, listArg, locationArg } from "./cli-args";
 
 async function main() {
-  const industry = arg("industry", "healthcare-dental") as Industry;
-  if (!INDUSTRIES.some((i) => i.value === industry)) throw new Error(`Unknown industry ${industry}`);
+  const { industry, services: aliasServices } = industryArg("healthcare-dental");
+  const dental = industry === "healthcare-dental";
+  const location = locationArg("Varanasi, Uttar Pradesh");
+  const city = location.split(",")[0].replace(/[^\p{L}\s]/gu, "").trim();
+  const name = arg("name", dental ? "Kashi Smile Dental Studio" : `${city} Local Business`)!;
   const repo = await getRepository();
   console.log(`LLM: ${JSON.stringify(describeConfig())}\nImages: ${JSON.stringify(describeImageConfig())}\n`);
 
   // 1. A local business signs up.
   const user = await repo.upsertUser({ id: `cli-${Date.now()}`, email: "owner@example.com", fullName: "Business Owner" });
   const workspace = await repo.createWorkspace(user.id, {
-    name: arg("name", "Kashi Smile Dental Studio")!,
+    name,
     industry,
-    location: arg("location", "Varanasi, Uttar Pradesh")!,
-    description: arg("description", "Family dental studio near Lanka, Varanasi: check-ups, whitening, braces and painless root canals.")!,
-    handle: arg("handle", `@${arg("name", "Kashi Smile Dental Studio")!.toLowerCase().replace(/[^a-z0-9]/g, "")}`)!,
+    location,
+    description: arg("description", dental ? "Family dental studio near Lanka, Varanasi: check-ups, whitening, braces and painless root canals." : `${name} in ${city}.`)!,
+    handle: arg("handle", `@${name.toLowerCase().replace(/[^a-z0-9]/g, "")}`)!,
     followers: 0,
     platforms: ["instagram"],
     timezone: "Asia/Kolkata",
     plan: "growth",
     brand: {
-      services: (arg("services", "teeth whitening,braces,root canal,kids dentistry") ?? "").split(",").map((s) => s.trim()).filter(Boolean),
-      targetAudience: arg("audience", "Families and young professionals in Varanasi")!,
-      usp: arg("usp", "Painless treatment with transparent pricing")!,
+      services: listArg("services", dental ? ["teeth whitening", "braces", "root canal", "kids dentistry"] : aliasServices),
+      targetAudience: arg("audience", `Families and young professionals in ${city}`)!,
+      usp: arg("usp", dental ? "Painless treatment with transparent pricing" : "")!,
       goals: ["More appointment bookings"],
       tone: "friendly",
-      colors: (arg("colors", "#0E7490,#F59E0B,#F8FAFC") ?? "").split(","),
+      colors: listArg("colors", ["#0E7490", "#F59E0B", "#F8FAFC"]),
     },
   });
   console.log(`1. Registered ${workspace.name} (${workspace.industry}) in ${workspace.location} → ${workspace.id}`);

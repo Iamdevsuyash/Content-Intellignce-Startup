@@ -165,6 +165,14 @@ quota; `HF_TOKEN` raises it; WebP output is converted to PNG with sharp), offlin
 | `npm run trends:scan -- --industry healthcare-dental --location "Varanasi, Uttar Pradesh"` | **Live** scrape of all sources; prints source health, top trends (with unsafe reasons) and matches; exits 1 if fewer than half the sources answer |
 | `npm run trends:pipeline -- --name "Kashi Smile Dental Studio" --pick 1` | **Live** end to end: register business → scan → match → generate the post → `.data/trend-post-1.png` |
 
+Run them from the project folder. `--industry` takes an id (`healthcare-clinic`) or an everyday name (`dermatologist`, `dentist`, `gym`, `salon`, `cafe`, …); `--city` (or `--location`) is cleaned up (`"<kolkata, westbengal"` → `Kolkata, West Bengal`). In **PowerShell** a bare `--` is swallowed, so either quote it or leave it out:
+
+```powershell
+cd C:Users<you>OneDriveDesktopatartupContent-Intellignce-Startup
+npm run trends:scan '--' --industry dermatologist --city "Kolkata, West Bengal" --name "Glow Skin Clinic"
+npm run trends:scan --industry dermatologist --city "Kolkata, West Bengal"   # also works
+```
+
 ## Limitations and next steps
 
 - Scraped HTML (trends24, YouTube, best-hashtags) can change without notice; each adapter

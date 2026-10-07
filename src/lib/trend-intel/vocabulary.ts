@@ -90,6 +90,53 @@ export const INDUSTRY_VOCABULARY: Record<Industry, IndustryVocabulary> = {
   },
 };
 
+/**
+ * Everyday business names → industry, plus default services that sharpen the niche searches
+ * ("dermatologist" → clinic + dermatology, acne treatment, hair fall treatment).
+ */
+const INDUSTRY_ALIASES: Record<string, { industry: Industry; services?: string[] }> = {
+  dentist: { industry: "healthcare-dental" },
+  dental: { industry: "healthcare-dental" },
+  orthodontist: { industry: "healthcare-dental", services: ["braces", "aligners"] },
+  dermatologist: { industry: "healthcare-clinic", services: ["dermatology", "acne treatment", "hair fall treatment", "skin care"] },
+  dermatology: { industry: "healthcare-clinic", services: ["dermatology", "acne treatment", "hair fall treatment", "skin care"] },
+  skin: { industry: "healthcare-clinic", services: ["dermatology", "acne treatment", "skin care"] },
+  doctor: { industry: "healthcare-clinic" },
+  clinic: { industry: "healthcare-clinic" },
+  hospital: { industry: "healthcare-clinic" },
+  physiotherapist: { industry: "healthcare-clinic", services: ["physiotherapy", "back pain treatment"] },
+  pediatrician: { industry: "healthcare-clinic", services: ["child health", "vaccination"] },
+  gym: { industry: "fitness" },
+  yoga: { industry: "fitness", services: ["yoga classes"] },
+  salon: { industry: "beauty" },
+  spa: { industry: "beauty" },
+  parlour: { industry: "beauty" },
+  cafe: { industry: "restaurant" },
+  bakery: { industry: "restaurant", services: ["cakes", "bakery"] },
+  food: { industry: "restaurant" },
+  coaching: { industry: "education" },
+  school: { industry: "education" },
+  tutor: { industry: "education" },
+  shop: { industry: "ecommerce" },
+  store: { industry: "ecommerce" },
+  property: { industry: "real-estate" },
+  builder: { industry: "real-estate" },
+  ca: { industry: "finance" },
+  insurance: { industry: "finance" },
+  creator: { industry: "personal-brand" },
+  influencer: { industry: "personal-brand" },
+};
+
+/** Accepts an industry id ("healthcare-clinic") or an everyday name ("dermatologist"). */
+export function resolveIndustry(input: string): { industry: Industry; services: string[] } | null {
+  const key = input.trim().toLowerCase();
+  if (key in INDUSTRY_VOCABULARY) return { industry: key as Industry, services: [] };
+  const alias = INDUSTRY_ALIASES[key] ?? INDUSTRY_ALIASES[key.replace(/s$/, "")];
+  return alias ? { industry: alias.industry, services: alias.services ?? [] } : null;
+}
+
+export const INDUSTRY_NAMES = [...Object.keys(INDUSTRY_VOCABULARY), ...Object.keys(INDUSTRY_ALIASES)];
+
 const STOP = new Set(["and", "the", "for", "with", "our", "your", "from", "care", "services", "service", "best", "near", "clinic"]);
 
 /** Business vocabulary: industry keywords + words from the services and audience. */
@@ -103,13 +150,20 @@ export function businessKeywords(workspace: Workspace): string[] {
   return [...new Set([...vocab.keywords, ...workspace.brand.services.map((s) => s.toLowerCase()), ...fromProfile])].slice(0, 60);
 }
 
+/** Service tags first (#dermatology, #acnetreatment), then the industry's big tags. */
+export function seedHashtagsFor(workspace: Workspace): string[] {
+  const fromServices = workspace.brand.services.slice(0, 2).map((s) => s.toLowerCase().replace(/[^a-z0-9]/g, "")).filter((t) => t.length >= 3);
+  return [...new Set([...fromServices, ...INDUSTRY_VOCABULARY[workspace.industry].seedHashtags])].slice(0, 5);
+}
+
 export function buildTrendQuery(workspace: Workspace, location: ResolvedLocation, limit = 25): TrendQuery {
   const vocab = INDUSTRY_VOCABULARY[workspace.industry];
   return {
     location,
     industry: workspace.industry,
-    keywords: [...vocab.searchTerms, ...workspace.brand.services.slice(0, 2).map((s) => s.toLowerCase())].slice(0, 4),
-    seedHashtags: vocab.seedHashtags,
+    // The business's own services first: a dermatologist should search "dermatology", not "fever".
+    keywords: [...new Set([...workspace.brand.services.slice(0, 2).map((s) => s.toLowerCase()), ...vocab.searchTerms])].slice(0, 4),
+    seedHashtags: seedHashtagsFor(workspace),
     subreddits: vocab.subreddits,
     limit,
   };

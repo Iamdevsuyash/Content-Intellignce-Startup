@@ -17,7 +17,7 @@ import { parseRedditRss } from "../src/lib/trend-intel/sources/reddit";
 import { parseGetDayTrends, parseTrends24 } from "../src/lib/trend-intel/sources/x";
 import { collectShorts } from "../src/lib/trend-intel/sources/youtube";
 import type { RankedTrend, ResolvedLocation, TrendSignal } from "../src/lib/trend-intel/types";
-import { businessKeywords } from "../src/lib/trend-intel/vocabulary";
+import { businessKeywords, resolveIndustry, seedHashtagsFor } from "../src/lib/trend-intel/vocabulary";
 import { DEFAULT_BRAND, type Workspace } from "../src/lib/types";
 
 const NOW = "2026-10-07T10:00:00.000Z";
@@ -67,6 +67,21 @@ describe("trend-intel helpers", () => {
     assert.equal(loc.regionCode, "IN-UP");
     assert.equal(parseLocation("Lucknow").regionCode, "IN-UP");
     assert.equal(parseLocation("Pune, Maharashtra, India").regionCode, "IN-MH");
+    const typed = parseLocation("<kolkata, westbengal");
+    assert.equal(typed.city, "Kolkata");
+    assert.equal(typed.region, "West Bengal");
+    assert.equal(typed.regionCode, "IN-WB");
+  });
+
+  it("accepts everyday business names as industries", () => {
+    const derm = resolveIndustry("Dermatologist")!;
+    assert.equal(derm.industry, "healthcare-clinic");
+    assert.ok(derm.services.includes("acne treatment"));
+    assert.equal(resolveIndustry("dentists")?.industry, "healthcare-dental");
+    assert.equal(resolveIndustry("healthcare-dental")?.industry, "healthcare-dental");
+    assert.equal(resolveIndustry("plumber"), null);
+    const ws = { ...workspace, industry: "healthcare-clinic" as const, brand: { ...workspace.brand, services: derm.services } };
+    assert.deepEqual(seedHashtagsFor(ws).slice(0, 2), ["dermatology", "acnetreatment"]);
   });
 });
 

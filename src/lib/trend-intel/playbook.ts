@@ -170,7 +170,9 @@ export function ideaFor(t: RankedTrend, workspace: Workspace, city: string, keyw
   const humour = ["witty", "friendly"].includes(workspace.brand.tone);
   const opportunity = classify(t, keywords, humour);
   if (!opportunity) return null;
-  const group = GROUP[workspace.industry];
+  // Skin and hair clinics talk about weather and pollution the way beauty businesses do.
+  const skinClinic = workspace.industry === "healthcare-clinic" && /derma|skin|acne|hair/i.test(workspace.brand.services.join(" "));
+  const group = skinClinic ? "beauty" : GROUP[workspace.industry];
   const industry = industryPhrase(workspace.industry);
   const subject = cleanSubject(t.title);
   // Hook subjects come from the industry vocabulary and services only; profile prose words

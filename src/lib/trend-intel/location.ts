@@ -94,15 +94,19 @@ interface GeoResult {
 
 /** Offline part: parse "City, State, Country" with the static tables. Defaults to India. */
 export function parseLocation(location: string): ResolvedLocation {
+  // Tolerate typed input: "<kolkata, westbengal" → city "Kolkata", state "West Bengal".
   const parts = location
+    .replace(/[^\p{L}\p{M}\p{N},.\s-]/gu, " ")
     .split(",")
-    .map((p) => p.trim())
+    .map((p) => p.replace(/\s+/g, " ").trim())
     .filter(Boolean);
   const city = parts[0] ?? "";
   const lower = parts.map((p) => p.toLowerCase());
   const countryPart = lower.find((p) => Object.values(COUNTRY_NAMES).some((n) => n.toLowerCase() === p));
   const country = countryPart ? Object.entries(COUNTRY_NAMES).find(([, n]) => n.toLowerCase() === countryPart)![0] : "IN";
-  const regionName = lower.slice(1).find((p) => p in INDIAN_REGIONS) ?? CITY_REGION[city.toLowerCase()] ?? "";
+  const squash = (s: string) => s.replace(/[\s-]+/g, "");
+  const regionOf = (p: string) => Object.keys(INDIAN_REGIONS).find((r) => squash(r) === squash(p));
+  const regionName = lower.slice(1).map(regionOf).find(Boolean) ?? CITY_REGION[city.toLowerCase()] ?? "";
   return {
     city: titleCase(city),
     region: titleCase(regionName),

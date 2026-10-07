@@ -15,7 +15,7 @@ import { cityOf, industryPhrase } from "@/lib/pipeline/text";
 import { playbookIdeas } from "./playbook";
 import { industryBridges } from "./rank";
 import { TREND_POST_FORMATS, type RankedTrend, type ResolvedLocation, type TrendMatch } from "./types";
-import { businessKeywords, INDUSTRY_VOCABULARY } from "./vocabulary";
+import { businessKeywords, seedHashtagsFor } from "./vocabulary";
 
 const MAX_MATCHES = 6;
 
@@ -179,7 +179,7 @@ export function mockMatch(workspace: Workspace, location: ResolvedLocation, keye
     format: idea.format,
     formatNotes: idea.formatNotes,
     visualIdea: idea.visualIdea,
-    hashtags: [...t.hashtags.slice(0, 4), ...INDUSTRY_VOCABULARY[workspace.industry].seedHashtags.slice(0, 3), ...localTags].filter((h) => h.length >= 2 && h.length <= 40),
+    hashtags: [...t.hashtags.slice(0, 4), ...seedHashtagsFor(workspace).slice(0, 3), ...localTags].filter((h) => h.length >= 2 && h.length <= 40),
     risk: (idea.opportunity === "meme" ? "medium" : "low") as "low" | "medium",
   }));
   return matchResponseSchema.parse({
