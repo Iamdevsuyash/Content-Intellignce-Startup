@@ -9,6 +9,7 @@ export const openaiProvider: AIProvider = {
     const res = await fetch(`${cfg.baseUrl ?? "https://api.openai.com/v1"}/chat/completions`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${cfg.apiKey}` },
+      signal: req.signal,
       body: JSON.stringify({
         model: cfg.model,
         messages: req.messages.map((m) =>

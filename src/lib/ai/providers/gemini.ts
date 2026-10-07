@@ -31,6 +31,7 @@ export const geminiProvider: AIProvider = {
     const res = await fetch(`${base}/models/${cfg.model}:generateContent`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": cfg.apiKey },
+      signal: req.signal,
       body: JSON.stringify({
         ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
         contents,

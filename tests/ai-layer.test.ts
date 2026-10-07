@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { describeConfig, pickKey, reportKeyFailure, resolveProviderConfig } from "../src/lib/ai/config";
 import { extractJson, parseJsonWith } from "../src/lib/ai/json";
-import { runAITask } from "../src/lib/ai/client";
+import { complete, runAITask } from "../src/lib/ai/client";
 import { anthropicProvider } from "../src/lib/ai/providers/anthropic";
 import { GEMINI_THINKING_HEADROOM, geminiProvider, isGeminiThinkingModel } from "../src/lib/ai/providers/gemini";
 import { openaiProvider } from "../src/lib/ai/providers/openai";
@@ -154,6 +154,36 @@ describe("structured tasks", () => {
     const res = await task();
     assert.equal(res.meta.mock, true);
     assert.equal(bodies.length, 2, "one repair round only");
+  });
+});
+
+describe("request timeouts", () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  it("gives up on a provider that stops answering, retries once, then reports the timeout", async () => {
+    process.env.GEMINI_API_KEY = "test-key";
+    let calls = 0;
+    // Never answers; only the request's abort signal ends it.
+    globalThis.fetch = ((_url: string, init: RequestInit) => {
+      calls++;
+      return new Promise((_, reject) => init.signal?.addEventListener("abort", () => reject(init.signal!.reason)));
+    }) as unknown as typeof fetch;
+    const started = Date.now();
+    // Timeout timers do not keep Node alive (a real request's socket does); hold the loop open.
+    const keepAlive = setInterval(() => undefined, 1_000);
+    try {
+      await assert.rejects(
+        complete({ task: "t", messages: [{ role: "user", content: "hi" }] }, { overrides: { provider: "gemini", model: "gemini-3.5-flash" }, timeoutMs: 40 }),
+        /gemini did not answer within 0 s/,
+      );
+    } finally {
+      clearInterval(keepAlive);
+    }
+    assert.equal(calls, 2, "a timeout is retryable");
+    assert.ok(Date.now() - started < 2_000);
   });
 });
 

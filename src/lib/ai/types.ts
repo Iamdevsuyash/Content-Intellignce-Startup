@@ -33,6 +33,8 @@ export interface AICompletionRequest {
   maxTokens?: number;
   /** Logical task name, used for logging & the mock router. */
   task: string;
+  /** Aborts the provider request (set per attempt by `complete` for its timeout). */
+  signal?: AbortSignal;
 }
 
 export interface AICompletionResult {

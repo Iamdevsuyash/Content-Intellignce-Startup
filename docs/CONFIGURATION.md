@@ -36,6 +36,7 @@ Uploaded and generated asset files live in a storage backend (`src/lib/storage/`
 | `AI_BASE_URL` | provider default | Override the API base URL (e.g. an OpenAI-compatible gateway or proxy). |
 | `ANTHROPIC_BASE_URL` / `OPENAI_BASE_URL` / `GEMINI_BASE_URL` | provider default | Provider-specific base URL overrides. |
 | `AI_FALLBACK_TO_MOCK` | `true` | When `false`, provider errors are returned to the client instead of silently using the offline mock. Useful in production to notice outages. |
+| `AI_TIMEOUT_MS` | `90000` | Per-attempt LLM request timeout. A provider that stops answering is abandoned after this and retried once (then the mock is used), instead of holding a generation until the socket times out after 5 minutes. |
 
 ### Image generation
 

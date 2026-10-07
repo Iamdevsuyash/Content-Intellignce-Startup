@@ -1,4 +1,5 @@
 import type { ZodType } from "zod";
+import { errorMessage } from "@/lib/errors";
 import { anthropicProvider } from "./providers/anthropic";
 import { geminiProvider } from "./providers/gemini";
 import { openaiProvider } from "./providers/openai";
@@ -17,6 +18,18 @@ export interface AIClientOptions {
   overrides?: AIRequestOverrides;
   /** Max attempts across rotated keys before giving up (default 2). */
   attempts?: number;
+  /** Per-attempt timeout in ms (default `AI_TIMEOUT_MS`, else 90 s). */
+  timeoutMs?: number;
+}
+
+/**
+ * A provider that stops answering (seen with Gemini during 503 bursts) would otherwise hold a
+ * generation until the socket times out after 5 minutes. Thinking models need tens of seconds.
+ */
+export const DEFAULT_AI_TIMEOUT_MS = 90_000;
+
+function aiTimeoutMs(opts: AIClientOptions) {
+  return opts.timeoutMs ?? (Number(process.env.AI_TIMEOUT_MS) || DEFAULT_AI_TIMEOUT_MS);
 }
 
 /**
@@ -30,14 +43,18 @@ export async function complete(req: AICompletionRequest, opts: AIClientOptions =
   }
   const provider = REGISTRY[cfg.provider];
   const attempts = Math.max(1, opts.attempts ?? 2);
+  const timeoutMs = aiTimeoutMs(opts);
   let lastError: unknown;
   for (let i = 0; i < attempts; i++) {
     const attemptCfg = i === 0 ? cfg : resolveProviderConfig(opts.overrides); // re-pick a key after failure
+    const timeout = AbortSignal.timeout(timeoutMs);
     try {
-      const result = await provider.complete(req, attemptCfg);
+      const result = await provider.complete({ ...req, signal: req.signal ? AbortSignal.any([req.signal, timeout]) : timeout }, attemptCfg);
       if (attemptCfg.apiKey) reportKeySuccess(cfg.provider, cfg.rawKey, attemptCfg.apiKey);
       return result;
-    } catch (err) {
+    } catch (caught) {
+      if (req.signal?.aborted) throw caught;
+      const err = timeout.aborted ? new AIProviderError(`${cfg.provider} did not answer within ${Math.round(timeoutMs / 1000)} s`, cfg.provider, undefined, true) : caught;
       lastError = err;
       const status = err instanceof AIProviderError ? err.status : undefined;
       if (attemptCfg.apiKey) reportKeyFailure(cfg.provider, cfg.rawKey, attemptCfg.apiKey, status);
@@ -115,7 +132,7 @@ export async function runAITask<T>(args: RunAITaskArgs<T>): Promise<AITaskResult
       meta: { provider: res.provider, model: res.model, mock: false, latencyMs: res.latencyMs, usage, costUsd: estimateLLMCostUsd(res.model, usage) },
     };
   } catch (err) {
-    const reason = err instanceof Error ? err.message : String(err);
+    const reason = errorMessage(err);
     if (!fallbackAllowed) throw err;
     console.warn(`[sitare/ai] ${args.task} fell back to mock: ${reason}`);
     const data = await args.mock();
@@ -145,7 +162,7 @@ export async function runAIText(args: Omit<RunAITaskArgs<string>, "schema">): Pr
     );
     return { data: res.text, meta: { provider: res.provider, model: res.model, mock: false, latencyMs: res.latencyMs } };
   } catch (err) {
-    const reason = err instanceof Error ? err.message : String(err);
+    const reason = errorMessage(err);
     if (!fallbackAllowed) throw err;
     console.warn(`[sitare/ai] ${args.task} fell back to mock: ${reason}`);
     const data = await args.mock();

@@ -32,6 +32,7 @@ Verification for this MVP is deliberately lightweight and offline: static analys
 - No configuration → mock provider; keys auto-detect the provider; per-request overrides win.
 - Comma-separated key pools round-robin and a 429 puts the failing key into cooldown.
 - `describeConfig()` never leaks raw keys.
+- A provider that stops answering is abandoned after the per-attempt timeout and retried once.
 - JSON extraction handles fenced, prefixed and bare JSON; Zod validation rejects out-of-range output.
 
 ### `tests/ai-services.test.ts`

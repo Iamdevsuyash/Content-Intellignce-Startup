@@ -22,6 +22,7 @@ export const anthropicProvider: AIProvider = {
 
     const res = await fetch(`${cfg.baseUrl ?? "https://api.anthropic.com"}/v1/messages`, {
       method: "POST",
+      signal: req.signal,
       headers: {
         "content-type": "application/json",
         "x-api-key": cfg.apiKey,
