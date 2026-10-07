@@ -47,6 +47,7 @@ To use a real LLM, open **Settings → AI Provider** in the app and paste a Clau
 | [docs/TESTING.md](docs/TESTING.md) | Run the checks and see what has been verified |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Deploy to Vercel, Docker or a plain Node host |
 | [docs/LIMITATIONS_AND_ROADMAP.md](docs/LIMITATIONS_AND_ROADMAP.md) | Know what is mocked, what is real, and what comes next |
+| [docs/TREND_PIPELINE.md](docs/TREND_PIPELINE.md) | Understand the live trend scrapers, ranking, safety filter and trend → post pipeline |
 | [docs/BUILD_LOG.md](docs/BUILD_LOG.md) | See how the MVP was built, step by step |
 | [Details.txt](Details.txt) | Read the original product specification |
 

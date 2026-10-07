@@ -19,6 +19,7 @@ Start with the top-level [README](../README.md). Then:
 - [Developer guide](DEVELOPER_GUIDE.md) — conventions, how to extend
 - [API reference](API.md) — HTTP routes with examples
 - [Testing](TESTING.md) — checks and verification status
+- [Live trend pipeline](TREND_PIPELINE.md) — scrapers, ranking, safety, business matching, trend → post
 - [Build log](BUILD_LOG.md) — how the MVP was built
 
 ## Sales

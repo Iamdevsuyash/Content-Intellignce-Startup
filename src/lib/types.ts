@@ -202,6 +202,26 @@ export interface GenerationInput {
   notes?: string;
   /** Assets the user wants used; the asset-selection stage may add more. */
   assetIds?: string[];
+  /** Live trend the post rides on (from trend intelligence, `@/lib/trend-intel`). */
+  trend?: GenerationTrend;
+}
+
+/** A matched live trend handed to the content pipeline. */
+export interface GenerationTrend {
+  title: string;
+  /** The business-specific take on the trend. */
+  angle: string;
+  hook: string;
+  localConnection: string;
+  format: "meme" | "reel" | "carousel" | "image" | "story";
+  /** Meme panel layout / video beat / carousel outline to reuse. */
+  formatNotes?: string;
+  /** Original image direction (never a copy of the trend picture). */
+  visualIdea: string;
+  hashtags: string[];
+  /** Platforms the trend was found on. */
+  sources: string[];
+  url?: string;
 }
 
 export interface ContentGeneration {
@@ -495,6 +515,29 @@ export interface CoworkerBrief {
 }
 
 export type CoworkerBriefUpdate = Partial<Pick<CoworkerBrief, "status" | "content" | "sources" | "provider" | "error">>;
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Live trend scans                                                                                */
+/* ---------------------------------------------------------------------------------------------- */
+
+export type TrendScanStatus = "running" | "ready" | "failed";
+
+/** One run of the live trend pipeline for a workspace: scrape → rank → match. */
+export interface TrendScan {
+  id: string;
+  workspaceId: string;
+  status: TrendScanStatus;
+  /** Location the scan was run for (business location at the time). */
+  location: string;
+  /** `TrendScanContent` from `@/lib/trend-intel`; null while running. */
+  content: unknown;
+  provider: string | null;
+  error: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type TrendScanUpdate = Partial<Pick<TrendScan, "status" | "content" | "provider" | "error">>;
 
 /* ---------------------------------------------------------------------------------------------- */
 /* Customers / patients and the per-business assistant                                             */

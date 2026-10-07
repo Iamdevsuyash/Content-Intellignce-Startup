@@ -10,6 +10,7 @@ import { callAI, type AIMeta } from "@/lib/ai/browser";
 import type { TrendDiscovery } from "@/lib/ai/schemas";
 import type { Trend, TrendLabel, TrendType } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { LiveTrendsPanel } from "./live-trends";
 import { OpportunityMap } from "./opportunity-map";
 import { TopIdeasPanel } from "./top-ideas";
 import { TrendCard } from "./trend-card";
@@ -89,6 +90,8 @@ export function TrendsView({ trends, industryLabel, initialTrendId }: { trends: 
           </Button>
         }
       />
+
+      <LiveTrendsPanel />
 
       <div className="flex flex-wrap gap-2">
         {LABEL_ORDER.map((l) => (

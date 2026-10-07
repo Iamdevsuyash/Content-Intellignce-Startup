@@ -9,8 +9,8 @@
  */
 import type { ImageMimeType } from "@/lib/assets/image-info";
 
-export type ImageProviderName = "cloudflare" | "mock";
-export const IMAGE_PROVIDER_NAMES: ImageProviderName[] = ["cloudflare", "mock"];
+export type ImageProviderName = "cloudflare" | "huggingface" | "mock";
+export const IMAGE_PROVIDER_NAMES: ImageProviderName[] = ["cloudflare", "huggingface", "mock"];
 
 export interface ImageGenerationRequest {
   /** Full prompt. Brand context is already injected by the caller; providers never add text. */
@@ -53,6 +53,7 @@ export interface ResolvedImageProviderConfig {
   apiKey?: string;
   /** Cloudflare account id (part of the Workers AI URL). */
   accountId?: string;
+  /** Cloudflare: AI Gateway URL. Hugging Face: Space id or URL. */
   baseUrl?: string;
   source: "env" | "default";
 }
@@ -71,5 +72,6 @@ export class ImageProviderError extends Error {
 
 export const DEFAULT_IMAGE_MODELS: Record<ImageProviderName, string> = {
   cloudflare: "@cf/black-forest-labs/flux-2-klein-4b",
+  huggingface: "black-forest-labs/FLUX.1-schnell",
   mock: "sitare-mock-gradient-v1",
 };

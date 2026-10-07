@@ -32,6 +32,9 @@ Per customer: `startsAt`, `durationMin`, `service`, `status` (`booked`, `confirm
 ### CoworkerBrief
 The Business Co-worker's brief per workspace (newest first): `status` (`generating`/`ready`/`failed`), `content` (validated by `coworkerBriefContentSchema`: summary, trends, products, moves, weeklyPlan, contentIdeas, customerTipIdeas), `sources` (web results), `provider`.
 
+### TrendScan
+One run of the live trend pipeline per workspace (newest first): `status` (`running`/`ready`/`failed`), `location` at scan time, `content` (`TrendScanContent` from `@/lib/trend-intel`: resolved location, per-source reports, ranked trends with safety and relevance, business matches, summary), `provider`, `error`. The in-memory repository keeps the last five per workspace.
+
 ### Customer and CustomerMessage
 A business's customers or patients: contact details, private `notes` and `tags` (never shown in the portal), `consentAt`/`consentNote` (null = no consent, sending blocked), unique secret `accessToken` for the portal, `lastSeenAt`. Messages: `kind` (`tip`, `reminder`, `note`, `prescription`, `chat`), `sender` (`business`, `customer`, `assistant`), `title`, `body`, `data` (a `PrescriptionData` for prescriptions), `readAt`. Deleting a customer cascades to their messages.
 

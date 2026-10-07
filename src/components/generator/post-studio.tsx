@@ -5,7 +5,7 @@
  * caption, hashtags and quality report → regenerate from any stage → download.
  * Talks only to /api/generations; the server runs the pipeline.
  */
-import { CheckCircle2, CircleDashed, Download, History, ImageIcon, Loader2, RefreshCw, ShieldCheck, Sparkles, TriangleAlert, XCircle } from "lucide-react";
+import { CheckCircle2, CircleDashed, Download, History, ImageIcon, Loader2, RefreshCw, ShieldCheck, Sparkles, TrendingUp, TriangleAlert, XCircle } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { assetFileUrl } from "@/components/assets/asset-thumb";
@@ -264,6 +264,18 @@ export function PostStudio({ defaultPlatform, initialTopic }: { defaultPlatform:
             </Card>
 
             <div className="space-y-4">
+              {current.input.trend && (
+                <Card className="gap-1.5 border-primary/30 p-4">
+                  <div className="flex items-center gap-1.5 text-sm font-medium">
+                    <TrendingUp className="text-primary size-4" /> Riding a live trend
+                  </div>
+                  <p className="text-sm">{current.input.trend.title}</p>
+                  <p className="text-muted-foreground text-xs">{current.input.trend.angle}</p>
+                  <p className="text-muted-foreground text-xs">
+                    {current.input.trend.format} · found on {current.input.trend.sources.join(", ")}
+                  </p>
+                </Card>
+              )}
               <Card className="gap-2 p-4">
                 <div className="text-sm font-medium">Pipeline</div>
                 {GENERATION_STAGES.map((s) => {

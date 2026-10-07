@@ -44,11 +44,13 @@ different vendors. Code lives in `src/lib/ai/image/`.
 
 | Variable | Default | Description |
 |---|---|---|
-| `IMAGE_PROVIDER` | auto | `cloudflare` or `mock`. If unset, Cloudflare is used when its credentials exist, otherwise the mock. |
+| `IMAGE_PROVIDER` | auto | `cloudflare`, `huggingface` or `mock`. If unset: Cloudflare when its credentials exist, then Hugging Face when `HF_TOKEN` is set, otherwise the mock. |
 | `IMAGE_MODEL` | per provider | Cloudflare default: `@cf/black-forest-labs/flux-2-klein-4b` (Apache 2.0, honours width/height). `@cf/black-forest-labs/flux-1-schnell` is cheaper but always 1024×1024. |
 | `CLOUDFLARE_ACCOUNT_ID` | unset | Workers AI account id (dashboard → Workers AI → *Use REST API*). |
 | `CLOUDFLARE_API_TOKEN` | unset | API token with the *Workers AI* permission. |
 | `CLOUDFLARE_AI_BASE_URL` | `https://api.cloudflare.com/client/v4/accounts/{id}/ai/run` | Optional override, e.g. a Cloudflare AI Gateway URL. The model id is appended. |
+| `HF_TOKEN` | unset | Hugging Face access token (free account). Optional: the default Space also runs anonymously within a small ZeroGPU quota (a few images); the token raises it. |
+| `HF_IMAGE_SPACE` | `black-forest-labs/FLUX.1-schnell` | Gradio Space (id or URL) with an `/infer(prompt, seed, randomize_seed, width, height, steps)` endpoint. WebP output is converted to PNG with sharp. |
 | `IMAGE_FALLBACK_TO_MOCK` | value of `AI_FALLBACK_TO_MOCK` | When `false`, image provider errors are thrown instead of returning the gradient mock. |
 
 The Workers AI free plan includes 10,000 neurons/day: roughly 60 FLUX.2 klein 4B images at
@@ -65,6 +67,25 @@ rates, even when usage is within the free allocation.
 | `BRAVE_SEARCH_API_KEY` | unset | Brave Search API subscription token. |
 | `NEXT_PUBLIC_SITE_URL` | request origin | Public base URL used in customer portal links (`/c/<token>`) sent over WhatsApp/SMS. Set it in production behind proxies. |
 | `SITARE_DEMO_GENERATION` | auto | `true`/`false`: whether signed-out demo visitors may generate posts and try customer features. Auto = allowed only while the in-memory dataset is active. |
+
+### Live trend sources (all optional)
+
+Every trend source works without keys; these switch a source to its official API. See
+[TREND_PIPELINE.md](TREND_PIPELINE.md).
+
+| Variable | Description |
+|---|---|
+| `YOUTUBE_API_KEY` | YouTube Data API v3 key: Shorts by view count this week instead of the public search page. |
+| `IG_ACCESS_TOKEN`, `IG_USER_ID` | Instagram Graph API (Business/Creator account linked to a Facebook Page, `instagram_basic`): Hashtag Search top media with likes and captions. |
+| `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET` | Reddit app (script type): OAuth API with scores and comment counts instead of throttled RSS. |
+
+### Local development sign-in
+
+| Variable | Default | Description |
+|---|---|---|
+| `LOCAL_AUTH` | auto | Email/password accounts stored in `.data/local-auth.json` (scrypt) with a signed httpOnly cookie. Auto = on when `NEXT_PUBLIC_SUPABASE_URL` is unset and `NODE_ENV` is not `production`; `true`/`false` forces it. Not a production auth system. |
+| `LOCAL_AUTH_SECRET` | random, stored in the auth file | HMAC secret for the session cookie. |
+| `LOCAL_AUTH_FILE` | `.data/local-auth.json` | Where local accounts are stored. |
 
 ### Runtime
 
@@ -148,4 +169,5 @@ All are cleared by *Settings → Data → Reset local data*.
 
 | Cookie | Purpose |
 |---|---|
+| `sitare_local_session` | Local development sign-in only (`LOCAL_AUTH`): `userId.expiry.hmac`, httpOnly, 30 days. |
 | `sitare_mode` | Set to `demo` by `/demo`; the shell shows the Demo badge. No authentication is attached to it in the MVP. |

@@ -63,7 +63,9 @@ export function CoworkerView({ businessName, welcome, suggestions }: { businessN
     };
   }, []);
 
-  useEffect(() => endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), [chat.length]);
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [chat.length]);
 
   const refresh = async () => {
     try {

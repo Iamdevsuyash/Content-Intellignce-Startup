@@ -1,11 +1,29 @@
 import { imageFallbackAllowed, resolveImageProviderConfig } from "./config";
 import { cloudflareImageProvider } from "./providers/cloudflare";
+import { huggingfaceImageProvider } from "./providers/huggingface";
 import { mockImageProvider } from "./providers/mock";
 import { ImageProviderError, type GeneratedImage, type ImageGenerationRequest, type ImageProvider, type ImageProviderName } from "./types";
 
 const REGISTRY: Record<Exclude<ImageProviderName, "mock">, ImageProvider> = {
   cloudflare: cloudflareImageProvider,
+  huggingface: huggingfaceImageProvider,
 };
+
+/**
+ * The composer (Satori) reads PNG and JPEG only. Providers that return WebP are converted with
+ * sharp (bundled with Next.js); without sharp the WebP is returned and the caller decides.
+ */
+export async function toComposerFormat(img: GeneratedImage): Promise<GeneratedImage> {
+  if (img.mimeType !== "image/webp") return img;
+  try {
+    const sharp = (await import("sharp")).default;
+    const png = await sharp(Buffer.from(img.bytes)).png().toBuffer();
+    return { ...img, bytes: new Uint8Array(png), mimeType: "image/png" };
+  } catch (err) {
+    console.warn("[sitare/image] WebP conversion unavailable:", err instanceof Error ? err.message : err);
+    return img;
+  }
+}
 
 export interface GenerateImageOptions {
   /** Attempts on retryable errors (rate limits, 5xx, timeouts) before giving up (default 2). */
@@ -37,7 +55,7 @@ export async function generateImage(req: ImageGenerationRequest, opts: GenerateI
     const timeout = AbortSignal.timeout(timeoutMs);
     const signal = req.signal ? AbortSignal.any([req.signal, timeout]) : timeout;
     try {
-      return await provider.generate({ ...req, signal }, cfg);
+      return await toComposerFormat(await provider.generate({ ...req, signal }, cfg));
     } catch (err) {
       lastError = err;
       if (req.signal?.aborted) break;

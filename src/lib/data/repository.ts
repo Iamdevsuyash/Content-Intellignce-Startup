@@ -27,6 +27,8 @@ import type {
   GenerationUpdate,
   Post,
   Trend,
+  TrendScan,
+  TrendScanUpdate,
   User,
   Workspace,
   WorkspaceInput,
@@ -79,6 +81,11 @@ export interface Repository {
   createBrief(workspaceId: string): Promise<CoworkerBrief>;
   updateBrief(workspaceId: string, briefId: string, data: CoworkerBriefUpdate): Promise<CoworkerBrief | null>;
   getLatestBrief(workspaceId: string): Promise<CoworkerBrief | null>;
+
+  // Live trend scans (newest first)
+  createTrendScan(workspaceId: string, location: string): Promise<TrendScan>;
+  updateTrendScan(workspaceId: string, scanId: string, data: TrendScanUpdate): Promise<TrendScan | null>;
+  getLatestTrendScan(workspaceId: string): Promise<TrendScan | null>;
 
   // Customers / patients — workspace-scoped, except the portal lookup by secret token.
   listCustomers(workspaceId: string): Promise<Customer[]>;

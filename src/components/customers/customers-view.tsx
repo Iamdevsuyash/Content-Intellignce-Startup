@@ -209,7 +209,9 @@ function CustomerPanel({
 }) {
   const { customer, messages } = detail;
   const endRef = useRef<HTMLDivElement>(null);
-  useEffect(() => endRef.current?.scrollIntoView({ block: "nearest" }), [messages.length]);
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "nearest" });
+  }, [messages.length]);
 
   const copy = async (text: string) => {
     await navigator.clipboard.writeText(text).catch(() => undefined);

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0 — 2026-10-07
+
+- **Live trend pipeline** (`src/lib/trend-intel/`, Trends → *Live trends for your business*): scrapers for Google Trends (country + state), local Google News, Google search demand, X (trends24/getdaytrends), YouTube Shorts, Instagram hashtags (Graph API → public → best-hashtags), Reddit (OAuth → RSS), memes (Reddit, imgflip, YouTube), LinkedIn (via Google News) and local weather/AQI. Polite shared HTTP cache, per-source health reports.
+- Ranking with momentum, locality (city > state > country), recency and cross-platform corroboration; safety filter for tragedy, crime, politics, communal and adult topics.
+- Business matching through the provider-agnostic LLM layer, with a rules playbook when no key is set; **Create post from this trend** runs the existing pipeline with the trend in the copy and art direction (`GenerationInput.trend`).
+- Hugging Face Space image provider (FLUX.1-schnell; works without a key within a small quota); WebP → PNG for the composer.
+- Local email/password sign-in for development without Supabase (`LOCAL_AUTH`).
+- Migration `20261007120000_add_trend_scans` (with RLS). Live checks: `npm run trends:scan`, `npm run trends:pipeline`. 133 tests.
+- Fixed: `useEffect` cleanups returning `scrollIntoView`'s Promise in newer Chrome (co-worker, customers, portal).
+
 ## 0.4.0 — 2026-10-06
 
 - **Plans and segments:** Starter / Growth / Pro for clinics and businesses from one feature registry (`src/lib/plans.ts`), enforced in navigation, pages and APIs; `/plan` to compare and switch.

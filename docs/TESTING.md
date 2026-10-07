@@ -10,6 +10,8 @@ Verification for this MVP is deliberately lightweight and offline: static analys
 | `npm run lint` | ESLint (Next.js core-web-vitals + TypeScript rules) |
 | `npm run test` | Node's built-in test runner via `tsx` over `tests/*.test.ts` |
 | `npm run check` | All three, in order |
+| `npm run trends:scan` | **Live** scrape of every trend source for a business/location: source health, top trends, matches (needs network) |
+| `npm run trends:pipeline` | **Live** end to end: register a business → scan → match → generate a branded post into `.data/` (needs network) |
 
 `npm run test` passes `--conditions=react-server` to Node so the `server-only` guard used by server modules resolves to a no-op outside React (the same condition React itself uses for Server Components).
 

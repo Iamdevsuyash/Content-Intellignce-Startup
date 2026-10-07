@@ -48,6 +48,7 @@ model Workspace {
   assets           Asset[]
   generations      ContentGeneration[]
   briefs           CoworkerBrief[]
+  trendScans       TrendScan[]
   customers        Customer[]
   customerMessages CustomerMessage[]
   assistant        AssistantSettings?
@@ -277,6 +278,22 @@ model CoworkerBrief {
   status      String    @default("generating")
   content     Json?
   sources     Json      @default("[]")
+  provider    String?
+  error       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([workspaceId, createdAt])
+}
+
+/// One run of the live trend pipeline (scrape → rank → match) for a workspace.
+model TrendScan {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  status      String    @default("running")
+  location    String
+  content     Json?
   provider    String?
   error       String?
   createdAt   DateTime  @default(now())

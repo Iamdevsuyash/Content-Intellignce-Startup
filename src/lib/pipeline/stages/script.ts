@@ -7,6 +7,7 @@ import { SYSTEM_PERSONA, summarizeContext, type WorkspaceContext } from "@/lib/a
 import type { GenerationInput, Tone, Workspace } from "@/lib/types";
 import { COPY_TARGETS, postScriptSchema, type PostScript } from "../schemas";
 import { capitalize, cityOf, clampWords, industryPhrase } from "../text";
+import { mergeTrendHashtags, trendCopyBrief } from "../trend";
 import type { StageOptions } from "./options";
 
 export async function runScriptStage(
@@ -16,7 +17,7 @@ export async function runScriptStage(
 ): Promise<AITaskResult<PostScript>> {
   const { workspace } = ctx;
   const tone = input.tone ?? workspace.brand.tone;
-  return runAITask<PostScript>({
+  const result = await runAITask<PostScript>({
     task: "pipeline.script",
     schema: postScriptSchema,
     overrides: opts.overrides,
@@ -29,6 +30,7 @@ export async function runScriptStage(
         content: [
           `Write the copy for ONE branded single-image ${input.platform} post (1080×1350). The image model never renders text; your headline, supporting line and CTA are typeset on the image by a designer, so they must read well on their own.`,
           `TOPIC: ${input.topic}`,
+          input.trend ? trendCopyBrief(input.trend) : "",
           input.notes ? `EXTRA DIRECTION FROM THE BUSINESS: ${input.notes}` : "",
           `TONE: ${tone}. LANGUAGE: ${workspace.brand.language} (all fields, including hashtags where natural).`,
           "",
@@ -52,6 +54,8 @@ export async function runScriptStage(
     ],
     mock: () => mockScript(workspace, input, tone),
   });
+  // Trend tags lead, whatever the model chose, so the post is discoverable in the trend feed.
+  return { ...result, data: { ...result.data, hashtags: mergeTrendHashtags(result.data.hashtags, input.trend) } };
 }
 
 /* ---------------------------------- deterministic mock ---------------------------------- */
@@ -76,14 +80,21 @@ function ctaFor(workspace: Workspace, tone: Tone) {
 export function mockScript(workspace: Workspace, input: GenerationInput, tone: Tone): PostScript {
   const city = cityOf(workspace.location);
   const topic = input.topic.trim().replace(/[.!]+$/, "");
-  const headline = clampWords(capitalize(topic), COPY_TARGETS.headline);
+  const headline = clampWords(capitalize(input.trend?.hook.replace(/[.!]+$/, "") ?? topic), COPY_TARGETS.headline);
   const usp = workspace.brand.usp.trim().replace(/[.!]+$/, "");
-  const supportingLine = clampWords(usp ? `${usp}.` : `Simple, honest advice from ${workspace.name}.`, COPY_TARGETS.supportingLine);
+  // A trend post's payoff is the first clause of its angle when that fits; otherwise the USP.
+  const payoff = input.trend?.angle.split(/[;.]\s/)[0]?.trim().replace(/[.;]+$/, "");
+  const supportingLine =
+    payoff && payoff.length <= COPY_TARGETS.supportingLine
+      ? `${capitalize(payoff)}.`
+      : clampWords(usp ? `${usp}.` : `Simple, honest advice from ${workspace.name}.`, COPY_TARGETS.supportingLine);
   const cta = ctaFor(workspace, tone);
 
   const caption = [
     `${headline} 👇`,
-    `We hear this one again and again at ${workspace.name} in ${city}, so here is the short, honest version. ` +
+    // Strategist-facing angles ("Answer what people…") are instructions, not copy.
+    (input.trend && !/^(answer|use|join|make|share|ride|create|post|show)\b/i.test(input.trend.angle) ? `${input.trend.angle} ` : "") +
+      `We hear this one again and again at ${workspace.name} in ${city}, so here is the short, honest version. ` +
       `The details depend on your situation, which is why we always start by listening.` +
       (input.notes ? ` ${input.notes.trim()}` : ""),
     usp ? `Why ${workspace.name}? ${usp}.` : "",
@@ -93,7 +104,8 @@ export function mockScript(workspace: Workspace, input: GenerationInput, tone: T
     .join("\n\n");
 
   const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
-  const topicTags = topic
+  // Trend posts get their tags from the trend (merged in runScriptStage), not from the angle's words.
+  const topicTags = (input.trend ? "" : topic)
     .toLowerCase()
     .split(/\s+/)
     .map(slug)

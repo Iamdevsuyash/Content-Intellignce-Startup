@@ -9,6 +9,9 @@ function isConfigured(provider: ImageProviderName): boolean {
   switch (provider) {
     case "cloudflare":
       return Boolean(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN);
+    case "huggingface":
+      // Works anonymously within a small quota, but is only auto-selected with a token.
+      return Boolean(process.env.HF_TOKEN);
     case "mock":
       return true;
   }
@@ -36,6 +39,10 @@ export function resolveImageProviderConfig(): ResolvedImageProviderConfig {
         baseUrl: process.env.CLOUDFLARE_AI_BASE_URL || undefined,
         source,
       };
+    case "huggingface": {
+      const space = process.env.HF_IMAGE_SPACE || process.env.IMAGE_MODEL || DEFAULT_IMAGE_MODELS.huggingface;
+      return { provider, model: space, apiKey: process.env.HF_TOKEN || undefined, baseUrl: space, source };
+    }
     case "mock":
       return { provider, model: DEFAULT_IMAGE_MODELS.mock, source };
   }
@@ -54,7 +61,7 @@ export function describeImageConfig() {
     provider: cfg.provider,
     model: cfg.model,
     source: cfg.source,
-    hasKey: cfg.provider === "mock" ? false : isConfigured(cfg.provider),
+    hasKey: cfg.provider === "mock" ? false : isConfigured(cfg.provider) || cfg.provider === "huggingface",
     mockFallback: imageFallbackAllowed(),
   };
 }

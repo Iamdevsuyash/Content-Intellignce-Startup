@@ -1,0 +1,193 @@
+/**
+ * Live trend intelligence — shared contracts.
+ *
+ *   sources (one adapter per platform) → TrendSignal[] → rank (momentum, locality, recency,
+ *   cross-source corroboration, safety) → RankedTrend[] → match (business fit, LLM + rules)
+ *   → TrendMatch[] → GenerationInput.trend → content pipeline
+ *
+ * Signals are platform-agnostic: every adapter maps what it scrapes onto the same shape so
+ * ranking and matching never know which site a trend came from.
+ */
+import type { Industry } from "@/lib/types";
+
+export const TREND_SOURCE_IDS = [
+  "google-trends",
+  "google-news",
+  "google-suggest",
+  "reddit",
+  "x",
+  "youtube-shorts",
+  "instagram",
+  "linkedin",
+  "memes",
+  "local-conditions",
+] as const;
+export type TrendSourceId = (typeof TREND_SOURCE_IDS)[number];
+
+/** What kind of thing is trending. Drives how it can be used in content. */
+export type SignalKind =
+  | "search" // people are searching for it (Google Trends, autocomplete)
+  | "hashtag" // a tag with volume (Instagram, X)
+  | "topic" // a discussed subject (Reddit, X, LinkedIn)
+  | "news" // a local / national story
+  | "video" // a short video that is getting views (YouTube Shorts)
+  | "meme" // a meme or meme template people are remixing
+  | "condition"; // weather, air quality, season — local context, not a post
+
+/** Where the signal applies, most specific first. Local signals rank higher. */
+export type LocalityLevel = "city" | "region" | "country" | "global";
+
+export interface TrendSignal {
+  /** Stable id: `${source}:${hash of the normalised title}`. */
+  id: string;
+  source: TrendSourceId;
+  kind: SignalKind;
+  title: string;
+  /** Short context (news snippet, post text, why it matters). */
+  summary?: string;
+  url?: string;
+  /** Preview picture (meme, thumbnail, news photo). Third-party content: reference only. */
+  imageUrl?: string;
+  /** Name of the site/creator that owns `imageUrl`, for attribution. */
+  imageCredit?: string;
+  hashtags: string[];
+  locality: { level: LocalityLevel; name: string };
+  /** Raw popularity in the source's own unit (views, searches, posts, rank-derived). */
+  metrics: {
+    views?: number;
+    searches?: number;
+    posts?: number;
+    comments?: number;
+    /** 1 = top of the list. */
+    rank?: number;
+    /** Hours the item has stayed on a trending list (X). */
+    persistenceHours?: number;
+    /** 0–100 strength for signals without a volume (weather, air quality). */
+    intensity?: number;
+  };
+  /** Content format hint, e.g. "meme template", "POV short", "listicle", "explainer". */
+  format?: string;
+  language?: string;
+  publishedAt?: string;
+  fetchedAt: string;
+}
+
+export interface ResolvedLocation {
+  city: string;
+  region: string;
+  /** ISO 3166-2 code for Google Trends sub-national RSS (e.g. IN-UP), when known. */
+  regionCode?: string;
+  /** ISO 3166-1 alpha-2, e.g. "IN". */
+  country: string;
+  countryName: string;
+  /** Google News / Trends language, e.g. "en-IN". */
+  hl: string;
+  latitude?: number;
+  longitude?: number;
+  timezone?: string;
+}
+
+/** Input to every source adapter. Built once per scan from the business profile. */
+export interface TrendQuery {
+  location: ResolvedLocation;
+  industry: Industry;
+  /** Business vocabulary (industry words + services), used for niche searches. */
+  keywords: string[];
+  /** Seed hashtags for the industry (no #). */
+  seedHashtags: string[];
+  /** Industry subreddits (without r/). */
+  subreddits: string[];
+  /** Max signals each source should return. */
+  limit: number;
+  signal?: AbortSignal;
+}
+
+export interface TrendSource {
+  id: TrendSourceId;
+  label: string;
+  /** Platform the data describes (shown in the UI). */
+  platform: string;
+  fetch(query: TrendQuery): Promise<SourceFetchResult>;
+}
+
+export interface SourceFetchResult {
+  signals: TrendSignal[];
+  /** Which route produced the data (e.g. "graph-api", "rss", "best-hashtags"). */
+  via?: string;
+}
+
+export interface SourceReport {
+  source: TrendSourceId;
+  label: string;
+  status: "ok" | "empty" | "error" | "skipped";
+  count: number;
+  latencyMs: number;
+  /** Which route produced the data (e.g. "graph-api", "public-web", "best-hashtags"). */
+  via?: string;
+  error?: string;
+  cached?: boolean;
+}
+
+/** A trend after cross-source clustering and scoring. */
+export interface RankedTrend {
+  id: string;
+  title: string;
+  kind: SignalKind;
+  /** 0–100 combined score: momentum × locality × recency × corroboration. */
+  score: number;
+  momentum: number;
+  locality: TrendSignal["locality"];
+  sources: TrendSourceId[];
+  hashtags: string[];
+  summary?: string;
+  url?: string;
+  imageUrl?: string;
+  imageCredit?: string;
+  format?: string;
+  /** Sensitive stories (death, crime, disaster, politics, religion conflicts) are never used. */
+  safety: { safe: boolean; reason?: string };
+  /** Deterministic keyword relevance to the business, 0–100. */
+  relevance: number;
+  signals: TrendSignal[];
+}
+
+export const TREND_POST_FORMATS = ["meme", "reel", "carousel", "image", "story"] as const;
+export type TrendPostFormat = (typeof TREND_POST_FORMATS)[number];
+
+/** A trend chosen for this business, with the angle that makes it relevant. */
+export interface TrendMatch {
+  trendId: string;
+  title: string;
+  /** 0–100: how naturally this business can ride the trend. */
+  fitScore: number;
+  /** The business-specific take on the trend. */
+  angle: string;
+  hook: string;
+  /** Why it lands with the local audience. */
+  localConnection: string;
+  format: TrendPostFormat;
+  /** Meme / video structure to reuse, e.g. "two-panel 'expectation vs reality'". */
+  formatNotes?: string;
+  /** Visual direction for the image model (original image, never a copy). */
+  visualIdea: string;
+  hashtags: string[];
+  risk: "low" | "medium" | "high";
+  sources: TrendSourceId[];
+  url?: string;
+  imageUrl?: string;
+  imageCredit?: string;
+}
+
+export interface TrendScanContent {
+  location: ResolvedLocation;
+  /** Sources queried, with health — makes scraper breakage visible. */
+  reports: SourceReport[];
+  /** Top ranked trends (safe and unsafe; the UI hides unsafe ones by default). */
+  trends: RankedTrend[];
+  matches: TrendMatch[];
+  summary: string;
+  provider: string;
+  mock: boolean;
+  totalSignals: number;
+  durationMs: number;
+}

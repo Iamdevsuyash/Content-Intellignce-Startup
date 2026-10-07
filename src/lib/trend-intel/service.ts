@@ -1,0 +1,110 @@
+/**
+ * Trend pipeline orchestration:
+ *
+ *   business profile → resolve location → query → collect (all sources, parallel)
+ *   → rank (cluster, score, safety) → candidates → match (LLM business fit) → TrendScanContent
+ *
+ * `scanTrends` is pure orchestration (used by the API and the CLI); `runTrendScan` persists the
+ * result as a TrendScan row so the UI can poll. A chosen match becomes a GenerationInput for the
+ * existing content pipeline via `matchToGenerationInput`.
+ */
+import type { AIRequestOverrides } from "@/lib/ai/config";
+import { getRepository } from "@/lib/data";
+import type { GenerationInput, Platform, TrendScan, Workspace } from "@/lib/types";
+import { collectSignals, type CollectOptions } from "./collect";
+import { resolveLocation } from "./location";
+import { matchTrendsToBusiness } from "./match";
+import { rankSignals, selectCandidates } from "./rank";
+import type { TrendMatch, TrendScanContent } from "./types";
+import { buildTrendQuery, businessKeywords } from "./vocabulary";
+
+/** Ranked trends kept in a scan (the UI shows them; the rest is noise). */
+const KEEP_TRENDS = 60;
+/** A running scan not updated for this long is treated as dead. */
+export const STALE_SCAN_MS = 4 * 60_000;
+
+export interface ScanOptions extends CollectOptions {
+  overrides?: AIRequestOverrides;
+  /** Candidates sent to the matcher (default 30). */
+  maxCandidates?: number;
+  signal?: AbortSignal;
+}
+
+export async function scanTrends(workspace: Workspace, opts: ScanOptions = {}): Promise<TrendScanContent> {
+  const started = Date.now();
+  const location = await resolveLocation(workspace.location, opts.signal);
+  const query = { ...buildTrendQuery(workspace, location), signal: opts.signal };
+  const { signals, reports } = await collectSignals(query, opts);
+
+  const ranked = rankSignals(signals, { keywords: businessKeywords(workspace), industry: workspace.industry });
+  const candidates = selectCandidates(ranked, opts.maxCandidates ?? 30);
+  const match = candidates.length
+    ? await matchTrendsToBusiness(workspace, location, candidates, { overrides: opts.overrides })
+    : { data: { summary: "No trend sources answered; try again in a few minutes.", matches: [] }, meta: { provider: "none", mock: true } };
+
+  // Keep every matched trend even if it falls outside the top list.
+  const matchedIds = new Set(match.data.matches.map((m) => m.trendId));
+  const trends = ranked.filter((t, i) => i < KEEP_TRENDS || matchedIds.has(t.id)).map((t) => ({ ...t, signals: t.signals.slice(0, 5) }));
+
+  return {
+    location,
+    reports,
+    trends,
+    matches: match.data.matches,
+    summary: match.data.summary,
+    provider: String(match.meta.provider),
+    mock: Boolean(match.meta.mock),
+    totalSignals: signals.length,
+    durationMs: Date.now() - started,
+  };
+}
+
+/** Creates a TrendScan row; run `runTrendScan` afterwards (e.g. in `after()`). */
+export async function startTrendScan(workspaceId: string): Promise<TrendScan> {
+  const repo = await getRepository();
+  const workspace = await repo.getWorkspace(workspaceId);
+  if (!workspace) throw new Error("Workspace not found");
+  return repo.createTrendScan(workspaceId, workspace.location);
+}
+
+export async function runTrendScan(workspaceId: string, scanId: string, opts: ScanOptions = {}): Promise<TrendScan | null> {
+  const repo = await getRepository();
+  try {
+    const workspace = await repo.getWorkspace(workspaceId);
+    if (!workspace) throw new Error("Workspace not found");
+    const content = await scanTrends(workspace, { ...opts, signal: opts.signal ?? AbortSignal.timeout(STALE_SCAN_MS - 30_000) });
+    return repo.updateTrendScan(workspaceId, scanId, { status: "ready", content, provider: content.provider, error: null });
+  } catch (err) {
+    console.error("[sitare/trends] scan failed:", err);
+    return repo.updateTrendScan(workspaceId, scanId, { status: "failed", error: err instanceof Error ? err.message : String(err) });
+  }
+}
+
+export async function failIfStaleScan(scan: TrendScan): Promise<TrendScan> {
+  if (scan.status !== "running" || Date.now() - Date.parse(scan.updatedAt) < STALE_SCAN_MS) return scan;
+  const repo = await getRepository();
+  return (await repo.updateTrendScan(scan.workspaceId, scan.id, { status: "failed", error: "The scan stopped responding. Run it again." })) ?? scan;
+}
+
+/** Turns a matched trend into a request for the content pipeline. */
+export function matchToGenerationInput(match: TrendMatch, opts: { platform?: Platform; notes?: string; assetIds?: string[] } = {}): GenerationInput {
+  const topic = `${match.angle}`.replace(/\s+/g, " ").trim().slice(0, 200);
+  return {
+    topic: topic.length >= 3 ? topic : match.title.slice(0, 200),
+    platform: opts.platform ?? "instagram",
+    notes: opts.notes,
+    assetIds: opts.assetIds,
+    trend: {
+      title: match.title.slice(0, 240),
+      angle: match.angle,
+      hook: match.hook,
+      localConnection: match.localConnection,
+      format: match.format,
+      formatNotes: match.formatNotes,
+      visualIdea: match.visualIdea,
+      hashtags: match.hashtags.slice(0, 15),
+      sources: match.sources,
+      url: match.url && /^https?:\/\//.test(match.url) ? match.url : undefined,
+    },
+  };
+}

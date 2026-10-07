@@ -16,7 +16,9 @@ export function PortalView({ token, initial }: { token: string; initial: PublicP
   const endRef = useRef<HTMLDivElement>(null);
   const brand = initial.business.colors[0] ?? "#0f766e";
 
-  useEffect(() => endRef.current?.scrollIntoView({ block: "end" }), [view.messages.length]);
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: "end" });
+  }, [view.messages.length]);
 
   const refresh = async () => {
     const res = await fetch(`/api/portal/${token}`, { cache: "no-store" });

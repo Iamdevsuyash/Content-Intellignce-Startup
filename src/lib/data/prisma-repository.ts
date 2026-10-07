@@ -8,6 +8,7 @@ import type {
   CoworkerBrief as BriefRow,
   Customer as CustomerRow,
   CustomerMessage as CustomerMessageRow,
+  TrendScan as TrendScanRow,
   Prisma,
   PrismaClient,
   Workspace as WorkspaceRow,
@@ -25,6 +26,8 @@ import type {
   AssistantSettingsUpdate,
   CoworkerBrief,
   CoworkerBriefUpdate,
+  TrendScan,
+  TrendScanUpdate,
   Customer,
   CustomerInput,
   CustomerMessage,
@@ -483,6 +486,32 @@ export class PrismaRepository implements Repository {
     return row ? toBrief(row) : null;
   }
 
+  /* ---------------------------------- trend scans ---------------------------------- */
+
+  async createTrendScan(workspaceId: string, location: string): Promise<TrendScan> {
+    return toTrendScan(await this.prisma.trendScan.create({ data: { workspaceId, location } }));
+  }
+
+  async updateTrendScan(workspaceId: string, scanId: string, data: TrendScanUpdate): Promise<TrendScan | null> {
+    const { count } = await this.prisma.trendScan.updateMany({
+      where: { id: scanId, workspaceId },
+      data: {
+        ...(data.status !== undefined ? { status: data.status } : {}),
+        ...(data.content !== undefined ? { content: data.content as Prisma.InputJsonValue } : {}),
+        ...(data.provider !== undefined ? { provider: data.provider } : {}),
+        ...(data.error !== undefined ? { error: data.error } : {}),
+      },
+    });
+    if (!count) return null;
+    const row = await this.prisma.trendScan.findFirst({ where: { id: scanId, workspaceId } });
+    return row ? toTrendScan(row) : null;
+  }
+
+  async getLatestTrendScan(workspaceId: string): Promise<TrendScan | null> {
+    const row = await this.prisma.trendScan.findFirst({ where: { workspaceId }, orderBy: { createdAt: "desc" } });
+    return row ? toTrendScan(row) : null;
+  }
+
   /* ---------------------------------- customers ---------------------------------- */
 
   async listCustomers(workspaceId: string): Promise<Customer[]> {
@@ -748,6 +777,20 @@ function toBrief(b: BriefRow): CoworkerBrief {
     error: b.error,
     createdAt: b.createdAt.toISOString(),
     updatedAt: b.updatedAt.toISOString(),
+  };
+}
+
+function toTrendScan(s: TrendScanRow): TrendScan {
+  return {
+    id: s.id,
+    workspaceId: s.workspaceId,
+    status: s.status as TrendScan["status"],
+    location: s.location,
+    content: s.content ?? null,
+    provider: s.provider,
+    error: s.error,
+    createdAt: s.createdAt.toISOString(),
+    updatedAt: s.updatedAt.toISOString(),
   };
 }
 

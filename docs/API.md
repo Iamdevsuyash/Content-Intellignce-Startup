@@ -158,6 +158,18 @@ The file itself, after the same workspace access check. With Supabase storage th
 The finished PNG is served by `GET /api/assets/[outputAssetId]/file`. AI provider headers
 (`x-sitare-ai-*`) are honoured as for the other AI routes.
 
+## Live trends
+
+See [TREND_PIPELINE.md](TREND_PIPELINE.md).
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| `GET` | `/api/trends/scan` | — | Latest `TrendScan` (`running` / `ready` / `failed`) or `null`; `content` holds source reports, ranked trends and business matches |
+| `POST` | `/api/trends/scan` | `{ force? }` | `202` and a new or running scan; a ready scan younger than 15 min is returned (`200`) unless `force` |
+| `POST` | `/api/trends/generate` | `{ scanId, trendId, platform?, notes? }` | `202` with a generation built from the stored match (`409` if the scan is no longer the latest); poll `/api/generations/[id]` |
+
+`POST /api/generations` also accepts an optional `trend` object (title, angle, hook, localConnection, format, formatNotes, visualIdea, hashtags, sources, url).
+
 ## Business co-worker
 
 | Method | Path | Body | Notes |

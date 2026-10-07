@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getRepository } from "@/lib/data";
 import { DEMO_COOKIE } from "@/lib/demo/mode";
 import { getCurrentUser, WORKSPACE_COOKIE } from "@/lib/auth/session";
+import { createLocalAccount, createSessionToken, LOCAL_SESSION_COOKIE, localAuthEnabled, sessionCookieOptions, verifyLocalAccount } from "@/lib/auth/local";
 import type { Industry, Platform } from "@/lib/types";
 
 export interface AuthActionResult {
@@ -21,6 +22,15 @@ export async function signInAction(prevState: unknown, formData: FormData): Prom
 
   if (!email || !password) {
     return { error: "Email and password are required" };
+  }
+
+  if (localAuthEnabled()) {
+    const user = verifyLocalAccount(email, password);
+    if (!user) return { error: "Invalid email or password" };
+    const cookieStore = await cookies();
+    cookieStore.set(LOCAL_SESSION_COOKIE, createSessionToken(user.id), sessionCookieOptions);
+    cookieStore.delete(DEMO_COOKIE);
+    redirect("/dashboard");
   }
 
   const supabase = await createClient();
@@ -48,6 +58,19 @@ export async function signUpAction(prevState: unknown, formData: FormData): Prom
 
   if (password.length < 6) {
     return { error: "Password must be at least 6 characters long" };
+  }
+
+  if (localAuthEnabled()) {
+    let userId: string;
+    try {
+      userId = createLocalAccount(email, password, fullName || null).id;
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : "Could not create the account" };
+    }
+    const cookieStore = await cookies();
+    cookieStore.set(LOCAL_SESSION_COOKIE, createSessionToken(userId), sessionCookieOptions);
+    cookieStore.delete(DEMO_COOKIE);
+    redirect("/onboarding");
   }
 
   const supabase = await createClient();
@@ -81,10 +104,14 @@ export async function signUpAction(prevState: unknown, formData: FormData): Prom
 }
 
 export async function signOutAction() {
-  const supabase = await createClient();
-  await supabase.auth.signOut();
-
   const cookieStore = await cookies();
+  if (localAuthEnabled()) {
+    cookieStore.delete(LOCAL_SESSION_COOKIE);
+  } else {
+    const supabase = await createClient();
+    await supabase.auth.signOut();
+  }
+
   cookieStore.delete(WORKSPACE_COOKIE);
   cookieStore.delete(DEMO_COOKIE);
 

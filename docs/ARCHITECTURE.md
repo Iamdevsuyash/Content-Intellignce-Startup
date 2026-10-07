@@ -59,6 +59,22 @@ Generator UI ──POST──► create ContentGeneration (queued) ──► aft
 
 Status: complete for image posts — composer (`compose/`), quality check with routed retries, orchestrator (`orchestrator.ts`), job API (`/api/generations`) and the Generator → Branded post tab. See GENERATION_PIPELINE_PLAN.md.
 
+## Live trend pipeline
+
+Scrapes what is trending near the business, filters it and turns a fit into a post. Details in
+[TREND_PIPELINE.md](TREND_PIPELINE.md).
+
+```
+Trends page ──POST /api/trends/scan──► TrendScan (running) ──► after(): src/lib/trend-intel
+     │                     sources (10, parallel, cached) → rank + safety → match (LLM or playbook)
+     └── poll GET ◄──────── TrendScan (ready: reports, trends, matches)
+"Create post" ──POST /api/trends/generate──► GenerationInput.trend ──► content generation pipeline
+```
+
+- One adapter per platform behind `TrendSource`; official APIs when keys exist, public pages otherwise. A failing source is a report row, never a failed scan.
+- Matching uses `runAITask`, so it follows the configured LLM provider; the rules playbook covers the no-key case.
+- The trend reaches the script and storyboard prompts; the image is always original (trend pictures are references).
+
 ## Business Co-worker
 
 An assistant for the business owner (`src/lib/coworker/`), started when a business registers
