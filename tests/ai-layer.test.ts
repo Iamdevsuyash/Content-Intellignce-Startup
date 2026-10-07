@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { describeConfig, pickKey, reportKeyFailure, resolveProviderConfig } from "../src/lib/ai/config";
 import { extractJson, parseJsonWith } from "../src/lib/ai/json";
+import { runAITask } from "../src/lib/ai/client";
+import { anthropicProvider } from "../src/lib/ai/providers/anthropic";
 import { GEMINI_THINKING_HEADROOM, geminiProvider, isGeminiThinkingModel } from "../src/lib/ai/providers/gemini";
+import { openaiProvider } from "../src/lib/ai/providers/openai";
 import { z } from "zod";
 
 const ENV_KEYS = ["AI_PROVIDER", "AI_MODEL", "AI_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"];
@@ -98,7 +101,7 @@ describe("Gemini thinking models", () => {
   const req = { task: "t", messages: [{ role: "user" as const, content: "hi" }], json: true, maxTokens: 1000 };
 
   it("adds thinking headroom on 2.5+ models only", async () => {
-    assert.ok(isGeminiThinkingModel("gemini-3.5-flash") && isGeminiThinkingModel("gemini-2.5-pro"));
+    assert.ok(isGeminiThinkingModel("gemini-3.5-flash") && isGeminiThinkingModel("gemini-2.5-pro") && isGeminiThinkingModel("gemini-flash-latest"));
     assert.ok(!isGeminiThinkingModel("gemini-2.0-flash") && !isGeminiThinkingModel("gemini-1.5-pro"));
     const bodies = stub({ finishReason: "STOP", content: { parts: [{ text: "{}" }] } });
     await geminiProvider.complete(req, cfg("gemini-3.5-flash"));
@@ -112,5 +115,80 @@ describe("Gemini thinking models", () => {
     stub({ finishReason: "STOP", content: { parts: [{ text: "{}" }] } }, { promptTokenCount: 76, candidatesTokenCount: 328, thoughtsTokenCount: 920 });
     const res = await geminiProvider.complete(req, cfg("gemini-3.5-flash"));
     assert.deepEqual(res.usage, { inputTokens: 76, outputTokens: 1248 });
+  });
+});
+
+describe("structured tasks", () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+  const gemini = (texts: string[]) => {
+    const bodies: { contents: { role: string; parts: { text?: string }[] }[] }[] = [];
+    globalThis.fetch = (async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
+      const text = texts[bodies.length - 1];
+      return Response.json({ candidates: [{ finishReason: "STOP", content: { parts: [{ text }] } }], usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5 } });
+    }) as unknown as typeof fetch;
+    return bodies;
+  };
+  const task = () =>
+    runAITask({ task: "t", schema: z.object({ note: z.string().max(5) }), messages: [{ role: "user", content: "go" }], mock: () => ({ note: "mock" }) });
+
+  it("asks the model to repair JSON that fails validation before using the mock", async () => {
+    process.env.GEMINI_API_KEY = "test-key";
+    const bodies = gemini(['{"note":"far too long"}', '{"note":"ok"}']);
+    const res = await task();
+    assert.deepEqual(res.data, { note: "ok" });
+    assert.equal(res.meta.mock, false);
+    assert.deepEqual(res.meta.usage, { inputTokens: 20, outputTokens: 10 }, "both calls are counted");
+    const repair = bodies[1].contents;
+    assert.equal(repair.length, 3);
+    assert.equal(repair[1].role, "model");
+    assert.match(repair[2].parts[0].text ?? "", /could not be used: Model JSON failed validation: note/);
+  });
+
+  it("falls back to the mock when the repair fails too", async () => {
+    process.env.GEMINI_API_KEY = "test-key";
+    const bodies = gemini(['{"note":"far too long"}', "not json"]);
+    const res = await task();
+    assert.equal(res.meta.mock, true);
+    assert.equal(bodies.length, 2, "one repair round only");
+  });
+});
+
+describe("images in messages", () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+  const capture = (reply: object) => {
+    const bodies: Record<string, unknown>[] = [];
+    globalThis.fetch = (async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
+      return Response.json(reply);
+    }) as unknown as typeof fetch;
+    return bodies;
+  };
+  const req = { task: "t", messages: [{ role: "user" as const, content: "What is in this picture?", images: [{ mimeType: "image/jpeg" as const, data: "QUJD" }] }] };
+
+  it("sends them in each provider's format", async () => {
+    const g = capture({ candidates: [{ content: { parts: [{ text: "x" }] } }] });
+    await geminiProvider.complete(req, { provider: "gemini", model: "gemini-2.0-flash", apiKey: "k", source: "env" });
+    assert.deepEqual((g[0].contents as { parts: unknown[] }[])[0].parts, [{ inlineData: { mimeType: "image/jpeg", data: "QUJD" } }, { text: "What is in this picture?" }]);
+
+    const o = capture({ choices: [{ message: { content: "x" } }] });
+    await openaiProvider.complete(req, { provider: "openai", model: "gpt-5", apiKey: "k", source: "env" });
+    assert.deepEqual((o[0].messages as { content: unknown }[])[0].content, [
+      { type: "text", text: "What is in this picture?" },
+      { type: "image_url", image_url: { url: "data:image/jpeg;base64,QUJD" } },
+    ]);
+
+    const a = capture({ content: [{ type: "text", text: "x" }] });
+    await anthropicProvider.complete(req, { provider: "anthropic", model: "claude-sonnet-5", apiKey: "k", source: "env" });
+    assert.deepEqual((a[0].messages as { content: unknown }[])[0].content, [
+      { type: "image", source: { type: "base64", media_type: "image/jpeg", data: "QUJD" } },
+      { type: "text", text: "What is in this picture?" },
+    ]);
   });
 });

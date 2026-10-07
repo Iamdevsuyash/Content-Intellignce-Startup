@@ -46,7 +46,7 @@ Choose one of the two ways.
 
 1. Open **Settings → AI Provider** (http://localhost:3000/settings#ai).
 2. Pick a provider: *Claude (Anthropic)*, *OpenAI* or *Gemini*.
-3. Optionally set a model (defaults: `claude-sonnet-5`, `gpt-5`, `gemini-2.5-flash`).
+3. Optionally set a model (defaults: `claude-sonnet-5`, `gpt-5`, `gemini-flash-latest`).
 4. Paste one or more API keys, comma-separated. Multiple keys are rotated automatically.
 5. Click **Save**, then **Test connection**.
 

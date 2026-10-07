@@ -28,7 +28,7 @@ Uploaded and generated asset files live in a storage backend (`src/lib/storage/`
 | Variable | Default | Description |
 |---|---|---|
 | `AI_PROVIDER` | auto | `anthropic`, `openai` or `gemini`. If unset, the first provider that has a key is used, in that order. |
-| `AI_MODEL` | per provider | Model id passed to the provider. Defaults: `claude-sonnet-5`, `gpt-5`, `gemini-2.5-flash` (see `DEFAULT_MODELS` in `src/lib/ai/types.ts`). |
+| `AI_MODEL` | per provider | Model id passed to the provider. Defaults: `claude-sonnet-5`, `gpt-5`, `gemini-flash-latest` (see `DEFAULT_MODELS` in `src/lib/ai/types.ts`). Gemini retires pinned versions (2.0 and 2.5 return 404 since 2026); the `-latest` aliases follow the current model. The free tier allows about 20 requests per model per day (one post takes 4–7), so production needs a paid key. |
 | `AI_API_KEY` | unset | Generic key (or comma-separated key pool) used by whichever provider is active. |
 | `ANTHROPIC_API_KEY` | unset | Provider-specific key or pool. Takes precedence over `AI_API_KEY` for that provider. |
 | `OPENAI_API_KEY` | unset | Same for OpenAI. |

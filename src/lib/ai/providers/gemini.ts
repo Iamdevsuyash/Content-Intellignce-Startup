@@ -7,9 +7,10 @@ import { AIProviderError, type AICompletionRequest, type AICompletionResult, typ
  */
 export const GEMINI_THINKING_HEADROOM = 8192;
 
+/** Everything except explicitly older versions (1.x, 2.0), so aliases like gemini-flash-latest get headroom too. */
 export function isGeminiThinkingModel(model: string) {
   const m = model.match(/gemini-(\d+(?:\.\d+)?)/);
-  return m ? Number(m[1]) >= 2.5 : false;
+  return m ? Number(m[1]) >= 2.5 : true;
 }
 
 /** Google Gemini generateContent API via fetch. */
@@ -21,7 +22,10 @@ export const geminiProvider: AIProvider = {
     const system = req.messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
     const contents = req.messages
       .filter((m) => m.role !== "system")
-      .map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] }));
+      .map((m) => ({
+        role: m.role === "assistant" ? "model" : "user",
+        parts: [...(m.images ?? []).map((i) => ({ inlineData: { mimeType: i.mimeType, data: i.data } })), { text: m.content }],
+      }));
 
     const base = cfg.baseUrl ?? "https://generativelanguage.googleapis.com/v1beta";
     const res = await fetch(`${base}/models/${cfg.model}:generateContent`, {

@@ -11,9 +11,18 @@
 export type AIProviderName = "anthropic" | "openai" | "gemini" | "mock";
 export const AI_PROVIDER_NAMES: AIProviderName[] = ["anthropic", "openai", "gemini", "mock"];
 
+/** An image attached to a message, for models that can see (all three providers can). */
+export interface AIImage {
+  mimeType: "image/jpeg" | "image/png" | "image/webp";
+  /** Base64, without a data: prefix. */
+  data: string;
+}
+
 export interface AIMessage {
   role: "system" | "user" | "assistant";
   content: string;
+  /** Images shown with a user message. Providers place them before the text. */
+  images?: AIImage[];
 }
 
 export interface AICompletionRequest {
@@ -65,6 +74,7 @@ export class AIProviderError extends Error {
 export const DEFAULT_MODELS: Record<AIProviderName, string> = {
   anthropic: "claude-sonnet-5",
   openai: "gpt-5",
-  gemini: "gemini-2.5-flash",
+  // An alias Google keeps pointed at a current Flash model; pinned versions get retired (2.0 and 2.5 return 404 since 2026).
+  gemini: "gemini-flash-latest",
   mock: "sitare-mock-v1",
 };

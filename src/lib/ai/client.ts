@@ -90,14 +90,29 @@ export async function runAITask<T>(args: RunAITaskArgs<T>): Promise<AITaskResult
   }
 
   try {
-    const res = await complete(
-      { task: args.task, messages: args.messages, json: true, temperature: args.temperature, maxTokens: args.maxTokens },
-      { overrides: args.overrides },
-    );
-    const data = parseJsonWith(args.schema, res.text);
+    const req: AICompletionRequest = { task: args.task, messages: args.messages, json: true, temperature: args.temperature, maxTokens: args.maxTokens };
+    let res = await complete(req, { overrides: args.overrides });
+    let usage = res.usage;
+    let data: T;
+    try {
+      data = parseJsonWith(args.schema, res.text);
+    } catch (invalid) {
+      // One repair round before the mock: models usually fix a field they got wrong when shown
+      // the validation error, and the mock is much worse than one more call.
+      const problem = (invalid instanceof Error ? invalid.message : String(invalid)).slice(0, 600);
+      const repairMessages: AICompletionRequest["messages"] = [
+        ...args.messages,
+        { role: "assistant", content: res.text },
+        { role: "user", content: `That reply could not be used: ${problem}\nReturn the corrected JSON only, in the same shape, following every rule above.` },
+      ];
+      const repaired = await complete({ ...req, messages: repairMessages }, { overrides: args.overrides });
+      usage = addUsage(usage, repaired.usage);
+      res = { ...repaired, latencyMs: res.latencyMs + repaired.latencyMs };
+      data = parseJsonWith(args.schema, res.text);
+    }
     return {
       data,
-      meta: { provider: res.provider, model: res.model, mock: false, latencyMs: res.latencyMs, usage: res.usage, costUsd: estimateLLMCostUsd(res.model, res.usage) },
+      meta: { provider: res.provider, model: res.model, mock: false, latencyMs: res.latencyMs, usage, costUsd: estimateLLMCostUsd(res.model, usage) },
     };
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
@@ -106,6 +121,12 @@ export async function runAITask<T>(args: RunAITaskArgs<T>): Promise<AITaskResult
     const data = await args.mock();
     return { data, meta: { provider: "mock", model: cfg.model, mock: true, latencyMs: Date.now() - started, fallbackReason: reason } };
   }
+}
+
+function addUsage(a: AICompletionResult["usage"], b: AICompletionResult["usage"]): AICompletionResult["usage"] {
+  if (!a || !b) return a ?? b;
+  const sum = (x?: number, y?: number) => (x === undefined && y === undefined ? undefined : (x ?? 0) + (y ?? 0));
+  return { inputTokens: sum(a.inputTokens, b.inputTokens), outputTokens: sum(a.outputTokens, b.outputTokens) };
 }
 
 /** Free-text task (chat). Same fallback semantics, no schema. */

@@ -11,7 +11,11 @@ export const openaiProvider: AIProvider = {
       headers: { "content-type": "application/json", authorization: `Bearer ${cfg.apiKey}` },
       body: JSON.stringify({
         model: cfg.model,
-        messages: req.messages,
+        messages: req.messages.map((m) =>
+          m.images?.length
+            ? { role: m.role, content: [{ type: "text", text: m.content }, ...m.images.map((i) => ({ type: "image_url", image_url: { url: `data:${i.mimeType};base64,${i.data}` } }))] }
+            : { role: m.role, content: m.content },
+        ),
         temperature: req.temperature ?? 0.7,
         max_completion_tokens: req.maxTokens ?? 2048,
         ...(req.json ? { response_format: { type: "json_object" } } : {}),

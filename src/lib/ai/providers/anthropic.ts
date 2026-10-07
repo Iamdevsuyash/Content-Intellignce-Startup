@@ -7,9 +7,14 @@ export const anthropicProvider: AIProvider = {
     if (!cfg.apiKey) throw new AIProviderError("Missing Anthropic API key", "anthropic", 401);
     const started = Date.now();
     const system = req.messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
-    const messages = req.messages
+    const messages: { role: string; content: string | object[] }[] = req.messages
       .filter((m) => m.role !== "system")
-      .map((m) => ({ role: m.role, content: m.content }));
+      .map((m) => ({
+        role: m.role,
+        content: m.images?.length
+          ? [...m.images.map((i) => ({ type: "image", source: { type: "base64", media_type: i.mimeType, data: i.data } })), { type: "text", text: m.content }]
+          : m.content,
+      }));
     if (req.json) {
       // Prefill to nudge strict JSON output.
       messages.push({ role: "assistant", content: "{" });
