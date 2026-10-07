@@ -54,6 +54,7 @@ export default async function IdeasPage() {
           opportunityScore: t.opportunityScore,
           growthRate: t.growthRate,
           source: "trend" as const,
+          live: t.origin === "live",
         };
       }),
     )

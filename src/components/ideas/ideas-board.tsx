@@ -39,6 +39,8 @@ export interface IdeaCard {
   growthRate: number;
   source: "trend" | "ai";
   hook?: string;
+  /** The idea comes from a trend the background fetcher found (not the seeded set). */
+  live?: boolean;
 }
 
 interface TrendSummary {
@@ -305,6 +307,7 @@ function IdeaCardView({ idea, index, added, onAdd }: { idea: IdeaCard; index: nu
           <FormatBadge format={idea.format} />
           <CategoryBadge category={idea.category} />
           {idea.source === "ai" && <span className="rounded-sm bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">AI</span>}
+          {idea.live && <span className="rounded-sm bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">Live</span>}
         </div>
         <p className="line-clamp-3 flex-1 text-xs leading-relaxed text-muted-foreground">{idea.why || `Aligned with "${idea.trendName}".`}</p>
         <div className="flex items-center justify-between text-[11px] text-muted-foreground">
