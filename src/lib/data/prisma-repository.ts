@@ -479,28 +479,37 @@ export class PrismaRepository implements Repository {
   async recordTrendSignals(signals: TrendSignalInput[], observedAt: Date) {
     let created = 0;
     let updated = 0;
-    for (const input of signals) {
-      const fields = {
-        title: input.title,
-        kind: input.kind,
-        language: input.language,
-        traffic: input.traffic,
-        newsItems: input.newsItems as unknown as Prisma.InputJsonValue,
-        imageUrl: input.imageUrl ?? null,
-        eventDate: input.eventDate ? new Date(input.eventDate) : null,
-        topic: input.topic ?? null,
-      };
-      const observation = { create: { observedAt, traffic: input.traffic } };
-      const row = await this.prisma.trendSignal.upsert({
-        where: { source_key_region: { source: input.source, key: input.key, region: input.region } },
-        create: { ...fields, source: input.source, key: input.key, region: input.region, firstSeenAt: observedAt, lastSeenAt: observedAt, observations: observation },
-        update: { ...fields, lastSeenAt: observedAt, seenCount: { increment: 1 }, observations: observation },
-        select: { firstSeenAt: true },
-      });
-      if (row.firstSeenAt.getTime() === observedAt.getTime()) created++;
-      else updated++;
+    // A few upserts at a time: each is a round trip (or several) to the database, and one fetch
+    // run can store dozens of signals within the cron route's time limit.
+    const BATCH = 5;
+    for (let i = 0; i < signals.length; i += BATCH) {
+      const rows = await Promise.all(signals.slice(i, i + BATCH).map((input) => this.upsertTrendSignal(input, observedAt)));
+      for (const row of rows) {
+        if (row.firstSeenAt.getTime() === observedAt.getTime()) created++;
+        else updated++;
+      }
     }
     return { created, updated };
+  }
+
+  private upsertTrendSignal(input: TrendSignalInput, observedAt: Date) {
+    const fields = {
+      title: input.title,
+      kind: input.kind,
+      language: input.language,
+      traffic: input.traffic,
+      newsItems: input.newsItems as unknown as Prisma.InputJsonValue,
+      imageUrl: input.imageUrl ?? null,
+      eventDate: input.eventDate ? new Date(input.eventDate) : null,
+      topic: input.topic ?? null,
+    };
+    const observation = { create: { observedAt, traffic: input.traffic } };
+    return this.prisma.trendSignal.upsert({
+      where: { source_key_region: { source: input.source, key: input.key, region: input.region } },
+      create: { ...fields, source: input.source, key: input.key, region: input.region, firstSeenAt: observedAt, lastSeenAt: observedAt, observations: observation },
+      update: { ...fields, lastSeenAt: observedAt, seenCount: { increment: 1 }, observations: observation },
+      select: { firstSeenAt: true },
+    });
   }
 
   async pruneTrendSignals(cutoff: Date) {

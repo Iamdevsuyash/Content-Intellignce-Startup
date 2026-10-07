@@ -4,7 +4,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { parseCalendarificHolidays } from "../src/lib/trends/sources/calendarific";
-import { parseGdeltArticles } from "../src/lib/trends/sources/gdelt";
+import { createGdeltSource, parseGdeltArticles } from "../src/lib/trends/sources/gdelt";
+import { SourceRateLimitedError } from "../src/lib/trends/sources/types";
+import type { TopicQuery } from "../src/lib/trends/topics";
 import { parseGoogleTrendsRss, parseTraffic } from "../src/lib/trends/sources/google-trends-rss";
 
 const fixture = (name: string) => readFileSync(path.join(import.meta.dirname, "fixtures", name), "utf8");
@@ -51,6 +53,46 @@ describe("GDELT DOC 2.0", () => {
 
   it("returns nothing for GDELT's plain-text errors", () => {
     assert.deepEqual(parseGdeltArticles("Please limit requests to one every 5 seconds", "IN", "fitness"), []);
+  });
+
+  describe("fetching", () => {
+    const topics: TopicQuery[] = [
+      { topic: "fitness", terms: ["gym"] },
+      { topic: "restaurant", terms: ["bakery", "street food"] },
+      { topic: "beauty", terms: ["salon"] },
+    ];
+    const article = (title: string) => JSON.stringify({ articles: [{ url: `https://example.in/${title}`, title, domain: "example.in" }] });
+    /** Answers each GDELT query with the next status/body; counts calls. */
+    const stubFetch = (responses: [number, string][]) => {
+      const calls: string[] = [];
+      const impl = (async (url: string) => {
+        calls.push(url);
+        const [status, body] = responses[calls.length - 1] ?? [200, "{}"];
+        return new Response(body, { status });
+      }) as unknown as typeof fetch;
+      return { impl, calls };
+    };
+    const ctx = (fetchImpl: typeof fetch, deadline = Date.now() + 60_000) => ({ region: "IN", topics, now: new Date(), fetch: fetchImpl, deadline });
+
+    it("keeps earlier results when a later query is rate limited", async () => {
+      const { impl, calls } = stubFetch([[200, article("Gym opens")], [429, "Please limit requests"]]);
+      const signals = await createGdeltSource(0).fetch(ctx(impl));
+      assert.equal(calls.length, 2, "stops after the 429");
+      assert.deepEqual(signals.map((s) => s.title), ["Gym opens"]);
+      assert.match(decodeURIComponent(calls[1]), /\(bakery OR "street food"\) sourcecountry:india/);
+    });
+
+    it("reports a rate limit on the first query", async () => {
+      const { impl } = stubFetch([[429, "Please limit requests"]]);
+      await assert.rejects(createGdeltSource(0).fetch(ctx(impl)), SourceRateLimitedError);
+    });
+
+    it("does not start a query that could run past the deadline", async () => {
+      const { impl, calls } = stubFetch([[200, article("Gym opens")], [200, article("Bakery week")]]);
+      const signals = await createGdeltSource(0).fetch(ctx(impl, Date.now() + 5_000));
+      assert.equal(calls.length, 1);
+      assert.equal(signals.length, 1);
+    });
   });
 });
 

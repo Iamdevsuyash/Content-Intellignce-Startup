@@ -5,5 +5,5 @@ import type { TrendSource } from "./types";
 
 export { SourceRateLimitedError, type SourceFetchContext, type TrendSource } from "./types";
 
-/** Every trend source, in fetch order. Disabled ones (missing keys, env switches) are skipped. */
-export const TREND_SOURCES: TrendSource[] = [googleTrendsRssSource, gdeltSource, calendarificSource];
+/** Every trend source, in fetch order (GDELT last: it is slow and throttles). Disabled ones (missing keys, env switches) are skipped. */
+export const TREND_SOURCES: TrendSource[] = [googleTrendsRssSource, calendarificSource, gdeltSource];

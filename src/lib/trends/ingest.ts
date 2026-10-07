@@ -10,6 +10,8 @@ import { topicQueries } from "./topics";
 export const RETENTION_DAYS = 14;
 /** Window for matching new signals against stored ones when de-duplicating. */
 export const DEDUPE_WINDOW_DAYS = 7;
+/** Time sources may spend fetching; leaves headroom for storing and pruning under the route's 60 s maxDuration. */
+export const FETCH_BUDGET_MS = 40_000;
 
 const DAY = 86_400_000;
 
@@ -34,6 +36,7 @@ export interface RunTrendFetchOptions {
   now?: Date;
   sources?: TrendSource[];
   fetchImpl?: typeof fetch;
+  budgetMs?: number;
 }
 
 /**
@@ -42,6 +45,7 @@ export interface RunTrendFetchOptions {
  */
 export async function runTrendFetch(opts: RunTrendFetchOptions = {}): Promise<FetchReport> {
   const now = opts.now ?? new Date();
+  const deadline = Date.now() + (opts.budgetMs ?? FETCH_BUDGET_MS);
   const repo = await getRepository();
   const workspaces = await repo.listAllWorkspaces();
   const regions = [...new Set([defaultCountry(), ...workspaces.flatMap(regionsForWorkspace)])].sort();
@@ -56,8 +60,12 @@ export async function runTrendFetch(opts: RunTrendFetchOptions = {}): Promise<Fe
         report.sources.push({ source: source.id, region, status: "skipped" });
         continue;
       }
+      if (Date.now() >= deadline) {
+        report.sources.push({ source: source.id, region, status: "skipped", error: "fetch time budget used up" });
+        continue;
+      }
       try {
-        const raw = await source.fetch({ region, topics, now, fetch: opts.fetchImpl ?? fetch });
+        const raw = await source.fetch({ region, topics, now, fetch: opts.fetchImpl ?? fetch, deadline });
         const signals = dedupeSignals(raw, stored);
         const { created, updated } = await repo.recordTrendSignals(signals, now);
         report.sources.push({ source: source.id, region, status: "ok", fetched: raw.length, created, updated });

@@ -36,7 +36,10 @@ per fetch (mostly sports, celebrities and exam results), which is why matching t
 matters more than volume. GDELT answered **HTTP 429** ("one request every 5 seconds") to every
 request from the development machine, even after a 45 s pause. The GDELT adapter was written
 against the documented `artlist` JSON format and still needs a live check from the deployed
-environment.
+environment. Re-checked 2026-10-07: still 429 on a single, well-spaced request (with either a curl
+or a browser User-Agent), and each 429 took ~12 s to arrive. The fetcher therefore runs GDELT last,
+gives sources a 40 s budget inside the route's 60 s limit (`FETCH_BUDGET_MS` in `ingest.ts`), and
+keeps the results of earlier GDELT queries when a later one is throttled.
 
 ## Avoid
 

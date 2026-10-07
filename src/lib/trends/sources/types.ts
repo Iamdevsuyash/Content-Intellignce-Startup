@@ -7,6 +7,8 @@ export interface SourceFetchContext {
   topics: TopicQuery[];
   now: Date;
   fetch: typeof fetch;
+  /** Epoch ms. Sources that make several requests stop starting new ones once they would run past it. */
+  deadline: number;
 }
 
 /**
@@ -29,8 +31,11 @@ export class SourceRateLimitedError extends Error {
   }
 }
 
+/** Per-request timeout used by fetchOrThrow. */
+export const SOURCE_REQUEST_TIMEOUT_MS = 15_000;
+
 export async function fetchOrThrow(fetchImpl: typeof fetch, source: string, url: string, init?: RequestInit): Promise<Response> {
-  const res = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(15_000), headers: { "User-Agent": "SitareTrendFetcher/1.0", ...init?.headers } });
+  const res = await fetchImpl(url, { ...init, signal: AbortSignal.timeout(SOURCE_REQUEST_TIMEOUT_MS), headers: { "User-Agent": "SitareTrendFetcher/1.0", ...init?.headers } });
   if (res.status === 429) throw new SourceRateLimitedError(source);
   if (!res.ok) throw new Error(`${source} returned HTTP ${res.status}`);
   return res;

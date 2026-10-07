@@ -142,4 +142,15 @@ describe("runTrendFetch", () => {
     assert.equal(garba.seenCount, 2);
     assert.equal(garba.observations.length, 2);
   });
+
+  it("skips sources once the time budget is used up", async () => {
+    let calls = 0;
+    const counted = source("google_trends", async () => {
+      calls++;
+      return [];
+    });
+    const report = await runTrendFetch({ sources: [counted], budgetMs: 0 });
+    assert.equal(calls, 0);
+    assert.ok(report.sources.length > 0 && report.sources.every((s) => s.status === "skipped"));
+  });
 });
