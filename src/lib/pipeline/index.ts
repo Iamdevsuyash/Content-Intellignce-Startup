@@ -1,5 +1,6 @@
 /**
- * Content generation pipeline — stages run in `GENERATION_STAGES` order (see `@/lib/types`).
+ * Content generation pipeline — stages run in `GENERATION_STAGES` order (see `@/lib/types`) for
+ * both formats (image post, short video).
  * Each stage is a plain async function that takes the previous stages' outputs and returns
  * schema-valid output plus provider metadata; the orchestrator (`./orchestrator.ts`) runs them in
  * order, routes quality-check failures back and persists everything in `ContentGeneration.stages`.
@@ -18,11 +19,22 @@ export {
   type AssetSelectionResult,
 } from "./stages/asset-selection";
 export { runImageGenerationStage, generationFolder, type ImageGenerationStageInput } from "./stages/image-generation";
-export { runCompositionStage, type CompositionStageInput } from "./stages/composition";
+export { runCompositionStage, loadSceneImage, type CompositionStageInput } from "./stages/composition";
+export { runVideoScriptStage, mockVideoScript } from "./stages/video-script";
+export {
+  runVideoStoryboardStage,
+  buildVideoStoryboard,
+  applyScriptToVideoStoryboard,
+  planVideoTiming,
+  sceneLines,
+  type VideoStoryboardStageInput,
+} from "./stages/video-storyboard";
+export { runVideoCompositionStage, type VideoCompositionStageInput } from "./stages/video-composition";
 export { runQualityCheckStage, ruleChecks, mockReview, summarize, type QualityCheckStageInput } from "./stages/quality-check";
 export {
   runGeneration,
   createRegeneration,
+  applyScript,
   failIfStale,
   countActiveGenerations,
   RegenerateError,

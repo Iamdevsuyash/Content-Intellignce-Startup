@@ -1,12 +1,13 @@
 /**
- * Layout geometry for the three post templates, computed before rendering so the composer knows
- * where text lands (to tune the scrim and to report contrast) and quality check can reason about it.
+ * Layout geometry for the post templates, the video scene (`reel`) and the video's closing card,
+ * computed before rendering so the composer knows where text lands (to tune the scrim and to
+ * report contrast) and quality check can reason about it.
  *
  * Satori wraps text itself; here line counts are estimated from an average glyph width per font,
  * which is close enough to choose font sizes that keep each text role within its line budget.
  */
 import type { BrandFont } from "@/lib/types";
-import { TEMPLATE_IMAGE_SLOTS, type PostTemplate, type Scene, type TextRole } from "../schemas";
+import { TEMPLATE_IMAGE_SLOTS, type LayoutId, type Scene, type TextRole } from "../schemas";
 
 export const CANVAS_PAD = 72;
 /** Logo box inside its chip, and the chip's padding. */
@@ -14,6 +15,16 @@ export const LOGO_BOX = { width: 200, height: 72 };
 export const LOGO_CHIP_PAD = 14;
 const LOGO_INSET = 44;
 const LOGO_RESERVE = LOGO_BOX.height + 2 * LOGO_CHIP_PAD + 28;
+/** Logo box on the video's closing card, where the logo is the hero. */
+export const END_CARD_LOGO_BOX = { width: 480, height: 200 };
+
+/**
+ * Parts of a 9:16 frame covered by Reels/Shorts/TikTok UI (top bar; caption, audio and profile
+ * rows at the bottom; like/comment/share buttons on the right). Text and logos stay inside.
+ */
+export const REEL_SAFE_AREA = { top: 260, bottom: 480, left: 72, right: 150 };
+/** Side margin of the closing card's centred column (clears the right-hand buttons). */
+const END_CARD_PAD_X = 150;
 
 /** Average advance width of a glyph in em, per family (mixed-case Latin text, measured roughly). */
 const CHAR_WIDTH_EM: Partial<Record<BrandFont, number>> = {
@@ -49,8 +60,11 @@ export interface Rect {
   height: number;
 }
 
+/** What layout needs from a scene; the closing card is laid out like a scene with no picture. */
+export type LayoutScene = Pick<Scene, "textZones" | "textPosition" | "logoPlacement"> & { template: LayoutId };
+
 export interface ScenePlan {
-  template: PostTemplate;
+  template: LayoutId;
   width: number;
   height: number;
   /** Where the scene image goes. */
@@ -103,8 +117,8 @@ export function fitFontSize(text: string, boxWidth: number, rule: RoleRule, char
   return { fontSize: rule.min, lines: estimateLines(text, rule.min, boxWidth, charWidthEm) };
 }
 
-/** Font-size range and line budget per template and text role. */
-export const TEXT_RULES: Record<PostTemplate, Record<TextRole, RoleRule>> = {
+/** Font-size range and line budget per layout and text role. */
+export const TEXT_RULES: Record<LayoutId, Record<TextRole, RoleRule>> = {
   "full-bleed": {
     headline: { max: 108, min: 56, maxLines: 3, lineHeight: 1.06 },
     supporting: { max: 42, min: 30, maxLines: 3, lineHeight: 1.3 },
@@ -120,6 +134,17 @@ export const TEXT_RULES: Record<PostTemplate, Record<TextRole, RoleRule>> = {
     supporting: { max: 34, min: 26, maxLines: 2, lineHeight: 1.3 },
     cta: { max: 32, min: 26, maxLines: 1, lineHeight: 1.15 },
   },
+  // Video text is read in a few seconds on a phone: fewer, bigger words.
+  reel: {
+    headline: { max: 104, min: 60, maxLines: 4, lineHeight: 1.08 },
+    supporting: { max: 44, min: 32, maxLines: 3, lineHeight: 1.3 },
+    cta: { max: 40, min: 30, maxLines: 1, lineHeight: 1.15 },
+  },
+  "end-card": {
+    headline: { max: 96, min: 56, maxLines: 2, lineHeight: 1.08 },
+    supporting: { max: 50, min: 34, maxLines: 3, lineHeight: 1.3 },
+    cta: { max: 50, min: 34, maxLines: 1, lineHeight: 1.15 },
+  },
 };
 
 const CTA_PAD = { x: 40, y: 20 };
@@ -129,7 +154,7 @@ const GAP_BEFORE: Record<TextRole, number> = { headline: 0, supporting: 22, cta:
  * Size each text role so the whole block fits `available` height: try the template's sizes,
  * then scale every role down together until it fits (or the minimum sizes are reached).
  */
-function fitBlock(scene: Scene, template: PostTemplate, boxWidth: number, available: number, fonts: { heading: BrandFont; body: BrandFont }) {
+function fitBlock(scene: LayoutScene, template: LayoutId, boxWidth: number, available: number, fonts: { heading: BrandFont; body: BrandFont }) {
   const rules = TEXT_RULES[template];
   let best: { text: TextStyle[]; gaps: number[]; height: number } | null = null;
   for (let scale = 1; scale >= 0.6; scale -= 0.05) {
@@ -154,7 +179,7 @@ export const CTA_PADDING = CTA_PAD;
 /** Accent bar above the headline on solid panels. */
 export const ACCENT_BAR = { width: 96, height: 8, gap: 28 };
 
-export function planScene(scene: Scene, canvas: { width: number; height: number }, fonts: { heading: BrandFont; body: BrandFont }, hasLogo: boolean): ScenePlan {
+export function planScene(scene: LayoutScene, canvas: { width: number; height: number }, fonts: { heading: BrandFont; body: BrandFont }, hasLogo: boolean): ScenePlan {
   const { width: W, height: H } = canvas;
   const corner = hasLogo && scene.logoPlacement !== "none" ? scene.logoPlacement : null;
   const boxWidth = W - 2 * CANVAS_PAD;
@@ -242,6 +267,58 @@ export function planScene(scene: Scene, canvas: { width: number; height: number 
         text: block.text,
         gaps: block.gaps,
         logo: corner ? logoAt(corner, { left: 0, top: 0, width: W, height: H }) : null,
+      };
+    }
+    case "reel": {
+      // The picture fills the frame (and moves); text and logo stay inside the platform safe area.
+      const safe = REEL_SAFE_AREA;
+      const image = { left: 0, top: 0, width: W, height: H };
+      const box = W - safe.left - safe.right;
+      const safeHeight = H - safe.top - safe.bottom;
+      const reserveTop = corner?.startsWith("top") ? LOGO_RESERVE : 0;
+      const reserveBottom = corner?.startsWith("bottom") ? LOGO_RESERVE : 0;
+      const block = fitBlock(scene, "reel", box, Math.round((safeHeight - reserveTop - reserveBottom) * 0.7), fonts);
+      const top =
+        scene.textPosition === "top"
+          ? safe.top + reserveTop
+          : scene.textPosition === "center"
+            ? safe.top + reserveTop + Math.round((safeHeight - reserveTop - reserveBottom - block.height) / 2)
+            : H - safe.bottom - reserveBottom - block.height;
+      const area = { left: safe.left - LOGO_INSET, top: safe.top - LOGO_INSET, width: W - safe.left - safe.right + 2 * LOGO_INSET, height: safeHeight + 2 * LOGO_INSET };
+      return {
+        template: "reel",
+        width: W,
+        height: H,
+        image,
+        textBlock: { left: safe.left, top, width: box, height: block.height },
+        align: scene.textPosition === "center" ? "center" : "left",
+        textPosition: scene.textPosition,
+        text: block.text,
+        gaps: block.gaps,
+        logo: corner ? logoAt(corner, area) : null,
+      };
+    }
+    case "end-card": {
+      // Centred column in the safe area: the logo as the hero, then name, closing line and CTA.
+      const safe = REEL_SAFE_AREA;
+      const box = W - 2 * END_CARD_PAD_X;
+      const safeHeight = H - safe.top - safe.bottom;
+      const logoChip = hasLogo && scene.logoPlacement !== "none" ? { width: END_CARD_LOGO_BOX.width + 2 * LOGO_CHIP_PAD, height: END_CARD_LOGO_BOX.height + 2 * LOGO_CHIP_PAD } : null;
+      const logoSpace = logoChip ? logoChip.height + 64 : 0;
+      const block = fitBlock(scene, "end-card", box, safeHeight - logoSpace - ACCENT_BAR.height - ACCENT_BAR.gap, fonts);
+      const blockHeight = block.height + ACCENT_BAR.height + ACCENT_BAR.gap;
+      const top = safe.top + Math.max(0, Math.round((safeHeight - logoSpace - blockHeight) / 2));
+      return {
+        template: "end-card",
+        width: W,
+        height: H,
+        image: { left: 0, top: 0, width: W, height: H },
+        textBlock: { left: END_CARD_PAD_X, top: top + logoSpace, width: box, height: blockHeight },
+        align: "center",
+        textPosition: "center",
+        text: block.text,
+        gaps: block.gaps,
+        logo: logoChip ? { corner: "top-left", left: Math.round((W - logoChip.width) / 2), top, ...logoChip } : null,
       };
     }
   }

@@ -76,3 +76,26 @@ export async function encodePost(png: Uint8Array): Promise<{ bytes: Uint8Array; 
 function clamp(v: number, lo: number, hi: number) {
   return Math.min(hi, Math.max(lo, v));
 }
+
+/**
+ * A video scene's picture: upright, cover-cropped to the frame's aspect ratio like
+ * `prepareSceneImage`, but `scale`× larger so the renderer's slow zoom and pan stay sharp and
+ * smooth (moving a crop window over too few pixels shimmers).
+ */
+export async function prepareMotionBackground(bytes: Uint8Array, width: number, height: number, scale: number): Promise<{ bytes: Uint8Array; width: number; height: number }> {
+  const w = Math.round(width * scale);
+  const h = Math.round(height * scale);
+  const data = await sharp(bytes)
+    .rotate()
+    .resize(w, h, { fit: "cover", position: sharp.strategy.attention, kernel: "lanczos3" })
+    // Baseline JPEG: ffmpeg's decoder rejects mozjpeg's progressive scans at this size.
+    .jpeg({ quality: 88, progressive: false })
+    .toBuffer();
+  return { bytes: new Uint8Array(data), width: w, height: h };
+}
+
+/** A soft vertical gradient between two colours, as a JPEG (the video's closing card backdrop). */
+export async function gradientBackdrop(from: string, to: string, width: number, height: number): Promise<Uint8Array> {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="${width}" height="${height}" fill="url(#g)"/></svg>`;
+  return new Uint8Array(await sharp(Buffer.from(svg)).jpeg({ quality: 92, chromaSubsampling: "4:4:4" }).toBuffer());
+}

@@ -2,10 +2,11 @@
 
 /** Browser calls to the generation job API. AI settings from Settings travel as headers. */
 import { aiHeaders } from "@/lib/ai/browser";
-import type { ContentGeneration, GenerationStage, Platform, Tone } from "@/lib/types";
-import type { PostScript } from "@/lib/pipeline/schemas";
+import type { ContentGeneration, GenerationFormat, GenerationStage, Platform, Tone } from "@/lib/types";
+import type { VideoScript } from "@/lib/pipeline/schemas";
 
 export interface CreatePostBody {
+  format?: GenerationFormat;
   topic: string;
   platform: Platform;
   tone?: Tone;
@@ -17,7 +18,7 @@ export interface RegenerateBody {
   fromStage: GenerationStage;
   feedback?: string;
   differentPhoto?: boolean;
-  edits?: Partial<Pick<PostScript, "headline" | "supportingLine" | "cta" | "caption" | "hashtags">>;
+  edits?: Partial<Pick<VideoScript, "headline" | "supportingLine" | "cta" | "caption" | "hashtags" | "beats">>;
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {

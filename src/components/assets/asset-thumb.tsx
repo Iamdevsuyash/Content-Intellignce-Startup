@@ -4,7 +4,14 @@ import { cn } from "@/lib/utils";
 export const assetFileUrl = (assetId: string) => `/api/assets/${assetId}/file`;
 
 /** Asset preview on a checkerboard so transparent logos stay visible. Served via the access-checked file route. */
-export function AssetThumb({ asset, className }: { asset: Pick<Asset, "id" | "description" | "type">; className?: string }) {
+export function AssetThumb({ asset, className }: { asset: Pick<Asset, "id" | "description" | "type"> & Partial<Pick<Asset, "mimeType">>; className?: string }) {
+  if (asset.mimeType?.startsWith("video/")) {
+    return (
+      <div className={cn("flex items-center justify-center overflow-hidden bg-black", className)}>
+        <video src={`${assetFileUrl(asset.id)}#t=1`} muted playsInline preload="metadata" aria-label={asset.description || "Video"} className="size-full object-cover" />
+      </div>
+    );
+  }
   return (
     <div
       className={cn(

@@ -10,9 +10,16 @@ import { z } from "zod";
 
 /** Canvas for the image-post format (Instagram 4:5). */
 export const IMAGE_POST_SIZE = { width: 1080, height: 1350 } as const;
+/** Canvas for the short-video format (Reels, Shorts, TikTok: 9:16). */
+export const VIDEO_SIZE = { width: 1080, height: 1920 } as const;
+/** Planned length of a short video, in seconds (transitions included). */
+export const VIDEO_DURATION = { min: 15, max: 30 } as const;
+/** Cross-fade between video scenes, in seconds; scenes overlap by this much. */
+export const VIDEO_TRANSITION_SEC = 0.5;
+export const VIDEO_FPS = 30;
 
 /** Copy lengths the prompts ask for (characters). Quality check enforces these. */
-export const COPY_TARGETS = { headline: 40, supportingLine: 90, cta: 24 } as const;
+export const COPY_TARGETS = { headline: 40, supportingLine: 90, cta: 24, beat: 60 } as const;
 
 /**
  * Free prose the model writes for us (reasons, descriptions, prompts, reviewer notes): cut to
@@ -58,6 +65,21 @@ export const postScriptSchema = z.object({
 });
 export type PostScript = z.infer<typeof postScriptSchema>;
 
+/**
+ * Words of a short video. The post fields keep their meaning: `headline` is the opening hook on
+ * the first scene, `supportingLine` and `cta` go on the closing brand card, and `beats` are the
+ * on-screen lines of the scenes in between, one each.
+ */
+export const videoScriptSchema = postScriptSchema.extend({
+  beats: z.array(z.string().trim().min(3).max(100)).min(2).max(4),
+});
+export type VideoScript = z.infer<typeof videoScriptSchema>;
+
+/** Script schema for a format: parsing a video script with the post schema would drop its beats. */
+export function scriptSchemaFor(format: "image_post" | "video") {
+  return format === "video" ? videoScriptSchema : postScriptSchema;
+}
+
 /* ---------------------------------- storyboard ---------------------------------- */
 
 /**
@@ -71,6 +93,22 @@ export const POST_TEMPLATES = {
 } as const;
 export type PostTemplate = keyof typeof POST_TEMPLATES;
 export const POST_TEMPLATE_IDS = Object.keys(POST_TEMPLATES) as [PostTemplate, ...PostTemplate[]];
+
+/** Video scene layout: the picture fills the vertical frame and moves; text stays in the safe area. */
+export const VIDEO_TEMPLATES = {
+  reel: "Full-screen vertical picture with slow camera motion; the text sits inside the Reels/Shorts safe area over a soft gradient.",
+} as const;
+export type VideoTemplate = keyof typeof VIDEO_TEMPLATES;
+/** Any layout a storyboard scene can use. */
+export type SceneTemplate = PostTemplate | VideoTemplate;
+export const SCENE_TEMPLATE_IDS = [...POST_TEMPLATE_IDS, "reel"] as [SceneTemplate, ...SceneTemplate[]];
+/** Layouts the composer can render: scene templates plus the video's closing brand card. */
+export type LayoutId = SceneTemplate | "end-card";
+export const LAYOUT_IDS = [...SCENE_TEMPLATE_IDS, "end-card"] as [LayoutId, ...LayoutId[]];
+
+/** Camera motion over a video scene's picture. */
+export const MOTIONS = ["zoom-in", "zoom-out", "pan-left", "pan-right", "none"] as const;
+export type Motion = (typeof MOTIONS)[number];
 
 /** Asset types a scene can be filled with (logos and generated images are handled separately). */
 export const SCENE_ASSET_TYPES = ["photo", "product", "team", "marketing"] as const;
@@ -86,7 +124,7 @@ const sceneVisualDraftSchema = z.object({
   imagePrompt: prose(600, 10),
 });
 
-/** What the LLM returns. Text is not copied by the model; code fills it from the script. */
+/** What the LLM returns for an image post. Text is not copied by the model; code fills it from the script. */
 export const storyboardDraftSchema = z.object({
   scenes: z
     .array(
@@ -102,18 +140,44 @@ export const storyboardDraftSchema = z.object({
       }),
     )
     .min(1)
-    .max(1), // image_post is one scene; video will lift this
+    .max(1), // an image post is one scene (videos use `videoStoryboardDraftSchema`)
   /** One line on why this layout fits the topic and assets. */
   rationale: prose(400).default(""),
 });
 export type StoryboardDraft = z.infer<typeof storyboardDraftSchema>;
 
+/**
+ * What the LLM returns for a video: the visual plan of each scene, in the order of the script
+ * (hook first, then one scene per beat). Text and timing are filled in by code.
+ */
+export const videoStoryboardDraftSchema = z.object({
+  scenes: z
+    .array(
+      z.object({
+        visual: sceneVisualDraftSchema,
+        motion: z.enum(MOTIONS).default("zoom-in"),
+        textPosition: z.enum(["top", "center", "bottom"]).default("bottom"),
+        colorScheme: z.enum(["dark", "light", "brand"]).default("dark"),
+      }),
+    )
+    .min(1)
+    .max(6),
+  /** Colours of the closing brand card. */
+  endCardScheme: z.enum(["dark", "light", "brand"]).default("brand"),
+  rationale: prose(400).default(""),
+});
+export type VideoStoryboardDraft = z.infer<typeof videoStoryboardDraftSchema>;
+
+const textZoneSchema = z.object({ role: z.enum(TEXT_ROLES), text: z.string().min(1) });
+
 /** Final storyboard stored in `stages.storyboard.output` and consumed by later stages. */
 export const sceneSchema = z.object({
   id: z.string(),
-  /** Seconds on screen; null for still images. */
+  /** Seconds on screen, including the cross-fade into the next scene; null for still images. */
   durationSec: z.number().positive().nullable(),
-  template: z.enum(POST_TEMPLATE_IDS),
+  template: z.enum(SCENE_TEMPLATE_IDS),
+  /** Camera motion over the picture (video scenes only). */
+  motion: z.enum(MOTIONS).optional(),
   visual: sceneVisualDraftSchema.extend({
     /** `imagePrompt` plus brand palette and composition rules; sent to `generateImage` as-is. */
     backgroundPrompt: z.string().min(10),
@@ -121,15 +185,26 @@ export const sceneSchema = z.object({
   textPosition: z.enum(["top", "center", "bottom"]),
   colorScheme: z.enum(["dark", "light", "brand"]),
   logoPlacement: z.enum(["top-left", "top-right", "bottom-left", "bottom-right", "none"]),
-  textZones: z.array(z.object({ role: z.enum(TEXT_ROLES), text: z.string().min(1) })).min(1),
+  textZones: z.array(textZoneSchema).min(1),
 });
 export type Scene = z.infer<typeof sceneSchema>;
 
+/** Closing card of a video: logo, business name, closing line and CTA on the brand colours. */
+export const endCardSchema = z.object({
+  durationSec: z.number().positive(),
+  colorScheme: z.enum(["dark", "light", "brand"]),
+  showLogo: z.boolean(),
+  textZones: z.array(textZoneSchema).min(1),
+});
+export type EndCard = z.infer<typeof endCardSchema>;
+
 export const storyboardSchema = z.object({
-  format: z.literal("image_post"),
+  format: z.enum(["image_post", "video"]),
   width: z.number().int().positive(),
   height: z.number().int().positive(),
   scenes: z.array(sceneSchema).min(1),
+  /** Video only: the brand card after the last scene. */
+  endCard: endCardSchema.nullable().default(null),
   rationale: z.string(),
 });
 export type Storyboard = z.infer<typeof storyboardSchema>;
@@ -140,10 +215,11 @@ export type Storyboard = z.infer<typeof storyboardSchema>;
  * Area each template fills with the scene image, in canvas pixels. Asset selection uses it to
  * reject photos that would be upscaled too far or cropped badly; the composer lays out to it.
  */
-export const TEMPLATE_IMAGE_SLOTS: Record<PostTemplate, { width: number; height: number }> = {
+export const TEMPLATE_IMAGE_SLOTS: Record<SceneTemplate, { width: number; height: number }> = {
   "full-bleed": { width: 1080, height: 1350 },
   split: { width: 1080, height: 810 },
   framed: { width: 880, height: 700 },
+  reel: { width: 1080, height: 1920 },
 };
 
 export const sceneAssetChoiceSchema = z.object({
@@ -214,7 +290,36 @@ export type ImageGenerationOutput = z.infer<typeof imageGenerationSchema>;
 
 /* ---------------------------------- composition ---------------------------------- */
 
-/** Stored in `stages.composition.output`. The post itself is the `generated` Asset `assetId`. */
+/** What the composer measured on one rendered layout (see `compose/index.ts`). */
+export const compositionReportSchema = z.object({
+  template: z.enum(LAYOUT_IDS),
+  palette: z.record(z.string(), z.string()),
+  textColor: z.string(),
+  textContrast: z.number(),
+  ctaContrast: z.number(),
+  scrimOpacity: z.number().nullable(),
+  text: z.array(z.object({ role: z.string(), fontSize: z.number(), lines: z.number() })),
+  logoPlaced: z.boolean(),
+  fontsMissing: z.array(z.string()),
+  renderMs: z.number(),
+});
+
+/** Video render details: where each scene sits on the timeline and what was measured on it. */
+export const videoCompositionSchema = z.object({
+  durationSec: z.number().positive(),
+  fps: z.number().positive(),
+  /** Renderer that produced the file (`ffmpeg`, `shotstack`). */
+  renderer: z.string(),
+  renderMs: z.number(),
+  scenes: z.array(z.object({ sceneId: z.string(), startSec: z.number(), durationSec: z.number(), report: compositionReportSchema })).min(1),
+  endCard: z.object({ startSec: z.number(), durationSec: z.number(), report: compositionReportSchema }).nullable(),
+});
+export type VideoComposition = z.infer<typeof videoCompositionSchema>;
+
+/**
+ * Stored in `stages.composition.output`. The post or video itself is the `generated` Asset
+ * `assetId`. For a video, `report` is the opening scene's and `video` has every scene's.
+ */
 export const compositionSchema = z.object({
   assetId: z.string(),
   storagePath: z.string(),
@@ -222,18 +327,8 @@ export const compositionSchema = z.object({
   width: z.number().int(),
   height: z.number().int(),
   bytes: z.number().int(),
-  report: z.object({
-    template: z.enum(POST_TEMPLATE_IDS),
-    palette: z.record(z.string(), z.string()),
-    textColor: z.string(),
-    textContrast: z.number(),
-    ctaContrast: z.number(),
-    scrimOpacity: z.number().nullable(),
-    text: z.array(z.object({ role: z.string(), fontSize: z.number(), lines: z.number() })),
-    logoPlaced: z.boolean(),
-    fontsMissing: z.array(z.string()),
-    renderMs: z.number(),
-  }),
+  report: compositionReportSchema,
+  video: videoCompositionSchema.optional(),
 });
 export type CompositionOutput = z.infer<typeof compositionSchema>;
 

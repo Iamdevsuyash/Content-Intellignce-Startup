@@ -56,6 +56,19 @@ The Workers AI free plan includes 10,000 neurons/day: roughly 60 FLUX.2 klein 4B
 1088×1344, or about 170 FLUX.1 schnell images. `costUsd` on each result is the list price at paid
 rates, even when usage is within the free allocation.
 
+### Video rendering
+
+Short videos are composed by Sitare (scenes, timing, text overlays) and rendered to MP4 by a
+renderer behind `src/lib/video/`. See [VIDEO_PIPELINE_PLAN.md](VIDEO_PIPELINE_PLAN.md).
+
+| Variable | Default | Description |
+|---|---|---|
+| `VIDEO_RENDERER` | auto | `ffmpeg` or `shotstack`. If unset (or `auto`), ffmpeg is used when it runs, otherwise Shotstack when `SHOTSTACK_API_KEY` is set. With neither, the *Short video* option is disabled. |
+| `FFMPEG_PATH` | `ffmpeg` on `PATH` | Path to the ffmpeg binary (any build with libx264, the zoompan, xfade and overlay filters; ffmpeg 6+). |
+| `VIDEO_RENDER_PRESET` | `veryfast` | x264 preset. `ultrafast` renders ~2× faster with larger files (used by the tests). |
+| `SHOTSTACK_API_KEY` | unset | Key for Shotstack's Edit API (hosted rendering). Needs storage that can sign URLs (Supabase); local storage cannot. |
+| `SHOTSTACK_ENV` | `stage` | `stage` is Shotstack's free sandbox (watermarked output); `v1` is production, billed per rendered minute. Use the key that matches the environment. |
+
 ### Post composition
 
 | Variable | Default | Description |

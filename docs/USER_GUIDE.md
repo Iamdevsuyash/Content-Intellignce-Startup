@@ -41,7 +41,7 @@ A ranked board of things to make next.
 
 - **AI recommendations**: ideas grouped by trend with a hook, format and "why now". **Regenerate** for a fresh set.
 - **Trend-backed ideas**: curated ideas for every active trend, each with a predicted score.
-- Filter by format or search. On every idea: **Make post** for image/carousel/story ideas or **Script it** for reels and videos (opens Create Post prefilled), **Predict** (opens the predictor prefilled), **Add to calendar** (creates an Idea for tomorrow evening).
+- Filter by format or search. On every idea: **Make post** for image/carousel/story ideas, **Make video** for reels and videos when the server can render videos (otherwise **Script it**, which opens the Reel script tab) — all open Create Post prefilled — **Predict** (opens the predictor prefilled), **Add to calendar** (creates an Idea for tomorrow evening).
 
 ## Trends (`/trends`)
 
@@ -91,20 +91,25 @@ Plan and schedule.
 
 ## Create Post (`/generator`)
 
-**Image post tab** (default)
+**Post or video tab** (default)
 
-1. Type what you want to post about, or tap a suggestion (your services and recent topics).
-   Optionally pick one of your photos (**Auto** lets Sitare choose) and open **More options** for an
-   offer/date to mention, a tone, or another platform.
-2. **Create my post** starts the job. A checklist shows each step in plain words (writing, design,
+1. Choose **Image post** (4:5 for the feed) or **Short video** (15–30 s, 9:16 for Reels, Shorts and
+   TikTok; disabled when the server has no video renderer). Type what you want to post about, or
+   tap a suggestion (your services and recent topics). Optionally pick one of your photos (**Auto**
+   lets Sitare choose; a video opens with your photo) and open **More options** for an offer/date to
+   mention, a tone, or another platform.
+2. **Create my post** / **Create my video** starts the job. A checklist shows each step in plain words (writing, design,
    photo, picture, branding, quality check); you can leave the page and come back.
-3. The finished post appears in a feed-style preview with its caption. It says **Ready to post** when
-   every check passed, or lists what to look at (with **Let Sitare try to fix it**).
-4. **Download image** and **Copy caption**. On phones, **Share to WhatsApp / Instagram** hands the
-   image to the app and copies the caption so you can paste it.
-5. **Want to change something?** — **Change the words** (edit the text yourself, same picture),
-   **Try a different picture**, **Try a new design** or **Write it again**, each with an optional note.
-   Every change is a new version; the version pills switch between them.
+3. The finished post appears in a feed-style preview with its caption (a video plays in a 9:16
+   frame: an opening line, one line per scene over moving pictures, and a closing card with your
+   logo and call to action). It says **Ready to post** when every check passed, or lists what to
+   look at (with **Let Sitare try to fix it**).
+4. **Download image** / **Download video** and **Copy caption**. On phones, **Share to WhatsApp /
+   Instagram** hands the file to the app and copies the caption so you can paste it.
+5. **Want to change something?** — **Change the words** (edit the text yourself, same picture; for a
+   video, the opening line, each scene's line and the closing line), **Try a different picture**,
+   **Try a new design** (*Plan new scenes* for a video) or **Write it again**, each with an optional
+   note. Every change is a new version; the version pills switch between them.
 6. **Your posts** shows every post (newest version first). Demo and viewers can look but not create.
 
 **Reel script tab** (opened automatically from reel/video ideas)

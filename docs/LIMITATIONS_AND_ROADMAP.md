@@ -35,6 +35,7 @@ An honest map of what is real, what is simulated, and what should come next. Use
 - **In-memory state in Demo Mode.** Calendar/competitor edits reset when the server restarts (localStorage mirrors them for the same browser).
 - **Key-pool state is per process.** Fine for one instance; multi-instance deployments would need a shared cooldown store.
 - **No streaming.** Chat responses arrive whole; a typing indicator covers the wait.
+- **Short videos are silent (phase 1).** Pictures with camera motion, typeset lines and a closing brand card; no voiceover, captions or music yet, and business video clips cannot be used as scenes. They need ffmpeg on the server or a Shotstack key (see VIDEO_PIPELINE_PLAN.md).
 - **Predictor is heuristic.** Directionally right and explainable, but not trained on outcomes yet.
 - **Not visually regression-tested.** Verification covered typecheck, lint, unit tests, a production build and a route-level smoke test, not screenshots.
 

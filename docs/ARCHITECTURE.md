@@ -28,6 +28,8 @@ Browser ── page (RSC) ──► getRepository() ──► StaticRepository |
 | Analytics | `src/lib/analytics/aggregate.ts` | Pure functions: summary KPIs, time series, breakdowns, derived insights/actions |
 | Scoring | `src/lib/scoring/performance-score.ts` | Explainable 0–100 heuristic with factor breakdown |
 | AI | `src/lib/ai/*` | Provider abstraction, key rotation, JSON validation, 9 services with mock fallbacks |
+| Generation pipeline | `src/lib/pipeline/*` | Stages, orchestrator and composer for image posts and short videos |
+| Video rendering | `src/lib/video/*` | Provider-neutral `VideoTimeline` → MP4; ffmpeg (local) and Shotstack (hosted) renderers |
 | API | `src/app/api/*` | Zod-validated route handlers; `withAI()` wrapper |
 | UI | `src/app/(app)/*`, `src/components/*` | Server pages → client components; shared design-system components |
 
@@ -41,7 +43,9 @@ Browser ── page (RSC) ──► getRepository() ──► StaticRepository |
 
 ## Content generation pipeline
 
-The first format is a branded 1080×1350 image post. See `docs/research/GENERATION_TOOLING.md` for the tool choices.
+Two formats run on the same stages: a branded 1080×1350 image post and a 15–30 s 1080×1920 short
+video (`ContentGeneration.format`). See `docs/research/GENERATION_TOOLING.md` for the tool choices
+and `docs/VIDEO_PIPELINE_PLAN.md` for the video path.
 
 ```
 Generator UI ──POST──► create ContentGeneration (queued) ──► after(): run stages ──► update row per stage
@@ -55,9 +59,10 @@ Generator UI ──POST──► create ContentGeneration (queued) ──► aft
 - `image_generation` draws a background only for scenes no business photo could fill, at the template's image-slot size. A vision-capable LLM reviews each drawn image (`stages/image-review.ts`) for stray or garbled lettering, malformed people or objects, and fit with the planned scene; a rejected image is redrawn with a corrected prompt, at most three times, and the best one is kept with its review.
 - `composition` (`src/lib/pipeline/compose/`) typesets the approved copy, the photo or background and the logo with `next/og` (Satori + Resvg) in one of three layouts (`full-bleed`, `split`, `framed`), in the brand fonts and colours; the image model never renders text. `sharp` normalises images (rotation, cover crop, WebP) and encodes the final JPEG. The post is saved as a `generated` Asset.
 - `quality_check` combines measured checks (copy length, exact text, contrast, fit, size, logo, fonts, image source, the image review's verdict) with an LLM copy review. Each failure names the stage that owns it.
-- Structured LLM output (`runAITask`): JSON that fails its schema gets one repair round (the model sees the validation error) before the deterministic mock is used; free-prose fields are trimmed rather than rejected. LLM messages can carry images (`AIMessage.images`) in all three providers.
+- Structured LLM output (`runAITask`): JSON that fails its schema gets one repair round (the model sees the validation error) before the deterministic mock is used; free-prose fields are trimmed rather than rejected. LLM messages can carry images (`AIMessage.images`) in all three providers. Each provider attempt times out after 90 s (`AI_TIMEOUT_MS`) and is retried once, so a provider that stops answering cannot stall a generation. Fallback reasons include the network cause (e.g. `fetch failed (UND_ERR_CONNECT_TIMEOUT)`).
 - The orchestrator (`src/lib/pipeline/orchestrator.ts`) runs the stages from the first unfinished one, persisting each stage record (output, provider, model, cost, latency, attempts) so the UI can show progress. QC failures go back to the responsible stage with the reviewer's instructions, at most twice; then the post is delivered with its report. Copy-only fixes re-typeset the same layout and image, so no second image is paid for.
 - Regeneration creates a new version (`parentId`) that copies the finished stages before the restart stage; the source version is never modified.
+- **Short video** (`format: "video"`): the script adds one on-screen line per scene (`beats`); the storyboard plans one `reel` scene per line (picture, camera motion, text position) plus a closing brand card, with timing computed from reading speed so the video lands in 15–30 s; asset selection and image generation run per scene (scenes drawn in parallel). Composition renders each scene's text as a transparent overlay with the same composer (`mode: "overlay"`, `reel` and `end-card` layouts inside the Reels/Shorts safe area), prepares each picture at 2× for smooth motion, and hands a provider-neutral `VideoTimeline` to `renderVideo` (`src/lib/video/`): ffmpeg locally, Shotstack where ffmpeg cannot run. Sitare owns every creative decision; the renderer is infrastructure, so Canva-like services plug in at that boundary. QC checks every scene, the length and the closing card.
 - Execution uses a persisted job row + Next.js `after()` + client polling — no external queue while usage is small. Jobs that stop updating for 10 minutes are marked failed on the next read. Switching to a queue later only changes how `runGeneration` is started.
 
 ## Trend ingestion
@@ -80,4 +85,4 @@ Vercel Cron, 6-hourly ─► GET /api/cron/trends/match ─► per workspace: ca
 
 - Asset files sit behind a storage interface (`src/lib/storage/`: private Supabase Storage bucket, or the local filesystem in development). The browser never gets a storage URL directly; `/api/assets/[id]/file` checks workspace access first.
 
-Status: the image-post pipeline is complete end to end (data model, storage and asset upload, all six stages, orchestrator, `/api/generations`, and the *Image post* tab in `/generator`). See `docs/GENERATION_PIPELINE_PLAN.md` for details and what comes next (video).
+Status: the image-post pipeline is complete end to end (data model, storage and asset upload, all six stages, orchestrator, `/api/generations`, and the *Post or video* tab in `/generator`), and short videos (phase 1: silent, motion, closing card) run on it. See `docs/GENERATION_PIPELINE_PLAN.md` and `docs/VIDEO_PIPELINE_PLAN.md` for details and what comes next (voiceover, captions, music).

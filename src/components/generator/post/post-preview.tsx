@@ -19,13 +19,16 @@ export function PostPreview({
   business,
   caption,
   hashtags,
+  aspect = "4/5",
   children,
   className,
 }: {
   business: PreviewBusiness;
   caption?: string;
   hashtags?: string[];
-  /** The 4:5 media area. */
+  /** Media shape: 4:5 feed post or 9:16 short video. */
+  aspect?: "4/5" | "9/16";
+  /** The media area. */
   children: ReactNode;
   className?: string;
 }) {
@@ -33,7 +36,7 @@ export function PostPreview({
   const tags = hashtags?.length ? hashtags.map((h) => `#${h}`).join(" ") : "";
 
   return (
-    <div className={cn("mx-auto w-full max-w-[420px] overflow-hidden rounded-2xl border border-border bg-card shadow-sm", className)}>
+    <div className={cn("mx-auto w-full overflow-hidden rounded-2xl border border-border bg-card shadow-sm", aspect === "9/16" ? "max-w-[340px]" : "max-w-[420px]", className)}>
       <div className="flex items-center gap-2.5 px-3 py-2.5">
         {business.logoAssetId ? (
           <AssetThumb asset={{ id: business.logoAssetId, type: "logo", description: business.name }} className="size-8 rounded-full bg-white ring-1 ring-border [&_img]:p-1" />
@@ -47,7 +50,7 @@ export function PostPreview({
         <MoreHorizontal className="size-4 text-muted-foreground" aria-hidden />
       </div>
 
-      <div className="relative aspect-[4/5] w-full overflow-hidden bg-muted">{children}</div>
+      <div className={cn("relative w-full overflow-hidden bg-muted", aspect === "9/16" ? "aspect-[9/16]" : "aspect-[4/5]")}>{children}</div>
 
       <div className="flex items-center gap-3.5 px-3 pt-2.5 text-foreground/80" aria-hidden>
         <Heart className="size-5" />

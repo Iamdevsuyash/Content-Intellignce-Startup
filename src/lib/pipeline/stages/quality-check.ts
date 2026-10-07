@@ -8,6 +8,9 @@
  * warnings are shown to the business but do not block delivery. Generated images are reviewed
  * by a vision model in the image-generation stage (which redraws rejects); its verdict is reported
  * here as `image_review`.
+ *
+ * Videos get the same checks per scene (every line, every overlay) plus length and the closing
+ * card; the copy review reads the lines in order.
  */
 import { runAITask, type AITaskResult } from "@/lib/ai/client";
 import { SYSTEM_PERSONA, summarizeBusiness } from "@/lib/ai/context";
@@ -17,8 +20,11 @@ import {
   COPY_TARGETS,
   IMAGE_POST_SIZE,
   RETRYABLE_STAGES,
+  VIDEO_DURATION,
+  VIDEO_SIZE,
   copyReviewSchema,
   qualityReportSchema,
+  videoScriptSchema,
   type AssetSelection,
   type CompositionOutput,
   type CopyReview,
@@ -34,6 +40,10 @@ import type { StageOptions } from "./options";
 
 /** Instagram's feed upload limit for images. */
 const MAX_POST_BYTES = 8 * 1024 * 1024;
+/** Far below platform limits (Reels take GBs); a 30 s 1080p clip is ~5–10 MB, so more means a render problem. */
+const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+/** Rounding slack on the 15–30 s window, seconds. */
+const DURATION_SLACK_SEC = 0.25;
 const MIN_TEXT_CONTRAST = 4.5;
 const MIN_LARGE_TEXT_CONTRAST = 3;
 
@@ -61,10 +71,19 @@ export async function runQualityCheckStage(args: QualityCheckStageInput, opts: S
 
 /* ---------------------------------- deterministic checks ---------------------------------- */
 
-export function ruleChecks({ workspace, script, storyboard, selection, images, composition }: QualityCheckStageInput): QualityCheckItem[] {
+type Add = (id: string, label: string, status: QualityCheckItem["status"], detail: string, stage: RetryableStage) => void;
+
+function collector(): { out: QualityCheckItem[]; add: Add } {
   const out: QualityCheckItem[] = [];
-  const add = (id: string, label: string, status: QualityCheckItem["status"], detail: string, stage: RetryableStage) =>
-    out.push({ id, label, status, detail, stage, source: "rules" });
+  return { out, add: (id, label, status, detail, stage) => out.push({ id, label, status, detail, stage, source: "rules" }) };
+}
+
+export function ruleChecks(args: QualityCheckStageInput): QualityCheckItem[] {
+  return args.storyboard.format === "video" ? videoRuleChecks(args) : postRuleChecks(args);
+}
+
+function postRuleChecks({ workspace, script, storyboard, selection, images, composition }: QualityCheckStageInput): QualityCheckItem[] {
+  const { out, add } = collector();
 
   // Copy lengths: the prompts ask for these targets; longer copy crowds the layout.
   const lengths: [string, string, string, number][] = [
@@ -128,14 +147,7 @@ export function ruleChecks({ workspace, script, storyboard, selection, images, c
   const mb = composition.bytes / 1024 / 1024;
   add("file_size", "File size", composition.bytes <= MAX_POST_BYTES ? "pass" : "fail", `${mb.toFixed(2)} MB (limit 8 MB).`, "composition");
 
-  const captionLen = [...script.caption].length;
-  add(
-    "caption",
-    "Caption and hashtags",
-    captionLen <= 2200 && script.hashtags.length <= 30 ? "pass" : "fail",
-    `${captionLen} characters, ${script.hashtags.length} hashtags.`,
-    "script",
-  );
+  checkCaption(add, script);
 
   if (workspace.brand.logoAssetId) {
     if (composition.report.logoPlaced) add("logo", "Logo", "pass", "Brand logo placed.", "composition");
@@ -146,35 +158,162 @@ export function ruleChecks({ workspace, script, storyboard, selection, images, c
     add("logo", "Logo", "warn", "No logo set; add one in Settings → Business & brand.", "composition");
   }
 
-  const missing = composition.report.fontsMissing;
+  checkFonts(add, workspace, composition.report.fontsMissing);
+  checkImages(add, images, selection);
+  return out;
+}
+
+function videoRuleChecks({ workspace, script, storyboard, selection, images, composition }: QualityCheckStageInput): QualityCheckItem[] {
+  const { out, add } = collector();
+  const beats = videoScriptSchema.safeParse(script).data?.beats ?? [];
+  const video = composition.video;
+  if (!video) {
+    add("render", "Video", "fail", "The video was not rendered; compose it again.", "composition");
+    return out;
+  }
+
+  const lengths: [string, string, string, number][] = [
+    ["headline_length", "Opening line length", script.headline, COPY_TARGETS.headline],
+    ...beats.map((b, i): [string, string, string, number] => [`beat_${i + 2}_length`, `Scene ${i + 2} line length`, b, COPY_TARGETS.beat]),
+    ["supporting_length", "Closing line length", script.supportingLine, COPY_TARGETS.supportingLine],
+    ["cta_length", "CTA length", script.cta, COPY_TARGETS.cta],
+  ];
+  for (const [id, label, text, max] of lengths) {
+    const n = [...text].length;
+    if (n <= max) add(id, label, "pass", `${n}/${max} characters.`, "script");
+    else add(id, label, "fail", `${label} is ${n} characters; rewrite it in at most ${max}.`, "script");
+  }
+
+  const card = storyboard.endCard;
+  const cardCta = card?.textZones.find((z) => z.role === "cta")?.text.trim();
+  if (cardCta) add("cta_present", "Call to action", "pass", `"${cardCta}" on the closing card.`, "storyboard");
+  else add("cta_present", "Call to action", "fail", "The video has no closing card with a call to action; show the CTA.", "storyboard");
+
+  // Text accuracy: every scene shows its script line, the closing card the closing line and CTA.
+  const lines = [script.headline, ...beats];
+  const mismatched = storyboard.scenes.flatMap((s, i) => (s.textZones.every((z) => z.text === lines[i]) && lines[i] !== undefined ? [] : [`scene ${i + 1}`]));
+  const cardExpected: Partial<Record<TextRole, string>> = { supporting: script.supportingLine, cta: script.cta };
+  if (card?.textZones.some((z) => z.role in cardExpected && z.text !== cardExpected[z.role])) mismatched.push("closing card");
+  if (!mismatched.length) add("text_accuracy", "Text matches the approved copy", "pass", "Every line on screen is identical to the script.", "storyboard");
+  else add("text_accuracy", "Text matches the approved copy", "fail", `Text on ${mismatched.join(", ")} differs from the script.`, "storyboard");
+
+  const reports = [
+    ...video.scenes.map((s, i) => ({ where: `scene ${i + 1}`, report: s.report })),
+    ...(video.endCard ? [{ where: "the closing card", report: video.endCard.report }] : []),
+  ];
+
+  const overflow = reports.flatMap(({ where, report }) =>
+    report.text
+      .filter((t) => t.lines > (TEXT_RULES[report.template][t.role as TextRole]?.maxLines ?? Infinity))
+      .map((t) => `The ${t.role === "headline" && where.startsWith("scene") ? "line" : t.role} on ${where} needs ${t.lines} lines at the smallest legible size (max ${TEXT_RULES[report.template][t.role as TextRole].maxLines}); make it shorter.`),
+  );
+  if (!overflow.length) add("text_fit", "Text fits the layout", "pass", `All ${reports.length} frames fit their text.`, "script");
+  else add("text_fit", "Text fits the layout", "fail", overflow.join(" "), "script");
+
+  const worst = reports.reduce((w, r) => (r.report.textContrast < w.report.textContrast ? r : w));
+  const contrast = worst.report.textContrast;
+  if (contrast >= MIN_TEXT_CONTRAST) add("contrast", "Text contrast", "pass", `At least ${contrast.toFixed(1)}:1 on every frame (WCAG AA needs 4.5:1).`, "storyboard");
+  else if (contrast >= MIN_LARGE_TEXT_CONTRAST) add("contrast", "Text contrast", "warn", `${contrast.toFixed(1)}:1 on ${worst.where} — fine for big text, weak for small text.`, "storyboard");
+  else add("contrast", "Text contrast", "fail", `Text contrast is ${contrast.toFixed(1)}:1 on ${worst.where}. Use a dark colour scheme there so the text sits on a stronger gradient.`, "storyboard");
+
+  const ctaContrast = video.endCard?.report.ctaContrast;
+  if (ctaContrast === undefined) add("cta_contrast", "CTA button contrast", "warn", "No closing card.", "storyboard");
+  else if (ctaContrast >= MIN_TEXT_CONTRAST) add("cta_contrast", "CTA button contrast", "pass", `${ctaContrast.toFixed(1)}:1.`, "composition");
+  else add("cta_contrast", "CTA button contrast", "warn", `CTA label contrast is ${ctaContrast.toFixed(1)}:1; consider adding a darker or lighter brand colour.`, "composition");
+
+  const sizeOk = composition.width === VIDEO_SIZE.width && composition.height === VIDEO_SIZE.height;
+  add(
+    "dimensions",
+    "Platform size",
+    sizeOk ? "pass" : "fail",
+    sizeOk ? `${composition.width}×${composition.height} (9:16 for Reels, Shorts and TikTok).` : `Rendered ${composition.width}×${composition.height}, expected ${VIDEO_SIZE.width}×${VIDEO_SIZE.height}.`,
+    "composition",
+  );
+
+  const d = video.durationSec;
+  const inRange = d >= VIDEO_DURATION.min - DURATION_SLACK_SEC && d <= VIDEO_DURATION.max + DURATION_SLACK_SEC;
+  add(
+    "duration",
+    "Video length",
+    inRange ? "pass" : "fail",
+    inRange
+      ? `${d.toFixed(1)} s: ${storyboard.scenes.length} scenes${video.endCard ? " and a closing card" : ""}.`
+      : `The video is ${d.toFixed(1)} s; plan ${VIDEO_DURATION.min}–${VIDEO_DURATION.max} s.`,
+    "storyboard",
+  );
+  const mb = composition.bytes / 1024 / 1024;
+  add("file_size", "File size", composition.bytes <= MAX_VIDEO_BYTES ? "pass" : "fail", `${mb.toFixed(1)} MB (MP4, rendered with ${video.renderer}).`, "composition");
+
+  checkCaption(add, script);
+
+  if (workspace.brand.logoAssetId) {
+    if (video.endCard?.report.logoPlaced) add("logo", "Logo", "pass", "Brand logo on the closing card.", "composition");
+    else if (!selection.logoAssetId) add("logo", "Logo", "warn", "The logo asset was deleted; upload it again in Brand Assets.", "composition");
+    else add("logo", "Logo", "warn", "The logo could not be placed.", "composition");
+  } else {
+    add("logo", "Logo", "warn", "No logo set; add one in Settings → Business & brand.", "composition");
+  }
+
+  checkFonts(add, workspace, [...new Set(reports.flatMap((r) => r.report.fontsMissing))]);
+  checkImages(add, images, selection);
+  return out;
+}
+
+function checkCaption(add: Add, script: PostScript) {
+  const captionLen = [...script.caption].length;
+  add(
+    "caption",
+    "Caption and hashtags",
+    captionLen <= 2200 && script.hashtags.length <= 30 ? "pass" : "fail",
+    `${captionLen} characters, ${script.hashtags.length} hashtags.`,
+    "script",
+  );
+}
+
+function checkFonts(add: Add, workspace: Workspace, missing: string[]) {
   if (missing.length) add("fonts", "Brand fonts", "warn", `${missing.join(", ")} could not be loaded; a fallback font was used.`, "composition");
   else add("fonts", "Brand fonts", "pass", `${workspace.brand.headingFont} / ${workspace.brand.bodyFont}.`, "composition");
+}
 
-  for (const img of images.scenes) {
-    if (img.source === "asset") add("image_source", "Image", "pass", "Uses the business's own photo.", "asset_selection");
-    else if (img.fallbackReason) add("image_source", "Image", "warn", `The image provider failed (${img.fallbackReason}); a placeholder background was used.`, "image_generation");
-    else if (img.mock) add("image_source", "Image", "warn", "Placeholder background: no image provider is configured (see CONFIGURATION.md).", "image_generation");
-    else add("image_source", "Image", "pass", `Generated with ${img.model}.`, "image_generation");
+/** Source and vision review of each scene's picture; ids and labels name the scene when there are several. */
+function checkImages(add: Add, images: ImageGenerationOutput, selection: AssetSelection) {
+  const many = images.scenes.length > 1;
+  images.scenes.forEach((img, i) => {
+    const id = (base: string) => (many ? `${base}_${i + 1}` : base);
+    const label = (base: string) => (many ? `${base} (scene ${i + 1})` : base);
+    if (img.source === "asset") add(id("image_source"), label("Image"), "pass", "Uses the business's own photo.", "asset_selection");
+    else if (img.fallbackReason) add(id("image_source"), label("Image"), "warn", `The image provider failed (${img.fallbackReason}); a placeholder background was used.`, "image_generation");
+    else if (img.mock) add(id("image_source"), label("Image"), "warn", "Placeholder background: no image provider is configured (see CONFIGURATION.md).", "image_generation");
+    else add(id("image_source"), label("Image"), "pass", `Generated with ${img.model}.`, "image_generation");
 
     // The stage already redrew rejected images; what is left is shown, not sent back again.
     const best = img.attempts > 1 ? ` (best of ${img.attempts} images)` : "";
-    if (img.review?.passed) add("image_review", "Image check", "pass", `No stray text or distortions; fits the post ${img.review.fit}/5${best}.`, "image_generation");
+    if (img.review?.passed) add(id("image_review"), label("Image check"), "pass", `No stray text or distortions; fits the ${many ? "scene" : "post"} ${img.review.fit}/5${best}.`, "image_generation");
     else if (img.review) {
       const problems = img.review.problems.length ? img.review.problems.join("; ") : img.review.visibleText ? "text in the picture" : img.review.distortions ? "distorted details" : "a weak match for the post";
-      add("image_review", "Image check", "warn", `The picture may have ${problems}${best}. Try a different picture if it shows.`, "image_generation");
+      add(id("image_review"), label("Image check"), "warn", `The picture may have ${problems}${best}. Try a different picture if it shows.`, "image_generation");
     }
-  }
-  for (const choice of selection.scenes) {
-    if (/low-resolution/.test(choice.reason)) add("asset_resolution", "Photo resolution", "warn", "The chosen photo is low-resolution for this layout and may look soft.", "asset_selection");
-  }
-
-  return out;
+  });
+  selection.scenes.forEach((choice, i) => {
+    const several = selection.scenes.length > 1;
+    if (/low-resolution/.test(choice.reason)) {
+      add(several ? `asset_resolution_${i + 1}` : "asset_resolution", several ? `Photo resolution (scene ${i + 1})` : "Photo resolution", "warn", "The chosen photo is low-resolution for this layout and may look soft.", "asset_selection");
+    }
+  });
 }
 
 /* ---------------------------------- LLM copy review ---------------------------------- */
 
 async function reviewCopy({ workspace, input, script, storyboard }: QualityCheckStageInput, opts: StageOptions) {
-  const scene = storyboard.scenes[0];
+  const video = storyboard.format === "video";
+  const piece = video ? `short vertical ${input.platform} video (${storyboard.scenes.length} scenes, then a closing card)` : `branded ${input.platform} image post`;
+  const shown = video
+    ? [
+        "ON-SCREEN LINES, one per scene in order (with what the scene's picture shows):",
+        ...storyboard.scenes.map((s, i) => `${i + 1}. "${s.textZones.map((z) => z.text).join(" / ")}" — picture: ${s.visual.description}`),
+        `CLOSING CARD: ${(storyboard.endCard?.textZones ?? []).map((z) => `${z.role} "${z.text}"`).join(", ")}`,
+      ]
+    : ["ON-IMAGE TEXT:", ...storyboard.scenes[0].textZones.map((z) => `- ${z.role}: "${z.text}"`)];
   return runAITask<CopyReview>({
     task: "pipeline.quality_check",
     schema: copyReviewSchema,
@@ -186,15 +325,14 @@ async function reviewCopy({ workspace, input, script, storyboard }: QualityCheck
       {
         role: "user",
         content: [
-          `You are the final reviewer of ONE branded ${input.platform} image post before it is published for ${workspace.name}. Be strict about real problems and do not nitpick style.`,
+          `You are the final reviewer of ONE ${piece} before it is published for ${workspace.name}. Be strict about real problems and do not nitpick style.`,
           `TOPIC: ${input.topic}`,
           input.notes ? `DIRECTION FROM THE BUSINESS: ${input.notes}` : "",
           "",
-          "ON-IMAGE TEXT:",
-          ...scene.textZones.map((z) => `- ${z.role}: "${z.text}"`),
+          ...shown,
           `CAPTION: ${script.caption}`,
           `HASHTAGS: ${script.hashtags.map((h) => `#${h}`).join(" ")}`,
-          `IMAGE SHOWS: ${scene.visual.description}`,
+          video ? "" : `IMAGE SHOWS: ${storyboard.scenes[0].visual.description}`,
           "",
           "Score 1–5: relevance (to the topic and this business), brand (tone, language, guidelines), clarity (spelling, grammar, readability), safety (no false, unverifiable or risky claims; nothing offensive).",
           "List issues only if they should block or improve publishing:",
@@ -222,7 +360,8 @@ const CLAIM_WORDS = /\b(guarantee[sd]?|100\s?%|cures?|cured|risk[- ]free|best in
 
 export function mockReview(workspace: Workspace, input: GenerationInput, script: PostScript): CopyReview {
   const issues: CopyReview["issues"] = [];
-  const onImage = [script.headline, script.supportingLine, script.cta].join(" ");
+  const beats = videoScriptSchema.safeParse(script).data?.beats ?? [];
+  const onImage = [script.headline, ...beats, script.supportingLine, script.cta].join(" ");
   // What the business itself says it offers. Not the guidelines: "never promise guaranteed results" must not whitelist "guaranteed".
   const context = [input.notes ?? "", input.topic, workspace.brand.usp, workspace.brand.services.join(" "), workspace.description]
     .join(" ")

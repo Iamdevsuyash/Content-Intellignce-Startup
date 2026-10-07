@@ -25,13 +25,15 @@ const regenerateSchema = z.object({
       cta: z.string(),
       caption: z.string(),
       hashtags: z.array(z.string()),
+      /** Video scene lines; the number of lines must stay the same. */
+      beats: z.array(z.string()),
     })
     .partial()
     .optional(),
 });
 
 /**
- * Create the next version of a post, restarting from a stage (`fromStage`), with optional
+ * Create the next version of a post or video, restarting from a stage (`fromStage`), with optional
  * feedback for that stage, or with edited text (`edits`, re-typesets the same layout and image).
  * Returns 202 with the new version; the source version is never changed.
  */

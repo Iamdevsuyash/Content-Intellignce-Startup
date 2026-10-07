@@ -4,9 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Download, ImagePlus, PenLine, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
-import type { Asset, ContentGeneration, Platform } from "@/lib/types";
+import type { Asset, ContentGeneration, GenerationFormat, Platform } from "@/lib/types";
 import { createPost, getGeneration, isActive, regeneratePost, type CreatePostBody, type RegenerateBody } from "./api";
-import { groupVersions } from "./model";
+import { groupVersions, outputNoun } from "./model";
 import { PostForm } from "./post-form";
 import { PostHistory } from "./post-history";
 import { PostPreview, type PreviewBusiness } from "./post-preview";
@@ -22,16 +22,19 @@ export interface PostStudioProps {
   platforms: Platform[];
   defaultTopic: string;
   suggestions: string[];
+  /** Whether this server can render short videos (and why not). */
+  video: { available: boolean; reason?: string };
+  defaultFormat?: GenerationFormat;
   /** When set, generating is disabled and this explains why (demo, viewer). */
   lockedReason?: string;
 }
 
 /**
- * Branded post generator: topic in → staged progress (polling the job) → feed preview, quality
- * verdict, download/share → change words, picture or design. Every change is a new version;
- * "Your posts" keeps them all.
+ * Branded post and short-video generator: topic in → staged progress (polling the job) → feed
+ * preview, quality verdict, download/share → change words, picture or design. Every change is a
+ * new version; "Your posts" keeps them all.
  */
-export function PostStudio({ initialGenerations, business, photos, platforms, defaultTopic, suggestions, lockedReason }: PostStudioProps) {
+export function PostStudio({ initialGenerations, business, photos, platforms, defaultTopic, suggestions, video, defaultFormat, lockedReason }: PostStudioProps) {
   const [generations, setGenerations] = useState(initialGenerations);
   const [activeId, setActiveId] = useState<string | null>(initialGenerations[0]?.id ?? null);
   const [submitting, setSubmitting] = useState(false);
@@ -64,8 +67,8 @@ export function PostStudio({ initialGenerations, business, photos, platforms, de
           failures.current = 0;
           if (cancelled) return;
           upsert(g);
-          if (g.status === "completed") toast.success(g.version > 1 ? `Version ${g.version} is ready` : "Your post is ready");
-          if (g.status === "failed") toast.error("The post didn't finish — you can try again");
+          if (g.status === "completed") toast.success(g.version > 1 ? `Version ${g.version} is ready` : `Your ${outputNoun(g)} is ready`);
+          if (g.status === "failed") toast.error(`The ${outputNoun(g)} didn't finish — you can try again`);
         } catch {
           if (++failures.current === 6) toast.error("Lost contact with the server; refresh to check on the post.");
         }
@@ -110,6 +113,8 @@ export function PostStudio({ initialGenerations, business, photos, platforms, de
             defaultTopic={defaultTopic}
             suggestions={suggestions}
             hasLogo={Boolean(business.logoAssetId)}
+            video={video}
+            defaultFormat={defaultFormat}
             submitting={submitting}
             lockedReason={lockedReason}
             onSubmit={onCreate}
@@ -138,7 +143,7 @@ export function PostStudio({ initialGenerations, business, photos, platforms, de
 
 const STEPS = [
   { icon: PenLine, title: "Tell us the topic", body: "A line is enough — an offer, a tip, a festival wish." },
-  { icon: Sparkles, title: "Sitare makes the post", body: "Writes the words, picks your photo, adds your colours and logo, and checks it." },
+  { icon: Sparkles, title: "Sitare makes it", body: "An image post or a short video: it writes the words, picks your photos, adds your colours and logo, and checks it." },
   { icon: Download, title: "Download or share", body: "Post it as is, or change the words or picture in one tap." },
 ];
 

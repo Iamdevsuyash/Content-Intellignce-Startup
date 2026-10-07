@@ -5,15 +5,17 @@ import { getRepository } from "@/lib/data";
 import { requireWorkspace } from "@/lib/auth/session";
 import { computePerformanceScore, inferCategory } from "@/lib/scoring/performance-score";
 import type { ContentFormat } from "@/lib/types";
+import { describeVideoRenderer } from "@/lib/video";
 
 export const metadata: Metadata = { title: "Content Ideas" };
 
 export default async function IdeasPage() {
   const { workspace } = await requireWorkspace();
   const repo = await getRepository();
-  const [posts, trends] = await Promise.all([
+  const [posts, trends, videoRenderer] = await Promise.all([
     repo.listPosts(workspace!.id),
     repo.listTrends(workspace!.id),
+    describeVideoRenderer(),
   ]);
   const signals = accountSignals(posts);
   const industry = workspace?.industry ?? "healthcare-dental";
@@ -60,5 +62,11 @@ export default async function IdeasPage() {
     )
     .sort((a, b) => b.score - a.score);
 
-  return <IdeasBoard ideas={ideas} trends={trends.map((t) => ({ id: t.id, name: t.name, label: t.label, opportunityScore: t.opportunityScore, platforms: t.platforms }))} />;
+  return (
+    <IdeasBoard
+      ideas={ideas}
+      trends={trends.map((t) => ({ id: t.id, name: t.name, label: t.label, opportunityScore: t.opportunityScore, platforms: t.platforms }))}
+      videoAvailable={videoRenderer.available}
+    />
+  );
 }

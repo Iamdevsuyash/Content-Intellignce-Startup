@@ -127,13 +127,13 @@ All assets of the workspace, newest first. Optional `?type=logo|photo|product|te
 `GET` returns one asset. `PATCH` body: any of `{ "type", "description", "tags": [] }`; generated assets cannot change type. `DELETE` removes the row and the stored file, and clears the workspace logo if it pointed at this asset. Assets of other workspaces return `404`.
 
 ### `GET /api/assets/[id]/file`
-The file itself, after the same workspace access check. With Supabase storage this is a `302` to a short-lived signed URL; with local storage the bytes are streamed (`Cache-Control: private`).
+The file itself, after the same workspace access check. With Supabase storage this is a `302` to a short-lived signed URL; with local storage the bytes are streamed (`Cache-Control: private`). Single byte ranges (`Range: bytes=a-b`, `a-`, `-n`) return `206` with `Content-Range` (browsers need them to seek in videos); an unsatisfiable range returns `416`.
 
 ### `GET /api/generations`
-Generation history of the workspace (branded image posts), newest first. Optional `?limit=` (1–50, default 20). Jobs that stopped updating for 10 minutes are returned (and stored) as `failed`.
+Generation history of the workspace (branded image posts and short videos), newest first. Optional `?limit=` (1–50, default 20). Jobs that stopped updating for 10 minutes are returned (and stored) as `failed`.
 
 ### `POST /api/generations`
-Start a branded 1080×1350 image post (members and owners; `401` in demo mode, `403` for viewers). Body `{ "topic": "Why gums bleed while brushing", "platform"?: "instagram", "tone"?: "friendly", "notes"?: "20% off cleanings this week", "assetIds"?: ["ast_…"] }` (`topic` 3–300 chars, `notes` ≤ 500, at most 5 assets, all from this workspace). Returns `202` with the queued `ContentGeneration`; the pipeline runs after the response. The `x-sitare-ai-*` headers apply to the LLM stages. At most 3 jobs may be queued or running per workspace (`429` otherwise).
+Start a branded 1080×1350 image post or a 15–30 s 1080×1920 video (members and owners; `401` in demo mode, `403` for viewers). Body `{ "format"?: "image_post" | "video", "topic": "Why gums bleed while brushing", "platform"?: "instagram", "tone"?: "friendly", "notes"?: "20% off cleanings this week", "assetIds"?: ["ast_…"] }` (`format` defaults to `image_post`; `topic` 3–300 chars, `notes` ≤ 500, at most 5 assets, all from this workspace). Returns `202` with the queued `ContentGeneration`; the pipeline runs after the response. The `x-sitare-ai-*` headers apply to the LLM stages. At most 3 jobs may be queued or running per workspace (`429` otherwise). `format: "video"` returns `503` when the server has no video renderer (see `VIDEO_RENDERER` in CONFIGURATION.md).
 
 ```bash
 curl -X POST http://localhost:3000/api/generations -H 'content-type: application/json' \
@@ -141,7 +141,7 @@ curl -X POST http://localhost:3000/api/generations -H 'content-type: application
 ```
 
 ### `GET /api/generations/[id]`
-Status for polling (`Cache-Control: no-store`): `status` (queued · running · completed · failed), `currentStage`, per-stage records in `stages` (status, output, provider, model, costUsd, latencyMs, attempts, error), `costUsd`, `error`. When completed, `outputAssetId` is the post; fetch it with `GET /api/assets/[id]/file`. `stages.quality_check.output` is the QC report (`passed`, `checks[]`, `retryStage`, `feedback`).
+Status for polling (`Cache-Control: no-store`): `status` (queued · running · completed · failed), `currentStage`, per-stage records in `stages` (status, output, provider, model, costUsd, latencyMs, attempts, error), `costUsd`, `error`. When completed, `outputAssetId` is the post (JPEG) or video (MP4); fetch it with `GET /api/assets/[id]/file`. For a video, `stages.composition.output.video` has the duration, renderer and each scene's start, length and measurements. `stages.quality_check.output` is the QC report (`passed`, `checks[]`, `retryStage`, `feedback`).
 
 ### `POST /api/generations/[id]/regenerate`
 Create the next version (`parentId` = `id`, `version` + 1); the source version is never changed. Body (all optional):
@@ -150,7 +150,7 @@ Create the next version (`parentId` = `id`, `version` + 1); the source version i
 |---|---|
 | `fromStage` | Stage to restart from (default `script`); earlier finished stages are copied. A stage that never finished in the source moves the restart earlier. |
 | `feedback` | Instructions for the stage the new version restarts from (≤ 500 chars). |
-| `edits` | `{ headline?, supportingLine?, cta?, caption?, hashtags? }` — re-typesets the existing layout and image (restarts at `composition`, no new image). |
+| `edits` | `{ headline?, supportingLine?, cta?, caption?, hashtags?, beats? }` — re-typesets the existing layout and pictures (restarts at `composition`, no new image). `beats` are a video's scene lines; their number must stay the same (`409` otherwise). |
 | `differentPhoto` | Exclude the photo the source used; asset selection picks another or generates a background. |
 
 Returns `202` with the new version. `409` while the source is still running or when edits are invalid; `404` for an unknown id; `429` at the active-job limit.

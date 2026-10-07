@@ -1,11 +1,12 @@
 "use client";
 
 import { formatDistanceToNowStrict } from "date-fns";
-import { AlertTriangle, Loader2 } from "lucide-react";
+import { AlertTriangle, Loader2, Play } from "lucide-react";
 import { assetFileUrl } from "@/components/assets/asset-thumb";
 import type { ContentGeneration } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { isActive } from "./api";
+import { isVideo } from "./model";
 
 /** "Your posts" gallery: one tile per post (its newest version), like a recent-designs grid. */
 export function PostHistory({ posts, activeId, onSelect }: { posts: ContentGeneration[][]; activeId: string | null; onSelect: (id: string) => void }) {
@@ -30,9 +31,19 @@ export function PostHistory({ posts, activeId, onSelect }: { posts: ContentGener
             >
               <div className="relative aspect-[4/5] bg-muted">
                 {shown.status === "completed" && shown.outputAssetId ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- auth-gated file route
-                  <img src={assetFileUrl(shown.outputAssetId)} alt={shown.input.topic} loading="lazy" className="size-full object-cover text-transparent" />
+                  isVideo(shown) ? (
+                    // A frame a second in, where the opening line and picture have settled.
+                    <video src={`${assetFileUrl(shown.outputAssetId)}#t=1`} muted playsInline preload="metadata" aria-label={shown.input.topic} className="size-full object-cover" />
+                  ) : (
+                    // eslint-disable-next-line @next/next/no-img-element -- auth-gated file route
+                    <img src={assetFileUrl(shown.outputAssetId)} alt={shown.input.topic} loading="lazy" className="size-full object-cover text-transparent" />
+                  )
                 ) : null}
+                {isVideo(latest) && (
+                  <span className="absolute left-1.5 top-1.5 flex items-center gap-1 rounded-full bg-background/90 px-1.5 py-0.5 text-[10px] font-semibold shadow-sm">
+                    <Play className="size-2.5 fill-current" /> Video
+                  </span>
+                )}
                 {isActive(latest) && (
                   <span className="absolute inset-x-2 bottom-2 flex items-center justify-center gap-1.5 rounded-full bg-background/90 px-2 py-1 text-[11px] font-medium shadow-sm">
                     <Loader2 className="size-3 animate-spin text-primary" /> Making…

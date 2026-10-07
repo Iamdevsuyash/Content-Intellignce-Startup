@@ -17,6 +17,7 @@ Start with the top-level [README](../README.md). Then:
 
 **Working on the code**
 - [Architecture](ARCHITECTURE.md) — layers and request flow
+- [Generation pipeline](GENERATION_PIPELINE_PLAN.md) and [short video pipeline](VIDEO_PIPELINE_PLAN.md) — stages, decisions, risks
 - [Developer guide](DEVELOPER_GUIDE.md) — conventions, how to extend
 - [API reference](API.md) — HTTP routes with examples
 - [Testing](TESTING.md) — checks and verification status

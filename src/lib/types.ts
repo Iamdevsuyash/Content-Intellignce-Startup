@@ -162,7 +162,9 @@ export type AssetUpdate = Partial<Pick<Asset, "type" | "description" | "tags">>;
 /* Content generation                                                                              */
 /* ---------------------------------------------------------------------------------------------- */
 
-export type GenerationFormat = "image_post";
+/** `image_post`: one branded 4:5 image. `video`: a 15–30 s vertical 9:16 video (Reels, Shorts, TikTok). */
+export const GENERATION_FORMATS = ["image_post", "video"] as const;
+export type GenerationFormat = (typeof GENERATION_FORMATS)[number];
 
 /** Pipeline stages in execution order. Regeneration restarts from any stage. */
 export const GENERATION_STAGES = [

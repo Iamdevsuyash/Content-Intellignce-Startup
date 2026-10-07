@@ -19,14 +19,16 @@ export interface TemplateProps {
   image: PreparedImage | null;
   logo: PreparedImage | null;
   fonts: { heading: string; body: string };
+  /** No background: a video overlay drawn over a moving picture. */
+  transparent?: boolean;
 }
 
 export function PostTemplate(props: TemplateProps): ReactElement {
-  const { plan, palette, image, logo, scrim } = props;
+  const { plan, palette, image, logo, scrim, transparent } = props;
   const framed = plan.template === "framed";
 
   return (
-    <div style={{ position: "relative", display: "flex", width: plan.width, height: plan.height, background: palette.background }}>
+    <div style={{ position: "relative", display: "flex", width: plan.width, height: plan.height, ...(transparent ? {} : { background: palette.background }) }}>
       {image && (
         <div
           style={{
@@ -71,9 +73,9 @@ export function PostTemplate(props: TemplateProps): ReactElement {
   );
 }
 
-/** Full-bleed and split: one stacked text block. Split adds an accent bar on the brand panel. */
+/** One stacked text block. Text on solid colour (split, end card) gets an accent bar above it. */
 function BlockText({ plan, palette, overlayText, fonts }: TemplateProps) {
-  const onImage = plan.template === "full-bleed";
+  const onImage = plan.template === "full-bleed" || plan.template === "reel";
   const color = onImage ? overlayText : palette.text;
   return (
     <div

@@ -4,6 +4,9 @@
  *
  *   script → storyboard → asset_selection → image_generation → composition → quality_check
  *
+ * Both formats run the same stages. Script, storyboard and composition have a video variant
+ * (`format: "video"`: several scenes, a closing card and a rendered MP4); the others work per scene.
+ *
  * Quality-check failures go back to the stage that owns them, with the reviewer's instructions as
  * feedback, at most `MAX_QC_ROUNDS` times; after that the post is delivered with its report so the
  * business can decide. Copy-only rewrites keep the layout and image (no new image is paid for).
@@ -16,16 +19,19 @@ import type { AIRequestOverrides } from "@/lib/ai/config";
 import { loadWorkspaceContext } from "@/lib/ai/context";
 import { deleteAssetAndFile } from "@/lib/assets/service";
 import { getRepository } from "@/lib/data";
-import { GENERATION_STAGES, type ContentGeneration, type GenerationStage, type StageRecord } from "@/lib/types";
+import { GENERATION_STAGES, type ContentGeneration, type GenerationFormat, type GenerationStage, type StageRecord } from "@/lib/types";
 import type { ZodType } from "zod";
 import {
   assetSelectionSchema,
   compositionSchema,
   imageGenerationSchema,
-  postScriptSchema,
   qualityReportSchema,
+  scriptSchemaFor,
   storyboardSchema,
+  videoScriptSchema,
   type PostScript,
+  type Storyboard,
+  type VideoScript,
 } from "./schemas";
 import { runAssetSelectionStage } from "./stages/asset-selection";
 import { runCompositionStage } from "./stages/composition";
@@ -33,6 +39,9 @@ import { runImageGenerationStage } from "./stages/image-generation";
 import { runQualityCheckStage } from "./stages/quality-check";
 import { runScriptStage } from "./stages/script";
 import { applyScriptToStoryboard, runStoryboardStage } from "./stages/storyboard";
+import { runVideoCompositionStage } from "./stages/video-composition";
+import { runVideoScriptStage } from "./stages/video-script";
+import { applyScriptToVideoStoryboard, runVideoStoryboardStage } from "./stages/video-storyboard";
 
 /** Times quality check may send work back before the post is delivered with its report. */
 export const MAX_QC_ROUNDS = 2;
@@ -66,6 +75,8 @@ export async function runGeneration(workspaceId: string, generationId: string, o
 
   const stages: Stages = structuredClone(gen.stages);
   const feedback = { ...opts.feedback };
+  const video = gen.format === "video";
+  const scriptSchema = scriptSchemaFor(gen.format);
   const persist = (patch: Parameters<typeof repo.updateGeneration>[2] = {}) =>
     repo.updateGeneration(workspaceId, generationId, { stages: structuredClone(stages), costUsd: totalCost(stages), ...patch });
 
@@ -93,13 +104,14 @@ export async function runGeneration(workspaceId: string, generationId: string, o
 
       switch (stage) {
         case "script": {
-          const r = await runScriptStage(ctx, gen.input, stageOpts);
+          const r = await scriptStage(gen.format)(ctx, gen.input, stageOpts);
           result = { output: r.data, ...aiMeta(r.meta) };
           break;
         }
         case "storyboard": {
-          const script = outputOf(stages, "script", postScriptSchema);
-          const r = await runStoryboardStage({ workspace: ctx.workspace, input: gen.input, script, assets }, stageOpts);
+          const r = video
+            ? await runVideoStoryboardStage({ workspace: ctx.workspace, input: gen.input, script: outputOf(stages, "script", videoScriptSchema), assets }, stageOpts)
+            : await runStoryboardStage({ workspace: ctx.workspace, input: gen.input, script: outputOf(stages, "script", scriptSchema), assets }, stageOpts);
           result = { output: r.data, ...aiMeta(r.meta) };
           break;
         }
@@ -121,26 +133,33 @@ export async function runGeneration(workspaceId: string, generationId: string, o
             selection: outputOf(stages, "asset_selection", assetSelectionSchema),
           });
           const generated = out.scenes.filter((s) => s.source === "generated");
+          // Report the real provider when only some scenes fell back to the placeholder.
+          const shown = generated.find((s) => !s.mock) ?? generated[0];
           result = {
             output: out,
             status: generated.length ? "completed" : "skipped",
-            provider: generated[0]?.provider ?? undefined,
-            model: generated[0]?.model ?? undefined,
+            provider: shown?.provider ?? undefined,
+            model: shown?.model ?? undefined,
             costUsd: generated.reduce((s, g) => s + g.costUsd, 0),
           };
           break;
         }
         case "composition": {
           await discardOutput(workspaceId, prev); // a re-composed post replaces the superseded one
-          const out = await runCompositionStage({
+          const args = {
             workspace: ctx.workspace,
             generationId,
-            script: outputOf(stages, "script", postScriptSchema),
+            script: outputOf(stages, "script", scriptSchema),
             storyboard: outputOf(stages, "storyboard", storyboardSchema),
             selection: outputOf(stages, "asset_selection", assetSelectionSchema),
             images: outputOf(stages, "image_generation", imageGenerationSchema),
-          });
-          result = { output: out, provider: "next/og", model: "satori", costUsd: 0 };
+          };
+          if (video) {
+            const r = await runVideoCompositionStage(args);
+            result = { output: r.output, provider: r.renderer, model: "satori overlays", costUsd: r.costUsd };
+          } else {
+            result = { output: await runCompositionStage(args), provider: "next/og", model: "satori", costUsd: 0 };
+          }
           break;
         }
         case "quality_check": {
@@ -148,7 +167,7 @@ export async function runGeneration(workspaceId: string, generationId: string, o
             {
               workspace: ctx.workspace,
               input: gen.input,
-              script: outputOf(stages, "script", postScriptSchema),
+              script: outputOf(stages, "script", scriptSchema),
               storyboard: outputOf(stages, "storyboard", storyboardSchema),
               selection: outputOf(stages, "asset_selection", assetSelectionSchema),
               images: outputOf(stages, "image_generation", imageGenerationSchema),
@@ -172,7 +191,7 @@ export async function runGeneration(workspaceId: string, generationId: string, o
             // Copy-only fix: rewrite the words, re-typeset the same layout and image.
             resetFrom(stages, "composition");
             current = "script";
-            await rewriteCopy(stages, () => runScriptStage(ctx, gen.input, { overrides: opts.overrides, feedback: feedback.script }), persist);
+            await rewriteCopy(stages, gen.format, (fb) => scriptStage(gen.format)(ctx, gen.input, { overrides: opts.overrides, feedback: fb }), feedback.script, persist);
             i = GENERATION_STAGES.indexOf("composition");
           } else {
             resetFrom(stages, report.retryStage);
@@ -204,16 +223,42 @@ function hasVisuals(stages: Stages) {
   return Boolean(stages.storyboard?.output) && isDone(stages.asset_selection) && isDone(stages.image_generation);
 }
 
+/** Script stage for a format. */
+function scriptStage(format: GenerationFormat): (...args: Parameters<typeof runScriptStage>) => Promise<{ data: PostScript; meta: Parameters<typeof aiMeta>[0] }> {
+  return format === "video" ? runVideoScriptStage : runScriptStage;
+}
+
+/** Put new words into an existing storyboard, keeping its layout and pictures (no LLM call). */
+export function applyScript(storyboard: Storyboard, script: PostScript): Storyboard {
+  return storyboard.format === "video" ? applyScriptToVideoStoryboard(storyboard, videoScriptSchema.parse(script)) : applyScriptToStoryboard(storyboard, script);
+}
+
 /** Re-run the script stage, then put the new words into the existing storyboard (no LLM call). */
-async function rewriteCopy(stages: Stages, rerun: () => ReturnType<typeof runScriptStage>, persist: () => Promise<unknown>) {
+async function rewriteCopy(
+  stages: Stages,
+  format: GenerationFormat,
+  rerun: (feedback: string | undefined) => ReturnType<ReturnType<typeof scriptStage>>,
+  feedback: string | undefined,
+  persist: () => Promise<unknown>,
+) {
   const prev = stages.script;
+  const storyboard = storyboardSchema.parse(stages.storyboard!.output);
+  // A video keeps its scenes and pictures, so the rewrite must keep one line per scene.
+  const beats = format === "video" ? storyboard.scenes.length - 1 : 0;
   stages.script = { status: "running", costUsd: prev?.costUsd ?? 0, latencyMs: 0, attempts: (prev?.attempts ?? 0) + 1, startedAt: new Date().toISOString() };
   await persist();
   const started = Date.now();
-  const r = await rerun();
-  stages.script = finish(stages.script, { output: r.data, ...aiMeta(r.meta) }, Date.now() - started);
-  const storyboard = storyboardSchema.parse(stages.storyboard!.output);
-  stages.storyboard = { ...stages.storyboard!, output: applyScriptToStoryboard(storyboard, r.data) };
+  const r = await rerun(beats ? [feedback, `Keep exactly ${beats} beats.`].filter(Boolean).join(" ") : feedback);
+  const script = beats ? keepBeats(videoScriptSchema.parse(r.data), videoScriptSchema.safeParse(prev?.output).data, beats) : r.data;
+  stages.script = finish(stages.script, { output: script, ...aiMeta(r.meta) }, Date.now() - started);
+  stages.storyboard = { ...stages.storyboard!, output: applyScript(storyboard, script) };
+}
+
+/** Exactly `count` beats: extra lines are dropped, missing ones keep the previous script's line. */
+function keepBeats(script: VideoScript, previous: VideoScript | undefined, count: number): VideoScript {
+  const beats = script.beats.slice(0, count);
+  for (let i = beats.length; i < count; i++) beats.push(previous?.beats[i] ?? beats[i - 1]);
+  return { ...script, beats };
 }
 
 /* ---------------------------------- regeneration ---------------------------------- */
@@ -224,7 +269,7 @@ export interface RegenerateRequest {
   /** Instructions for `fromStage` from the business ("warmer tone", "show the clinic"). */
   feedback?: string;
   /** Edited copy: re-typesets the existing layout and image (restarts from composition). */
-  edits?: Partial<Pick<PostScript, "headline" | "supportingLine" | "cta" | "caption" | "hashtags">>;
+  edits?: Partial<Pick<VideoScript, "headline" | "supportingLine" | "cta" | "caption" | "hashtags" | "beats">>;
   /** Exclude the photo the source version used (for "use a different photo"). */
   differentPhoto?: boolean;
   createdById?: string | null;
@@ -250,12 +295,16 @@ export async function createRegeneration(workspaceId: string, sourceId: string, 
     const script = source.stages.script?.output;
     const storyboard = source.stages.storyboard?.output;
     if (!script || !storyboard || !isDone(source.stages.image_generation)) throw new RegenerateError("Text can only be edited once the post has been composed.");
-    const parsed = postScriptSchema.safeParse({ ...(script as PostScript), ...req.edits });
+    const parsed = scriptSchemaFor(source.format).safeParse({ ...(script as PostScript), ...req.edits });
     if (!parsed.success) throw new RegenerateError(parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "));
+    const board = storyboardSchema.parse(storyboard);
+    if (board.format === "video" && (parsed.data as VideoScript).beats.length !== board.scenes.length - 1) {
+      throw new RegenerateError(`Keep one line per scene (${board.scenes.length - 1}); to change the number of scenes, write the video again.`);
+    }
     fromStage = "composition";
     copyBefore(source.stages, stages, fromStage);
     stages.script = { ...stages.script!, output: parsed.data, provider: "user", model: "edited", costUsd: 0, latencyMs: 0, attempts: 1 };
-    stages.storyboard = { ...stages.storyboard!, output: applyScriptToStoryboard(storyboardSchema.parse(storyboard), parsed.data) };
+    stages.storyboard = { ...stages.storyboard!, output: applyScript(board, parsed.data) };
   } else {
     // Restarting after a stage that never finished is a restart from that stage.
     const firstUnfinished = GENERATION_STAGES.find((s) => !isDone(source.stages[s]));

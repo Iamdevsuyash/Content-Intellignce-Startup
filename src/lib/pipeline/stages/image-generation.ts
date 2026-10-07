@@ -6,6 +6,8 @@
  * Each generated image is checked by a vision model (`image-review.ts`) for stray lettering,
  * malformed people or objects and fit with the planned scene. A rejected image is redrawn, at most
  * `MAX_IMAGE_ATTEMPTS` times, and the best one is kept with its review.
+ *
+ * Scenes (several in a video) are drawn `SCENE_CONCURRENCY` at a time.
  */
 import type { AIRequestOverrides } from "@/lib/ai/config";
 import { generateImage, type GeneratedImage } from "@/lib/ai/image";
@@ -25,6 +27,11 @@ import { reviewGeneratedImage, type ImageReviewResult } from "./image-review";
 
 /** Images drawn per scene before the best one is kept anyway (each costs a generation and a review). */
 export const MAX_IMAGE_ATTEMPTS = 3;
+/**
+ * Scenes drawn at once. Cloudflare takes ~25–30 s per image whatever its size (queueing, not
+ * pixels) and four parallel requests finish in ~35 s, so a video's scenes are drawn together.
+ */
+export const SCENE_CONCURRENCY = 4;
 
 export interface ImageGenerationStageInput {
   workspace: Workspace;
@@ -41,13 +48,10 @@ export function generationFolder(workspaceId: string, generationId: string) {
 }
 
 export async function runImageGenerationStage({ workspace, input, generationId, storyboard, selection, overrides }: ImageGenerationStageInput): Promise<ImageGenerationOutput> {
-  const scenes: SceneImage[] = [];
-
-  for (const scene of storyboard.scenes) {
+  const scenes = await mapWithConcurrency(storyboard.scenes, SCENE_CONCURRENCY, async (scene): Promise<SceneImage> => {
     const choice = selection.scenes.find((c) => c.sceneId === scene.id);
     if (choice?.source === "asset" && choice.assetId) {
-      scenes.push({ sceneId: scene.id, source: "asset", assetId: choice.assetId, storagePath: null, mimeType: null, width: null, height: null, provider: null, model: null, mock: false, costUsd: 0, attempts: 1 });
-      continue;
+      return { sceneId: scene.id, source: "asset", assetId: choice.assetId, storagePath: null, mimeType: null, width: null, height: null, provider: null, model: null, mock: false, costUsd: 0, attempts: 1 };
     }
 
     const slot = TEMPLATE_IMAGE_SLOTS[scene.template];
@@ -78,7 +82,7 @@ export async function runImageGenerationStage({ workspace, input, generationId, 
     const storage = await getStorage();
     await storage.put(storagePath, image.bytes, image.mimeType);
 
-    scenes.push({
+    return {
       sceneId: scene.id,
       source: "generated",
       assetId: null,
@@ -93,10 +97,24 @@ export async function runImageGenerationStage({ workspace, input, generationId, 
       costUsd,
       attempts,
       ...(review ? { review } : {}),
-    });
-  }
+    };
+  });
 
   return imageGenerationSchema.parse({ scenes });
+}
+
+/** `fn` over `items`, at most `limit` at a time, results in input order. */
+async function mapWithConcurrency<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
 }
 
 /** Higher is better: a passing image first, then fewer defects, then fit. Unreviewed ranks lowest. */

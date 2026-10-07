@@ -1,0 +1,217 @@
+/**
+ * Local renderer: one ffmpeg run turns the timeline into an H.264 MP4 (yuv420p, +faststart, so
+ * every platform and browser plays it). Free, and ~1× real time on a single CPU core for 1080×1920.
+ *
+ * Per scene: `zoompan` moves over the (supersampled) picture, the overlay is looped for the
+ * scene's length and faded in, and `xfade` cross-fades consecutive scenes.
+ */
+import "server-only";
+import { spawn } from "node:child_process";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { availableParallelism, tmpdir } from "node:os";
+import path from "node:path";
+import type { Motion } from "@/lib/pipeline/schemas";
+import { VideoRenderError, round3, sceneFrames, timelineDuration, type RenderContext, type VideoRenderer, type VideoTimeline } from "./types";
+
+/**
+ * Every picture is converted once, before motion, to what players expect from HD video: BT.709,
+ * limited range. JPEGs decode as full range and PNGs as RGB; left as is, the file plays with
+ * washed-out or crushed colours on some players.
+ */
+const TO_YUV = "scale=out_color_matrix=bt709:out_range=tv,format=";
+/** How far the camera zooms (or how far a pan is zoomed in) over a scene. */
+export const MOTION_ZOOM = 0.1;
+const DEFAULT_TIMEOUT_MS = 180_000;
+/** Most of the time goes to x264; more threads mostly cost memory. */
+const MAX_THREADS = 4;
+
+const available = new Map<string, Promise<boolean>>();
+
+/** The ffmpeg binary to use (`FFMPEG_PATH`, else `ffmpeg` on PATH), or null when it does not run. */
+export async function findFfmpeg(): Promise<string | null> {
+  const bin = process.env.FFMPEG_PATH?.trim() || "ffmpeg";
+  if (!available.has(bin)) {
+    available.set(
+      bin,
+      run(bin, ["-hide_banner", "-version"], 10_000).then(
+        (r) => r.code === 0,
+        () => false,
+      ),
+    );
+  }
+  return (await available.get(bin)) ? bin : null;
+}
+
+export const ffmpegRenderer: VideoRenderer = {
+  name: "ffmpeg",
+  async render(timeline: VideoTimeline, ctx: RenderContext = {}) {
+    const bin = await findFfmpeg();
+    if (!bin) throw new VideoRenderError("ffmpeg is not installed; install it or set FFMPEG_PATH.", "ffmpeg");
+    if (!timeline.scenes.length) throw new VideoRenderError("The video has no scenes.", "ffmpeg");
+
+    const dir = await mkdtemp(path.join(tmpdir(), "sitare-video-"));
+    try {
+      const files = await Promise.all(
+        timeline.scenes.map(async (scene, k) => {
+          const background = path.join(dir, `scene-${k}-bg.${scene.background.mimeType === "image/png" ? "png" : "jpg"}`);
+          await writeFile(background, scene.background.bytes);
+          let overlay: string | null = null;
+          if (scene.overlay) {
+            overlay = path.join(dir, `scene-${k}-overlay.png`);
+            await writeFile(overlay, scene.overlay.bytes);
+          }
+          return { background, overlay };
+        }),
+      );
+      const output = path.join(dir, "video.mp4");
+      const started = Date.now();
+      const timeoutMs = ctx.deadline ? Math.max(5_000, ctx.deadline - Date.now()) : DEFAULT_TIMEOUT_MS;
+      const args = buildFfmpegArgs(timeline, files, output, {
+        preset: process.env.VIDEO_RENDER_PRESET?.trim() || "veryfast",
+        threads: Math.min(MAX_THREADS, availableParallelism()),
+      });
+      const result = await run(bin, args, timeoutMs);
+      if (result.timedOut) throw new VideoRenderError(`ffmpeg did not finish within ${Math.round(timeoutMs / 1000)} s.`, "ffmpeg");
+      if (result.code !== 0) throw new VideoRenderError(`ffmpeg failed (exit ${result.code}): ${result.stderr.trim().slice(-600)}`, "ffmpeg");
+
+      return {
+        bytes: new Uint8Array(await readFile(output)),
+        mimeType: "video/mp4" as const,
+        width: timeline.width,
+        height: timeline.height,
+        durationSec: timelineDuration(timeline),
+        renderer: "ffmpeg" as const,
+        renderMs: Date.now() - started,
+        costUsd: 0,
+      };
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  },
+};
+
+/**
+ * ffmpeg arguments for a timeline whose scene files are on disk. Pure, so the filter graph can be
+ * tested without running ffmpeg. Expressions are single-quoted for the filtergraph parser.
+ */
+export function buildFfmpegArgs(
+  t: VideoTimeline,
+  files: { background: string; overlay: string | null }[],
+  output: string,
+  opts: { preset?: string; threads?: number } = {},
+): string[] {
+  const { width: W, height: H, fps } = t;
+  const inputs: string[] = [];
+  const graph: string[] = [];
+  let input = 0;
+
+  t.scenes.forEach((scene, k) => {
+    const frames = sceneFrames(scene, fps);
+    inputs.push("-i", files[k].background);
+    graph.push(`[${input++}:v]${TO_YUV}yuv420p,zoompan=${zoompan(scene.motion, frames)}:d=${frames}:s=${W}x${H}:fps=${fps},setsar=1[b${k}]`);
+    if (files[k].overlay) {
+      inputs.push("-i", files[k].overlay!);
+      const fadeSec = Math.max(0, Math.min(scene.overlayFadeSec, frames / fps));
+      const fadeAt = round3(Math.max(0, Math.min(scene.overlayInSec, frames / fps - fadeSec)));
+      const fade = fadeSec > 0 ? `,fade=t=in:st=${fadeAt}:d=${fadeSec}:alpha=1` : "";
+      graph.push(
+        `[${input++}:v]${TO_YUV}yuva420p,loop=loop=${frames - 1}:size=1:start=0,setpts=N/${fps}/TB${fade}[o${k}]`,
+        `[b${k}][o${k}]overlay=0:0:format=yuv420:eof_action=pass[s${k}]`,
+      );
+    } else {
+      graph.push(`[b${k}]null[s${k}]`);
+    }
+  });
+
+  const n = t.scenes.length;
+  if (n === 1) {
+    graph.push("[s0]null[v]");
+  } else if (t.transitionSec > 0) {
+    let prev = "s0";
+    let offset = 0;
+    for (let k = 1; k < n; k++) {
+      offset += sceneFrames(t.scenes[k - 1], fps) / fps - t.transitionSec;
+      const label = k === n - 1 ? "v" : `x${k}`;
+      graph.push(`[${prev}][s${k}]xfade=transition=fade:duration=${t.transitionSec}:offset=${round3(offset)}[${label}]`);
+      prev = label;
+    }
+  } else {
+    graph.push(`${t.scenes.map((_, k) => `[s${k}]`).join("")}concat=n=${n}:v=1:a=0[v]`);
+  }
+
+  return [
+    "-hide_banner",
+    "-v",
+    "error",
+    "-y",
+    ...inputs,
+    "-filter_complex",
+    graph.join(";"),
+    "-map",
+    "[v]",
+    "-c:v",
+    "libx264",
+    "-preset",
+    opts.preset ?? "veryfast",
+    "-crf",
+    "21",
+    "-pix_fmt",
+    "yuv420p",
+    ...["-color_range", "tv", "-colorspace", "bt709"],
+    "-r",
+    String(fps),
+    ...(opts.threads ? ["-threads", String(opts.threads)] : []),
+    "-movflags",
+    "+faststart",
+    output,
+  ];
+}
+
+/** zoompan zoom and position over `frames` frames; `on` is the output frame number. */
+function zoompan(motion: Motion, frames: number): string {
+  const p = frames > 1 ? `on/${frames - 1}` : "0";
+  const z = MOTION_ZOOM;
+  const centreX = "x='iw/2-(iw/zoom/2)'";
+  const centreY = "y='ih/2-(ih/zoom/2)'";
+  switch (motion) {
+    case "zoom-in":
+      return `z='1+${z}*${p}':${centreX}:${centreY}`;
+    case "zoom-out":
+      return `z='${1 + z}-${z}*${p}':${centreX}:${centreY}`;
+    case "pan-left":
+      return `z='${1 + z}':x='(iw-iw/zoom)*(1-${p})':${centreY}`;
+    case "pan-right":
+      return `z='${1 + z}':x='(iw-iw/zoom)*${p}':${centreY}`;
+    case "none":
+      return "z='1':x='0':y='0'";
+  }
+}
+
+interface RunResult {
+  code: number | null;
+  stderr: string;
+  timedOut: boolean;
+}
+
+function run(bin: string, args: string[], timeoutMs: number): Promise<RunResult> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(bin, args, { stdio: ["ignore", "ignore", "pipe"] });
+    let stderr = "";
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill("SIGKILL");
+    }, timeoutMs);
+    child.stderr.on("data", (chunk: Buffer) => {
+      stderr = (stderr + chunk.toString()).slice(-20_000);
+    });
+    child.on("error", (err) => {
+      clearTimeout(timer);
+      reject(err);
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({ code, stderr, timedOut });
+    });
+  });
+}

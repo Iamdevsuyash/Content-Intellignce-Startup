@@ -1,0 +1,107 @@
+/**
+ * Video rendering contract — provider-neutral.
+ *
+ * Sitare decides everything that makes the video: the words, the pictures, the order and timing
+ * of scenes, the camera motion and the typeset overlays. A renderer is infrastructure: it only
+ * turns this timeline into an MP4. Swapping ffmpeg for a hosted renderer (Shotstack today; others
+ * such as Creatomate or a Canva export later) changes nothing upstream.
+ */
+import type { Motion } from "@/lib/pipeline/schemas";
+
+export type VideoRendererName = "ffmpeg" | "shotstack";
+
+export interface TimelineImage {
+  bytes: Uint8Array;
+  mimeType: "image/jpeg" | "image/png";
+  width: number;
+  height: number;
+}
+
+export interface TimelineScene {
+  id: string;
+  /** Seconds on screen, including the cross-fade into the next scene. */
+  durationSec: number;
+  /** Picture that fills the frame (same aspect ratio, may be larger so motion stays sharp). */
+  background: TimelineImage;
+  motion: Motion;
+  /** Frame-sized transparent PNG drawn over the picture (text, scrim, logo). */
+  overlay: TimelineImage | null;
+  /** When the overlay starts fading in, in seconds from the start of the scene. */
+  overlayInSec: number;
+  /** Fade-in length in seconds; 0 shows the overlay at once (the opening frame doubles as the cover). */
+  overlayFadeSec: number;
+}
+
+export interface VideoTimeline {
+  width: number;
+  height: number;
+  fps: number;
+  /** Cross-fade between consecutive scenes in seconds; 0 is a hard cut. */
+  transitionSec: number;
+  scenes: TimelineScene[];
+}
+
+export interface RenderedVideo {
+  bytes: Uint8Array;
+  mimeType: "video/mp4";
+  width: number;
+  height: number;
+  durationSec: number;
+  renderer: VideoRendererName;
+  renderMs: number;
+  costUsd: number;
+}
+
+export interface RenderContext {
+  /**
+   * Makes a file downloadable at a URL, for renderers that run elsewhere. Returns null when the
+   * storage backend cannot hand out URLs (local disk).
+   */
+  publish?: (name: string, file: TimelineImage) => Promise<string | null>;
+  /** Epoch ms by which the render must finish. */
+  deadline?: number;
+}
+
+export interface VideoRenderer {
+  readonly name: VideoRendererName;
+  render(timeline: VideoTimeline, ctx?: RenderContext): Promise<RenderedVideo>;
+}
+
+export class VideoRenderError extends Error {
+  constructor(
+    message: string,
+    readonly renderer?: VideoRendererName,
+  ) {
+    super(message);
+    this.name = "VideoRenderError";
+  }
+}
+
+/** Usual overlay fade-in length, seconds. */
+export const OVERLAY_FADE_SEC = 0.5;
+
+/** Whole frames a scene lasts; renderers and reports both count in frames so they agree. */
+export function sceneFrames(scene: Pick<TimelineScene, "durationSec">, fps: number): number {
+  return Math.max(1, Math.round(scene.durationSec * fps));
+}
+
+/** Start of each scene on the timeline: scenes overlap by the transition. */
+export function sceneStarts(t: VideoTimeline): number[] {
+  const starts: number[] = [];
+  let at = 0;
+  for (const scene of t.scenes) {
+    starts.push(round3(at));
+    at += sceneFrames(scene, t.fps) / t.fps - t.transitionSec;
+  }
+  return starts;
+}
+
+/** Total length of the rendered video in seconds. */
+export function timelineDuration(t: VideoTimeline): number {
+  const frames = t.scenes.reduce((s, scene) => s + sceneFrames(scene, t.fps), 0);
+  return round3(frames / t.fps - Math.max(0, t.scenes.length - 1) * t.transitionSec);
+}
+
+export function round3(n: number) {
+  return Math.round(n * 1000) / 1000;
+}

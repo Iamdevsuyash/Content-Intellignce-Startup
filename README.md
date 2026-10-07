@@ -65,7 +65,7 @@ To use a real LLM, open **Settings → AI Provider** in the app and paste a Clau
 | **Predict Performance** | Explainable 0–100 score from seven factors, expected reach/engagement/virality, AI improvements |
 | **Competitors** | Add/remove competitors, comparison charts, drill-downs, AI content gap analysis |
 | **Content Calendar** | Month/week views, drag & drop, Idea → Draft → Ready → Scheduled → Published, AI 30-day strategy |
-| **AI Generator** | Hook, idea, reel script, scene breakdown, caption, hashtags, CTA; content optimizer |
+| **AI Generator** | Branded image posts and 15–30 s short videos (script → storyboard → photos → pictures → composition → quality check); hook, reel script, scene breakdown, caption, hashtags, CTA; content optimizer |
 | **AI Strategist** | Chat assistant grounded in the workspace's real numbers |
 | **Settings** | Workspace, AI provider/model/key rotation, data reset, theme |
 

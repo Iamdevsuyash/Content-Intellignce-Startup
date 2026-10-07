@@ -22,6 +22,8 @@ import { cn } from "@/lib/utils";
 
 /** Formats the generator scripts for filming; the rest it turns into a finished image post. */
 const SCRIPT_FORMATS = new Set<ContentFormat>(["reel", "video", "text"]);
+/** Formats the generator makes as a finished short video when the server can render one. */
+const VIDEO_FORMATS = new Set<ContentFormat>(["reel", "video"]);
 
 export interface IdeaCard {
   id: string;
@@ -78,7 +80,7 @@ async function addToCalendar(idea: IdeaCard) {
   }
 }
 
-export function IdeasBoard({ ideas, trends }: { ideas: IdeaCard[]; trends: TrendSummary[] }) {
+export function IdeasBoard({ ideas, trends, videoAvailable = false }: { ideas: IdeaCard[]; trends: TrendSummary[]; videoAvailable?: boolean }) {
   const [search, setSearch] = useState("");
   const [format, setFormat] = useState<ContentFormat | "all">("all");
   const [added, setAdded] = useState<Set<string>>(new Set());
@@ -236,7 +238,7 @@ export function IdeasBoard({ ideas, trends }: { ideas: IdeaCard[]; trends: Trend
                   <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                     <AnimatePresence>
                       {list.map((idea, i) => (
-                        <IdeaCardView key={idea.id} idea={idea} index={i} added={added.has(idea.id)} onAdd={() => onAdd(idea)} />
+                        <IdeaCardView key={idea.id} idea={idea} index={i} added={added.has(idea.id)} videoAvailable={videoAvailable} onAdd={() => onAdd(idea)} />
                       ))}
                     </AnimatePresence>
                   </div>
@@ -259,7 +261,7 @@ export function IdeasBoard({ ideas, trends }: { ideas: IdeaCard[]; trends: Trend
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             <AnimatePresence>
               {filteredIdeas.map((idea, i) => (
-                <IdeaCardView key={idea.id} idea={idea} index={i} added={added.has(idea.id)} onAdd={() => onAdd(idea)} />
+                <IdeaCardView key={idea.id} idea={idea} index={i} added={added.has(idea.id)} videoAvailable={videoAvailable} onAdd={() => onAdd(idea)} />
               ))}
             </AnimatePresence>
           </div>
@@ -291,7 +293,7 @@ function TrendLink({ trendId, className, children }: { trendId: string; classNam
   );
 }
 
-function IdeaCardView({ idea, index, added, onAdd }: { idea: IdeaCard; index: number; added: boolean; onAdd: () => void }) {
+function IdeaCardView({ idea, index, added, videoAvailable, onAdd }: { idea: IdeaCard; index: number; added: boolean; videoAvailable: boolean; onAdd: () => void }) {
   return (
     <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98 }} transition={{ delay: Math.min(index, 8) * 0.04 }}>
       <Card className="flex h-full flex-col gap-3 p-4">
@@ -320,7 +322,7 @@ function IdeaCardView({ idea, index, added, onAdd }: { idea: IdeaCard; index: nu
         <div className="flex flex-wrap gap-1.5 border-t border-border pt-3">
           <Button asChild size="xs" variant="secondary">
             <Link href={`/generator?topic=${encodeURIComponent(idea.title)}&contentType=${idea.format}`}>
-              <Wand2 className="size-3" /> {SCRIPT_FORMATS.has(idea.format) ? "Script it" : "Make post"}
+              <Wand2 className="size-3" /> {videoAvailable && VIDEO_FORMATS.has(idea.format) ? "Make video" : SCRIPT_FORMATS.has(idea.format) ? "Script it" : "Make post"}
             </Link>
           </Button>
           {FEATURES.predict && (

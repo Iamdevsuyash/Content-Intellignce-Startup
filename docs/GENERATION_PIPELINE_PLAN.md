@@ -1,7 +1,8 @@
 # Content Generation Pipeline — Implementation Plan
 
 Goal (from CLAUDE.md): take **Business Profile + Business Assets + Content Topic** and produce a
-**publishable, branded image post**. Video comes later on the same foundations.
+**publishable, branded image post**, and on the same foundations a **15–30 s short video**
+([VIDEO_PIPELINE_PLAN.md](VIDEO_PIPELINE_PLAN.md)).
 
 Target flow:
 
@@ -217,6 +218,14 @@ model had painted the misspelt topic ("Why gums bleed whle brushhg") into the ph
 - Not yet: reviewing the composed post (text over a face, crop), and cost for Gemini 3.x models
   (`pricing.ts` has no entry, so their calls report $0).
 
+### ✅ Short video, phase 1 (2026-10-07)
+`format: "video"` runs the same six stages: a hook plus one line per scene, one `reel` scene per
+line with camera motion and reading-speed timing, a closing brand card, per-scene photos or
+generated pictures (drawn in parallel, vision-reviewed), text overlays from the same composer, and
+an MP4 rendered by ffmpeg or Shotstack behind `src/lib/video`. QC adds per-scene, length and
+closing-card checks. Details, consequences and the next phases (voiceover, captions, music) are in
+[VIDEO_PIPELINE_PLAN.md](VIDEO_PIPELINE_PLAN.md).
+
 ## Risks
 
 - Real images need a free Cloudflare account (`CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN`);
@@ -228,6 +237,9 @@ model had painted the misspelt topic ("Why gums bleed whle brushhg") into the ph
 - Vision review covers generated backgrounds only, not the composed post or business photos.
 - Gemini's free tier allows ~20 requests per model per day; a post takes 4–7 LLM calls (more when
   an image is redrawn), so real use needs a paid key or a model with a larger free allowance.
+- Videos need a renderer: ffmpeg on the server, or Shotstack with Supabase storage on serverless
+  hosts. A video makes 3–5 pictures and as many vision reviews, so it uses 3–4× the image and LLM
+  quota of a post, and takes ~1–3 minutes (mostly waiting on the image model).
 - `sharp` is a native dependency; the deploy target must support its prebuilt binaries
   (Linux/macOS/Windows x64 and arm64 are covered).
 - Brand fonts need outbound access to Google Fonts on first use; a read-only filesystem only loses
@@ -235,5 +247,6 @@ model had painted the misspelt topic ("Why gums bleed whle brushhg") into the ph
 
 ## Later (out of MVP scope)
 
-Video (asset-first, ffmpeg/Remotion/Shotstack), TTS/subtitles, Pexels stock fallback, background
-removal (self-hosted `rembg`), Canva composer, publishing APIs, job queue, `BrandProfile` table.
+Video phases 2–3 (voiceover, captions, music, business video clips, AI hero clips; see
+VIDEO_PIPELINE_PLAN.md), Pexels stock fallback, background removal (self-hosted `rembg`), Canva
+composer, publishing APIs, job queue, `BrandProfile` table.

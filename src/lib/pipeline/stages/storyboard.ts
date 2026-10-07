@@ -134,15 +134,17 @@ function textZonesFor(requested: TextRole[], script: PostScript): Scene["textZon
  * negations ("never show…") that diffusion models tend to draw; the LLM already applied them.
  * Quote marks are dropped: image models render quoted phrases as (misspelt) lettering.
  */
-export function buildBackgroundPrompt(scene: StoryboardDraft["scenes"][number], workspace: Workspace): string {
+export function buildBackgroundPrompt(scene: Pick<Scene, "template" | "textPosition"> & { visual: Pick<Scene["visual"], "imagePrompt"> }, workspace: Workspace): string {
   const colors = workspace.brand.colors;
   const space =
-    scene.template === "full-bleed"
-      ? `Keep the ${scene.textPosition} third of the frame calm and low-detail for a text overlay; the subject sits away from it.`
-      : "Clear, centred subject with breathing room around it.";
+    scene.template === "reel"
+      ? `Keep the ${scene.textPosition} third of the frame calm and low-detail for a text overlay; the subject sits away from it, with room around the edges for a slow camera move.`
+      : scene.template === "full-bleed"
+        ? `Keep the ${scene.textPosition} third of the frame calm and low-detail for a text overlay; the subject sits away from it.`
+        : "Clear, centred subject with breathing room around it.";
   return [
     scene.visual.imagePrompt.replace(/["“”«»]/g, "").replace(/[.\s]+$/, "") + ".",
-    `Vertical 4:5 composition. ${space}`,
+    `Vertical ${scene.template === "reel" ? "9:16" : "4:5"} composition. ${space}`,
     colors.length ? `Colour accents that harmonise with ${colors.slice(0, 3).join(", ")}.` : "",
     "Photorealistic, natural light, high detail, professional photography.",
     "No text, letters, words, numbers, signs, logos or watermarks anywhere in the image.",
@@ -153,12 +155,12 @@ export function buildBackgroundPrompt(scene: StoryboardDraft["scenes"][number], 
 
 /* ---------------------------------- assets in the prompt ---------------------------------- */
 
-function usableAssets(assets: Asset[]) {
+export function usableAssets(assets: Asset[]) {
   const types = SCENE_ASSET_TYPES as readonly string[];
   return assets.filter((a) => a.source === "upload" && types.includes(a.type));
 }
 
-function describeAssets(assets: Asset[], requestedIds: string[] = []): string {
+export function describeAssets(assets: Asset[], requestedIds: string[] = []): string {
   if (!assets.length) return "none uploaded — the image will be generated.";
   const requested = new Set(requestedIds);
   const ordered = [...assets].sort((a, b) => Number(requested.has(b.id)) - Number(requested.has(a.id)));

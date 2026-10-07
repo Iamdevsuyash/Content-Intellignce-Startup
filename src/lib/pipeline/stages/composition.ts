@@ -20,17 +20,7 @@ export interface CompositionStageInput {
 
 export async function runCompositionStage({ workspace, generationId, script, storyboard, selection, images }: CompositionStageInput): Promise<CompositionOutput> {
   const scene = storyboard.scenes[0]; // image_post has one scene
-  const sceneImage = images.scenes.find((s) => s.sceneId === scene.id);
-  if (!sceneImage) throw new Error(`No image for ${scene.id}; re-run image generation.`);
-
-  let imageBytes: Uint8Array | null;
-  if (sceneImage.source === "asset" && sceneImage.assetId) {
-    imageBytes = await readAssetBytes(workspace.id, sceneImage.assetId);
-    if (!imageBytes) throw new Error("The chosen business photo no longer exists; re-run asset selection.");
-  } else {
-    imageBytes = sceneImage.storagePath ? await (await getStorage()).get(sceneImage.storagePath) : null;
-    if (!imageBytes) throw new Error("The generated background is missing from storage; re-run image generation.");
-  }
+  const imageBytes = await loadSceneImage(workspace, images, scene.id);
 
   // A deleted logo just means no logo, not a failed post.
   const logoBytes = selection.logoAssetId ? await readAssetBytes(workspace.id, selection.logoAssetId) : null;
@@ -58,4 +48,18 @@ export async function runCompositionStage({ workspace, generationId, script, sto
     bytes: post.bytes.length,
     report: post.report,
   });
+}
+
+/** The picture chosen for a scene: the business upload, or the generated background from storage. */
+export async function loadSceneImage(workspace: Workspace, images: ImageGenerationOutput, sceneId: string): Promise<Uint8Array> {
+  const sceneImage = images.scenes.find((s) => s.sceneId === sceneId);
+  if (!sceneImage) throw new Error(`No image for ${sceneId}; re-run image generation.`);
+  if (sceneImage.source === "asset" && sceneImage.assetId) {
+    const bytes = await readAssetBytes(workspace.id, sceneImage.assetId);
+    if (!bytes) throw new Error("The chosen business photo no longer exists; re-run asset selection.");
+    return bytes;
+  }
+  const bytes = sceneImage.storagePath ? await (await getStorage()).get(sceneImage.storagePath) : null;
+  if (!bytes) throw new Error("The generated background is missing from storage; re-run image generation.");
+  return bytes;
 }

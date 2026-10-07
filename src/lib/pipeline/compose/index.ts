@@ -6,15 +6,19 @@
  * Readability is built in rather than hoped for: on full-bleed photos the scrim behind the text is
  * made just strong enough for WCAG AA contrast against the brightest part of the photo under the
  * text. The returned report carries the measured numbers for quality check.
+ *
+ * Video scenes use `mode: "overlay"`: the same layout rendered as a transparent PNG (text, scrim,
+ * logo) with the scrim tuned against the scene's picture, so the renderer can move the picture
+ * underneath while the typeset words stay put.
  */
 import "server-only";
 import { ImageResponse } from "next/og";
 import type { BrandProfile } from "@/lib/types";
-import type { Scene } from "../schemas";
+import type { LayoutId, Scene } from "../schemas";
 import { INK, PAPER, blend, contrastRatio, parseHex, scenePalette, type PostPalette, type RGB } from "./colors";
 import { loadPostFonts } from "./fonts";
 import { encodePost, prepareLogo, prepareSceneImage, regionColors, type PreparedImage } from "./images";
-import { LOGO_BOX, planScene, type ScenePlan } from "./layout";
+import { LOGO_CHIP_PAD, planScene, type LayoutScene, type ScenePlan } from "./layout";
 import { PostTemplate } from "./templates";
 
 /** WCAG AA for normal text; the headline is large text (3:1) but supporting copy is not. */
@@ -22,16 +26,18 @@ export const MIN_TEXT_CONTRAST = 4.5;
 const SCRIM_TARGET = 4.8; // a little headroom over AA for anti-aliased edges
 
 export interface ComposeArgs {
-  scene: Scene;
+  scene: LayoutScene & Pick<Scene, "colorScheme">;
   canvas: { width: number; height: number };
   brand: Pick<BrandProfile, "colors" | "headingFont" | "bodyFont">;
   /** Scene image (business asset or generated background), any of PNG/JPEG/WebP. */
   image: Uint8Array | null;
   logo: Uint8Array | null;
+  /** `post` (default): the finished JPEG. `overlay`: a transparent PNG without the picture. */
+  mode?: "post" | "overlay";
 }
 
 export interface CompositionReport {
-  template: Scene["template"];
+  template: LayoutId;
   palette: PostPalette;
   /** Colour of headline/supporting text. */
   textColor: string;
@@ -51,7 +57,7 @@ export interface CompositionReport {
 
 export interface ComposedPost {
   bytes: Uint8Array;
-  mimeType: "image/jpeg";
+  mimeType: "image/jpeg" | "image/png";
   width: number;
   height: number;
   report: CompositionReport;
@@ -60,6 +66,7 @@ export interface ComposedPost {
 export async function composeScene(args: ComposeArgs): Promise<ComposedPost> {
   const started = Date.now();
   const { scene, canvas, brand } = args;
+  const overlay = args.mode === "overlay";
   const allText = scene.textZones.map((z) => z.text).join(" ");
 
   const fontSet = await loadPostFonts(brand.headingFont, brand.bodyFont, allText);
@@ -68,15 +75,16 @@ export async function composeScene(args: ComposeArgs): Promise<ComposedPost> {
 
   const [image, logo] = await Promise.all([
     args.image ? prepareSceneImage(args.image, plan.image.width, plan.image.height) : null,
-    args.logo && plan.logo ? prepareLogo(args.logo, LOGO_BOX.width, LOGO_BOX.height) : null,
+    args.logo && plan.logo ? prepareLogo(args.logo, plan.logo.width - 2 * LOGO_CHIP_PAD, plan.logo.height - 2 * LOGO_CHIP_PAD) : null,
   ]);
+  const textOnImage = (plan.template === "full-bleed" || plan.template === "reel") && Boolean(image);
 
   let overlayText = palette.text;
   let scrim: string | null = null;
   let scrimOpacity: number | null = null;
   let textContrast = contrastRatio(parseHex(palette.text)!, parseHex(palette.background)!);
 
-  if (plan.template === "full-bleed" && image) {
+  if (textOnImage && image) {
     const tuned = await tuneScrim(plan, palette, scene.colorScheme, image.buffer);
     ({ overlayText, scrim, scrimOpacity, textContrast } = tuned);
   }
@@ -90,24 +98,25 @@ export async function composeScene(args: ComposeArgs): Promise<ComposedPost> {
       palette,
       overlayText,
       scrim,
-      image: image ? { src: image.src, width: image.width, height: image.height } : null,
+      image: image && !overlay ? { src: image.src, width: image.width, height: image.height } : null,
       logo: logo as PreparedImage | null,
       fonts: { heading: family(brand.headingFont), body: family(brand.bodyFont) },
+      transparent: overlay,
     }),
     { width: canvas.width, height: canvas.height, ...(fontSet.fonts.length ? { fonts: fontSet.fonts } : {}) },
   );
   const png = new Uint8Array(await response.arrayBuffer());
-  const encoded = await encodePost(png);
+  const encoded = overlay ? { bytes: png, width: canvas.width, height: canvas.height } : await encodePost(png);
 
   return {
     bytes: encoded.bytes,
-    mimeType: "image/jpeg",
+    mimeType: overlay ? "image/png" : "image/jpeg",
     width: encoded.width,
     height: encoded.height,
     report: {
       template: plan.template,
       palette,
-      textColor: plan.template === "full-bleed" && image ? overlayText : palette.text,
+      textColor: textOnImage ? overlayText : palette.text,
       textContrast: round2(textContrast),
       ctaContrast: round2(contrastRatio(parseHex(palette.accentText)!, parseHex(palette.accent)!)),
       scrimOpacity,
@@ -151,6 +160,12 @@ async function tuneScrim(plan: ScenePlan, palette: PostPalette, scheme: Scene["c
   } else if (plan.textPosition === "top") {
     const solidUntil = pct(region.top + region.height, H);
     scrim = `linear-gradient(180deg, ${rgba(opacity)} 0%, ${rgba(opacity)} ${solidUntil}%, ${rgba(0)} ${Math.min(100, solidUntil + pct(fade, H))}%)`;
+  } else if (plan.template === "reel") {
+    // Video text sits above the platform's caption area: a band that fades out below the text
+    // instead of a solid block down to the bottom edge.
+    const solidFrom = pct(region.top, H);
+    const solidUntil = pct(region.top + region.height, H);
+    scrim = `linear-gradient(180deg, ${rgba(0)} ${Math.max(0, solidFrom - pct(fade, H))}%, ${rgba(opacity)} ${solidFrom}%, ${rgba(opacity)} ${solidUntil}%, ${rgba(0)} ${Math.min(100, solidUntil + pct(fade, H))}%)`;
   } else {
     const solidFrom = pct(region.top, H);
     scrim = `linear-gradient(180deg, ${rgba(0)} ${Math.max(0, solidFrom - pct(fade, H))}%, ${rgba(opacity)} ${solidFrom}%, ${rgba(opacity)} 100%)`;

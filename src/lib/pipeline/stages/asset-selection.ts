@@ -48,7 +48,7 @@ export async function runAssetSelectionStage(args: AssetSelectionStageInput, opt
   const scenes: SceneAssetChoice[] = [];
   let meta: AssetSelectionResult["meta"] = null;
 
-  for (const scene of storyboard.scenes) {
+  for (const [index, scene] of storyboard.scenes.entries()) {
     const ranked = rankAssets(scene, input, assets.filter((a) => !used.has(a.id)));
     const candidates = ranked.shortlist.map((c) => ({ assetId: c.asset.id, score: c.score }));
     const base = { sceneId: scene.id, candidates };
@@ -62,7 +62,8 @@ export async function runAssetSelectionStage(args: AssetSelectionStageInput, opt
     } else if (!ranked.shortlist.length) {
       choice = { ...base, source: "generate", assetId: null, method: "rules", reason: ranked.emptyReason };
     } else {
-      const result = await chooseWithLLM(workspace, input, scene, ranked.shortlist, opts);
+      const piece = storyboard.format === "video" ? `scene ${index + 1} of ${storyboard.scenes.length} in a short ${input.platform} video` : `ONE branded ${input.platform} post`;
+      const result = await chooseWithLLM(workspace, input, scene, piece, ranked.shortlist, opts);
       const prevLatency: number = meta?.latencyMs ?? 0;
       meta = { ...result.meta, latencyMs: prevLatency + result.meta.latencyMs };
       choice = { ...base, ...result.data, method: result.meta.mock ? "rules" : "llm" };
@@ -73,7 +74,7 @@ export async function runAssetSelectionStage(args: AssetSelectionStageInput, opt
   }
 
   const logoId = workspace.brand.logoAssetId;
-  const showsLogo = storyboard.scenes.some((s) => s.logoPlacement !== "none");
+  const showsLogo = storyboard.scenes.some((s) => s.logoPlacement !== "none") || Boolean(storyboard.endCard?.showLogo);
   const logoAssetId = showsLogo && logoId && assets.some((a) => a.id === logoId) ? logoId : null;
 
   return { data: assetSelectionSchema.parse({ scenes, logoAssetId }), meta };
@@ -182,7 +183,7 @@ export function keywords(text: string): Set<string> {
  * Ask the LLM to pick from the shortlist or generate. Assets get short keys (A1…) because models
  * garble long ids; an unknown key fails validation and falls back to `ruleChoice`.
  */
-async function chooseWithLLM(workspace: Workspace, input: GenerationInput, scene: Scene, shortlist: RankedAsset[], opts: StageOptions) {
+async function chooseWithLLM(workspace: Workspace, input: GenerationInput, scene: Scene, piece: string, shortlist: RankedAsset[], opts: StageOptions) {
   const keys = shortlist.map((_, i) => `A${i + 1}`);
   const schema = z.object({
     choice: z.enum(["generate", ...keys]),
@@ -208,7 +209,7 @@ async function chooseWithLLM(workspace: Workspace, input: GenerationInput, scene
       {
         role: "user",
         content: [
-          `Pick the image for ONE branded ${input.platform} post by ${workspace.name}, or decide to generate one.`,
+          `Pick the image for ${piece} by ${workspace.name}, or decide to generate one.`,
           `TOPIC: ${input.topic}`,
           input.notes ? `EXTRA DIRECTION FROM THE BUSINESS: ${input.notes}` : "",
           `SCENE: ${scene.visual.description}`,

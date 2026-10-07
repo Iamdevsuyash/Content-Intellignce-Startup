@@ -57,8 +57,20 @@ Image-provider layer with `fetch` stubbed: provider/model resolution from env, C
 ### `tests/composer.test.ts`
 Composer: readable text colours for any brand colour and scheme, default palette, word-boundary wrapping and font-size fitting, layout geometry (text, image and logo inside the canvas without overlap, image slots matching `TEMPLATE_IMAGE_SLOTS`), and every template rendered to a 1080×1350 JPEG with ≥ 4.5:1 text contrast.
 
+### `tests/video-pipeline.test.ts`
+Short videos: timing inside 15–30 s for 2–5 lines, storyboard building (one `reel` scene per line plus the closing card, exact text, short drafts repeated with new motion), copy edits re-timed and a changed line count refused, the ffmpeg filter graph (motion, overlay fades, cross-fade offsets, BT.709 limited range), the Shotstack edit (track order, timing, effects), its publish → render → poll → download flow and failure messages (stubbed `fetch`), renderer selection from configuration, video QC (length and text-accuracy failures), and the whole pipeline offline: a real ffmpeg render probed for 1080×1920 H.264 yuv420p and duration, QC passed with per-scene checks, and an edit-only version that re-renders without new pictures. Rendering tests are skipped when ffmpeg is not installed.
+
 ### `tests/generation-pipeline.test.ts`
 End-to-end pipeline with offline providers (local storage in a temp dir, `fetch` stubbed): profile + assets + topic → stored, branded 1080×1350 post with logo, QC report and the photo marked used; generated background when no photo fits; a QC copy failure routed back to the script without a new storyboard or image (LLM cost tracked from token usage); delivery with the report after `MAX_QC_ROUNDS`; a failed stage fails the job; regeneration with edited text, a different photo and from an unfinished source; stale jobs.
+
+## Run 2026-10-07 (short video)
+
+| Check | Result |
+|---|---|
+| `npm run check` | typecheck 0 errors, lint 0 problems, all tests pass (video rendering tests use the local ffmpeg 8.0) |
+| `next build` | Compiled successfully |
+| Production-server smoke | `/generator` (demo) renders the *Image post* / *Short video* chooser with video available |
+| Live runs | Gemini (flash-lite) + Cloudflare FLUX.2 klein + ffmpeg. Dental: every LLM stage on the real model, generated pictures passed the vision review, QC passed, 17.6 s 1080×1920 MP4. Bakery on a degraded network: one placeholder picture, unreviewed pictures, a hung LLM call retried after the 90 s timeout; still delivered with QC passed (16.1 s) |
 
 ## Run 2026-10-06
 

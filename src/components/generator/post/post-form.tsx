@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Check, ChevronDown, Loader2, Lock, Plus, Sparkles, Wand2 } from "lucide-react";
+import { Check, ChevronDown, Clapperboard, ImageIcon, Loader2, Lock, Plus, Sparkles, Wand2 } from "lucide-react";
 import { AssetThumb } from "@/components/assets/asset-thumb";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { PLATFORM_META, TONES, type Asset, type Platform, type Tone } from "@/lib/types";
+import { PLATFORM_META, TONES, type Asset, type GenerationFormat, type Platform, type Tone } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import type { CreatePostBody } from "./api";
 
@@ -20,6 +20,9 @@ interface Props {
   /** One-tap topics built from the business profile and past posts. */
   suggestions: string[];
   hasLogo: boolean;
+  /** Whether this server can render videos, and why not. */
+  video: { available: boolean; reason?: string };
+  defaultFormat?: GenerationFormat;
   submitting: boolean;
   lockedReason?: string;
   onSubmit: (body: CreatePostBody) => void;
@@ -29,11 +32,13 @@ const MAX_PHOTOS = 11;
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
- * One question up front ("what do you want to post about?"), an optional photo, and everything
- * else folded under "More options" with sensible defaults (brand tone, first platform).
+ * Post or video, then one question ("what do you want to post about?"), an optional photo, and
+ * everything else folded under "More options" with sensible defaults (brand tone, first platform).
  */
-export function PostForm({ photos, platforms, defaultTopic, suggestions, hasLogo, submitting, lockedReason, onSubmit }: Props) {
+export function PostForm({ photos, platforms, defaultTopic, suggestions, hasLogo, video, defaultFormat = "image_post", submitting, lockedReason, onSubmit }: Props) {
   const choices = platforms.length ? platforms : (["instagram"] as Platform[]);
+  const [format, setFormat] = useState<GenerationFormat>(video.available ? defaultFormat : "image_post");
+  const isVideo = format === "video";
   const [topic, setTopic] = useState(defaultTopic);
   const [platform, setPlatform] = useState<Platform>(choices[0]);
   const [tone, setTone] = useState<Tone | null>(null);
@@ -46,6 +51,7 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, hasLogo
   const submit = () => {
     if (disabled) return;
     onSubmit({
+      format,
       topic: topic.trim(),
       platform,
       ...(tone ? { tone } : {}),
@@ -63,6 +69,19 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, hasLogo
           submit();
         }}
       >
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="What to make">
+          <FormatOption active={!isVideo} icon={ImageIcon} title="Image post" hint="4:5 for the feed" onClick={() => setFormat("image_post")} />
+          <FormatOption
+            active={isVideo}
+            icon={Clapperboard}
+            title="Short video"
+            hint={video.available ? "15–30 s for Reels" : "Not set up yet"}
+            disabled={!video.available}
+            tooltip={video.available ? undefined : video.reason}
+            onClick={() => setFormat("video")}
+          />
+        </div>
+
         <div className="space-y-2">
           <Label htmlFor="post-topic" className="text-base font-semibold">
             What do you want to post about?
@@ -100,8 +119,10 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, hasLogo
 
         <div className="space-y-2">
           <div className="flex items-baseline justify-between gap-2">
-            <Label className="text-sm font-semibold">Photo</Label>
-            <span className="text-xs text-muted-foreground">{photoId ? "Your photo will be used" : "Sitare picks the best one"}</span>
+            <Label className="text-sm font-semibold">{isVideo ? "Photos" : "Photo"}</Label>
+            <span className="text-xs text-muted-foreground">
+              {photoId ? (isVideo ? "The video opens with your photo" : "Your photo will be used") : isVideo ? "Sitare picks the best ones" : "Sitare picks the best one"}
+            </span>
           </div>
           <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 scrollbar-thin">
             <PhotoTile selected={!photoId} onClick={() => setPhotoId(null)} label="Let Sitare choose">
@@ -180,10 +201,10 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, hasLogo
           <div className="space-y-2">
             <Button type="submit" className="h-11 w-full gap-2 text-[15px]" disabled={disabled}>
               {submitting ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
-              {submitting ? "Starting…" : "Create my post"}
+              {submitting ? "Starting…" : isVideo ? "Create my video" : "Create my post"}
             </Button>
             <p className="text-center text-xs text-muted-foreground">
-              Ready in about a minute · sized for the feed (4:5)
+              {isVideo ? "Ready in about two minutes · 9:16 for Reels, Shorts and TikTok" : "Ready in about a minute · sized for the feed (4:5)"}
               {!hasLogo && (
                 <>
                   {" · "}
@@ -197,6 +218,45 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, hasLogo
         )}
       </form>
     </Card>
+  );
+}
+
+function FormatOption({
+  active,
+  icon: Icon,
+  title,
+  hint,
+  disabled,
+  tooltip,
+  onClick,
+}: {
+  active: boolean;
+  icon: typeof ImageIcon;
+  title: string;
+  hint: string;
+  disabled?: boolean;
+  tooltip?: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={active}
+      disabled={disabled}
+      title={tooltip}
+      onClick={onClick}
+      className={cn(
+        "flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-55",
+        active ? "border-primary/60 bg-primary/10" : "border-border hover:border-foreground/20",
+      )}
+    >
+      <Icon className={cn("size-4 shrink-0", active ? "text-primary" : "text-muted-foreground")} />
+      <span className="min-w-0 leading-tight">
+        <span className="block text-sm font-medium">{title}</span>
+        <span className="block truncate text-[11px] text-muted-foreground">{hint}</span>
+      </span>
+    </button>
   );
 }
 
