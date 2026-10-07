@@ -1,5 +1,17 @@
 import { AIProviderError, type AICompletionRequest, type AICompletionResult, type AIProvider, type ResolvedProviderConfig } from "../types";
 
+/**
+ * Gemini 2.5 and later think before answering, and thinking tokens count against
+ * maxOutputTokens: a 1000-token cap on gemini-3.5-flash left ~30 tokens of truncated JSON.
+ * `req.maxTokens` means visible output for every provider, so thinking models get this much on top.
+ */
+export const GEMINI_THINKING_HEADROOM = 8192;
+
+export function isGeminiThinkingModel(model: string) {
+  const m = model.match(/gemini-(\d+(?:\.\d+)?)/);
+  return m ? Number(m[1]) >= 2.5 : false;
+}
+
 /** Google Gemini generateContent API via fetch. */
 export const geminiProvider: AIProvider = {
   name: "gemini",
@@ -20,7 +32,7 @@ export const geminiProvider: AIProvider = {
         contents,
         generationConfig: {
           temperature: req.temperature ?? 0.7,
-          maxOutputTokens: req.maxTokens ?? 2048,
+          maxOutputTokens: (req.maxTokens ?? 2048) + (isGeminiThinkingModel(cfg.model) ? GEMINI_THINKING_HEADROOM : 0),
           ...(req.json ? { responseMimeType: "application/json" } : {}),
         },
       }),
@@ -30,17 +42,22 @@ export const geminiProvider: AIProvider = {
       throw new AIProviderError(`Gemini ${res.status}: ${body.slice(0, 300)}`, "gemini", res.status, res.status === 429 || res.status >= 500);
     }
     const data = (await res.json()) as {
-      candidates?: { content?: { parts?: { text?: string }[] } }[];
-      usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
+      candidates?: { finishReason?: string; content?: { parts?: { text?: string }[] } }[];
+      usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
     };
     const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+    const usage = data.usageMetadata;
+    if (req.json && data.candidates?.[0]?.finishReason === "MAX_TOKENS") {
+      throw new AIProviderError(`Gemini output truncated at maxOutputTokens (${usage?.thoughtsTokenCount ?? 0} thinking tokens)`, "gemini", undefined, false);
+    }
     return {
       text,
       provider: "gemini",
       model: cfg.model,
       mock: false,
       latencyMs: Date.now() - started,
-      usage: { inputTokens: data.usageMetadata?.promptTokenCount, outputTokens: data.usageMetadata?.candidatesTokenCount },
+      // Thinking tokens are billed as output.
+      usage: { inputTokens: usage?.promptTokenCount, outputTokens: (usage?.candidatesTokenCount ?? 0) + (usage?.thoughtsTokenCount ?? 0) || undefined },
     };
   },
 };

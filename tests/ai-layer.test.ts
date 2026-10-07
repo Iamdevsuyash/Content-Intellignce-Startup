@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { describeConfig, pickKey, reportKeyFailure, resolveProviderConfig } from "../src/lib/ai/config";
 import { extractJson, parseJsonWith } from "../src/lib/ai/json";
+import { GEMINI_THINKING_HEADROOM, geminiProvider, isGeminiThinkingModel } from "../src/lib/ai/providers/gemini";
 import { z } from "zod";
 
 const ENV_KEYS = ["AI_PROVIDER", "AI_MODEL", "AI_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"];
@@ -76,5 +77,40 @@ describe("JSON extraction from model output", () => {
     const schema = z.object({ score: z.number().min(0).max(100) });
     assert.deepEqual(parseJsonWith(schema, '{"score": 42}'), { score: 42 });
     assert.throws(() => parseJsonWith(schema, '{"score": 420}'), /validation/i);
+  });
+});
+
+describe("Gemini thinking models", () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+  const cfg = (model: string) => ({ provider: "gemini" as const, model, apiKey: "test-key", source: "env" as const });
+  /** Captures the request body and answers with the given candidate. */
+  const stub = (candidate: object, usage: object = {}) => {
+    const bodies: { generationConfig: { maxOutputTokens: number } }[] = [];
+    globalThis.fetch = (async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
+      return Response.json({ candidates: [candidate], usageMetadata: usage });
+    }) as unknown as typeof fetch;
+    return bodies;
+  };
+  const req = { task: "t", messages: [{ role: "user" as const, content: "hi" }], json: true, maxTokens: 1000 };
+
+  it("adds thinking headroom on 2.5+ models only", async () => {
+    assert.ok(isGeminiThinkingModel("gemini-3.5-flash") && isGeminiThinkingModel("gemini-2.5-pro"));
+    assert.ok(!isGeminiThinkingModel("gemini-2.0-flash") && !isGeminiThinkingModel("gemini-1.5-pro"));
+    const bodies = stub({ finishReason: "STOP", content: { parts: [{ text: "{}" }] } });
+    await geminiProvider.complete(req, cfg("gemini-3.5-flash"));
+    await geminiProvider.complete(req, cfg("gemini-2.0-flash"));
+    assert.deepEqual(bodies.map((b) => b.generationConfig.maxOutputTokens), [1000 + GEMINI_THINKING_HEADROOM, 1000]);
+  });
+
+  it("reports truncated JSON instead of returning it, and bills thinking as output", async () => {
+    stub({ finishReason: "MAX_TOKENS", content: { parts: [{ text: '{"scenes":[' }] } }, { thoughtsTokenCount: 956 });
+    await assert.rejects(geminiProvider.complete(req, cfg("gemini-3.5-flash")), /truncated/);
+    stub({ finishReason: "STOP", content: { parts: [{ text: "{}" }] } }, { promptTokenCount: 76, candidatesTokenCount: 328, thoughtsTokenCount: 920 });
+    const res = await geminiProvider.complete(req, cfg("gemini-3.5-flash"));
+    assert.deepEqual(res.usage, { inputTokens: 76, outputTokens: 1248 });
   });
 });
