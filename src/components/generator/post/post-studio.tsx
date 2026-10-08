@@ -23,7 +23,7 @@ export interface PostStudioProps {
   defaultTopic: string;
   suggestions: string[];
   /** Whether this server can render short videos (and why not). */
-  video: { available: boolean; reason?: string };
+  video: { available: boolean; reason?: string; voiceover?: boolean };
   defaultFormat?: GenerationFormat;
   /** When set, generating is disabled and this explains why (demo, viewer). */
   lockedReason?: string;

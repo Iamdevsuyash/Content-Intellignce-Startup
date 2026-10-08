@@ -17,6 +17,18 @@ export interface TimelineImage {
   height: number;
 }
 
+/** Any file a renderer reads. */
+export interface TimelineMedia {
+  bytes: Uint8Array;
+  mimeType: string;
+}
+
+/** One audio track for the whole video (the narration), starting at 0. */
+export interface TimelineAudio extends TimelineMedia {
+  mimeType: "audio/wav";
+  durationSec: number;
+}
+
 export interface TimelineScene {
   id: string;
   /** Seconds on screen, including the cross-fade into the next scene. */
@@ -39,6 +51,8 @@ export interface VideoTimeline {
   /** Cross-fade between consecutive scenes in seconds; 0 is a hard cut. */
   transitionSec: number;
   scenes: TimelineScene[];
+  /** Narration under the whole video; absent or null for a silent video. */
+  audio?: TimelineAudio | null;
 }
 
 export interface RenderedVideo {
@@ -57,7 +71,7 @@ export interface RenderContext {
    * Makes a file downloadable at a URL, for renderers that run elsewhere. Returns null when the
    * storage backend cannot hand out URLs (local disk).
    */
-  publish?: (name: string, file: TimelineImage) => Promise<string | null>;
+  publish?: (name: string, file: TimelineMedia) => Promise<string | null>;
   /** Epoch ms by which the render must finish. */
   deadline?: number;
 }

@@ -37,6 +37,7 @@ import {
   type TextRole,
 } from "../schemas";
 import type { StageOptions } from "./options";
+import { voiceLines } from "./video-storyboard";
 
 /** Instagram's feed upload limit for images. */
 const MAX_POST_BYTES = 8 * 1024 * 1024;
@@ -232,15 +233,25 @@ function videoRuleChecks({ workspace, script, storyboard, selection, images, com
 
   const d = video.durationSec;
   const inRange = d >= VIDEO_DURATION.min - DURATION_SLACK_SEC && d <= VIDEO_DURATION.max + DURATION_SLACK_SEC;
-  add(
-    "duration",
-    "Video length",
-    inRange ? "pass" : "fail",
-    inRange
-      ? `${d.toFixed(1)} s: ${storyboard.scenes.length} scenes${video.endCard ? " and a closing card" : ""}.`
-      : `The video is ${d.toFixed(1)} s; plan ${VIDEO_DURATION.min}–${VIDEO_DURATION.max} s.`,
-    "storyboard",
-  );
+  const spokenWords = video.voiceover?.lines.reduce((n, l) => n + l.text.split(/\s+/).filter(Boolean).length, 0) ?? 0;
+  if (inRange) add("duration", "Video length", "pass", `${d.toFixed(1)} s: ${storyboard.scenes.length} scenes${video.endCard ? " and a closing card" : ""}.`, "storyboard");
+  else if (video.voiceover && d > VIDEO_DURATION.max)
+    // Scenes stretch to fit the narration, so a long video means a long voiceover: rewrite the words, keep the pictures.
+    add(
+      "duration",
+      "Video length",
+      "fail",
+      `The voiceover makes the video ${d.toFixed(1)} s; shorten the voiceover to about ${Math.floor((spokenWords * (VIDEO_DURATION.max - 2)) / d)} words in total.`,
+      "script",
+    );
+  else add("duration", "Video length", "fail", `The video is ${d.toFixed(1)} s; plan ${VIDEO_DURATION.min}–${VIDEO_DURATION.max} s.`, "storyboard");
+
+  if (video.voiceover) {
+    const spokenSec = video.voiceover.lines.reduce((s, l) => s + l.durationSec, 0);
+    add("voiceover", "Voiceover", "pass", `${spokenWords} words, ${spokenSec.toFixed(1)} s, voice ${video.voiceover.voice} (${video.voiceover.model}); subtitles included.`, "composition");
+  } else if (video.voiceoverError) {
+    add("voiceover", "Voiceover", "warn", `No voiceover this time (${video.voiceoverError.slice(0, 160)}); the video is silent. Make a new version to try again.`, "composition");
+  }
   const mb = composition.bytes / 1024 / 1024;
   add("file_size", "File size", composition.bytes <= MAX_VIDEO_BYTES ? "pass" : "fail", `${mb.toFixed(1)} MB (MP4, rendered with ${video.renderer}).`, "composition");
 
@@ -330,6 +341,7 @@ async function reviewCopy({ workspace, input, script, storyboard }: QualityCheck
           input.notes ? `DIRECTION FROM THE BUSINESS: ${input.notes}` : "",
           "",
           ...shown,
+          ...(video ? [`NARRATION (spoken over the scenes, then the card): ${narration(script, storyboard).map((l) => `"${l}"`).join(" / ")}`] : []),
           `CAPTION: ${script.caption}`,
           `HASHTAGS: ${script.hashtags.map((h) => `#${h}`).join(" ")}`,
           video ? "" : `IMAGE SHOWS: ${storyboard.scenes[0].visual.description}`,
@@ -355,13 +367,19 @@ async function reviewCopy({ workspace, input, script, storyboard }: QualityCheck
   });
 }
 
+/** What the narrator says in a video, for the copy review. */
+function narration(script: PostScript, storyboard: Storyboard): string[] {
+  const parsed = videoScriptSchema.safeParse(script);
+  return parsed.success ? voiceLines(parsed.data, Boolean(storyboard.endCard)) : [];
+}
+
 /** Claims an offline reviewer flags unless the business context itself makes them. */
 const CLAIM_WORDS = /\b(guarantee[sd]?|100\s?%|cures?|cured|risk[- ]free|best in|no\.?\s?1|number one|cheapest|free)\b/gi;
 
 export function mockReview(workspace: Workspace, input: GenerationInput, script: PostScript): CopyReview {
   const issues: CopyReview["issues"] = [];
-  const beats = videoScriptSchema.safeParse(script).data?.beats ?? [];
-  const onImage = [script.headline, ...beats, script.supportingLine, script.cta].join(" ");
+  const spoken = videoScriptSchema.safeParse(script).data;
+  const onImage = [script.headline, ...(spoken?.beats ?? []), ...(spoken?.voiceover ?? []), script.supportingLine, script.cta].join(" ");
   // What the business itself says it offers. Not the guidelines: "never promise guaranteed results" must not whitelist "guaranteed".
   const context = [input.notes ?? "", input.topic, workspace.brand.usp, workspace.brand.services.join(" "), workspace.description]
     .join(" ")

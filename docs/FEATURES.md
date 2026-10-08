@@ -60,7 +60,7 @@ Route handler that sets the `sitare_mode=demo` cookie and redirects to `/dashboa
 
 ## `/generator` — AI Content Generator
 - **Post or video** tab (default): *Image post* (1080×1350) or *Short video* (15–30 s, 1080×1920; disabled without a video renderer), one question (what the post is about), optional photo strip (*Auto* by default), offer/tone/platform under *More options*. Starts `POST /api/generations` and polls `GET /api/generations/[id]` every 1.5 s with an order-tracking style checklist. Reel and video ideas open it with *Short video* selected when videos can be rendered.
-- Videos play in a 9:16 preview (muted autoplay with controls) and download as MP4; *Change the words* edits the opening line, each scene's line and the closing line; *Your posts* tiles show a frame of the video with a *Video* badge.
+- Videos play in a 9:16 preview (muted autoplay with controls) and download as MP4, narrated when a TTS provider is set up, with a WebVTT subtitles download; *Change the words* edits the opening line, each scene's line and the closing line; *Your posts* tiles show a frame of the video with a *Video* badge.
 - Result: feed-style preview of the branded 1080×1350 post with caption and hashtags; quality verdict in plain words (*Let Sitare try to fix it* regenerates from the stage QC blamed); Download, Copy caption, Share on phones.
 - Changes create a new version (`POST /api/generations/[id]/regenerate`): *Change the words* (same image), *Different picture*, *New design*, *Write it again*, each with an optional note. Version pills per post; *Your posts* gallery; *How this post was made* shows the photo choice, every QC check, per-stage provider/model/time and cost.
 - **Reel script** tab: the original workbench below.

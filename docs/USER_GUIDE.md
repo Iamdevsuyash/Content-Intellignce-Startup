@@ -102,9 +102,11 @@ Plan and schedule.
    photo, picture, branding, quality check); you can leave the page and come back.
 3. The finished post appears in a feed-style preview with its caption (a video plays in a 9:16
    frame: an opening line, one line per scene over moving pictures, and a closing card with your
-   logo and call to action). It says **Ready to post** when every check passed, or lists what to
+   logo and call to action; when voiceovers are set up, a narrator speaks each scene; the preview
+   starts muted, so unmute it to listen). It says **Ready to post** when every check passed, or lists what to
    look at (with **Let Sitare try to fix it**).
-4. **Download image** / **Download video** and **Copy caption**. On phones, **Share to WhatsApp /
+4. **Download image** / **Download video** and **Copy caption**. Narrated videos also offer
+   **Download subtitles (.vtt)** for YouTube, Facebook or LinkedIn. On phones, **Share to WhatsApp /
    Instagram** hands the file to the app and copies the caption so you can paste it.
 5. **Want to change something?** — **Change the words** (edit the text yourself, same picture; for a
    video, the opening line, each scene's line and the closing line), **Try a different picture**,

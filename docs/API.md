@@ -141,7 +141,7 @@ curl -X POST http://localhost:3000/api/generations -H 'content-type: application
 ```
 
 ### `GET /api/generations/[id]`
-Status for polling (`Cache-Control: no-store`): `status` (queued · running · completed · failed), `currentStage`, per-stage records in `stages` (status, output, provider, model, costUsd, latencyMs, attempts, error), `costUsd`, `error`. When completed, `outputAssetId` is the post (JPEG) or video (MP4); fetch it with `GET /api/assets/[id]/file`. For a video, `stages.composition.output.video` has the duration, renderer and each scene's start, length and measurements. `stages.quality_check.output` is the QC report (`passed`, `checks[]`, `retryStage`, `feedback`).
+Status for polling (`Cache-Control: no-store`): `status` (queued · running · completed · failed), `currentStage`, per-stage records in `stages` (status, output, provider, model, costUsd, latencyMs, attempts, error), `costUsd`, `error`. When completed, `outputAssetId` is the post (JPEG) or video (MP4); fetch it with `GET /api/assets/[id]/file`. For a video, `stages.composition.output.video` has the duration, renderer and each scene's start, length and measurements, plus `voiceover` (provider, model, voice and each spoken line with its start and length, or null), `voiceoverError` when an expected voice failed, and `captions` (WebVTT text, or null). `stages.quality_check.output` is the QC report (`passed`, `checks[]`, `retryStage`, `feedback`).
 
 ### `POST /api/generations/[id]/regenerate`
 Create the next version (`parentId` = `id`, `version` + 1); the source version is never changed. Body (all optional):
@@ -150,7 +150,7 @@ Create the next version (`parentId` = `id`, `version` + 1); the source version i
 |---|---|
 | `fromStage` | Stage to restart from (default `script`); earlier finished stages are copied. A stage that never finished in the source moves the restart earlier. |
 | `feedback` | Instructions for the stage the new version restarts from (≤ 500 chars). |
-| `edits` | `{ headline?, supportingLine?, cta?, caption?, hashtags?, beats? }` — re-typesets the existing layout and pictures (restarts at `composition`, no new image). `beats` are a video's scene lines; their number must stay the same (`409` otherwise). |
+| `edits` | `{ headline?, supportingLine?, cta?, caption?, hashtags?, beats? }` — re-typesets the existing layout and pictures (restarts at `composition`, no new image). `beats` are a video's scene lines; their number must stay the same (`409` otherwise). In a narrated video an edited line is also what the narrator says for that scene (a new CTA for the card). |
 | `differentPhoto` | Exclude the photo the source used; asset selection picks another or generates a background. |
 
 Returns `202` with the new version. `409` while the source is still running or when edits are invalid; `404` for an unknown id; `429` at the active-job limit.

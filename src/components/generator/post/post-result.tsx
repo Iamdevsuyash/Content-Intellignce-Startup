@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Share2,
   ShieldCheck,
+  Subtitles,
   Type,
   Wand2,
 } from "lucide-react";
@@ -28,7 +29,7 @@ import { COPY_TARGETS, type PostScript, type VideoScript } from "@/lib/pipeline/
 import { GENERATION_STAGES, type ContentGeneration, type GenerationStage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { isActive, type RegenerateBody } from "./api";
-import { isVideo, outputNoun, placeholderNote, postFileName, reportOf, scriptOf, selectionOf, stageLabels } from "./model";
+import { compositionOf, isVideo, outputNoun, placeholderNote, postFileName, reportOf, scriptOf, selectionOf, stageLabels } from "./model";
 import { PostPreview, type PreviewBusiness } from "./post-preview";
 import { PostProgress } from "./post-progress";
 
@@ -171,6 +172,16 @@ function canShareFiles(name: string, type: string) {
 const canShareImages = () => canShareFiles("x.jpg", "image/jpeg");
 const canShareVideos = () => canShareFiles("x.mp4", "video/mp4");
 
+/** The voiceover's WebVTT subtitles, from the composition output (no extra request). */
+function downloadCaptions(g: ContentGeneration) {
+  const vtt = compositionOf(g)?.video?.captions;
+  if (!vtt) return;
+  const url = URL.createObjectURL(new Blob([vtt], { type: "text/vtt" }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: postFileName(g).replace(/\.mp4$/, ".vtt") });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
 async function fetchPost(g: ContentGeneration): Promise<File> {
   const res = await fetch(assetFileUrl(g.outputAssetId!));
   if (!res.ok) throw new Error(`Could not load the ${outputNoun(g)}`);
@@ -302,6 +313,11 @@ function ReadyPanel({
         </Button>
       </div>
       {canShare && <p className="-mt-1 text-xs text-muted-foreground">When you share, the caption is copied too — just paste it.</p>}
+      {compositionOf(g)?.video?.captions && (
+        <button type="button" onClick={() => downloadCaptions(g)} className="-mt-1 inline-flex items-center gap-1.5 self-start text-xs font-medium text-primary hover:underline">
+          <Subtitles className="size-3.5" /> Download subtitles (.vtt) for YouTube, Facebook or LinkedIn
+        </button>
+      )}
     </Card>
   );
 }
@@ -580,6 +596,7 @@ function DetailsPanel({ generation: g }: { generation: ContentGeneration }) {
                 })}
               </tbody>
             </table>
+            {isVideo(g) && <VoiceoverNote generation={g} />}
             <p className="text-xs text-muted-foreground">
               AI cost for this version: <span className="tabular">${g.costUsd.toFixed(4)}</span>
             </p>
@@ -587,5 +604,19 @@ function DetailsPanel({ generation: g }: { generation: ContentGeneration }) {
         </div>
       )}
     </div>
+  );
+}
+
+function VoiceoverNote({ generation: g }: { generation: ContentGeneration }) {
+  const video = compositionOf(g)?.video;
+  if (!video) return null;
+  return (
+    <p className="text-xs text-muted-foreground">
+      {video.voiceover
+        ? `Voiceover: voice ${video.voiceover.voice} (${video.voiceover.model}), ${video.durationSec.toFixed(1)} s video, rendered with ${video.renderer}.`
+        : video.voiceoverError
+          ? `No voiceover this time: ${video.voiceoverError}`
+          : `Silent video (no voice set up), ${video.durationSec.toFixed(1)} s, rendered with ${video.renderer}.`}
+    </p>
   );
 }

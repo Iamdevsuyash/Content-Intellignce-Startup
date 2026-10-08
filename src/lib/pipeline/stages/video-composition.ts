@@ -1,20 +1,37 @@
 /**
  * `composition` stage for a short video — typeset every scene with the composer (as transparent
  * overlays, so words stay crisp while the picture moves underneath), build the closing brand card,
- * and hand the timeline to the configured renderer (`@/lib/video`). The MP4 is saved as a
- * `generated` Asset.
+ * speak the voiceover (when a TTS provider is configured) and time the scenes to it, then hand the
+ * timeline to the configured renderer (`@/lib/video`). The MP4 is saved as a `generated` Asset;
+ * WebVTT subtitles of the voiceover are kept in the stage output.
  *
  * All creative decisions were made upstream; the renderer only executes the timeline.
  */
 import { readAssetBytes, saveGeneratedAsset } from "@/lib/assets/service";
-import type { Workspace } from "@/lib/types";
-import { OVERLAY_FADE_SEC, renderVideo, sceneStarts, type TimelineScene, type VideoTimeline } from "@/lib/video";
+import { durationOf, encodeWav, levelSpeech, mixAt } from "@/lib/audio/wav";
+import type { Tone, Workspace } from "@/lib/types";
+import { OVERLAY_FADE_SEC, buildWebVtt, renderVideo, sceneStarts, timelineDuration, type TimelineScene, type VideoTimeline } from "@/lib/video";
 import { composeScene, type CompositionReport } from "../compose";
 import { contrastRatio, parseHex, scenePalette, shade, toHex } from "../compose/colors";
 import { gradientBackdrop, prepareMotionBackground } from "../compose/images";
-import { VIDEO_FPS, VIDEO_TRANSITION_SEC, compositionSchema, type AssetSelection, type CompositionOutput, type ImageGenerationOutput, type PostScript, type Storyboard } from "../schemas";
+import {
+  VIDEO_FPS,
+  VIDEO_TRANSITION_SEC,
+  compositionSchema,
+  videoScriptSchema,
+  type AssetSelection,
+  type CompositionOutput,
+  type ImageGenerationOutput,
+  type PostScript,
+  type Storyboard,
+} from "../schemas";
 import { loadSceneImage } from "./composition";
 import { generationFolder } from "./image-generation";
+import { sceneLines, timingWithVoice, voiceLeadSec, voiceLines } from "./video-storyboard";
+import { speakVoiceover } from "./voiceover";
+
+/** Narration track sample rate (what Gemini TTS produces). */
+const NARRATION_RATE = 24_000;
 
 /** Pictures are prepared this many times the frame size so slow zooms and pans stay sharp. */
 const MOTION_SUPERSAMPLE = 2;
@@ -28,6 +45,8 @@ export interface VideoCompositionStageInput {
   storyboard: Storyboard;
   selection: AssetSelection;
   images: ImageGenerationOutput;
+  /** Tone of this video (the request's, else the brand's); picks the narrator's voice. */
+  tone: Tone;
 }
 
 export interface VideoCompositionResult {
@@ -36,8 +55,12 @@ export interface VideoCompositionResult {
   costUsd: number;
 }
 
-export async function runVideoCompositionStage({ workspace, generationId, script, storyboard, selection, images }: VideoCompositionStageInput): Promise<VideoCompositionResult> {
+export async function runVideoCompositionStage({ workspace, generationId, script, storyboard, selection, images, tone }: VideoCompositionStageInput): Promise<VideoCompositionResult> {
   const canvas = { width: storyboard.width, height: storyboard.height };
+  const videoScript = videoScriptSchema.safeParse(script).data;
+  const spoken = videoScript ? voiceLines(videoScript, Boolean(storyboard.endCard)) : [];
+  // The voice is synthesized while the frames are composed.
+  const voicePromise = spoken.length ? speakVoiceover(spoken, tone) : Promise.resolve(null);
   // A deleted logo just means no logo on the closing card, not a failed video.
   const logo = selection.logoAssetId ? await readAssetBytes(workspace.id, selection.logoAssetId) : null;
 
@@ -87,7 +110,24 @@ export async function runVideoCompositionStage({ workspace, generationId, script
     });
   }
 
+  // Scenes are re-timed so every line can be spoken before the next cross-fade.
+  const voice = await voicePromise;
+  const clips = voice && "clips" in voice ? voice.clips : null;
+  if (clips && videoScript) {
+    const timing = timingWithVoice(sceneLines(videoScript), clips.map((c) => durationOf(c.audio)), Boolean(storyboard.endCard));
+    timing.scenes.forEach((d, i) => (timelineScenes[i].durationSec = d));
+    if (storyboard.endCard) timelineScenes[timelineScenes.length - 1].durationSec = timing.endCard;
+  }
+
   const timeline: VideoTimeline = { ...canvas, fps: VIDEO_FPS, transitionSec: VIDEO_TRANSITION_SEC, scenes: timelineScenes };
+  const starts = sceneStarts(timeline);
+  const placed = clips?.map((c, k) => ({ text: spoken[k], audio: c.audio, startSec: starts[k] + voiceLeadSec(k) })) ?? [];
+  if (clips) {
+    const duration = timelineDuration(timeline);
+    const track = levelSpeech(mixAt(placed, duration, NARRATION_RATE));
+    timeline.audio = { bytes: encodeWav(track), mimeType: "audio/wav", durationSec: duration };
+  }
+
   const folder = generationFolder(workspace.id, generationId);
   const stamp = Date.now();
   const video = await renderVideo(timeline, { publishFolder: `${folder}/render-${stamp}` });
@@ -100,7 +140,6 @@ export async function runVideoCompositionStage({ workspace, generationId, script
     { description: script.altText, tags: ["video", ...script.hashtags.slice(0, 8)] },
   );
 
-  const starts = sceneStarts(timeline);
   const output = compositionSchema.parse({
     assetId: asset.id,
     storagePath,
@@ -115,10 +154,21 @@ export async function runVideoCompositionStage({ workspace, generationId, script
       renderer: video.renderer,
       renderMs: video.renderMs,
       scenes: storyboard.scenes.map((s, i) => ({ sceneId: s.id, startSec: starts[i], durationSec: timelineScenes[i].durationSec, report: reports[i] })),
-      endCard: endCardReport ? { startSec: starts[storyboard.scenes.length], durationSec: storyboard.endCard!.durationSec, report: endCardReport } : null,
+      endCard: endCardReport ? { startSec: starts[storyboard.scenes.length], durationSec: timelineScenes[storyboard.scenes.length].durationSec, report: endCardReport } : null,
+      voiceover: clips
+        ? {
+            provider: clips[0].provider,
+            model: clips[0].model,
+            voice: clips[0].voice,
+            lines: placed.map((p) => ({ text: p.text, startSec: round2(p.startSec), durationSec: round2(durationOf(p.audio)) })),
+          }
+        : null,
+      ...(voice && "error" in voice ? { voiceoverError: voice.error } : {}),
+      captions: clips ? buildWebVtt(placed.map((p) => ({ text: p.text, startSec: p.startSec, durationSec: durationOf(p.audio) }))) : null,
     },
   });
-  return { output, renderer: video.renderer, costUsd: video.costUsd };
+  const speechCost = clips?.reduce((s, c) => s + (c.costUsd ?? 0), 0) ?? 0;
+  return { output, renderer: video.renderer, costUsd: video.costUsd + speechCost };
 }
 
 /**
@@ -129,4 +179,8 @@ function backdropEnd(background: string, text: string): string {
   const bg = parseHex(background)!;
   const darkText = contrastRatio(parseHex(text)!, [0, 0, 0]) < contrastRatio(parseHex(text)!, [255, 255, 255]);
   return toHex(shade(bg, darkText ? 0.12 : -0.22));
+}
+
+function round2(n: number) {
+  return Math.round(n * 100) / 100;
 }

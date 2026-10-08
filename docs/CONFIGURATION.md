@@ -69,6 +69,24 @@ renderer behind `src/lib/video/`. See [VIDEO_PIPELINE_PLAN.md](VIDEO_PIPELINE_PL
 | `SHOTSTACK_API_KEY` | unset | Key for Shotstack's Edit API (hosted rendering). Needs storage that can sign URLs (Supabase); local storage cannot. |
 | `SHOTSTACK_ENV` | `stage` | `stage` is Shotstack's free sandbox (watermarked output); `v1` is production, billed per rendered minute. Use the key that matches the environment. |
 
+### Voiceover (text-to-speech)
+
+Videos are narrated when a TTS provider is configured; otherwise they are silent. Code lives in
+`src/lib/ai/speech/` (provider-agnostic, like the LLM and image layers).
+
+| Variable | Default | Description |
+|---|---|---|
+| `TTS_PROVIDER` | auto | `gemini` or `none`. If unset, Gemini is used when a key is available (`TTS_API_KEY`, else `GEMINI_API_KEY`/`GOOGLE_API_KEY`). `none` keeps videos silent. |
+| `TTS_API_KEY` | Gemini key | Key for the TTS provider; lets the voice use a different (e.g. paid) key from the LLM. The first key of a comma-separated pool is used. |
+| `TTS_MODEL` | `gemini-3.8-flash-tts` | Gemini TTS model. It reads its whole input aloud and rejects system instructions, so Sitare sends only the words. |
+| `TTS_VOICE` | by brand tone | A Gemini prebuilt voice name that overrides the tone mapping (professional → Charon, friendly → Achird, educational → Sadaltager, witty → Puck, inspiring → Sulafat, urgent → Fenrir). |
+
+Each video makes one TTS call per scene plus one for the closing card (4–6 calls, ~10 s each, three
+at a time). The free tier's TTS allowance is small: in testing on 2026-10-08 it returned 429
+(quota exceeded) after only a handful of requests, so narrated videos need a paid key. If any line
+fails, the whole video stays silent and quality check says why. After a 429, voiceovers pause for 15
+minutes instead of failing every line of every video.
+
 ### Post composition
 
 | Variable | Default | Description |

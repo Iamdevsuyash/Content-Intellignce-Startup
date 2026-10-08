@@ -21,7 +21,7 @@ interface Props {
   suggestions: string[];
   hasLogo: boolean;
   /** Whether this server can render videos, and why not. */
-  video: { available: boolean; reason?: string };
+  video: { available: boolean; reason?: string; voiceover?: boolean };
   defaultFormat?: GenerationFormat;
   submitting: boolean;
   lockedReason?: string;
@@ -75,7 +75,7 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, hasLogo
             active={isVideo}
             icon={Clapperboard}
             title="Short video"
-            hint={video.available ? "15–30 s for Reels" : "Not set up yet"}
+            hint={video.available ? (video.voiceover ? "15–30 s, with voiceover" : "15–30 s for Reels") : "Not set up yet"}
             disabled={!video.available}
             tooltip={video.available ? undefined : video.reason}
             onClick={() => setFormat("video")}
@@ -204,7 +204,9 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, hasLogo
               {submitting ? "Starting…" : isVideo ? "Create my video" : "Create my post"}
             </Button>
             <p className="text-center text-xs text-muted-foreground">
-              {isVideo ? "Ready in about two minutes · 9:16 for Reels, Shorts and TikTok" : "Ready in about a minute · sized for the feed (4:5)"}
+              {isVideo
+                ? `Ready in about two minutes · 9:16 for Reels, Shorts and TikTok${video.voiceover ? " · with voiceover and subtitles" : ""}`
+                : "Ready in about a minute · sized for the feed (4:5)"}
               {!hasLogo && (
                 <>
                   {" · "}

@@ -20,6 +20,22 @@ export const VIDEO_FPS = 30;
 
 /** Copy lengths the prompts ask for (characters). Quality check enforces these. */
 export const COPY_TARGETS = { headline: 40, supportingLine: 90, cta: 24, beat: 60 } as const;
+/** Voiceover length the video prompt asks for (words); ~2.5 spoken words a second fits 15–30 s. */
+export const VOICEOVER_TARGETS = { lineWords: 16, totalWords: 60 } as const;
+
+/**
+ * Spoken text as a TTS model should receive it: stage directions (`[pause]`, `*warmly*`),
+ * speaker labels, hashtags and emoji removed, because TTS models read everything aloud.
+ */
+export function cleanSpoken(s: string): string {
+  return s
+    .replace(/\[[^\]]*\]|\*[^*]*\*/g, " ")
+    .replace(/^\s*(narrator|voice ?over|vo|speaker)\s*:\s*/i, "")
+    .replace(/#[\p{L}\p{N}_]+/gu, " ")
+    .replace(/\p{Extended_Pictographic}\uFE0F?/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 /**
  * Free prose the model writes for us (reasons, descriptions, prompts, reviewer notes): cut to
@@ -72,6 +88,11 @@ export type PostScript = z.infer<typeof postScriptSchema>;
  */
 export const videoScriptSchema = postScriptSchema.extend({
   beats: z.array(z.string().trim().min(3).max(100)).min(2).max(4),
+  /**
+   * What a narrator says: one entry per scene (the hook first) and a last one for the closing
+   * card. Missing entries fall back to the scene's on-screen line, or the CTA for the card.
+   */
+  voiceover: z.array(z.string().transform(cleanSpoken).pipe(prose(240))).max(6).default([]),
 });
 export type VideoScript = z.infer<typeof videoScriptSchema>;
 
@@ -313,6 +334,20 @@ export const videoCompositionSchema = z.object({
   renderMs: z.number(),
   scenes: z.array(z.object({ sceneId: z.string(), startSec: z.number(), durationSec: z.number(), report: compositionReportSchema })).min(1),
   endCard: z.object({ startSec: z.number(), durationSec: z.number(), report: compositionReportSchema }).nullable(),
+  /** The narration, when a TTS provider spoke it: every line with its place on the timeline. */
+  voiceover: z
+    .object({
+      provider: z.string(),
+      model: z.string(),
+      voice: z.string(),
+      lines: z.array(z.object({ text: z.string(), startSec: z.number(), durationSec: z.number() })),
+    })
+    .nullable()
+    .default(null),
+  /** Why a voiceover that was expected is missing (the video is silent). */
+  voiceoverError: z.string().optional(),
+  /** WebVTT subtitles of the voiceover. */
+  captions: z.string().nullable().default(null),
 });
 export type VideoComposition = z.infer<typeof videoCompositionSchema>;
 

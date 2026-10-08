@@ -9,11 +9,12 @@ import "server-only";
 import { getStorage } from "@/lib/storage";
 import { ffmpegRenderer, findFfmpeg } from "./ffmpeg";
 import { createShotstackRenderer, type ShotstackEnv } from "./shotstack";
-import { VideoRenderError, type RenderContext, type RenderedVideo, type TimelineImage, type VideoRenderer, type VideoRendererName, type VideoTimeline } from "./types";
+import { VideoRenderError, type RenderContext, type RenderedVideo, type TimelineMedia, type VideoRenderer, type VideoRendererName, type VideoTimeline } from "./types";
 
 export * from "./types";
 export { buildFfmpegArgs, findFfmpeg, MOTION_ZOOM } from "./ffmpeg";
 export { buildShotstackEdit, createShotstackRenderer } from "./shotstack";
+export { buildWebVtt, type CaptionLine } from "./captions";
 
 /** Signed URLs handed to a hosted renderer live this long (renders take a minute or two). */
 const PUBLISH_TTL_SECONDS = 3600;
@@ -59,7 +60,7 @@ export async function renderVideo(timeline: VideoTimeline, opts: RenderVideoOpti
   const published: string[] = [];
   const ctx: RenderContext = {
     deadline: opts.deadline,
-    publish: async (name: string, file: TimelineImage) => {
+    publish: async (name: string, file: TimelineMedia) => {
       const key = `${opts.publishFolder}/${name}`;
       await storage.put(key, file.bytes, file.mimeType);
       published.push(key);

@@ -10,6 +10,7 @@ import { requireWorkspace } from "@/lib/auth/session";
 import { getRepository } from "@/lib/data";
 import { failIfStale } from "@/lib/pipeline";
 import { SCENE_ASSET_TYPES } from "@/lib/pipeline/schemas";
+import { describeSpeechConfig } from "@/lib/ai/speech";
 import { describeVideoRenderer } from "@/lib/video";
 import GeneratorLoading from "./loading";
 
@@ -65,7 +66,7 @@ export default async function GeneratorPage({ searchParams }: { searchParams: Pr
           platforms={workspace.platforms}
           defaultTopic={tab === "post" ? (params.topic ?? "") : ""}
           suggestions={topicSuggestions(workspace.brand, recentTopics)}
-          video={{ available: videoRenderer.available, ...(videoRenderer.available ? {} : { reason: videoRenderer.reason }) }}
+          video={{ available: videoRenderer.available, voiceover: describeSpeechConfig().enabled, ...(videoRenderer.available ? {} : { reason: videoRenderer.reason }) }}
           defaultFormat={makeVideo ? "video" : "image_post"}
           lockedReason={lockedReason}
         />

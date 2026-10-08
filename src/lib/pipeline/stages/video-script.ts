@@ -6,7 +6,7 @@
 import { runAITask, type AITaskResult } from "@/lib/ai/client";
 import { SYSTEM_PERSONA, summarizeContext, type WorkspaceContext } from "@/lib/ai/context";
 import type { GenerationInput, Tone, Workspace } from "@/lib/types";
-import { COPY_TARGETS, VIDEO_DURATION, videoScriptSchema, type VideoScript } from "../schemas";
+import { COPY_TARGETS, VIDEO_DURATION, VOICEOVER_TARGETS, videoScriptSchema, type VideoScript } from "../schemas";
 import { capitalize, cityOf, clampWords, industryPhrase } from "../text";
 import type { StageOptions } from "./options";
 import { mockScript } from "./script";
@@ -35,13 +35,14 @@ export async function runVideoScriptStage(ctx: WorkspaceContext, input: Generati
           `- beats: 2–4 lines, one per following scene, each at most ${COPY_TARGETS.beat} characters. Together they deliver what the hook promises: one idea per line, in a logical order, without repeating the hook. No hashtags or emoji.`,
           `- supportingLine: at most ${COPY_TARGETS.supportingLine} characters, shown on the closing card directly under the business name, so never repeat the name: the proof, offer or where to find the business. Use "" if there is nothing specific to say.`,
           `- cta: at most ${COPY_TARGETS.cta} characters, an imperative that serves the business goals (e.g. "Book your visit"). No emoji.`,
+          `- voiceover: what a narrator says, in order: one entry for the hook scene, one for each beat, and a last one for the closing card (so beats + 2 entries). Natural spoken sentences that say what the scene's line says, a little fuller; at most ${VOICEOVER_TARGETS.lineWords} words each and about ${VOICEOVER_TARGETS.totalWords} words in total, so it fits the video. The last entry invites the viewer to act. Only the words to be spoken: no stage directions, labels, hashtags or emoji.`,
           "- caption: 60–150 words. Opens with a hook line, gives real value about the topic, ends with the CTA. Emoji sparingly.",
           "- hashtags: 6–12, without #, mixing topic, industry and local tags. No spaces inside a tag.",
           "- altText: one sentence describing the finished video for screen readers.",
           "- Follow the brand guidelines. Never invent prices, offers, statistics or guarantees that are not in the context or direction.",
           opts.feedback ? `\nA previous version was rejected. Fix this: ${opts.feedback}` : "",
           "",
-          'Return JSON only: {"headline":"","beats":["",""],"supportingLine":"","cta":"","caption":"","hashtags":[],"altText":""}',
+          'Return JSON only: {"headline":"","beats":["",""],"supportingLine":"","cta":"","voiceover":["","","",""],"caption":"","hashtags":[],"altText":""}',
           "",
           `ACCOUNT CONTEXT:\n${summarizeContext(ctx)}`,
         ]
@@ -71,9 +72,12 @@ export function mockVideoScript(workspace: Workspace, input: GenerationInput, to
     if (line.length >= 3 && !beats.some((b) => b.toLowerCase() === line.toLowerCase())) beats.push(line);
   }
 
+  const chosen = beats.slice(0, 3);
   return videoScriptSchema.parse({
     ...post,
-    beats: beats.slice(0, 3),
+    beats: chosen,
+    // The narrator says the on-screen lines, then the call to action.
+    voiceover: [post.headline, ...chosen, `${post.cta}.`].map((l) => l.replace(/\.+$/, ".")),
     altText: `Short vertical ${input.platform} video from ${workspace.name}, a ${industryPhrase(workspace.industry)} business in ${city}, opening with "${post.headline}".`,
   });
 }

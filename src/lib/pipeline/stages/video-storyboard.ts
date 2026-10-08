@@ -172,8 +172,7 @@ function endCardZones(name: string, script: Pick<VideoScript, "supportingLine" |
  * are whole frames at 30 fps.
  */
 export function planVideoTiming(lines: string[]): { scenes: number[]; endCard: number; totalSec: number } {
-  const words = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
-  let scenes = lines.map((l, i) => clamp(SCENE_BASE_SEC + words(l) * SEC_PER_WORD + (i === 0 ? 0.5 : 0), SCENE_SEC.min, SCENE_SEC.max));
+  let scenes = lines.map((l, i) => readingSeconds(l, i));
   const fixed = END_CARD_SEC - lines.length * VIDEO_TRANSITION_SEC; // n scenes + card → n cross-fades
   const total = () => scenes.reduce((s, d) => s + d, 0) + fixed;
 
@@ -186,6 +185,70 @@ export function planVideoTiming(lines: string[]): { scenes: number[]; endCard: n
   }
   scenes = scenes.map((d) => Math.round(d * 10) / 10);
   return { scenes, endCard: END_CARD_SEC, totalSec: Math.round(total() * 10) / 10 };
+}
+
+/** Seconds a viewer needs to read a scene's line (the hook, `index` 0, gets a beat longer). */
+export function readingSeconds(line: string, index: number): number {
+  const words = line.trim().split(/\s+/).filter(Boolean).length;
+  return clamp(SCENE_BASE_SEC + words * SEC_PER_WORD + (index === 0 ? 0.5 : 0), SCENE_SEC.min, SCENE_SEC.max);
+}
+
+/* ---------------------------------- voiceover timing ---------------------------------- */
+
+/** When the narrator starts within a scene: at once on the hook, once the cross-fade settles elsewhere. */
+export function voiceLeadSec(index: number): number {
+  return index === 0 ? 0.1 : VIDEO_TRANSITION_SEC * 0.6;
+}
+/** Breath between a line ending and the next scene's cross-fade starting. */
+const VOICE_GAP_SEC = 0.15;
+/** The closing card stays on screen this long after its line. */
+const END_CARD_HOLD_SEC = 0.8;
+
+/**
+ * What the narrator says in each scene and on the closing card: the script's voiceover where it
+ * has an entry, otherwise the scene's on-screen line, or the CTA for the card.
+ */
+export function voiceLines(script: Pick<VideoScript, "headline" | "beats" | "voiceover" | "cta">, withEndCard: boolean): string[] {
+  const lines = sceneLines(script);
+  const spoken = lines.map((line, i) => script.voiceover[i]?.trim() || line);
+  return withEndCard ? [...spoken, script.voiceover[lines.length]?.trim() || script.cta] : spoken;
+}
+
+/**
+ * After the business edits on-screen lines, the narrator says the edited line for those scenes
+ * (and the new CTA on the card) instead of a voiceover written for the old words.
+ */
+export function syncVoiceover(before: VideoScript, after: VideoScript): VideoScript {
+  if (!after.voiceover.length) return after;
+  const old = sceneLines(before);
+  const voiceover = [...after.voiceover];
+  sceneLines(after).forEach((line, i) => {
+    if (line !== old[i] && i < voiceover.length) voiceover[i] = line;
+  });
+  const card = old.length;
+  if (after.cta !== before.cta && card < voiceover.length) voiceover[card] = `${after.cta}.`;
+  return { ...after, voiceover };
+}
+
+/**
+ * Scene lengths that fit the narration: each scene lasts long enough to read its line and to
+ * speak its voiceover before the next cross-fade (the card holds a moment after its line), then
+ * scenes are stretched if the video would be shorter than 16 s. A voiceover too long for 30 s is
+ * left long; quality check sends it back to the script.
+ */
+export function timingWithVoice(lines: string[], voiceSec: number[], hasEndCard: boolean): { scenes: number[]; endCard: number; totalSec: number } {
+  const up = (s: number) => Math.ceil(s * 10) / 10;
+  let scenes = lines.map((l, i) => up(Math.max(readingSeconds(l, i), voiceLeadSec(i) + (voiceSec[i] ?? 0) + VIDEO_TRANSITION_SEC + VOICE_GAP_SEC)));
+  const cardVoice = voiceSec[lines.length] ?? 0;
+  const endCard = hasEndCard ? up(Math.max(END_CARD_SEC, voiceLeadSec(lines.length) + cardVoice + END_CARD_HOLD_SEC)) : 0;
+  const fixed = endCard - (hasEndCard ? lines.length : lines.length - 1) * VIDEO_TRANSITION_SEC;
+  const total = () => scenes.reduce((s, d) => s + d, 0) + fixed;
+  const low = VIDEO_DURATION.min + DURATION_MARGIN_SEC;
+  if (total() < low) {
+    const factor = (low - fixed) / scenes.reduce((s, d) => s + d, 0);
+    scenes = scenes.map((d) => up(d * factor));
+  }
+  return { scenes, endCard, totalSec: Math.round(total() * 10) / 10 };
 }
 
 function clamp(v: number, lo: number, hi: number) {

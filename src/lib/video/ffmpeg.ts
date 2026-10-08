@@ -63,12 +63,18 @@ export const ffmpegRenderer: VideoRenderer = {
           return { background, overlay };
         }),
       );
+      let audio: string | null = null;
+      if (timeline.audio) {
+        audio = path.join(dir, "narration.wav");
+        await writeFile(audio, timeline.audio.bytes);
+      }
       const output = path.join(dir, "video.mp4");
       const started = Date.now();
       const timeoutMs = ctx.deadline ? Math.max(5_000, ctx.deadline - Date.now()) : DEFAULT_TIMEOUT_MS;
       const args = buildFfmpegArgs(timeline, files, output, {
         preset: process.env.VIDEO_RENDER_PRESET?.trim() || "veryfast",
         threads: Math.min(MAX_THREADS, availableParallelism()),
+        audio,
       });
       const result = await run(bin, args, timeoutMs);
       if (result.timedOut) throw new VideoRenderError(`ffmpeg did not finish within ${Math.round(timeoutMs / 1000)} s.`, "ffmpeg");
@@ -98,7 +104,7 @@ export function buildFfmpegArgs(
   t: VideoTimeline,
   files: { background: string; overlay: string | null }[],
   output: string,
-  opts: { preset?: string; threads?: number } = {},
+  opts: { preset?: string; threads?: number; /** Narration WAV on disk, when the timeline has audio. */ audio?: string | null } = {},
 ): string[] {
   const { width: W, height: H, fps } = t;
   const inputs: string[] = [];
@@ -139,6 +145,12 @@ export function buildFfmpegArgs(
     graph.push(`${t.scenes.map((_, k) => `[s${k}]`).join("")}concat=n=${n}:v=1:a=0[v]`);
   }
 
+  // Narration: one input after the pictures, AAC in the MP4, cut to the video's length.
+  const audio = opts.audio
+    ? ["-map", `${input}:a`, "-c:a", "aac", "-b:a", "160k", "-ar", "48000", "-t", String(timelineDuration(t))]
+    : [];
+  if (opts.audio) inputs.push("-i", opts.audio);
+
   return [
     "-hide_banner",
     "-v",
@@ -149,6 +161,7 @@ export function buildFfmpegArgs(
     graph.join(";"),
     "-map",
     "[v]",
+    ...audio,
     "-c:v",
     "libx264",
     "-preset",

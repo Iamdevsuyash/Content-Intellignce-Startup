@@ -57,7 +57,9 @@ export function createShotstackRenderer({ apiKey, env = "stage", pollMs = 3000 }
         throw new VideoRenderError("Shotstack downloads the scene files from storage, which needs signed URLs: use Supabase storage (STORAGE_DRIVER=supabase).", "shotstack");
       }
 
-      const edit = buildShotstackEdit(timeline, urls as { background: string; overlay: string | null }[]);
+      const audioUrl = timeline.audio ? await publish("narration.wav", timeline.audio) : null;
+      if (timeline.audio && !audioUrl) throw new VideoRenderError("Shotstack could not be given the narration file; use Supabase storage.", "shotstack");
+      const edit = buildShotstackEdit(timeline, urls as { background: string; overlay: string | null }[], audioUrl);
       const queued = await call<{ response?: { id?: string } }>(`${base}/render`, { method: "POST", headers, body: JSON.stringify(edit) });
       const id = queued.response?.id;
       if (!id) throw new VideoRenderError("Shotstack did not return a render id.", "shotstack");
@@ -113,7 +115,7 @@ export function createShotstackRenderer({ apiKey, env = "stage", pollMs = 3000 }
  * picture), and later scenes sit on higher tracks (Shotstack draws the first track on top), so a
  * scene's picture fades in over the end of the previous one: a cross-fade.
  */
-export function buildShotstackEdit(t: VideoTimeline, urls: { background: string; overlay: string | null }[]) {
+export function buildShotstackEdit(t: VideoTimeline, urls: { background: string; overlay: string | null }[], audioUrl: string | null = null) {
   const starts = sceneStarts(t);
   const tracks: { clips: Record<string, unknown>[] }[] = [];
   for (let k = t.scenes.length - 1; k >= 0; k--) {
@@ -147,6 +149,8 @@ export function buildShotstackEdit(t: VideoTimeline, urls: { background: string;
       ],
     });
   }
+  // The narration plays under everything from the start.
+  if (audioUrl) tracks.push({ clips: [{ asset: { type: "audio", src: audioUrl, volume: 1 }, start: 0, length: timelineDuration(t) }] });
   return {
     timeline: { background: "#000000", tracks },
     output: { format: "mp4", fps: t.fps, size: { width: t.width, height: t.height } },

@@ -406,20 +406,32 @@ describe("Video pipeline (offline)", () => {
       },
     });
     const tampered = { ...board, scenes: board.scenes.map((s, i) => (i === 2 ? { ...s, textZones: [{ role: "headline" as const, text: "Something else" }] } : s)) };
-    const checks = ruleChecks({
-      workspace: ws,
-      input,
-      script,
-      storyboard: tampered,
-      selection: { scenes: board.scenes.map((s) => ({ sceneId: s.id, source: "generate" as const, assetId: null, method: "rules" as const, reason: "x", candidates: [] })), logoAssetId: "logo_1" },
-      images: { scenes: board.scenes.map((s) => ({ sceneId: s.id, source: "generated" as const, assetId: null, storagePath: "x", mimeType: "image/png", width: 1, height: 1, provider: "mock", model: "mock", mock: true, costUsd: 0, attempts: 1 })) },
-      composition,
-    });
-    const byId = new Map(checks.map((c) => [c.id, c]));
+    const check = (storyboard: typeof board, comp: typeof composition) =>
+      new Map(
+        ruleChecks({
+          workspace: ws,
+          input,
+          script,
+          storyboard,
+          selection: { scenes: board.scenes.map((s) => ({ sceneId: s.id, source: "generate" as const, assetId: null, method: "rules" as const, reason: "x", candidates: [] })), logoAssetId: "logo_1" },
+          images: { scenes: board.scenes.map((s) => ({ sceneId: s.id, source: "generated" as const, assetId: null, storagePath: "x", mimeType: "image/png", width: 1, height: 1, provider: "mock", model: "mock", mock: true, costUsd: 0, attempts: 1 })) },
+          composition: comp,
+        }).map((c) => [c.id, c]),
+      );
+    const byId = check(tampered, composition);
     assert.equal(byId.get("duration")?.status, "fail");
     assert.equal(byId.get("duration")?.stage, "storyboard");
     assert.equal(byId.get("text_accuracy")?.status, "fail");
     assert.match(byId.get("text_accuracy")!.detail, /scene 3/);
     assert.equal(byId.get("logo")?.status, "pass");
+
+    // With a voiceover, scenes stretch to fit it: a long video means shorter narration, same pictures.
+    const lines = Array.from({ length: 5 }, (_, i) => ({ text: "word ".repeat(18).trim(), startSec: i * 7, durationSec: 6.5 }));
+    const voiced = compositionSchema.parse({ ...composition, video: { ...composition.video, voiceover: { provider: "gemini", model: "m", voice: "Achird", lines } } });
+    const long = check(board, voiced);
+    assert.equal(long.get("duration")?.status, "fail");
+    assert.equal(long.get("duration")?.stage, "script");
+    assert.match(long.get("duration")!.detail, /shorten the voiceover to about 61 words/);
+    assert.equal(long.get("voiceover")?.status, "pass");
   });
 });

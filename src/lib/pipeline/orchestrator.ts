@@ -41,7 +41,7 @@ import { runScriptStage } from "./stages/script";
 import { applyScriptToStoryboard, runStoryboardStage } from "./stages/storyboard";
 import { runVideoCompositionStage } from "./stages/video-composition";
 import { runVideoScriptStage } from "./stages/video-script";
-import { applyScriptToVideoStoryboard, runVideoStoryboardStage } from "./stages/video-storyboard";
+import { applyScriptToVideoStoryboard, runVideoStoryboardStage, syncVoiceover } from "./stages/video-storyboard";
 
 /** Times quality check may send work back before the post is delivered with its report. */
 export const MAX_QC_ROUNDS = 2;
@@ -155,7 +155,7 @@ export async function runGeneration(workspaceId: string, generationId: string, o
             images: outputOf(stages, "image_generation", imageGenerationSchema),
           };
           if (video) {
-            const r = await runVideoCompositionStage(args);
+            const r = await runVideoCompositionStage({ ...args, tone: gen.input.tone ?? ctx.workspace.brand.tone });
             result = { output: r.output, provider: r.renderer, model: "satori overlays", costUsd: r.costUsd };
           } else {
             result = { output: await runCompositionStage(args), provider: "next/og", model: "satori", costUsd: 0 };
@@ -301,6 +301,7 @@ export async function createRegeneration(workspaceId: string, sourceId: string, 
     if (board.format === "video" && (parsed.data as VideoScript).beats.length !== board.scenes.length - 1) {
       throw new RegenerateError(`Keep one line per scene (${board.scenes.length - 1}); to change the number of scenes, write the video again.`);
     }
+    if (board.format === "video") parsed.data = syncVoiceover(videoScriptSchema.parse(script), parsed.data as VideoScript);
     fromStage = "composition";
     copyBefore(source.stages, stages, fromStage);
     stages.script = { ...stages.script!, output: parsed.data, provider: "user", model: "edited", costUsd: 0, latencyMs: 0, attempts: 1 };

@@ -1,8 +1,8 @@
 # Short Video Pipeline — Plan and Architecture
 
 Goal (from CLAUDE.md): take **Business Profile + Business Assets + Content Topic** and produce a
-**publishable, branded 15–30 second social-media video**. Phase 1 (below) ships a silent,
-asset-first vertical video on the same pipeline as image posts.
+**publishable, branded 15–30 second social-media video**. Phase 1 shipped an asset-first vertical
+video on the same pipeline as image posts; phase 2 adds a voiceover and subtitles.
 
 Related: [GENERATION_PIPELINE_PLAN.md](GENERATION_PIPELINE_PLAN.md) ·
 [ARCHITECTURE.md](ARCHITECTURE.md) · [research/GENERATION_TOOLING.md](research/GENERATION_TOOLING.md)
@@ -15,9 +15,11 @@ follows the same split, and the boundary is a single, provider-neutral contract:
 
 | Concern | Owner | Where |
 |---|---|---|
-| Words: hook, one line per scene, closing line, CTA, caption, hashtags | Sitare (LLM through `runAITask`) | `stages/video-script.ts` |
+| Words: hook, one line per scene, closing line, CTA, voiceover, caption, hashtags | Sitare (LLM through `runAITask`) | `stages/video-script.ts` |
 | Scene plan: what each picture shows, order, camera motion, text position, colours | Sitare (LLM) | `stages/video-storyboard.ts` |
-| Pacing: seconds per line from reading speed, 15–30 s total | Sitare (code) | `planVideoTiming` |
+| Pacing: seconds per line from reading speed (or the voiceover's length), 15–30 s total | Sitare (code) | `planVideoTiming`, `timingWithVoice` |
+| Speaking the voiceover | **TTS model** behind `src/lib/ai/speech` (Gemini) | `stages/voiceover.ts` |
+| Narration track (trim, place, level) and WebVTT subtitles | Sitare (code) | `src/lib/audio/wav.ts`, `src/lib/video/captions.ts` |
 | Photo choice: the business's own photos first | Sitare (rules + LLM) | `stages/asset-selection.ts` |
 | Pictures no photo can fill | Image model behind `src/lib/ai/image`, checked by Sitare's vision review | `stages/image-generation.ts` |
 | Typography, brand colours, logo, contrast, platform safe area | Sitare (composer) | `compose/` (`reel` and `end-card` layouts, overlay mode) |
@@ -42,7 +44,10 @@ lines     closing card   one fits           + vision review     + renderVideo   
 
 - **Script** (`videoScriptSchema`): the post fields keep their meaning (`headline` is the hook,
   `supportingLine` and `cta` go on the closing card) plus `beats`, one on-screen line per later
-  scene. Most viewers watch muted, so the lines must carry the message on their own.
+  scene, and `voiceover`, one spoken sentence per scene and one for the closing card (about 60
+  words in total). Most viewers watch muted, so the on-screen lines carry the message on their
+  own; the voiceover says the same, a little fuller. Stage directions, labels, hashtags and emoji
+  are stripped from it (`cleanSpoken`), because TTS models read everything aloud.
 - **Storyboard**: one `reel` scene per line (the hook first), each with a picture plan, camera
   motion (`zoom-in`, `zoom-out`, `pan-left`, `pan-right`, `none`), text position and colour
   scheme, followed by an `endCard` (logo, business name, closing line, CTA). Text and timing are
@@ -55,10 +60,21 @@ lines     closing card   one fits           + vision review     + renderVideo   
   posts (the scrim is tuned against that scene's picture). It prepares each picture at 2× size so
   the slow camera moves stay sharp, then builds the timeline and calls `renderVideo`. The MP4 is
   saved as a `generated` asset (`video/mp4`).
+- **Voiceover** (during composition, because timing follows it and changed words need new audio):
+  - **Speaking.** Every line is spoken by the TTS provider (three at a time) in a voice matched to
+    the brand tone. The silence the model adds around each clip is trimmed.
+  - **Timing.** Each scene lasts long enough to read its line and to finish speaking before the
+    next cross-fade, and the closing card holds a moment after its line.
+  - **Track.** The clips are placed on one 24 kHz track and levelled to −16 dBFS RMS (measured −17 LUFS, peaks −2 dBFS). The track
+    rides in the timeline as audio: AAC in the MP4, or an audio track on Shotstack.
+  - **Subtitles.** WebVTT cues of at most two 42-character lines come from the same timing.
+  - **All or nothing.** If any line fails, the video stays silent (a voice that drops out half way
+    sounds broken) and QC says why.
 - **Quality check**: copy length per line, exact text per scene, text fit and contrast on every
   frame, the CTA on the closing card, 1080×1920, 15–30 s, file size, logo, fonts, the picture
-  source and review per scene, and an LLM copy review that reads the lines in order with what each
-  picture shows.
+  source and review per scene, the voiceover, and an LLM copy review that reads the lines and the
+  narration in order with what each picture shows. With a voiceover, a video over 30 s goes back to
+  the script ("shorten the voiceover to about N words"), keeping the pictures.
 
 ### Quality choices
 
@@ -100,6 +116,11 @@ option is disabled in the UI and `POST /api/generations` with `format: "video"` 
    - **Gemini free tier** (~20 requests per model per day): about one video per model per day. Real
      use needs a paid key.
    - **Cloudflare free tier** (~60 images a day): roughly 10 videos a day.
+   - **TTS**: one call per scene plus one for the card (4–6). The free tier's TTS quota ran out
+     after only a handful of requests in testing, so narrated videos need a paid key. After a 429,
+     voiceovers pause for 15 minutes and videos are silent. Speech adds ~10–20 s to composition,
+     because it runs while the frames are composed. No published price for `gemini-3.8-flash-tts`
+     yet, so it counts as $0.
    - **Measured**: $0.01 for three Cloudflare images at list price. The runs used
      `gemini-3.5-flash-lite`, which has no published price, so its calls count as $0.
    - **Estimated LLM cost** (derived, not measured): ~10k input and ~10k output tokens per video,
@@ -129,13 +150,26 @@ two live runs (Gemini flash-lite + Cloudflare FLUX.2 klein + ffmpeg):
 - **Render**: 11–13 s per video. Cloudflare takes ~25–30 s per image whatever the size, so scenes are
   drawn in parallel.
 
-### Phase 2 — voice, captions, music
-- A speech abstraction (`src/lib/ai/speech`) like the LLM and image layers. Gemini TTS is available
-  on the current key (`gemini-3.8-flash-tts`), with OpenAI and ElevenLabs as adapters.
+### ✅ Phase 2 — voiceover and subtitles (2026-10-08)
+Verification: offline (stubbed voice, real ffmpeg) and live TTS calls, which confirmed the request
+and response format. A real TTS clip went through trim, mix, level and render: AAC 48 kHz, −17
+LUFS. A full live narrated run could not be completed: the network was timing out and the TTS
+quota was used up. That run was delivered silent with the QC warning, as designed.
+
+- A speech abstraction (`src/lib/ai/speech`) like the LLM and image layers, with Gemini TTS
+  (`gemini-3.8-flash-tts`). OpenAI or ElevenLabs can be added as providers without touching callers.
+  Found while building it:
+  - The model reads any instruction aloud ("Say warmly: …" was spoken).
+  - It rejects system instructions.
+  - So tone comes from the choice of voice, and only the words are sent.
 - A spoken line per scene in the script, with scene timing taken from the voiceover's length.
-- Burned-in captions timed to the voiceover (or to the speech-to-text timestamps).
-- Licensed background music with ducking under the voice.
-- The timeline gains audio tracks. ffmpeg mixes them with `amix`; Shotstack uses `soundtrack` or audio clips.
+- A narration track in the timeline, supported by both renderers, and WebVTT subtitles
+  (downloadable in the result, for YouTube, Facebook and LinkedIn). The picture already shows each
+  scene's key line, so captions are not burned in.
+- Editing a line makes the narrator say the edited line for that scene.
+
+Still open: licensed background music with ducking under the voice (needs a music library with
+clear licences), and a per-brand voice setting in the profile.
 
 ### Phase 3 — richer footage and editable output
 - Business video clips as scene backgrounds (trimmed and muted). This needs direct-to-storage
@@ -154,5 +188,16 @@ two live runs (Gemini flash-lite + Cloudflare FLUX.2 klein + ffmpeg):
 - renderer selection;
 - video QC (length and text-accuracy failures);
 - a full offline run that renders a real MP4 (probed for size, codec, pixel format and duration), passes QC, and makes an edit-only version.
+
+`tests/voiceover.test.ts`:
+- WAV parse and write, silence trimming, placement and levelling;
+- the Gemini TTS request (only the words, a voice chosen by tone) and the all-or-nothing rule;
+- cleaning spoken text, and the fallbacks to the screen line and the CTA;
+- timing scenes to the voice, and keeping edited lines in step;
+- WebVTT cues;
+- the narration in the ffmpeg arguments and the Shotstack edit;
+- a full offline video with a stubbed voice: the MP4 has an AAC track, every line is spoken inside
+  its scene, subtitles are produced, QC passes, and an edited line is re-spoken;
+- a failing voice that leaves the video silent with a QC warning.
 
 The rendering tests are skipped when ffmpeg is not installed.
