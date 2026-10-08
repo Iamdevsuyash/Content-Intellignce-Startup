@@ -76,7 +76,9 @@ renderer behind `src/lib/video/`. See [VIDEO_PIPELINE_PLAN.md](VIDEO_PIPELINE_PL
 | `FONT_CACHE_DIR` | `.data/fonts` | Disk cache for brand fonts. The composer fetches each brand font (and a Noto Sans family for non-Latin text) as TTF from Google Fonts on first use and keeps it in memory and here. Without network access the bundled fallback font is used and quality check warns. A read-only filesystem only loses the disk cache. |
 
 LLM stage cost (`StageRecord.costUsd`) is estimated from the provider's reported token usage at
-list prices in `src/lib/ai/pricing.ts`; unknown models count as $0. Update the table when prices change.
+list prices in `src/lib/ai/pricing.ts` (Gemini 3.x added 2026-10-07); unknown models, and models
+without a published price such as `gemini-3.5-flash-lite`, count as $0. Update the table when
+prices change.
 
 ### Trend fetcher
 
@@ -138,9 +140,9 @@ Each provider is a small `fetch` implementation of the `AIProvider` interface in
 
 | Provider | Endpoint | Notes |
 |---|---|---|
-| `anthropic` | `POST {base}/v1/messages` (`anthropic-version: 2023-06-01`) | System prompt passed as `system`; JSON mode prefills an assistant `{` to encourage strict JSON. |
-| `openai` | `POST {base}/chat/completions` | Uses `response_format: {type: "json_object"}` for JSON tasks and `max_completion_tokens`. Works with any OpenAI-compatible server via `OPENAI_BASE_URL`. |
-| `gemini` | `POST {base}/models/{model}:generateContent` (`x-goog-api-key`) | Uses `systemInstruction` and `responseMimeType: application/json`. |
+| `anthropic` | `POST {base}/v1/messages` (`anthropic-version: 2023-06-01`) | System prompt passed as `system`; JSON tasks add "reply with the JSON object only" to it. No assistant prefill: Claude 4.6 and later reject a conversation that ends with an assistant turn. |
+| `openai` | `POST {base}/chat/completions` | Uses `response_format: {type: "json_object"}` for JSON tasks and `max_completion_tokens`. Reasoning models (`gpt-5*` except `-chat` variants, `o1`/`o3`/`o4*`) get no `temperature` (they reject anything but the default), `reasoning_effort: "low"` and 8192 tokens of headroom (reasoning counts against the cap); JSON cut off by the cap is reported as truncated. Works with any OpenAI-compatible server via `OPENAI_BASE_URL`. |
+| `gemini` | `POST {base}/models/{model}:generateContent` (`x-goog-api-key`) | Uses `systemInstruction` and `responseMimeType: application/json`. Thinking models (2.5+, aliases) get 8192 tokens of headroom. The reply's `modelVersion` is reported as the model, so `-latest` aliases are priced as the model that answered. |
 
 To add a provider, see [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md#adding-an-ai-provider).
 

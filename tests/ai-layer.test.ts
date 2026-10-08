@@ -5,7 +5,8 @@ import { extractJson, parseJsonWith } from "../src/lib/ai/json";
 import { complete, runAITask } from "../src/lib/ai/client";
 import { anthropicProvider } from "../src/lib/ai/providers/anthropic";
 import { GEMINI_THINKING_HEADROOM, geminiProvider, isGeminiThinkingModel } from "../src/lib/ai/providers/gemini";
-import { openaiProvider } from "../src/lib/ai/providers/openai";
+import { OPENAI_REASONING_HEADROOM, isOpenAIReasoningModel, openaiProvider } from "../src/lib/ai/providers/openai";
+import { estimateLLMCostUsd } from "../src/lib/ai/pricing";
 import { z } from "zod";
 
 const ENV_KEYS = ["AI_PROVIDER", "AI_MODEL", "AI_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"];
@@ -184,6 +185,58 @@ describe("request timeouts", () => {
     }
     assert.equal(calls, 2, "a timeout is retryable");
     assert.ok(Date.now() - started < 2_000);
+  });
+});
+
+describe("provider request rules", () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+  const capture = (reply: object) => {
+    const bodies: Record<string, unknown>[] = [];
+    globalThis.fetch = (async (_url: string, init: RequestInit) => {
+      bodies.push(JSON.parse(String(init.body)));
+      return Response.json(reply);
+    }) as unknown as typeof fetch;
+    return bodies;
+  };
+  const req = { task: "t", messages: [{ role: "system" as const, content: "Be brief." }, { role: "user" as const, content: "hi" }], json: true, temperature: 0.4, maxTokens: 900 };
+
+  it("OpenAI reasoning models get no temperature, low effort and headroom; others keep temperature", async () => {
+    assert.ok(isOpenAIReasoningModel("gpt-5") && isOpenAIReasoningModel("gpt-5.2-mini") && isOpenAIReasoningModel("o4-mini"));
+    assert.ok(!isOpenAIReasoningModel("gpt-4o") && !isOpenAIReasoningModel("gpt-5-chat-latest"));
+    const bodies = capture({ choices: [{ message: { content: "{}" }, finish_reason: "stop" }] });
+    await openaiProvider.complete(req, { provider: "openai", model: "gpt-5", apiKey: "k", source: "env" });
+    await openaiProvider.complete(req, { provider: "openai", model: "gpt-4o", apiKey: "k", source: "env" });
+    assert.equal(bodies[0].temperature, undefined, "GPT-5 rejects any temperature but the default");
+    assert.equal(bodies[0].reasoning_effort, "low");
+    assert.equal(bodies[0].max_completion_tokens, 900 + OPENAI_REASONING_HEADROOM);
+    assert.equal(bodies[1].temperature, 0.4);
+    assert.equal(bodies[1].max_completion_tokens, 900);
+    assert.equal(bodies[1].reasoning_effort, undefined);
+  });
+
+  it("OpenAI reports JSON cut off by the token cap instead of returning it", async () => {
+    capture({ choices: [{ message: { content: '{"a":' }, finish_reason: "length" }], usage: { prompt_tokens: 1, completion_tokens: 9000, completion_tokens_details: { reasoning_tokens: 8800 } } });
+    await assert.rejects(openaiProvider.complete(req, { provider: "openai", model: "gpt-5", apiKey: "k", source: "env" }), /truncated.*8800 reasoning tokens/);
+  });
+
+  it("Anthropic: no assistant prefill (Claude 4.6+ rejects it); JSON is asked for in the system prompt", async () => {
+    const bodies = capture({ content: [{ type: "text", text: '{"ok":true}' }], usage: { input_tokens: 1, output_tokens: 1 } });
+    const res = await anthropicProvider.complete(req, { provider: "anthropic", model: "claude-sonnet-5", apiKey: "k", source: "env" });
+    const messages = bodies[0].messages as { role: string }[];
+    assert.equal(messages.at(-1)?.role, "user");
+    assert.match(String(bodies[0].system), /^Be brief\.\n\nReply with the JSON object only/);
+    assert.equal(res.text, '{"ok":true}');
+  });
+
+  it("Gemini reports and prices the model that answered behind an alias", async () => {
+    capture({ candidates: [{ finishReason: "STOP", content: { parts: [{ text: "{}" }] } }], usageMetadata: { promptTokenCount: 1000, candidatesTokenCount: 100 }, modelVersion: "gemini-3.5-flash" });
+    const res = await geminiProvider.complete(req, { provider: "gemini", model: "gemini-flash-latest", apiKey: "k", source: "env" });
+    assert.equal(res.model, "gemini-3.5-flash");
+    assert.equal(estimateLLMCostUsd(res.model, res.usage), (1000 * 1.5 + 100 * 9) / 1e6);
+    assert.equal(estimateLLMCostUsd("gemini-3.5-flash-lite", { inputTokens: 1000 }), undefined, "unpublished prices are not guessed");
   });
 });
 

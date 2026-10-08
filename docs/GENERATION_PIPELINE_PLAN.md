@@ -215,8 +215,8 @@ model had painted the misspelt topic ("Why gums bleed whle brushhg") into the ph
   major.
 - Result on the same inputs: every stage ran on the real model, the background passed review on the
   first draw, and QC passed.
-- Not yet: reviewing the composed post (text over a face, crop), and cost for Gemini 3.x models
-  (`pricing.ts` has no entry, so their calls report $0).
+- Not yet: reviewing the composed post (text over a face, crop). Gemini 3.x prices were added to
+  `pricing.ts` on 2026-10-07 (`gemini-3.5-flash-lite` has no published price and still reports $0).
 
 ### ✅ Short video, phase 1 (2026-10-07)
 `format: "video"` runs the same six stages: a hook plus one line per scene, one `reel` scene per

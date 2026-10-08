@@ -49,6 +49,8 @@ export const geminiProvider: AIProvider = {
     const data = (await res.json()) as {
       candidates?: { finishReason?: string; content?: { parts?: { text?: string }[] } }[];
       usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
+      /** The model that actually answered, e.g. `gemini-3.5-flash` behind `gemini-flash-latest`. */
+      modelVersion?: string;
     };
     const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
     const usage = data.usageMetadata;
@@ -58,7 +60,8 @@ export const geminiProvider: AIProvider = {
     return {
       text,
       provider: "gemini",
-      model: cfg.model,
+      // Aliases (`-latest`) resolve to a dated model; report and price the one that answered.
+      model: data.modelVersion?.replace(/^models\//, "") || cfg.model,
       mock: false,
       latencyMs: Date.now() - started,
       // Thinking tokens are billed as output.

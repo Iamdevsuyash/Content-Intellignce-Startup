@@ -100,8 +100,11 @@ option is disabled in the UI and `POST /api/generations` with `format: "video"` 
    - **Gemini free tier** (~20 requests per model per day): about one video per model per day. Real
      use needs a paid key.
    - **Cloudflare free tier** (~60 images a day): roughly 10 videos a day.
-   - **Measured**: $0.01 tracked per video (three Cloudflare images at list price). Gemini 3.x
-     calls are not priced in `pricing.ts` yet, so they count as $0.
+   - **Measured**: $0.01 for three Cloudflare images at list price. The runs used
+     `gemini-3.5-flash-lite`, which has no published price, so its calls count as $0.
+   - **Estimated LLM cost** (derived, not measured): ~10k input and ~10k output tokens per video,
+     mostly thinking. That is ~$0.10 on `gemini-3.5-flash` ($1.50 / $9 per million) and ~$0.02 on
+     `gemini-3.1-flash-lite` ($0.25 / $1.50).
 4. **Storage**: a 20 s video is 2–8 MB, and generated pictures are kept per scene (so changing the
    words never pays for pictures again). Intermediate files are not kept: ffmpeg works in a temp
    directory, and Shotstack inputs are deleted after the render.

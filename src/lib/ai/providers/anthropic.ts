@@ -15,10 +15,9 @@ export const anthropicProvider: AIProvider = {
           ? [...m.images.map((i) => ({ type: "image", source: { type: "base64", media_type: i.mimeType, data: i.data } })), { type: "text", text: m.content }]
           : m.content,
       }));
-    if (req.json) {
-      // Prefill to nudge strict JSON output.
-      messages.push({ role: "assistant", content: "{" });
-    }
+    // No assistant prefill ("{"): Claude 4.6 and later reject a conversation that ends with an
+    // assistant turn. An instruction keeps the reply to the JSON, and `extractJson` tolerates prose.
+    const instructions = [system, req.json ? "Reply with the JSON object only, without code fences or commentary." : ""].filter(Boolean).join("\n\n");
 
     const res = await fetch(`${cfg.baseUrl ?? "https://api.anthropic.com"}/v1/messages`, {
       method: "POST",
@@ -32,7 +31,7 @@ export const anthropicProvider: AIProvider = {
         model: cfg.model,
         max_tokens: req.maxTokens ?? 2048,
         temperature: req.temperature ?? 0.7,
-        system: system || undefined,
+        system: instructions || undefined,
         messages,
       }),
     });
@@ -45,8 +44,7 @@ export const anthropicProvider: AIProvider = {
       content: { type: string; text?: string }[];
       usage?: { input_tokens: number; output_tokens: number };
     };
-    let text = data.content.filter((c) => c.type === "text").map((c) => c.text ?? "").join("");
-    if (req.json && !text.trim().startsWith("{")) text = "{" + text;
+    const text = data.content.filter((c) => c.type === "text").map((c) => c.text ?? "").join("");
     return {
       text,
       provider: "anthropic",
