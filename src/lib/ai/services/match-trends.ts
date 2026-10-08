@@ -24,6 +24,7 @@ export interface TrendCandidate {
 export async function matchTrends(ctx: WorkspaceContext, candidates: TrendCandidate[], overrides?: AIRequestOverrides) {
   return runAITask<TrendMatch>({
     task: "matchTrends",
+    tier: "fast",
     schema: trendMatchSchema,
     overrides,
     temperature: 0.4,

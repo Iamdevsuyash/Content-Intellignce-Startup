@@ -46,7 +46,7 @@ Choose one of the two ways.
 
 1. Open **Settings → AI Provider** (http://localhost:3000/settings#ai).
 2. Pick a provider: *Claude (Anthropic)*, *OpenAI* or *Gemini*.
-3. Optionally set a model (defaults: `claude-sonnet-5`, `gpt-5`, `gemini-flash-latest`).
+3. Optionally set a model (defaults: `claude-sonnet-5`, `gpt-5`, `gemini-3.8-flash`). On Gemini's free tier, add keys from several Google Cloud projects (`GEMINI_API_KEY=k1,k2,k3`); calls rotate across them within each model's limits (see CONFIGURATION.md → *Rate limits and key rotation*).
 4. Paste one or more API keys, comma-separated. Multiple keys are rotated automatically.
 5. Click **Save**, then **Test connection**.
 

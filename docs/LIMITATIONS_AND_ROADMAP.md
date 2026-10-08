@@ -35,7 +35,7 @@ An honest map of what is real, what is simulated, and what should come next. Use
 - **In-memory state in Demo Mode.** Calendar/competitor edits reset when the server restarts (localStorage mirrors them for the same browser).
 - **Key-pool state is per process.** Fine for one instance; multi-instance deployments would need a shared cooldown store.
 - **No streaming.** Chat responses arrive whole; a typing indicator covers the wait.
-- **Short videos have no music yet.** Pictures with camera motion, typeset lines, a closing brand card, and a voiceover with subtitles when a TTS provider is set up (Gemini's free TTS quota runs out after a handful of requests, so narration needs a paid key); no background music, and business video clips cannot be used as scenes. They need ffmpeg on the server or a Shotstack key (see VIDEO_PIPELINE_PLAN.md).
+- **Short videos have no music yet.** Pictures with camera motion, typeset lines, a closing brand card, and a voiceover with subtitles when a TTS provider is set up (Gemini's free tier allows 10 TTS requests a day per project and model, about 2 narrated videos per key and model); no background music, and business video clips cannot be used as scenes. They need ffmpeg on the server or a Shotstack key (see VIDEO_PIPELINE_PLAN.md).
 - **Predictor is heuristic.** Directionally right and explainable, but not trained on outcomes yet.
 - **Not visually regression-tested.** Verification covered typecheck, lint, unit tests, a production build and a route-level smoke test, not screenshots.
 

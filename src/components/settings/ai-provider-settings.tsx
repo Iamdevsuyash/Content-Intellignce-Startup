@@ -36,7 +36,7 @@ const MODEL_HINT: Record<BrowserAISettings["provider"], string> = {
   auto: "Uses the provider's default model",
   anthropic: "claude-sonnet-5",
   openai: "gpt-5",
-  gemini: "gemini-flash-latest",
+  gemini: "gemini-3.8-flash",
   mock: "sitare-mock-v1",
 };
 

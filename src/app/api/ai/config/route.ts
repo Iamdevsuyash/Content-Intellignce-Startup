@@ -20,7 +20,7 @@ export async function POST(req: Request) {
   try {
     const res = await complete(
       { task: "ping", messages: [{ role: "user", content: "Reply with the single word: ready" }], maxTokens: 16, temperature: 0 },
-      { overrides, attempts: 1 },
+      { overrides, attempts: 1, noFallback: true },
     );
     return ok({ okay: true, provider: res.provider, model: res.model, latencyMs: res.latencyMs, reply: res.text.trim().slice(0, 40) });
   } catch (err) {

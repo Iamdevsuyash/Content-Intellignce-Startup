@@ -116,9 +116,11 @@ option is disabled in the UI and `POST /api/generations` with `format: "video"` 
    - **Gemini free tier** (~20 requests per model per day): about one video per model per day. Real
      use needs a paid key.
    - **Cloudflare free tier** (~60 images a day): roughly 10 videos a day.
-   - **TTS**: one call per scene plus one for the card (4–6). The free tier's TTS quota ran out
-     after only a handful of requests in testing, so narrated videos need a paid key. After a 429,
-     voiceovers pause for 15 minutes and videos are silent. Speech adds ~10–20 s to composition,
+   - **TTS**: one call per scene plus one for the card (4–6). The free tier allows 3 a minute and
+     10 a day per project and model: on one key the last lines wait about a minute, and the day
+     covers ~2 narrated videos per TTS model (the Lite TTS model is the fallback). Keys from more
+     projects add capacity. Once the quota is known to be used up, videos are silent without
+     further calls. Speech adds ~10–20 s to composition,
      because it runs while the frames are composed. No published price for `gemini-3.8-flash-tts`
      yet, so it counts as $0.
    - **Measured**: $0.01 for three Cloudflare images at list price. The runs used

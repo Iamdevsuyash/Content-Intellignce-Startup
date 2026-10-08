@@ -26,6 +26,9 @@ const ENV: Record<string, string> = {
   CLOUDFLARE_API_TOKEN: "cf-token",
   AI_PROVIDER: "gemini",
   AI_MODEL: "gemini-3.5-flash",
+  // Exact call counts below; budgets and model chains are tested in quota.test.ts.
+  AI_RATE_LIMITS: "off",
+  AI_FALLBACK_MODELS: "none",
   GEMINI_API_KEY: "gm-key",
 };
 const saved: Record<string, string | undefined> = {};

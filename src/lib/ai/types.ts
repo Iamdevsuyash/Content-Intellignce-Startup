@@ -54,7 +54,10 @@ export interface AIProvider {
 
 export interface ResolvedProviderConfig {
   provider: AIProviderName;
+  /** First model to try. */
   model: string;
+  /** Every configured model, best first (`AI_MODEL` may list several); defaults to `[model]`. */
+  models?: string[];
   apiKey?: string;
   baseUrl?: string;
   /** Where the config came from (for the Settings UI / logs) */
@@ -67,6 +70,8 @@ export class AIProviderError extends Error {
     public readonly provider: AIProviderName,
     public readonly status?: number,
     public readonly retryable = false,
+    /** For a 429: whether a daily quota ran out, and when to try again. */
+    public readonly rateLimit?: { daily: boolean; retryAfterMs?: number },
   ) {
     super(message);
     this.name = "AIProviderError";
@@ -76,7 +81,7 @@ export class AIProviderError extends Error {
 export const DEFAULT_MODELS: Record<AIProviderName, string> = {
   anthropic: "claude-sonnet-5",
   openai: "gpt-5",
-  // An alias Google keeps pointed at a current Flash model; pinned versions get retired (2.0 and 2.5 return 404 since 2026).
-  gemini: "gemini-flash-latest",
+  // Pinned so rate limits can be tracked per model; retired versions (404) fall through the model chain (see `modelChain`).
+  gemini: "gemini-3.8-flash",
   mock: "sitare-mock-v1",
 };

@@ -4,9 +4,12 @@
  */
 import { parseWav, pcmFromBytes, type PcmAudio } from "@/lib/audio/wav";
 import type { Tone } from "@/lib/types";
-import { SpeechProviderError, type ResolvedSpeechConfig, type SpeechClip, type SpeechProvider, type SpeechRequest } from "../types";
+import { parseGeminiRateLimit } from "../../quota";
+import { SpeechProviderError, type SpeechCallConfig, type SpeechClip, type SpeechProvider, type SpeechRequest } from "../types";
 
 export const DEFAULT_GEMINI_TTS_MODEL = "gemini-3.8-flash-tts";
+/** Tried when the main TTS model's quota is used up; it has its own (verified 2026-10-08). */
+export const GEMINI_TTS_FALLBACK_MODELS = ["gemini-3.8-flash-lite-tts"];
 
 /** Gemini prebuilt voices whose described character suits each brand tone. */
 export const GEMINI_TONE_VOICES: Record<Tone, string> = {
@@ -20,7 +23,7 @@ export const GEMINI_TONE_VOICES: Record<Tone, string> = {
 
 export const geminiSpeechProvider: SpeechProvider = {
   name: "gemini",
-  async synthesize(req: SpeechRequest, cfg: ResolvedSpeechConfig): Promise<SpeechClip> {
+  async synthesize(req: SpeechRequest, cfg: SpeechCallConfig): Promise<SpeechClip> {
     const started = Date.now();
     const voice = cfg.voice || GEMINI_TONE_VOICES[req.tone ?? "friendly"];
     const base = cfg.baseUrl ?? "https://generativelanguage.googleapis.com/v1beta";
@@ -35,7 +38,13 @@ export const geminiSpeechProvider: SpeechProvider = {
     });
     if (!res.ok) {
       const body = await res.text().catch(() => "");
-      throw new SpeechProviderError(`Gemini TTS ${res.status}: ${errorText(body)}`, "gemini", res.status, res.status === 429 || res.status >= 500);
+      throw new SpeechProviderError(
+        `Gemini TTS ${res.status}: ${errorText(body)}`,
+        "gemini",
+        res.status,
+        res.status === 429 || res.status >= 500,
+        res.status === 429 ? parseGeminiRateLimit(body) : undefined,
+      );
     }
     const data = (await res.json()) as {
       candidates?: { content?: { parts?: { inlineData?: { mimeType?: string; data?: string } }[] } }[];

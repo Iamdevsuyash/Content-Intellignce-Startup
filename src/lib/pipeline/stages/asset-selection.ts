@@ -200,6 +200,7 @@ async function chooseWithLLM(workspace: Workspace, input: GenerationInput, scene
 
   const result = await runAITask({
     task: "pipeline.asset_selection",
+    tier: "fast",
     schema,
     overrides: opts.overrides,
     temperature: 0.2,

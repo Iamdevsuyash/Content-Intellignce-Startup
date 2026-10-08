@@ -28,16 +28,26 @@ export interface SpeechClip {
 
 export interface ResolvedSpeechConfig {
   provider: SpeechProviderName;
-  model: string;
-  apiKey: string;
+  /** Models to try, best first (a quota-exhausted or retired model hands over to the next). */
+  models: string[];
+  /** Every key; each call takes one with room in its rate budget. */
+  apiKeys: string[];
   baseUrl?: string;
   /** Overrides the tone-based voice (`TTS_VOICE`). */
   voice?: string;
 }
 
+/** One call: a single model and key chosen by `synthesizeSpeech`. */
+export interface SpeechCallConfig {
+  model: string;
+  apiKey: string;
+  baseUrl?: string;
+  voice?: string;
+}
+
 export interface SpeechProvider {
   readonly name: SpeechProviderName;
-  synthesize(req: SpeechRequest, cfg: ResolvedSpeechConfig): Promise<SpeechClip>;
+  synthesize(req: SpeechRequest, cfg: SpeechCallConfig): Promise<SpeechClip>;
 }
 
 export class SpeechProviderError extends Error {
@@ -46,6 +56,8 @@ export class SpeechProviderError extends Error {
     readonly provider: SpeechProviderName,
     readonly status?: number,
     readonly retryable = false,
+    /** For a 429: whether a daily quota ran out, and when to try again. */
+    readonly rateLimit?: { daily: boolean; retryAfterMs?: number },
   ) {
     super(message);
     this.name = "SpeechProviderError";

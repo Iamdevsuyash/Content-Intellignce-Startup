@@ -40,6 +40,7 @@ export async function reviewGeneratedImage({ bytes, scene, workspace, topic, ove
 
   const result = await runAITask<ImageReview>({
     task: "pipeline.image_review",
+    tier: "fast",
     schema: imageReviewSchema,
     overrides,
     temperature: 0,

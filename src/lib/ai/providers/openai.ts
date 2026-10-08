@@ -1,3 +1,4 @@
+import { retryAfter } from "../quota";
 import { AIProviderError, type AICompletionRequest, type AICompletionResult, type AIProvider, type ResolvedProviderConfig } from "../types";
 
 /**
@@ -40,7 +41,7 @@ export const openaiProvider: AIProvider = {
     });
     if (!res.ok) {
       const body = await res.text().catch(() => "");
-      throw new AIProviderError(`OpenAI ${res.status}: ${body.slice(0, 300)}`, "openai", res.status, res.status === 429 || res.status >= 500);
+      throw new AIProviderError(`OpenAI ${res.status}: ${body.slice(0, 300)}`, "openai", res.status, res.status === 429 || res.status >= 500, res.status === 429 ? retryAfter(res) : undefined);
     }
     const data = (await res.json()) as {
       choices: { message: { content: string | null }; finish_reason?: string }[];

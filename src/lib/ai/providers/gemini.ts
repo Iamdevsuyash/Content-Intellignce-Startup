@@ -1,3 +1,4 @@
+import { parseGeminiRateLimit } from "../quota";
 import { AIProviderError, type AICompletionRequest, type AICompletionResult, type AIProvider, type ResolvedProviderConfig } from "../types";
 
 /**
@@ -44,7 +45,13 @@ export const geminiProvider: AIProvider = {
     });
     if (!res.ok) {
       const body = await res.text().catch(() => "");
-      throw new AIProviderError(`Gemini ${res.status}: ${body.slice(0, 300)}`, "gemini", res.status, res.status === 429 || res.status >= 500);
+      throw new AIProviderError(
+        `Gemini ${res.status}: ${body.slice(0, 300)}`,
+        "gemini",
+        res.status,
+        res.status === 429 || res.status >= 500,
+        res.status === 429 ? parseGeminiRateLimit(body) : undefined,
+      );
     }
     const data = (await res.json()) as {
       candidates?: { finishReason?: string; content?: { parts?: { text?: string }[] } }[];

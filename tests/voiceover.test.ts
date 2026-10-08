@@ -19,7 +19,8 @@ import { getRepository } from "../src/lib/data";
 import { createRegeneration, runGeneration } from "../src/lib/pipeline/orchestrator";
 import { VIDEO_DURATION, VIDEO_TRANSITION_SEC, cleanSpoken, compositionSchema, qualityReportSchema, videoScriptSchema } from "../src/lib/pipeline/schemas";
 import { syncVoiceover, timingWithVoice, voiceLeadSec, voiceLines } from "../src/lib/pipeline/stages/video-storyboard";
-import { resetVoiceoverPause, speakVoiceover } from "../src/lib/pipeline/stages/voiceover";
+import { resetQuotaState } from "../src/lib/ai/quota";
+import { speakVoiceover } from "../src/lib/pipeline/stages/voiceover";
 import { getStorage } from "../src/lib/storage";
 import type { Workspace } from "../src/lib/types";
 import { buildFfmpegArgs, buildShotstackEdit, buildWebVtt, findFfmpeg, type VideoTimeline } from "../src/lib/video";
@@ -34,6 +35,25 @@ process.env.VIDEO_RENDER_PRESET = "ultrafast";
 for (const k of ["AI_PROVIDER", "AI_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "TTS_PROVIDER", "TTS_VOICE", "TTS_MODEL", "VIDEO_RENDERER"]) delete process.env[k];
 // The voice has its own key, so the LLM stays on the offline mock.
 process.env.TTS_API_KEY = "tts-test-key";
+// TTS allows 3 requests a minute; these tests make more. Budgets are tested in quota.test.ts.
+process.env.AI_RATE_LIMITS = "off";
+
+/** Gemini's real answer when a model's daily quota is used up. */
+const dailyQuota429 = () =>
+  new Response(
+    JSON.stringify({
+      error: {
+        code: 429,
+        message: "You exceeded your current quota, please check your plan and billing details.\nMore text.",
+        status: "RESOURCE_EXHAUSTED",
+        details: [
+          { "@type": "type.googleapis.com/google.rpc.QuotaFailure", violations: [{ quotaId: "GenerateRequestsPerDayPerProjectPerModel-FreeTier", quotaValue: "10" }] },
+          { "@type": "type.googleapis.com/google.rpc.RetryInfo", retryDelay: "21668s" },
+        ],
+      },
+    }),
+    { status: 429 },
+  );
 
 const realFetch = globalThis.fetch;
 const realWarn = console.warn;
@@ -69,7 +89,7 @@ before(() => {
 });
 afterEach(() => {
   globalThis.fetch = realFetch;
-  resetVoiceoverPause();
+  resetQuotaState();
 });
 after(async () => {
   globalThis.fetch = realFetch;
@@ -142,13 +162,16 @@ describe("Gemini TTS provider", () => {
     assert.ok(result && "error" in result);
     assert.equal(result.error, "Gemini TTS 400: Invalid voice.", "only the first line of Gemini's message");
 
-    // A used-up quota pauses the voice instead of failing every line of every video.
-    const calls = stubTts(() => new Response("quota", { status: 429 }));
-    await speakVoiceover(["One line"], "friendly");
-    const made = calls.length;
-    const paused = await speakVoiceover(["Another line"], "friendly");
-    assert.ok(paused && "error" in paused && /quota was used up/.test(paused.error));
-    assert.equal(calls.length, made, "no calls while paused");
+    // A used-up daily quota moves to the fallback TTS model, then stops calling until the reset.
+    const calls = stubTts(() => dailyQuota429());
+    const first = await speakVoiceover(["One line"], "friendly");
+    assert.deepEqual(
+      calls.map((c) => c.url.match(/models\/([^:]+)/)?.[1]),
+      ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"],
+    );
+    assert.ok(first && "error" in first && /daily quota for gemini-3\.8-flash-lite-tts is used up/.test(first.error), first && "error" in first ? first.error : "");
+    await speakVoiceover(["Another line"], "friendly");
+    assert.equal(calls.length, 2, "no calls once every key is known to be out for the day");
   });
 });
 
@@ -280,7 +303,7 @@ describe("Video with voiceover (offline)", () => {
 
   it("stays silent and says why when the voice fails", async (t) => {
     if (!(await findFfmpeg())) return t.skip("ffmpeg is not installed");
-    stubTts(() => new Response("quota", { status: 429 }));
+    stubTts(() => dailyQuota429());
     const repo = await getRepository();
     const ws = await setupWorkspace();
     const gen = await repo.createGeneration(ws.id, { format: "video", input: { topic: "Why gums bleed while brushing", platform: "instagram" } });
@@ -288,7 +311,7 @@ describe("Video with voiceover (offline)", () => {
     assert.equal(done?.status, "completed", done?.error ?? "");
     const v = compositionSchema.parse(done!.stages.composition?.output).video!;
     assert.equal(v.voiceover, null);
-    assert.match(v.voiceoverError ?? "", /429/);
+    assert.match(v.voiceoverError ?? "", /daily quota/);
     assert.equal(v.captions, null);
     const qc = qualityReportSchema.parse(done!.stages.quality_check?.output);
     assert.equal(qc.checks.find((x) => x.id === "voiceover")?.status, "warn");

@@ -9,6 +9,9 @@ import { OPENAI_REASONING_HEADROOM, isOpenAIReasoningModel, openaiProvider } fro
 import { estimateLLMCostUsd } from "../src/lib/ai/pricing";
 import { z } from "zod";
 
+// Rate budgets are tested in quota.test.ts; here they would only slow repeated calls down.
+process.env.AI_RATE_LIMITS = "off";
+
 const ENV_KEYS = ["AI_PROVIDER", "AI_MODEL", "AI_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"];
 let saved: Record<string, string | undefined> = {};
 
@@ -164,12 +167,13 @@ describe("request timeouts", () => {
     globalThis.fetch = realFetch;
   });
 
-  it("gives up on a provider that stops answering, retries once, then reports the timeout", async () => {
+  it("abandons a model that stops answering for the next in the chain, then reports the timeout", async () => {
     process.env.GEMINI_API_KEY = "test-key";
-    let calls = 0;
+    process.env.AI_FALLBACK_MODELS = "gemini-3.1-flash-lite";
+    const models: string[] = [];
     // Never answers; only the request's abort signal ends it.
-    globalThis.fetch = ((_url: string, init: RequestInit) => {
-      calls++;
+    globalThis.fetch = ((url: string, init: RequestInit) => {
+      models.push(String(url).match(/models\/([^:]+)/)![1]);
       return new Promise((_, reject) => init.signal?.addEventListener("abort", () => reject(init.signal!.reason)));
     }) as unknown as typeof fetch;
     const started = Date.now();
@@ -178,12 +182,13 @@ describe("request timeouts", () => {
     try {
       await assert.rejects(
         complete({ task: "t", messages: [{ role: "user", content: "hi" }] }, { overrides: { provider: "gemini", model: "gemini-3.5-flash" }, timeoutMs: 40 }),
-        /gemini did not answer within 0 s/,
+        /gemini-3\.1-flash-lite did not answer within 0 s/,
       );
     } finally {
       clearInterval(keepAlive);
+      delete process.env.AI_FALLBACK_MODELS;
     }
-    assert.equal(calls, 2, "a timeout is retryable");
+    assert.deepEqual(models, ["gemini-3.5-flash", "gemini-3.1-flash-lite"], "Gemini 503 bursts stall Flash while Lite answers");
     assert.ok(Date.now() - started < 2_000);
   });
 });

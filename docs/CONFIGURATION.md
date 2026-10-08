@@ -28,8 +28,11 @@ Uploaded and generated asset files live in a storage backend (`src/lib/storage/`
 | Variable | Default | Description |
 |---|---|---|
 | `AI_PROVIDER` | auto | `anthropic`, `openai` or `gemini`. If unset, the first provider that has a key is used, in that order. |
-| `AI_MODEL` | per provider | Model id passed to the provider. Defaults: `claude-sonnet-5`, `gpt-5`, `gemini-flash-latest` (see `DEFAULT_MODELS` in `src/lib/ai/types.ts`). Gemini retires pinned versions (2.0 and 2.5 return 404 since 2026); the `-latest` aliases follow the current model. The free tier allows about 20 requests per model per day (one post takes 4–7), so production needs a paid key. |
-| `AI_API_KEY` | unset | Generic key (or comma-separated key pool) used by whichever provider is active. |
+| `AI_MODEL` | per provider | Model id, or a comma-separated list tried in order. Defaults: `claude-sonnet-5`, `gpt-5`, `gemini-3.8-flash` (see `DEFAULT_MODELS` in `src/lib/ai/types.ts`). Models are pinned rather than `-latest` aliases so their rate limits can be tracked; a retired model (404) hands over to the next in the chain. |
+| `AI_FALLBACK_MODELS` | Gemini: built-in chain | Models tried after `AI_MODEL` when its quota is used up, it is retired or it stops answering; comma list, or `none`. Gemini's default: `gemini-3.8-flash`, `3.7-flash`, `3.6-flash`, `3.5-flash`, `3.5-flash-lite`, `3.1-flash-lite`. Each has its own free-tier quota, so the Flash models give ~80 requests a day before the Lite ones (500 a day each). Other providers: none. |
+| `AI_FAST_MODEL` | Gemini: `gemini-3.5-flash-lite` | Where frequent, simpler tasks start (image checks, photo choice, trend matching), followed by the other cheap models and then the main chain. This keeps the small Flash quota for writing and review. |
+| `AI_RATE_LIMITS` | Gemini free tier | Request budgets per model, as `model=rpm/rpd` entries (comma-separated; either side may be empty) that override or extend the built-in table, or `off`. Built in, from AI Studio (2026-10-08): `gemini-3.x-flash` 5/20, `gemini-3.5-flash-lite` and `gemini-3.1-flash-lite` 15/500, `gemini-3.8-flash-tts` 3/10. On a paid tier set `off` or raise the entries. |
+| `AI_API_KEY` | unset | Generic key (or comma-separated key pool) used by whichever provider is active. Keys rotate per call, each within its own budget (see *Rate limits and key rotation* below). |
 | `ANTHROPIC_API_KEY` | unset | Provider-specific key or pool. Takes precedence over `AI_API_KEY` for that provider. |
 | `OPENAI_API_KEY` | unset | Same for OpenAI. |
 | `GEMINI_API_KEY` / `GOOGLE_API_KEY` | unset | Same for Gemini (either name). |
@@ -79,13 +82,15 @@ Videos are narrated when a TTS provider is configured; otherwise they are silent
 | `TTS_PROVIDER` | auto | `gemini` or `none`. If unset, Gemini is used when a key is available (`TTS_API_KEY`, else `GEMINI_API_KEY`/`GOOGLE_API_KEY`). `none` keeps videos silent. |
 | `TTS_API_KEY` | Gemini key | Key for the TTS provider; lets the voice use a different (e.g. paid) key from the LLM. The first key of a comma-separated pool is used. |
 | `TTS_MODEL` | `gemini-3.8-flash-tts` | Gemini TTS model. It reads its whole input aloud and rejects system instructions, so Sitare sends only the words. |
+| `TTS_FALLBACK_MODELS` | `gemini-3.8-flash-lite-tts` | TTS models tried when the main one's quota is used up (comma list or `none`). |
 | `TTS_VOICE` | by brand tone | A Gemini prebuilt voice name that overrides the tone mapping (professional → Charon, friendly → Achird, educational → Sadaltager, witty → Puck, inspiring → Sulafat, urgent → Fenrir). |
 
-Each video makes one TTS call per scene plus one for the closing card (4–6 calls, ~10 s each, three
-at a time). The free tier's TTS allowance is small: in testing on 2026-10-08 it returned 429
-(quota exceeded) after only a handful of requests, so narrated videos need a paid key. If any line
-fails, the whole video stays silent and quality check says why. After a 429, voiceovers pause for 15
-minutes instead of failing every line of every video.
+Each video makes one TTS call per scene plus one for the closing card (4–6 calls, ~10 s each). The
+free tier allows 3 TTS requests a minute and 10 a day per project and model, so on one key a
+narrated video waits about a minute for its last lines and the day's quota covers about 2 videos.
+More keys (from different projects) and the Lite TTS model add capacity. TTS calls use the same
+budgets and key rotation as LLM calls. If any line still fails, the whole video stays silent and
+quality check says why.
 
 ### Post composition
 
@@ -97,6 +102,31 @@ LLM stage cost (`StageRecord.costUsd`) is estimated from the provider's reported
 list prices in `src/lib/ai/pricing.ts` (Gemini 3.x added 2026-10-07); unknown models, and models
 without a published price such as `gemini-3.5-flash-lite`, count as $0. Update the table when
 prices change.
+
+### Rate limits and key rotation
+
+Every LLM and TTS call goes through a budget per provider, key and model (`src/lib/ai/quota.ts`):
+
+- **Before a call:** the client picks a key that still has room in this minute and this day,
+  round-robin across the pool. If every key is full for the minute, it waits briefly (up to 12 s;
+  the last model in the chain up to 65 s); if every key is out for the day, the call moves to the
+  next model in the chain.
+- **After a 429:** the provider's answer is respected. Gemini's body says whether the daily or
+  per-minute quota ran out and when to retry, and that key is blocked for that model until then.
+  Daily quotas reset at midnight Pacific time.
+- **Counts are per server process:** a restart starts from zero, and on serverless every instance
+  counts separately. The provider's own 429s keep it correct anyway.
+- **More keys only help across projects.** Gemini limits each Google Cloud *project*, so add keys
+  from different projects (each AI Studio project gets its own quota):
+  `GEMINI_API_KEY=key-from-project-a,key-from-project-b,key-from-project-c`. Keys from the same
+  project share one budget.
+- **What a key pool buys on the free tier:** each key adds about 20 requests a day per Flash model
+  (80 across the four in the chain), 500 per Flash-Lite model and 10 per TTS model.
+  - **Writing and review** (script, storyboard, copy review) take 3–5 Flash calls per post or video,
+    so one key covers roughly 15–20 a day before Flash-Lite takes over.
+  - **Image checks and photo choice** run on Flash-Lite from the start.
+  - **Voice:** about 2 narrated videos a day per TTS model, so ~4 with the Lite voice fallback.
+- **Usage so far:** `GET /api/ai/config` lists the model chains and today's usage per model.
 
 ### Trend fetcher
 

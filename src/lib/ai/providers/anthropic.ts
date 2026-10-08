@@ -1,3 +1,4 @@
+import { retryAfter } from "../quota";
 import { AIProviderError, type AICompletionRequest, type AICompletionResult, type AIProvider, type ResolvedProviderConfig } from "../types";
 
 /** Anthropic Messages API via fetch — no SDK dependency so keys/models can be swapped freely. */
@@ -38,7 +39,7 @@ export const anthropicProvider: AIProvider = {
 
     if (!res.ok) {
       const body = await res.text().catch(() => "");
-      throw new AIProviderError(`Anthropic ${res.status}: ${body.slice(0, 300)}`, "anthropic", res.status, res.status === 429 || res.status >= 500);
+      throw new AIProviderError(`Anthropic ${res.status}: ${body.slice(0, 300)}`, "anthropic", res.status, res.status === 429 || res.status >= 500, res.status === 429 ? retryAfter(res) : undefined);
     }
     const data = (await res.json()) as {
       content: { type: string; text?: string }[];

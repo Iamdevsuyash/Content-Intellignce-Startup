@@ -235,8 +235,10 @@ closing-card checks. Details, consequences and the next phases (voiceover, capti
 - Generation + QC can take 30–60 s; fine on a long-running server, may hit serverless limits.
 - Demo mode is read-only, so generating requires sign-in (or a demo-only exception).
 - Vision review covers generated backgrounds only, not the composed post or business photos.
-- Gemini's free tier allows ~20 requests per model per day; a post takes 4–7 LLM calls (more when
-  an image is redrawn), so real use needs a paid key or a model with a larger free allowance.
+- Gemini's free tier allows ~20 requests per Flash model per day and 500 per Flash-Lite model. Calls
+  now walk a chain of Flash models and then Flash-Lite, image checks start on Flash-Lite, and keys
+  from several projects rotate within per-model budgets (CONFIGURATION.md → *Rate limits and key
+  rotation*). A paid key is still the way to keep every post on Flash.
 - Videos need a renderer: ffmpeg on the server, or Shotstack with Supabase storage on serverless
   hosts. A video makes 3–5 pictures and as many vision reviews, so it uses 3–4× the image and LLM
   quota of a post, and takes ~1–3 minutes (mostly waiting on the image model).
