@@ -1,6 +1,6 @@
 # Sitare — Build Log
 
-Chronological record of how the MVP was built, in the order prescribed by `Details.txt`.
+Chronological record of how the product was built. Steps 0–13 follow `Details.txt` (the investor-demo build, 2026-09); the rows after them follow the MVP goal in `CLAUDE.md`.
 
 | Step | Instruction | What was done |
 |---|---|---|
@@ -14,12 +14,22 @@ Chronological record of how the MVP was built, in the order prescribed by `Detai
 | — | AI architecture | Provider-agnostic layer: `AIProvider` interface with Anthropic / OpenAI / Gemini fetch adapters, key pool with rotation and cooldown, per-request overrides from Settings, Zod-validated JSON, deterministic mock fallback for every service. Services: `analyzeContent`, `analyzePost`, `discoverTrends`, `generateContentIdeas`, `predictPerformance`, `analyzeCompetitors`, `generateContentStrategy`, `optimizeContent`, `strategistChat`. |
 | — | Prediction logic | `computePerformanceScore()` — 7 weighted factors, 0–100, explainable output with suggestions, expected reach range, engagement estimate, virality probability. Personalised by account category/format lift and best posting hours. |
 | — | Verification | `tsc`, ESLint and a 27-test small-sample suite (`npm run check`). Details and what was intentionally not run in `docs/TESTING.md`. |
+| 14 | Auth and workspaces (2026-09-20) | Supabase Auth (email + password), `User` / workspace membership tables with Owner / Member / Viewer roles, row-level security policies, onboarding, workspace switcher; demo mode becomes read-only. |
+| 15 | Generation foundations (2026-10-05) | Brand profile on `Workspace`, `Asset` and `ContentGeneration` models, storage interface (Supabase / local) and asset upload, image-provider layer (Cloudflare FLUX.2 klein + mock), script, storyboard and asset-selection stages. See `docs/GENERATION_PIPELINE_PLAN.md`. |
+| 16 | MVP scope split (2026-10-06) | Overview, Analytics, Trends, Predict, Competitors, Calendar and Strategist moved to `feature/*` branches behind `src/lib/features.ts`; `/generator` becomes the home. Pre-split code tagged `archive/pre-mvp-main`. See `docs/MVP_SCOPE.md`. |
+| 17 | Image-post pipeline (2026-10-06) | Composer (`next/og` + `sharp`, three layouts), quality check routed back to the stage at fault, orchestrator with versioned regeneration, `/api/generations`, and the *Post or video* tab. |
+| 18 | Trend fetcher (2026-10-07) | Google Trends RSS, GDELT and Calendarific ingested by Vercel Cron, scored, and matched to each workspace by one LLM call; *Live* badge on Content Ideas. |
+| 19 | Image quality pass (2026-10-07) | Gemini thinking headroom, a JSON repair round, cleaner image prompts, vision review of generated backgrounds, 90 s provider timeout. |
+| 20 | Short video phase 1 (2026-10-07) | 15–30 s 1080×1920 videos on the same stages: one scene per line with camera motion, closing brand card, provider-neutral `VideoTimeline` rendered by ffmpeg or Shotstack. See `docs/VIDEO_PIPELINE_PLAN.md`. |
+| 21 | Provider fixes (2026-10-08) | GPT-5 / o-series requests (no temperature, reasoning effort), Claude 4.6+ without assistant prefill, Gemini 3.x prices and `modelVersion` pricing. |
+| 22 | Short video phase 2 (2026-10-08) | Speech abstraction with Gemini TTS, a spoken line per scene, scenes timed to the voice, a levelled narration track in both renderers, WebVTT subtitles, voiceover QC. |
+| 23 | AI quotas (2026-10-08) | Per-key, per-model request budgets (`quota.ts`), key rotation, 429 details respected, model chains with Flash-Lite for frequent tasks; TTS on the same budgets. 157 tests in 56 suites. |
 
 ## Environment notes
 
 - Node 24, npm 11, Next.js 16.3, React 19.2, Tailwind 4, Prisma 7.10, Recharts 3.10, Framer Motion 13, Zod 4.
 - PostgreSQL 18 is installed and running locally on port 5432, but no credentials were available to this session; the app runs in Demo Mode without it.
-- No LLM API keys were configured; all AI output in this session came from the deterministic mock provider. Keys can be supplied later via `.env` or *Settings → AI Provider* and rotated at any time.
+- In the original build session no LLM API keys were configured and all AI output came from the deterministic mock provider; later sessions ran live on Gemini and Cloudflare (see `docs/TESTING.md`). Keys can be supplied later via `.env` or *Settings → AI Provider* and rotated at any time.
 
 ## Conventions
 

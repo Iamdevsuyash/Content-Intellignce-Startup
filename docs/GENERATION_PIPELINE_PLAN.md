@@ -223,8 +223,19 @@ model had painted the misspelt topic ("Why gums bleed whle brushhg") into the ph
 line with camera motion and reading-speed timing, a closing brand card, per-scene photos or
 generated pictures (drawn in parallel, vision-reviewed), text overlays from the same composer, and
 an MP4 rendered by ffmpeg or Shotstack behind `src/lib/video`. QC adds per-scene, length and
-closing-card checks. Details, consequences and the next phases (voiceover, captions, music) are in
-[VIDEO_PIPELINE_PLAN.md](VIDEO_PIPELINE_PLAN.md).
+closing-card checks. Details and consequences are in [VIDEO_PIPELINE_PLAN.md](VIDEO_PIPELINE_PLAN.md).
+
+### ✅ Short video, phase 2 (2026-10-08)
+A voiceover (one spoken line per scene and for the closing card, Gemini TTS behind
+`src/lib/ai/speech`) is mixed into the MP4, scenes are timed to it, and WebVTT subtitles are offered
+for download. A failed voice leaves the video silent with a QC warning. See
+[VIDEO_PIPELINE_PLAN.md](VIDEO_PIPELINE_PLAN.md) → *Phase 2*.
+
+### ✅ AI quotas and model chains (2026-10-08)
+Per-key, per-model request budgets (`src/lib/ai/quota.ts`, Gemini free-tier limits built in,
+`AI_RATE_LIMITS` to override), round-robin key rotation, Gemini 429 details respected, and model
+chains that fall back through other Flash models and then Flash-Lite; frequent tasks start on
+Flash-Lite. TTS uses the same budgets. See CONFIGURATION.md → *Rate limits and key rotation*.
 
 ## Risks
 
@@ -249,6 +260,6 @@ closing-card checks. Details, consequences and the next phases (voiceover, capti
 
 ## Later (out of MVP scope)
 
-Video phases 2–3 (voiceover, captions, music, business video clips, AI hero clips; see
+Background music and video phase 3 (business video clips, AI hero clips, editable output; see
 VIDEO_PIPELINE_PLAN.md), Pexels stock fallback, background removal (self-hosted `rembg`), Canva
 composer, publishing APIs, job queue, `BrandProfile` table.

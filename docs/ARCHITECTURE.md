@@ -40,7 +40,8 @@ Browser ── page (RSC) ──► getRepository() ──► StaticRepository |
 - **Explainable prediction.** The score is a weighted sum of seven named factors, each with an explanation and suggestion. LLM output only *narrates* and proposes edits; it never decides the number.
 - **Deterministic demo.** All demo data derives from fixed seeds and a fixed "today" (2026-09-03), so server and client render identical charts and screenshots are reproducible.
 - **Repository boundary.** Pages never import Prisma directly. Swapping the demo dataset for PostgreSQL (or a live ingestion pipeline) is confined to `src/lib/data`.
-- **Demo Mode.** `/demo` sets a cookie and lands on the dashboard; there is no auth in the MVP. The shell shows a "Demo mode" badge.
+- **Auth and workspaces.** Supabase Auth (email + password) signs users in; `getCurrentUser()` syncs them into the `User` table, onboarding creates a workspace, and memberships carry a role (Owner / Member / Viewer). API routes resolve the active workspace from the session (`src/lib/api.ts`) and the database has row-level security policies.
+- **Demo Mode.** `/demo` sets a cookie and lands on the app home (`HOME_PATH`, `/generator` on `main`) with read-only access to the seeded demo workspace; writes and generations require sign-in. The shell shows a "Demo mode" badge.
 
 ## Content generation pipeline
 
@@ -86,4 +87,4 @@ Vercel Cron, 6-hourly ─► GET /api/cron/trends/match ─► per workspace: ca
 
 - Asset files sit behind a storage interface (`src/lib/storage/`: private Supabase Storage bucket, or the local filesystem in development). The browser never gets a storage URL directly; `/api/assets/[id]/file` checks workspace access first.
 
-Status: the image-post pipeline is complete end to end (data model, storage and asset upload, all six stages, orchestrator, `/api/generations`, and the *Post or video* tab in `/generator`), and short videos (phase 1: silent, motion, closing card) run on it. See `docs/GENERATION_PIPELINE_PLAN.md` and `docs/VIDEO_PIPELINE_PLAN.md` for details and what comes next (voiceover, captions, music).
+Status: the image-post pipeline is complete end to end (data model, storage and asset upload, all six stages, orchestrator, `/api/generations`, and the *Post or video* tab in `/generator`), and short videos run on it (phase 1: motion and closing card; phase 2: voiceover and subtitles). AI calls stay inside per-key, per-model quotas with model chains. See `docs/GENERATION_PIPELINE_PLAN.md` and `docs/VIDEO_PIPELINE_PLAN.md` for details and what comes next (background music, business video clips, vision review of composed frames).

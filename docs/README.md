@@ -1,6 +1,6 @@
 # Sitare documentation index
 
-Start with the top-level [README](../README.md). Then:
+Start with the top-level [README](../README.md), which has the current project status. Then:
 
 **Using Sitare**
 - [Getting started](GETTING_STARTED.md) — install, run, configure
@@ -21,4 +21,5 @@ Start with the top-level [README](../README.md). Then:
 - [Developer guide](DEVELOPER_GUIDE.md) — conventions, how to extend
 - [API reference](API.md) — HTTP routes with examples
 - [Testing](TESTING.md) — checks and verification status
-- [Build log](BUILD_LOG.md) — how the MVP was built
+- [Build log](BUILD_LOG.md) — how the product was built, step by step
+- Research: [generation tooling](research/GENERATION_TOOLING.md), [trend sources](research/TREND_SOURCES.md)

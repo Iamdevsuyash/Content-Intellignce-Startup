@@ -1,11 +1,17 @@
 # Sitare user guide
 
-A walkthrough of the product from the point of view of a clinic owner, marketer or creator. Everything described here works in Demo Mode.
+A walkthrough of the product from the point of view of a business owner, marketer or creator.
+
+> **MVP scope:** `main` ships Business & brand profile, Brand Assets, Content Ideas and Create Post
+> (`/generator`). The Overview, Analytics, Trends, Predict, Competitors, Calendar and Strategist
+> sections below are on `feature/*` branches ([MVP_SCOPE.md](MVP_SCOPE.md)); buttons that lead to
+> them (Predict, Add to calendar, Ask Strategist) only appear when those modules are merged.
 
 ## Getting in
 
-- **Landing page** (`/`) explains the product. **Try Demo** takes you into the SmileCare Dental Clinic workspace. There is no sign-up in the MVP.
-- **Sidebar** (left) lists the ten sections. It collapses with the button at the bottom; on phones it becomes a slide-in menu (☰).
+- **Landing page** (`/`) explains the product. **Try Demo** takes you into the SmileCare Dental Clinic workspace, read-only.
+- **Sign in** (`/login`): sign in or **Create Account** with email and password. A new account goes through **onboarding** (business name, industry, city, social handle, platforms and a short overview), which creates your workspace and lands on Create Post. Fill in the rest of the brand profile (audience, goals, tone, fonts, colours, logo) in **Settings**. If you belong to several workspaces, switch between them from the account menu.
+- **Sidebar** (left) lists the sections. It collapses with the button at the bottom; on phones it becomes a slide-in menu (☰).
 - **Top bar** shows the current page, a *Demo mode* badge, a search/command palette (click or press **⌘K / Ctrl+K**) to jump to any page or common action, an **Ask Strategist** shortcut and the account menu.
 - **AI badges**: every AI-generated block shows a small pill — *Offline AI (mock)* when no key is configured, or the provider and model that produced it. Hover for details; click to open AI settings.
 

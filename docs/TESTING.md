@@ -1,6 +1,6 @@
 # Sitare — Verification & Testing
 
-Verification for this MVP is deliberately lightweight and offline: static analysis plus a small-sample unit suite that exercises the data generator, the scoring heuristic, the AI provider layer and every AI service in mock mode. No dev server, database or external API is required.
+Verification is offline: static analysis plus unit and end-to-end tests that exercise the data generator, the scoring heuristic, the AI provider, image and speech layers, every AI service in mock mode, the trend fetcher, and the whole generation pipeline for image posts and videos (with `fetch` stubbed and real ffmpeg renders). No dev server, database or external API is required. Live runs against real providers are recorded per date below.
 
 ## Commands
 
@@ -66,8 +66,24 @@ Rate budgets and model chains: Gemini free-tier limits with overrides and `off`;
 ### `tests/voiceover.test.ts`
 Video voiceover: WAV parse/write, silence trimming, placement and levelling to −16 dBFS; the Gemini TTS request (only the words, a voice chosen by tone) and all-or-nothing failure; spoken-text cleaning and fallbacks; scene timing that fits each spoken line before the next cross-fade; edited lines re-spoken; WebVTT cues; the narration in the ffmpeg arguments and Shotstack edit; a full offline video with a stubbed voice (AAC track, lines inside their scenes, subtitles, QC pass, edit re-spoken) and a failing voice that leaves the video silent with a QC warning.
 
+### `tests/image-review.test.ts`
+Vision review in the image-generation stage: an image with lettering is redrawn with a corrected prompt and the passing one kept, the best of `MAX_IMAGE_ATTEMPTS` kept when every image has problems, the first image kept unreviewed when no model can look at it, positive fixes added for what the review found, and long prose fields clamped at a word boundary instead of rejected.
+
+### `tests/trend-sources.test.ts`, `tests/trend-ingest.test.ts`, `tests/trend-match.test.ts`
+Trend fetcher: a real Google Trends *Trending Now* feed parsed, traffic buckets, GDELT articles turned into industry-tagged news signals (plain-text errors, rate limits and deadlines handled); normalised keys, near-duplicate merging, Indian states from a location, the unsafe-topic prefilter; log-scale traffic, velocity, decay and the seasonal ramp; `runTrendFetch` storing and updating signals with failing sources isolated and the time budget respected; `runTrendMatch` storing relevant, safe trends as the workspace's live trends; the cron routes requiring the `CRON_SECRET` bearer token.
+
+### `tests/multi-tenancy.test.ts`
+Workspace isolation between users, calendar and competitor data kept per workspace, and role permissions enforced against cross-tenant operations.
+
 ### `tests/generation-pipeline.test.ts`
 End-to-end pipeline with offline providers (local storage in a temp dir, `fetch` stubbed): profile + assets + topic → stored, branded 1080×1350 post with logo, QC report and the photo marked used; generated background when no photo fits; a QC copy failure routed back to the script without a new storyboard or image (LLM cost tracked from token usage); delivery with the report after `MAX_QC_ROUNDS`; a failed stage fails the job; regeneration with edited text, a different photo and from an unfinished source; stale jobs.
+
+## Run 2026-10-08 (voiceover, quotas, provider fixes)
+
+| Check | Result |
+|---|---|
+| `npm run check` | typecheck 0 errors, lint 0 problems, **157 tests in 56 suites pass** (video and voiceover render tests use the local ffmpeg) |
+| Live TTS | Gemini TTS requests and responses confirmed; a real clip went through trim, mix, level and render (AAC 48 kHz, −17 LUFS). A full live narrated video could not be completed (network timeouts, TTS quota used up); it was delivered silent with the QC warning, as designed |
 
 ## Run 2026-10-07 (short video)
 
@@ -104,5 +120,6 @@ Smoke-test detail: `POST /api/ai/predict` scored a sample idea 67/B with the sev
 
 - No browser-based visual check was performed; run `npm run dev` and open http://localhost:3000 → Try Demo to review the UI.
 
-- Database seeding (`npm run db:push && npm run db:seed`) requires a reachable `DATABASE_URL`; the local PostgreSQL 18 service is running but its password was not available to this session, so the Prisma path is implemented and type-checked but not executed against a live database.
-- Live LLM calls were not made; provider adapters are implemented against the documented Anthropic Messages, OpenAI Chat Completions and Gemini `generateContent` HTTP APIs. Use *Settings → AI Provider → Test connection* once a key is available.
+- (2026-09-04 build session) Database seeding (`npm run db:push && npm run db:seed`) requires a reachable `DATABASE_URL`; the local PostgreSQL 18 service is running but its password was not available to this session, so the Prisma path is implemented and type-checked but not executed against a live database.
+- Live LLM and image calls have been made with Gemini and Cloudflare (runs above); the Anthropic and OpenAI request shapes (including GPT-5 / o-series and Claude 4.6+ rules) are covered by stubbed-`fetch` tests. Use *Settings → AI Provider → Test connection* once a key is available.
+- Shotstack rendering is tested with `fetch` stubbed, not against the live service.

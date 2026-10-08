@@ -1,68 +1,74 @@
 # Limitations and roadmap
 
-An honest map of what is real, what is simulated, and what should come next. Useful when demoing to investors or planning the next milestone.
+An honest map of what is real, what is simulated, and what should come next. Updated 2026-10-09.
+
+`main` ships the MVP loop only: Business Profile, Brand Assets, Content Ideas and the AI Generator. The Overview, Analytics, Trends, Predict, Competitors, Calendar and Strategist modules are built and live on `feature/*` branches (see [MVP_SCOPE.md](MVP_SCOPE.md)); the rows about them below describe those branches.
 
 ## What is real today
 
 | Capability | Status |
 |---|---|
-| Full product UI (landing + 10 sections), responsive, dark-first | Real |
-| Analytics computations (summaries, series, breakdowns, best times) | Real, computed from the dataset |
-| Performance predictor with explainable factors | Real heuristic model; weights are editorial, not learned |
-| Trend metrics and labels | Real formulas over seeded trend data |
-| Provider-agnostic LLM layer with key rotation and validation | Real (Claude, OpenAI, Gemini adapters) |
-| AI services with live LLM output | Real when a key is configured; validated by Zod with mock fallback |
-| Calendar, competitor management, chat, settings interactions | Real, persisted in memory/localStorage (Demo) or PostgreSQL (when configured) |
-| PostgreSQL schema, seed, repository | Real, type-checked; not exercised against a live database in the original build session |
-
+| Sign-up / sign-in (Supabase Auth, email + password), onboarding, workspaces with Owner / Member / Viewer roles, workspace switcher | Real; database rows protected by row-level security policies |
+| Business & brand profile (services, audience, goals, USP, tone, language, fonts, colours, guidelines, logo) | Real, stored on `Workspace` |
+| Brand asset upload with metadata, private storage, access checked per workspace | Real (Supabase Storage, or local disk in development) |
+| Image posts: script → storyboard → asset selection → image generation → composition → quality check | Real end to end; live runs on Gemini + Cloudflare FLUX.2 klein |
+| Short videos (15–30 s, 1080×1920): per-scene pictures with camera motion, typeset lines, closing brand card, voiceover, WebVTT subtitles | Real; rendered by ffmpeg or Shotstack; narration by Gemini TTS |
+| Versioning and partial regeneration (change the words, different picture, new design, write again) | Real; source versions are never modified |
+| Quality control (measured checks + LLM copy review + vision review of generated pictures) routed back to the stage at fault | Real |
+| Cost and provider tracking per stage | Real; list prices in `src/lib/ai/pricing.ts` (models without a published price count as $0) |
+| Provider-agnostic LLM, image and speech layers with key rotation, per-key per-model quotas and model chains | Real (Claude, OpenAI, Gemini; Cloudflare Workers AI; Gemini TTS) |
+| Live trends in Content Ideas (Google Trends RSS, GDELT, Calendarific) matched to each business by one LLM call | Real; runs on Vercel Cron |
+| Analytics computations, performance predictor, calendar, competitors, strategist (`feature/*` branches) | Real code over the seeded demo dataset; predictor weights are editorial, not learned |
 
 ## What is simulated
 
 | Area | How it is simulated | Path to real |
 |---|---|---|
-| Account analytics | Deterministic generator with realistic multipliers | Instagram/Facebook Graph API + YouTube Analytics ingestion (see DATA_SOURCES.md) |
+| Account analytics (posts, reach, engagement) | Deterministic generator with realistic multipliers | Instagram/Facebook Graph API + YouTube Analytics ingestion (see DATA_SOURCES.md) |
 | Competitor profiles | Seeded for the five demo clinics; synthesised deterministically for user-added handles | YouTube Data API v3, Instagram Business Discovery, third-party trackers |
-| Trends | Hand-curated list with computed metrics and synthetic 12-week curves | Hashtag Search, YouTube most-popular/search, Google Trends proxy, cross-workspace aggregates |
-| AI output without a key | Deterministic, data-derived mock per service | Configure a provider; the mock remains as the fallback |
-| Thumbnails | Colour + emoji tiles | Media URLs from platform APIs |
-| Authentication / multi-tenant | None; one demo workspace, demo cookie | Auth provider + workspace membership |
+| Seeded trends | The demo workspace's 12 hand-curated trends with synthetic 12-week curves sit next to the live ones | Trend competition scores need a measured source (Hashtag Search); cross-workspace aggregates |
+| AI output without a key | Deterministic, data-derived mock per service and per pipeline stage; a gradient placeholder for pictures | Configure a provider; the mock remains as the fallback |
+| Demo workspace | Read-only; nothing can be generated without signing in | — |
 
 ## Known limitations
 
-- **Single workspace.** All routes default to `ws_smilecare`. The repository layer is multi-workspace ready, but there is no workspace switching UI.
-- **No auth.** Anyone with the URL can use the app and read the demo data.
-- **Browser-held API keys.** Convenient for demos and rotation; not the right model for a multi-user product.
-- **In-memory state in Demo Mode.** Calendar/competitor edits reset when the server restarts (localStorage mirrors them for the same browser).
-- **Key-pool state is per process.** Fine for one instance; multi-instance deployments would need a shared cooldown store.
-- **No streaming.** Chat responses arrive whole; a typing indicator covers the wait.
-- **Short videos have no music yet.** Pictures with camera motion, typeset lines, a closing brand card, and a voiceover with subtitles when a TTS provider is set up (Gemini's free tier allows 10 TTS requests a day per project and model, about 2 narrated videos per key and model); no background music, and business video clips cannot be used as scenes. They need ffmpeg on the server or a Shotstack key (see VIDEO_PIPELINE_PLAN.md).
-- **Predictor is heuristic.** Directionally right and explainable, but not trained on outcomes yet.
-- **Not visually regression-tested.** Verification covered typecheck, lint, unit tests, a production build and a route-level smoke test, not screenshots.
+- **No publishing yet.** Posts and videos are downloaded or shared from a phone; nothing is posted to the platforms, and no performance data comes back into recommendations.
+- **Short videos have no music.** No background music library yet, no per-brand voice setting, and business video clips cannot be used as scenes (video upload needs direct-to-storage uploads; the request limit is 10 MB).
+- **Free-tier quotas.** Gemini's free tier allows about 20 requests per Flash model and 500 per Flash-Lite model a day per project, and 10 TTS requests per model (about 2 narrated videos). Calls rotate across keys and fall back through a model chain, but steady use needs a paid key. Cloudflare's free allocation is ~60 images a day per account.
+- **Videos need a renderer.** ffmpeg on the server, or Shotstack with Supabase storage on serverless hosts (Vercel has no ffmpeg). A video takes ~1–3 minutes.
+- **Quota and key-pool state is per process.** Fine for one instance; multi-instance deployments would need a shared store.
+- **No job queue.** Generations run with Next.js `after()` and client polling; a stalled job is marked failed after 10 minutes.
+- **Browser-held API keys.** Keys pasted in Settings travel with each request; convenient for trying providers, not the right model for a multi-user product (server-side per-workspace secrets are on the roadmap).
+- **Vision review is partial.** Generated pictures are reviewed; composed frames (text over a face, awkward crops) and business photos are not.
+- **No UI translation.** Copy can be generated in the brand's language, but the interface is English only.
+- **Predictor is heuristic** (`feature/predict`). Directionally right and explainable, but not trained on outcomes yet.
+- **Not visually regression-tested.** Verification covers typecheck, lint, unit and offline end-to-end tests, builds and live runs, not screenshots.
 
 ## Roadmap
 
-### Milestone 1 — Real data for one account
-- Meta OAuth (Instagram + Facebook Pages), daily insight snapshots into `DailyMetric`, media insights into `Post`.
-- YouTube OAuth for Analytics API.
-- Background ingestion worker + backfill policy (user insights are only available for ~90 days).
+### Next — finish the MVP output
+- Background music with ducking under the voice; a voice setting in the brand profile.
+- Business video clips as scene backgrounds (direct-to-storage upload first).
+- Vision review of composed frames.
+- Server-side per-workspace AI secrets.
 
-### Milestone 2 — Accounts and workspaces
-- Authentication (e.g. Auth.js or Clerk), workspace membership, per-workspace AI secrets stored server-side.
-- Workspace switcher in the sidebar; onboarding flow replacing "Try Demo".
+### Milestone 1 — Publishing and real data for one account
+- Meta OAuth (Instagram + Facebook Pages) and YouTube OAuth; publish posts and videos from Sitare.
+- Daily insight snapshots into `DailyMetric`, media insights into `Post` (user insights are only available for ~90 days, so backfill early).
+
+### Milestone 2 — Learning loop
+- Log every recommendation and prediction alongside the post's outcome.
+- Fit predictor weights per industry from outcomes; keep the explainable factor output.
+- Feed performance back into Content Ideas and the script stage.
 
 ### Milestone 3 — Competitor and trend intelligence
 - Competitor tracking via YouTube Data API and Instagram Business Discovery; scheduled refresh.
-- Hashtag Search for competition scores; Google Trends proxy for topic momentum; seasonal calendar for India (festivals, wedding season, awareness months).
-- Cross-workspace anonymised aggregates as Sitare's proprietary trend index.
+- Hashtag Search for competition scores; cross-workspace anonymised aggregates as Sitare's own trend index.
 
-### Milestone 4 — Learning predictor
-- Log every prediction alongside the eventual post outcome.
-- Fit factor weights per industry from outcomes; keep the explainable factor output.
-- Hook classifier trained on 3-second retention.
-
-### Milestone 5 — Publishing
-- Direct scheduling/publishing through the platform APIs from the calendar.
-- Streaming chat and tool-use for the Strategist (e.g. "add these to my calendar").
+### Milestone 4 — Richer creation
+- An AI clip for one hero shot behind a video-generation abstraction.
+- Canva (or Creatomate) adapter for editable designs; more layouts, transitions and text animations.
+- Merge the optional modules back into `main` as the MVP loop matures.
 
 ### Product polish
-- Light-theme pass, keyboard shortcuts across pages, CSV export from Analytics, PDF report from Overview, notifications for exploding trends.
+- Deleting posts, image-level before/after compare, UI translation (Hindi first), streaming chat for the Strategist.

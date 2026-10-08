@@ -89,7 +89,7 @@ The same generator seeds PostgreSQL (`npm run db:seed`), so switching from Demo 
 
 ## 7. Recommended ingestion roadmap
 
-1. **Phase 1 (now):** Demo dataset + provider-agnostic AI. No external APIs.
+1. **Phase 1 (done):** Demo dataset + provider-agnostic AI. Since 2026-10-07 a background trend fetcher also ingests free sources (Google Trends *Trending Now* RSS, GDELT news, Calendarific holidays) into live `Trend` rows; see `docs/research/TREND_SOURCES.md`. No platform account data yet.
 2. **Phase 2:** Meta OAuth (Instagram + Facebook) → daily `DailyMetric` snapshots + media insights; YouTube OAuth for Analytics API. Replace `StaticRepository` reads with Prisma; add an `ingestion/` worker.
 3. **Phase 3:** Competitor tracking via YouTube Data API + Instagram Business Discovery; Hashtag Search for competition scores; Google Trends proxy for topic momentum.
 4. **Phase 4:** Cross-workspace trend index and a learned predictor trained on Sitare's own ingested outcomes, replacing heuristic weights while keeping the same explainable factor output.

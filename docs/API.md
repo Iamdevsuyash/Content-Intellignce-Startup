@@ -161,7 +161,7 @@ Returns `202` with the new version. `409` while the source is still running or w
 
 | Route | Behaviour |
 |---|---|
-| `GET /demo` | Sets cookie `sitare_mode=demo` (30 days) and redirects 307 to `/dashboard`. |
+| `GET /demo` | Sets cookie `sitare_mode=demo` (30 days) and redirects 307 to the app home (`HOME_PATH`: `/generator` on `main`, `/dashboard` with `feature/dashboard`). |
 
 ## Error examples
 

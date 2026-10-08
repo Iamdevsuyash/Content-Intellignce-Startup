@@ -10,7 +10,10 @@ This guide takes a new machine from zero to a running Sitare instance.
 | npm 10+ | Ships with Node. `pnpm`/`yarn` also work but the lockfile is npm's. |
 | Git (optional) | Only needed to clone/commit. |
 | PostgreSQL 14+ (optional) | Only if you want persistence. Demo Mode needs no database. |
+| A Supabase project (optional) | Needed to sign up, onboard a business and create posts. Demo Mode is read-only without it. |
 | An LLM API key (optional) | Claude (Anthropic), OpenAI or Gemini. Without one, AI features use an offline deterministic engine. |
+| Cloudflare account (optional) | Workers AI free tier for real pictures (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`). Without it a placeholder gradient is used. |
+| ffmpeg (optional) | Renders short videos locally (`ffmpeg -version`). Without it, or Shotstack, the *Short video* option is disabled. |
 
 Works on Windows, macOS and Linux. On Windows the npm scripts run fine from PowerShell, cmd or Git Bash.
 
@@ -30,12 +33,13 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. Click **Try Demo** (or go straight to http://localhost:3000/dashboard). The demo workspace is *SmileCare Dental Clinic, Varanasi* with six months of data.
+Open http://localhost:3000. Click **Try Demo**; it lands on the AI Generator (`/generator`). The demo workspace is *SmileCare Dental Clinic, Varanasi* with six months of data. `main` ships Business Profile, Brand Assets, Content Ideas and the Generator; the other modules are on `feature/*` branches ([MVP_SCOPE.md](MVP_SCOPE.md)).
 
 What "Demo Mode" means:
 
 - Data comes from an in-memory, deterministic dataset (`src/lib/demo/seed.ts`). It is identical on every machine and every reload.
-- Changes you make (calendar items, added competitors, chat history, AI settings) are kept in the server's memory for the life of the process and mirrored to your browser's `localStorage`, so they survive a page reload but not a server restart. *Settings → Data → Reset local data* clears them.
+- The demo is read-only: you can browse ideas, assets and example posts, but creating posts, uploading assets and editing the brand profile need sign-in (step 5).
+- Changes you make (AI settings, and on the `feature/*` branches calendar items, competitors and chat history) are kept in the server's memory for the life of the process and mirrored to your browser's `localStorage`, so they survive a page reload but not a server restart. *Settings → Data → Reset local data* clears them.
 - AI features run through the offline mock unless you configure a key. Every AI result shows a small badge saying **Offline AI (mock)** or **Claude / OpenAI / Gemini · model**.
 
 ## 4. Add an AI provider (optional, 1 minute)
@@ -67,25 +71,38 @@ ANTHROPIC_API_KEY=sk-ant-...
 
 or simply set one of `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` and the provider is auto-detected. Restart `npm run dev` after editing `.env`. All variables are documented in [CONFIGURATION.md](CONFIGURATION.md).
 
-## 5. Use PostgreSQL (optional)
+## 5. Sign in and create posts (Supabase + PostgreSQL)
 
-1. Create a database, e.g. `createdb sitare`.
-2. In `.env`: `DATABASE_URL="postgresql://USER:PASSWORD@localhost:5432/sitare"`.
-3. Create the tables and load the demo data:
+1. Create a Supabase project (free tier is enough). From its settings copy the database connection strings and the API keys into `.env`:
+
+```
+DATABASE_URL="postgresql://postgres.[ref]:[password]@aws-0-[region].pooler.supabase.com:6543/postgres?pgbouncer=true"
+DIRECT_URL="postgresql://postgres.[ref]:[password]@aws-0-[region].pooler.supabase.com:5432/postgres"
+NEXT_PUBLIC_SUPABASE_URL="https://[ref].supabase.co"
+NEXT_PUBLIC_SUPABASE_ANON_KEY="..."
+SUPABASE_SERVICE_ROLE_KEY="..."
+```
+
+2. Apply the migrations and load the demo data:
 
 ```bash
-npm run db:push
+npm run db:deploy
 npm run db:seed
 ```
 
-4. Restart the dev server. The app detects the database on first request and uses it; calendar and competitor changes now persist. `npm run db:studio` opens Prisma Studio to browse the data.
+   (`db:migrate` needs a shadow database, which fails on Supabase because the RLS migration references the `auth` schema; a plain local PostgreSQL works with `db:push` but has no sign-in.)
+
+3. Restart the dev server, open **Sign in → Create account**, then complete onboarding (business, audience, brand). Upload your logo and photos in **Brand Assets** and create a post in the **Generator**.
+4. For real pictures add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`; for videos install ffmpeg (or set `VIDEO_RENDERER=shotstack`). A Gemini key also turns on the voiceover.
+
+`npm run db:studio` opens Prisma Studio to browse the data.
 
 If the database cannot be reached the app logs a warning and falls back to Demo Mode automatically. Set `SITARE_FORCE_STATIC=true` to ignore `DATABASE_URL` on purpose.
 
 ## 6. Verify your setup
 
 ```bash
-npm run check     # typecheck + lint + 27 unit tests
+npm run check     # typecheck + lint + 157 tests (video render tests need ffmpeg)
 npm run build     # production build
 npm start         # serve the build on :3000
 ```

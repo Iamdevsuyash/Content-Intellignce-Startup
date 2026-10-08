@@ -13,6 +13,16 @@ Copy `.env.example` to `.env`. Next.js loads it automatically; Prisma and the se
 | `DATABASE_URL` | unset | PostgreSQL connection string, e.g. `postgresql://user:pass@localhost:5432/sitare`. When set and reachable, the Prisma repository is used. When unset or unreachable, the in-memory demo repository is used and a warning is logged. |
 | `SITARE_FORCE_STATIC` | unset | Set to `true` to ignore `DATABASE_URL` and always use the demo dataset. |
 
+### Authentication
+
+Sign-up and sign-in use Supabase Auth (email + password). Signing in, onboarding and creating posts need these plus a reachable `DATABASE_URL`; without them only the read-only demo works.
+
+| Variable | Default | Description |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | unset | The Supabase project URL. |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | unset | The project's public anon key, used by the browser and server session clients. |
+| `SUPABASE_SERVICE_ROLE_KEY` | unset | Server-only key for Supabase Storage (asset files). Never expose it to the browser. |
+
 ### Asset storage
 
 Uploaded and generated asset files live in a storage backend (`src/lib/storage/`); the database holds only the key (`Asset.storagePath`).

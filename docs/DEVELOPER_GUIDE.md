@@ -22,7 +22,7 @@ How the code is organised, the conventions it follows, and recipes for extending
     │   ├── globals.css         Tailwind v4 theme tokens (dark-first), utilities
     │   ├── page.tsx            Landing page
     │   ├── not-found.tsx
-    │   ├── demo/route.ts       Sets demo cookie → /dashboard
+    │   ├── demo/route.ts       Sets demo cookie → HOME_PATH
     │   ├── (app)/              Product shell (sidebar + topbar) and pages
     │   │   ├── layout.tsx      Loads workspace, renders AppShell
     │   │   ├── error.tsx
