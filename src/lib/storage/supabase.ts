@@ -1,10 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { retryOnNetworkError } from "@/lib/errors";
 import { assertSafePath, type StorageBackend } from "./types";
 
 /**
  * Supabase Storage backed by a private bucket, accessed with the service-role client (server only).
  * Access control happens in the app before any call reaches this class. The bucket is created on
- * first use if it does not exist.
+ * first use if it does not exist. Calls that fail on the network are retried (`retryOnNetworkError`).
  */
 export class SupabaseStorage implements StorageBackend {
   readonly kind = "supabase" as const;
@@ -30,22 +31,34 @@ export class SupabaseStorage implements StorageBackend {
 
   async put(key: string, data: Uint8Array, contentType: string) {
     assertSafePath(key);
-    await this.ensureBucket();
-    const { error } = await this.client.storage.from(this.bucket).upload(key, data, { contentType, upsert: false });
-    if (error) throw new Error(`Storage upload failed: ${error.message}`);
+    let attempt = 0;
+    await retryOnNetworkError(async () => {
+      await this.ensureBucket();
+      // A retry overwrites: the first attempt may have landed before the connection dropped.
+      const { error } = await this.client.storage.from(this.bucket).upload(key, data, { contentType, upsert: attempt++ > 0 });
+      if (error) throw storageError("upload", error);
+    });
   }
 
   async get(key: string) {
     assertSafePath(key);
-    const { data, error } = await this.client.storage.from(this.bucket).download(key);
-    if (error || !data) return null;
-    return new Uint8Array(await data.arrayBuffer());
+    try {
+      return await retryOnNetworkError(async () => {
+        const { data, error } = await this.client.storage.from(this.bucket).download(key);
+        if (error) throw storageError("download", error);
+        return data ? new Uint8Array(await data.arrayBuffer()) : null;
+      });
+    } catch {
+      return null;
+    }
   }
 
   async delete(key: string) {
     assertSafePath(key);
-    const { error } = await this.client.storage.from(this.bucket).remove([key]);
-    if (error) throw new Error(`Storage delete failed: ${error.message}`);
+    await retryOnNetworkError(async () => {
+      const { error } = await this.client.storage.from(this.bucket).remove([key]);
+      if (error) throw storageError("delete", error);
+    });
   }
 
   async signedUrl(key: string, expiresInSeconds: number) {
@@ -53,4 +66,13 @@ export class SupabaseStorage implements StorageBackend {
     const { data, error } = await this.client.storage.from(this.bucket).createSignedUrl(key, expiresInSeconds);
     return error || !data ? null : data.signedUrl;
   }
+}
+
+/**
+ * storage-js returns a network failure as a `StorageUnknownError` holding the fetch error; its cause
+ * (e.g. ECONNRESET) is kept so logs say what happened.
+ */
+function storageError(op: string, error: Error & { originalError?: unknown }): Error {
+  const cause = (error.originalError as { cause?: unknown } | undefined)?.cause;
+  return new Error(`Storage ${op} failed: ${error.message}`, cause ? { cause } : undefined);
 }

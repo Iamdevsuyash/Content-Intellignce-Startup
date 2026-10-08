@@ -397,7 +397,8 @@ export const copyReviewSchema = z.object({
     .array(
       z.object({
         severity: z.enum(["minor", "major"]),
-        stage: z.enum(["script", "storyboard"]),
+        /** `profile`: the business's own details shown as-is (its name); fixed in Settings, not by a rewrite. */
+        stage: z.enum(["script", "storyboard", "profile"]),
         problem: prose(300, 3),
         fix: prose(300).default(""),
       }),

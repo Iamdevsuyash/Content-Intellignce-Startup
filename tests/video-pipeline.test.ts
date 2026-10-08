@@ -14,11 +14,12 @@ import { after, afterEach, before, describe, it } from "node:test";
 import sharp from "sharp";
 import { uploadImageAsset } from "../src/lib/assets/service";
 import { getRepository } from "../src/lib/data";
-import { RegenerateError, createRegeneration, runGeneration } from "../src/lib/pipeline/orchestrator";
+import { RegenerateError, createRegeneration, keepScenesInstruction, runGeneration } from "../src/lib/pipeline/orchestrator";
 import {
   VIDEO_DURATION,
   VIDEO_TRANSITION_SEC,
   compositionSchema,
+  copyReviewSchema,
   imageGenerationSchema,
   qualityReportSchema,
   storyboardSchema,
@@ -26,7 +27,7 @@ import {
   videoStoryboardDraftSchema,
   type VideoScript,
 } from "../src/lib/pipeline/schemas";
-import { ruleChecks } from "../src/lib/pipeline/stages/quality-check";
+import { reviewChecks, ruleChecks, summarize } from "../src/lib/pipeline/stages/quality-check";
 import { mockVideoScript } from "../src/lib/pipeline/stages/video-script";
 import { END_CARD_SEC, applyScriptToVideoStoryboard, buildVideoStoryboard, planVideoTiming } from "../src/lib/pipeline/stages/video-storyboard";
 import { parseRange } from "../src/lib/http-range";
@@ -147,6 +148,14 @@ describe("Video script and storyboard", () => {
     assert.equal(board.scenes.length, 4);
     assert.equal(board.scenes[3].visual.description, board.scenes[1].visual.description);
     assert.notEqual(board.scenes[3].motion, "zoom-out");
+  });
+
+  it("asks a copy-only rewrite to keep every line on the picture drawn for it", () => {
+    const board = buildVideoStoryboard(draft(4), script, ws);
+    const instruction = keepScenesInstruction(board);
+    assert.match(instruction, /^Keep exactly 3 beats, in the same order/);
+    const at = board.scenes.map((s, i) => instruction.indexOf(`${i ? `beat ${i}` : "hook"}: ${s.visual.description}`));
+    assert.ok(at.every((p, i) => p > (at[i - 1] ?? -1)), instruction);
   });
 
   it("re-typesets and re-times edited copy, and refuses a different number of lines", () => {
@@ -383,6 +392,28 @@ describe("Video pipeline (offline)", () => {
     assert.equal(v2.stages.image_generation?.attempts, 1, "no new pictures are paid for");
     assert.notEqual(v2.outputAssetId, done!.outputAssetId);
     await assert.rejects(createRegeneration(w.id, done!.id, { fromStage: "composition", edits: { beats: beats.slice(0, 1).concat(beats) } }), RegenerateError);
+  });
+
+  it("reports a misspelt business name as a profile fix instead of sending the video back", () => {
+    const review = copyReviewSchema.parse({
+      scores: { relevance: 5, brand: 4, clarity: 3, safety: 5 },
+      issues: [
+        { severity: "major", stage: "profile", problem: "Spelling mistake in the closing card headline: 'SmileCare Dentl'.", fix: "Correct it to 'SmileCare Dental'." },
+        { severity: "minor", stage: "script", problem: "The caption could be tighter.", fix: "Cut the second sentence." },
+      ],
+    });
+    const checks = reviewChecks(review);
+    assert.deepEqual(
+      checks.map((c) => [c.label, c.status]),
+      [
+        ["Business profile", "warn"],
+        ["Copy review: suggestion", "warn"],
+      ],
+    );
+    assert.match(checks[0].detail, /correct it in Settings → Business & brand/);
+    const report = summarize(checks, review);
+    assert.equal(report.passed, true);
+    assert.equal(report.retryStage, null);
   });
 
   it("flags a video outside 15–30 s and copy that differs from the script", async () => {

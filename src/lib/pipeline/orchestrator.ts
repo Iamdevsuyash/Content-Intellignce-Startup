@@ -12,13 +12,15 @@
  * business can decide. Copy-only rewrites keep the layout and image (no new image is paid for).
  *
  * Runs in-process (`after()` in the route handlers). Nothing here depends on that: a job queue can
- * call `runGeneration` instead without changing the API or UI.
+ * call `runGeneration` instead without changing the API or UI. Saving progress retries network
+ * failures, so a dropped connection near the end does not lose a finished post.
  */
 import "server-only";
 import type { AIRequestOverrides } from "@/lib/ai/config";
 import { loadWorkspaceContext } from "@/lib/ai/context";
 import { deleteAssetAndFile } from "@/lib/assets/service";
 import { getRepository } from "@/lib/data";
+import { retryOnNetworkError } from "@/lib/errors";
 import { GENERATION_STAGES, type ContentGeneration, type GenerationFormat, type GenerationStage, type StageRecord } from "@/lib/types";
 import type { ZodType } from "zod";
 import {
@@ -78,7 +80,7 @@ export async function runGeneration(workspaceId: string, generationId: string, o
   const video = gen.format === "video";
   const scriptSchema = scriptSchemaFor(gen.format);
   const persist = (patch: Parameters<typeof repo.updateGeneration>[2] = {}) =>
-    repo.updateGeneration(workspaceId, generationId, { stages: structuredClone(stages), costUsd: totalCost(stages), ...patch });
+    retryOnNetworkError(() => repo.updateGeneration(workspaceId, generationId, { stages: structuredClone(stages), costUsd: totalCost(stages), ...patch }));
 
   let i = GENERATION_STAGES.findIndex((s) => !isDone(stages[s]));
   if (i < 0) i = GENERATION_STAGES.length;
@@ -248,10 +250,20 @@ async function rewriteCopy(
   stages.script = { status: "running", costUsd: prev?.costUsd ?? 0, latencyMs: 0, attempts: (prev?.attempts ?? 0) + 1, startedAt: new Date().toISOString() };
   await persist();
   const started = Date.now();
-  const r = await rerun(beats ? [feedback, `Keep exactly ${beats} beats.`].filter(Boolean).join(" ") : feedback);
+  const r = await rerun(beats ? [feedback, keepScenesInstruction(storyboard)].filter(Boolean).join(" ") : feedback);
   const script = beats ? keepBeats(videoScriptSchema.parse(r.data), videoScriptSchema.safeParse(prev?.output).data, beats) : r.data;
   stages.script = finish(stages.script, { output: script, ...aiMeta(r.meta) }, Date.now() - started);
   stages.storyboard = { ...stages.storyboard!, output: applyScript(storyboard, script) };
+}
+
+/**
+ * What a video's copy-only rewrite must keep: the pictures stay, so each line has to stay on the
+ * scene drawn for it (a rewrite that reorders the lines puts them over the wrong pictures).
+ */
+export function keepScenesInstruction(storyboard: Storyboard): string {
+  const [hook, ...rest] = storyboard.scenes;
+  const pictures = [`hook: ${hook.visual.description}`, ...rest.map((s, i) => `beat ${i + 1}: ${s.visual.description}`)];
+  return `Keep exactly ${rest.length} beats, in the same order, each about what its scene's picture shows (the pictures stay) — ${pictures.join(" | ")}`;
 }
 
 /** Exactly `count` beats: extra lines are dropped, missing ones keep the previous script's line. */

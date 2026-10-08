@@ -4,8 +4,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, describe, it } from "node:test";
 import { readImageInfo } from "../src/lib/assets/image-info";
+import { isNetworkError } from "../src/lib/errors";
 import { assetMetadataSchema, assetUpdateSchema, MAX_UPLOAD_BYTES, UploadError, validateImageUpload } from "../src/lib/assets/upload";
 import { LocalStorage } from "../src/lib/storage/local";
+import { SupabaseStorage } from "../src/lib/storage/supabase";
 import { assertSafePath, type StorageBackend } from "../src/lib/storage/types";
 import { parseWorkspaceProfileForm, profileToWorkspaceUpdate } from "../src/lib/workspace/profile";
 
@@ -115,6 +117,35 @@ describe("LocalStorage", () => {
       assert.throws(() => assertSafePath(bad), /Invalid storage path/, bad);
       await assert.rejects(storage.get(bad), /Invalid storage path/);
     }
+  });
+});
+
+describe("Network failures", () => {
+  it("tells a dropped connection from a rejected request", () => {
+    assert.equal(isNetworkError(new TypeError("fetch failed", { cause: Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" }) })), true);
+    assert.equal(isNetworkError(Object.assign(new Error("Invalid `prisma.contentGeneration.updateMany()` invocation: Server has closed the connection."), { code: "P1017" })), true);
+    assert.equal(isNetworkError(new Error("Invalid `prisma.user.upsert()` invocation: getaddrinfo EAI_AGAIN db.example.com")), true);
+    assert.equal(isNetworkError(Object.assign(new Error("Unique constraint failed on the fields: (`id`)"), { code: "P2002" })), false);
+    assert.equal(isNetworkError(new Error("Storage upload failed: The resource already exists")), false);
+  });
+
+  it("SupabaseStorage retries an upload that failed on the network, overwriting on the retry", async () => {
+    // storage-js returns (not throws) a StorageUnknownError around the fetch error.
+    const dropped = Object.assign(new Error("fetch failed"), { originalError: new TypeError("fetch failed", { cause: { code: "ECONNRESET" } }) });
+    const uploads: boolean[] = [];
+    const bucket = {
+      upload: async (_key: string, _data: Uint8Array, opts: { upsert: boolean }) => {
+        uploads.push(opts.upsert);
+        return uploads.length === 1 ? { data: null, error: dropped } : { data: { path: _key }, error: null };
+      },
+      remove: async () => ({ data: null, error: Object.assign(new Error("Bucket not found"), { status: 404 }) }),
+    };
+    const client = { storage: { getBucket: async () => ({ data: {}, error: null }), from: () => bucket } };
+    const storage = new SupabaseStorage(client as never, "assets");
+
+    await storage.put("ws_1/video.mp4", new Uint8Array([1, 2, 3]), "video/mp4");
+    assert.deepEqual(uploads, [false, true], "the retry overwrites in case the first upload landed");
+    await assert.rejects(storage.delete("ws_1/video.mp4"), /^Error: Storage delete failed: Bucket not found$/, "a rejected request is not retried");
   });
 });
 

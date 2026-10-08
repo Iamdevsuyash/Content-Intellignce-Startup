@@ -322,7 +322,7 @@ async function reviewCopy({ workspace, input, script, storyboard }: QualityCheck
     ? [
         "ON-SCREEN LINES, one per scene in order (with what the scene's picture shows):",
         ...storyboard.scenes.map((s, i) => `${i + 1}. "${s.textZones.map((z) => z.text).join(" / ")}" — picture: ${s.visual.description}`),
-        `CLOSING CARD: ${(storyboard.endCard?.textZones ?? []).map((z) => `${z.role} "${z.text}"`).join(", ")}`,
+        `CLOSING CARD: ${(storyboard.endCard?.textZones ?? []).map((z) => `${z.role} "${z.text}"${z.role === "headline" && z.text === workspace.name ? " (the business's name, from its profile)" : ""}`).join(", ")}`,
       ]
     : ["ON-IMAGE TEXT:", ...storyboard.scenes[0].textZones.map((z) => `- ${z.role}: "${z.text}"`)];
   return runAITask<CopyReview>({
@@ -350,7 +350,7 @@ async function reviewCopy({ workspace, input, script, storyboard }: QualityCheck
           "List issues only if they should block or improve publishing:",
           '- severity "major": spelling, grammar or punctuation mistakes in on-image text (e.g. a question without a question mark), claims, prices, offers or guarantees not supported by the business context, unsafe or misleading advice, text that contradicts the image, wrong language, off-topic copy.',
           '- severity "minor": weaker wording, a caption that could be tighter.',
-          '- stage: "script" for words; "storyboard" for a mismatch between the image and the copy.',
+          '- stage: "script" for words; "storyboard" for a mismatch between the image and the copy; "profile" for the business\'s own name or details, which are shown exactly as its profile has them (rewriting cannot change them).',
           '- fix: a concrete instruction, e.g. "Remove \'guaranteed\' from the headline".',
           `Language must be ${workspace.brand.language}.`,
           "",
@@ -402,19 +402,26 @@ export function mockReview(workspace: Workspace, input: GenerationInput, script:
   });
 }
 
-function reviewChecks(review: CopyReview): QualityCheckItem[] {
+export function reviewChecks(review: CopyReview): QualityCheckItem[] {
   if (!review.issues.length) {
     const s = review.scores;
     return [{ id: "review", label: "Copy review", status: "pass", detail: `Relevance ${s.relevance}/5, brand ${s.brand}/5, clarity ${s.clarity}/5, safety ${s.safety}/5.`, stage: "script", source: "review" }];
   }
-  return review.issues.map((issue, i) => ({
-    id: `review_${i + 1}`,
-    label: issue.severity === "major" ? "Copy review: must fix" : "Copy review: suggestion",
-    status: issue.severity === "major" ? "fail" : "warn",
-    detail: issue.fix ? `${issue.problem} ${issue.fix}` : issue.problem,
-    stage: issue.stage,
-    source: "review",
-  }));
+  return review.issues.map((issue, i) => {
+    // Rewriting cannot change the business's name, so sending it back would only burn rounds (and
+    // a rewrite can move lines off their pictures). The business fixes it in its profile.
+    if (issue.stage === "profile") {
+      return { id: `review_${i + 1}`, label: "Business profile", status: "warn", detail: `${issue.problem} If that is a typo, correct it in Settings → Business & brand.`, stage: "script", source: "review" };
+    }
+    return {
+      id: `review_${i + 1}`,
+      label: issue.severity === "major" ? "Copy review: must fix" : "Copy review: suggestion",
+      status: issue.severity === "major" ? "fail" : "warn",
+      detail: issue.fix ? `${issue.problem} ${issue.fix}` : issue.problem,
+      stage: issue.stage,
+      source: "review",
+    };
+  });
 }
 
 /* ---------------------------------- verdict ---------------------------------- */

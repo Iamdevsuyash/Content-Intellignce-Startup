@@ -330,4 +330,24 @@ describe("Job health", () => {
     assert.equal(stale.status, "failed");
     assert.match(stale.error ?? "", /stopped responding/);
   });
+
+  it("keeps a finished post when the database connection drops while saving it", async () => {
+    const repo = await getRepository();
+    const { ws } = await setupWorkspace(false);
+    const gen = await repo.createGeneration(ws.id, { format: "image_post", input });
+    const update = repo.updateGeneration;
+    let dropped = 0;
+    repo.updateGeneration = function (...args: Parameters<typeof update>) {
+      if (args[2].status === "completed" && !dropped++) return Promise.reject(Object.assign(new Error("Can't reach database server at `db.test:6543`"), { code: "P1001" }));
+      return update.apply(this, args);
+    };
+    try {
+      const done = await runGeneration(ws.id, gen.id);
+      assert.equal(done?.status, "completed", done?.error ?? "");
+      assert.equal(dropped, 2, "saved on the retry");
+      assert.equal((await repo.getGeneration(ws.id, gen.id))?.status, "completed");
+    } finally {
+      repo.updateGeneration = update;
+    }
+  });
 });
