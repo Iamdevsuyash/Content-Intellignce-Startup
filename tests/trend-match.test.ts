@@ -29,7 +29,9 @@ const input = (title: string, extra: Partial<TrendSignalInput> = {}): TrendSigna
 });
 
 describe("runTrendMatch", () => {
-  it("stores relevant, safe trends as the workspace's live trends", async () => {
+  it("stores relevant, safe trends as the workspace's live trends", async (t) => {
+    // listTrends hides expired rows by the wall clock, so pin it to `now`
+    t.mock.timers.enable({ apis: ["Date"], now });
     const repo = await getRepository();
     const seededCount = (await repo.listTrends(DEMO_WORKSPACE_ID)).length;
     await repo.recordTrendSignals(
