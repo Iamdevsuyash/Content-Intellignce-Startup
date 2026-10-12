@@ -27,13 +27,14 @@ How a post or video is made: **script → storyboard → asset selection → ima
 **Done recently**
 - Short video phase 2: narration per scene (Gemini TTS) mixed into the MP4, timed to the voice, plus downloadable subtitles.
 - AI quotas: per-key, per-model request budgets (Gemini free-tier limits built in), rotation across keys, and model chains that fall back to other models when one runs out.
+- Publishing and learning loop (branch `feature/publishing`, flags off on `main`): publish or schedule finished posts through an aggregator provider (Ayrshare adapter, mock for demos), see each attempt in the generator, and a cron reads post numbers back so Content Ideas and the AI learn from the account's own results. Built and tested against stubs; not yet run against a live account.
 - Business video clips as scenes: upload MP4/MOV/WebM straight to storage (up to 100 MB, 60 s), pick them in the generator, and they play (muted, cover-cropped to 9:16) as scene backgrounds.
 - Vision review of composed frames (text over a face, awkward crops, hard-to-read text), shown as quality-check warnings.
 - Per-brand narrator voice, and background music that ducks under the voice (ElevenLabs Music behind a provider layer, cached per tone).
 - Provider fixes for GPT-5 / o-series and Claude 4.6+, and Gemini 3.x prices for cost tracking.
 
 **Next**
-- Publishing to social platforms and pulling performance data back into recommendations.
+- Prove publishing live: run the Ayrshare adapter against a real account and try the Publish panel in a browser; direct Instagram/YouTube adapters; calibrate the predictor from outcomes.
 
 **Optional modules** — Overview dashboard, Analytics, Trends, Predict Performance, Competitors, Content Calendar and AI Strategist are built but kept off `main`. Each lives on its own `feature/*` branch behind a flag in `src/lib/features.ts` and merges back cleanly; see [docs/MVP_SCOPE.md](docs/MVP_SCOPE.md).
 

@@ -32,7 +32,8 @@ An honest map of what is real, what is simulated, and what should come next. Upd
 
 ## Known limitations
 
-- **No publishing yet.** Posts and videos are downloaded or shared from a phone; nothing is posted to the platforms, and no performance data comes back into recommendations.
+- **Publishing is built but not proven live (branch `feature/publishing`, flags `publishing` and `performance`; off on `main`).** Posts and videos can be published now or scheduled through an aggregator (Ayrshare), and a cron reads their numbers back into recommendations. The Ayrshare adapter follows its documented API and is tested against stubbed responses only; it has not been run against a real account, and the Publish panel and Settings card have been type-checked, linted and built but not exercised in a browser. Publishing needs Supabase storage (the platform downloads the file from a signed URL). Direct Instagram/YouTube/TikTok integrations (each with its own app review or audit) are not built.
+- **The learning loop is light.** Real posts feed `accountSignals` (small samples are pulled toward average), the Ideas page says what the account's own posts show once there are 3+ in a category, and the AI context names the weakest posts. The prediction made at publish time is stored next to the outcome (the sync reports the mean gap), but nothing calibrates the score's weights from it yet, and there is no recency weighting.
 - **Music is generated, not curated.** Background music comes from an AI music provider (ElevenLabs Music) behind `src/lib/ai/music`, one track per tone and length, cached. It needs an API key and a plan whose terms cover your use; there is no hand-picked track library. 
 - **Free-tier quotas.** Gemini's free tier allows about 20 requests per Flash model and 500 per Flash-Lite model a day per project, and 10 TTS requests per model (about 2 narrated videos). Calls rotate across keys and fall back through a model chain, but steady use needs a paid key. Cloudflare's free allocation is ~60 images a day per account.
 - **Videos need a renderer.** ffmpeg on the server, or Shotstack with Supabase storage on serverless hosts (Vercel has no ffmpeg). A video takes ~1–3 minutes.
@@ -51,13 +52,13 @@ An honest map of what is real, what is simulated, and what should come next. Upd
 - Server-side per-workspace AI secrets.
 
 ### Milestone 1 — Publishing and real data for one account
-- Meta OAuth (Instagram + Facebook Pages) and YouTube OAuth; publish posts and videos from Sitare.
-- Daily insight snapshots into `DailyMetric`, media insights into `Post` (user insights are only available for ~90 days, so backfill early).
+- ✅ Publishing through an aggregator behind a provider interface, scheduling, per-post insights into `Post` (branch `feature/publishing`).
+- Verify the Ayrshare adapter against a real account (Reels/Shorts metrics, watch-time units); direct Meta OAuth (Instagram + Facebook Pages) and YouTube OAuth adapters behind the same interface.
+- Daily account-level snapshots into `DailyMetric` (insights are only available for ~90 days, so backfill early).
 
 ### Milestone 2 — Learning loop
-- Log every recommendation and prediction alongside the post's outcome.
-- Fit predictor weights per industry from outcomes; keep the explainable factor output.
-- Feed performance back into Content Ideas and the script stage.
+- ✅ Prediction stored with each publication and compared with the outcome; real posts feed account signals, Ideas and the AI context.
+- Fit predictor weights per industry from outcomes (keep the explainable factor output); recency weighting; feed "what worked" into the script stage prompt.
 
 ### Milestone 3 — Competitor and trend intelligence
 - Competitor tracking via YouTube Data API and Instagram Business Discovery; scheduled refresh.

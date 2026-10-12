@@ -175,20 +175,38 @@ export function topPosts(posts: Post[], n = 5) {
   return [...posts].sort((a, b) => b.performanceScore - a.performanceScore).slice(0, n);
 }
 
+/**
+ * How many posts' worth of "no information" a lift starts from: with 3 posts a category's lift counts
+ * for half, with 12 for 80 %. A first real post that happens to do well must not rewrite what the
+ * account is recommended.
+ */
+export const LIFT_PRIOR_POSTS = 3;
+
+/** Pulls a lift toward 1.0 (average) when it rests on few posts. */
+export const shrinkLift = (lift: number, posts: number) => Math.round((1 + (lift - 1) * (posts / (posts + LIFT_PRIOR_POSTS))) * 100) / 100;
+
 /** Signals used by the heuristic predictor to personalise scoring to this account. */
 export function accountSignals(posts: Post[]) {
   const avgEr = posts.length ? sum(posts, (p) => p.engagementRate) / posts.length : 1;
   const categoryLift: Partial<Record<ContentCategory, number>> = {};
-  byCategory(posts).forEach((b) => (categoryLift[b.key] = avgEr ? Math.round((b.avgEngagementRate / avgEr) * 100) / 100 : 1));
+  const categoryPosts: Partial<Record<ContentCategory, number>> = {};
+  byCategory(posts).forEach((b) => {
+    categoryLift[b.key] = avgEr ? shrinkLift(b.avgEngagementRate / avgEr, b.posts) : 1;
+    categoryPosts[b.key] = b.posts;
+  });
   const formatLift: Partial<Record<ContentFormat, number>> = {};
-  byFormat(posts).forEach((b) => (formatLift[b.key] = avgEr ? Math.round((b.avgEngagementRate / avgEr) * 100) / 100 : 1));
+  const formatPosts: Partial<Record<ContentFormat, number>> = {};
+  byFormat(posts).forEach((b) => {
+    formatLift[b.key] = avgEr ? shrinkLift(b.avgEngagementRate / avgEr, b.posts) : 1;
+    formatPosts[b.key] = b.posts;
+  });
   const bestHours = byHour(posts)
     .filter((h) => h.posts > 0)
     .sort((a, b) => b.avgEngagementRate - a.avgEngagementRate)
     .slice(0, 4)
     .map((h) => h.hour)
     .sort((a, b) => a - b);
-  return { categoryLift, formatLift, bestHours };
+  return { categoryLift, formatLift, bestHours, categoryPosts, formatPosts };
 }
 
 /* ---------------------------------------------------------------------------------------------- */

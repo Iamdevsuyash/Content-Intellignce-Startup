@@ -183,7 +183,7 @@ async function finishedPost(platforms: Workspace["platforms"] = ["instagram", "y
 }
 
 describe("Publishing a finished post", () => {
-  it("publishes through the mock provider, keeps the result, and creates the linked Post", async () => {
+  it("publishes through the mock provider and keeps the result and the prediction", async () => {
     process.env.PUBLISH_PROVIDER = "mock";
     const { repo, ws, gen } = await finishedPost();
     const queued = await startPublication(ws.id, { generationId: gen.id, platform: "instagram" });
@@ -197,13 +197,8 @@ describe("Publishing a finished post", () => {
     assert.match(done.permalink ?? "", /^https:\/\/example\.com\/mock\/instagram\//);
     assert.equal(done.attempts, 1);
 
-    const posts = await repo.listPosts(ws.id);
-    const post = posts.find((p) => p.externalId === done.externalId);
-    assert.ok(post, "a Post now exists for it");
-    assert.equal(post.generationId, gen.id, "tied back to what made it");
-    assert.equal(post.platform, "instagram");
-    assert.equal(post.format, "image");
-    assert.equal(post.reach, 0, "numbers arrive with the insights sync");
+    assert.ok(typeof queued.predictedScore === "number" && queued.predictedScore > 0, "what Sitare expected is kept to compare with the outcome");
+    assert.equal((await repo.listPosts(ws.id)).some((p) => p.externalId === done.externalId), false, "a Post only exists once it has real numbers (see insights.test.ts)");
   });
 
   it("does not post the same thing twice to a platform, but allows another platform", async () => {

@@ -12,7 +12,8 @@ import { decryptSecret } from "@/lib/crypto/secret-box";
 import { getRepository } from "@/lib/data";
 import { errorMessage } from "@/lib/errors";
 import { postScriptSchema } from "@/lib/pipeline/schemas";
-import { inferCategory } from "@/lib/scoring/performance-score";
+import { accountSignals } from "@/lib/analytics/aggregate";
+import { computePerformanceScore, inferCategory } from "@/lib/scoring/performance-score";
 import { getStorage } from "@/lib/storage";
 import type { Platform, Publication } from "@/lib/types";
 import { publishPost, resolvePublishConfig, type PublishAccount } from "./index";
@@ -72,6 +73,8 @@ export async function startPublication(workspaceId: string, input: StartPublicat
   if (active) throw new PublishRequestError(`This post is already ${active.status === "published" ? "published" : active.status} on ${input.platform}.`, 409);
 
   const { caption, hashtags } = script.data;
+  // What Sitare expects of it, kept so the outcome can be compared with the prediction.
+  const predictedScore = await predictScore(workspaceId, caption, input.platform, asset.mimeType.startsWith("video/"), scheduledFor).catch(() => null);
   return repo.createPublication(workspaceId, {
     generationId: input.generationId,
     assetId: asset.id,
@@ -80,7 +83,25 @@ export async function startPublication(workspaceId: string, input: StartPublicat
     caption,
     hashtags,
     scheduledFor: scheduledFor ?? null,
+    predictedScore,
   });
+}
+
+/** The performance score Sitare predicts for this post, from the account's own history. */
+async function predictScore(workspaceId: string, caption: string, platform: Platform, isVideo: boolean, scheduledFor?: string): Promise<number | null> {
+  const repo = await getRepository();
+  const [workspace, posts, trends] = await Promise.all([repo.getWorkspace(workspaceId), repo.listPosts(workspaceId), repo.listTrends(workspaceId)]);
+  if (!workspace) return null;
+  return computePerformanceScore({
+    idea: caption,
+    platform,
+    format: isVideo ? "reel" : "image",
+    category: inferCategory(caption),
+    industry: workspace.industry,
+    postingHour: hourIn(workspace.timezone, scheduledFor ? new Date(scheduledFor) : new Date()),
+    trends,
+    accountSignals: accountSignals(posts),
+  }).score;
 }
 
 /** The text that is posted: the caption, then the hashtags. */
@@ -116,7 +137,6 @@ export async function runPublication(workspaceId: string, publicationId: string)
       if (!url) throw new Error("Publishing needs files in Supabase storage so the platform can download them (STORAGE_DRIVER=supabase).");
       mediaUrl = url;
     }
-    const workspace = await repo.getWorkspace(workspaceId);
     const result = await publishPost(
       {
         platform: pub.platform,
@@ -134,33 +154,7 @@ export async function runPublication(workspaceId: string, publicationId: string)
 
     const publishedAt = result.status === "published" ? new Date().toISOString() : null;
     const updated = await repo.updatePublication(workspaceId, pub.id, { status: result.status, externalId: result.externalId, permalink: result.permalink, publishedAt, error: null });
-    if (result.status === "published") {
-      // The post exists from now on: numbers are filled in by the insights sync, tied back to what made it.
-      await repo.upsertPublishedPost(workspaceId, {
-        externalId: result.externalId,
-        generationId: pub.generationId,
-        title: pub.caption.split(/[.!?\n]/)[0].slice(0, 120) || "Post",
-        caption: pub.caption,
-        platform: pub.platform,
-        format: isVideo ? "reel" : "image",
-        category: inferCategory(pub.caption),
-        thumbnailColor: workspace?.brand.colors[0] ?? "#6d5dfc",
-        thumbnailEmoji: "✨",
-        hashtags: pub.hashtags,
-        publishedAt: publishedAt!,
-        hour: hourIn(workspace?.timezone, new Date(publishedAt!)),
-        reach: 0,
-        impressions: 0,
-        likes: 0,
-        comments: 0,
-        shares: 0,
-        saves: 0,
-        engagementRate: 0,
-        performanceScore: 0,
-        hookStrength: 50,
-        metricsUpdatedAt: null,
-      });
-    }
+    // Numbers (and the Post they belong to) arrive with the insights sync, once the platform has some.
     return updated;
   } catch (err) {
     return repo.updatePublication(workspaceId, pub.id, { status: "failed", error: errorMessage(err).slice(0, 500) });

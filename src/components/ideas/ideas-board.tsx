@@ -37,6 +37,8 @@ export interface IdeaCard {
   score: number;
   expectedReach: number;
   why: string;
+  /** What the account's own posts say about this kind of content, when they say something. */
+  learned?: string;
   opportunityScore: number;
   growthRate: number;
   source: "trend" | "ai";
@@ -312,6 +314,7 @@ function IdeaCardView({ idea, index, added, videoAvailable, onAdd }: { idea: Ide
           {idea.live && <span className="rounded-sm bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">Live</span>}
         </div>
         <p className="line-clamp-3 flex-1 text-xs leading-relaxed text-muted-foreground">{idea.why || `Aligned with "${idea.trendName}".`}</p>
+        {idea.learned && <p className="text-[11px] font-medium leading-relaxed text-primary">{idea.learned}</p>}
         <div className="flex items-center justify-between text-[11px] text-muted-foreground">
           <TrendLink trendId={idea.trendId} className="inline-flex min-w-0 items-center gap-1 hover:text-foreground">
             <TrendingUp className="size-3 shrink-0" />

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { IdeasBoard, type IdeaCard } from "@/components/ideas/ideas-board";
 import { accountSignals } from "@/lib/analytics/aggregate";
+import { learnedFromPosts } from "@/lib/analytics/learned";
 import { getRepository } from "@/lib/data";
 import { requireWorkspace } from "@/lib/auth/session";
 import { computePerformanceScore, inferCategory } from "@/lib/scoring/performance-score";
@@ -43,6 +44,7 @@ export default async function IdeasPage() {
           trendId: t.id,
           trendName: t.name,
           trendLabel: t.label,
+          learned: learnedFromPosts(category, signals),
           format,
           platform,
           category,

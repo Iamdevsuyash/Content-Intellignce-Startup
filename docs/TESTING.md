@@ -72,6 +72,12 @@ Vision review in the image-generation stage: an image with lettering is redrawn 
 ### `tests/music.test.ts`
 Background music: loop, level, fade and duck maths (the music drops ~14 dB under a spoken line and recovers between lines), the ElevenLabs request and raw-PCM reading (mono and stereo), the per-tone track cache, error and retry paths, the offline mock, and whole offline videos with music, with it off and with a failing provider (rendering tests skip without ffmpeg).
 
+### `tests/publishing.test.ts`
+Publishing: secret encryption (round trip, tamper, wrong key), the Ayrshare adapter against stubbed responses (body, headers, profile key, `posts[]` wrapper, errors and retry rules, Instagram and YouTube analytics), and the service on real offline generations: validation, no double posting, scheduling, a failure kept with its reason and retried, the workspace's own profile key, and no secret in the browser view.
+
+### `tests/insights.test.ts`
+Performance feedback: the score a real post gets, the insights sync (numbers into a Post tied to its generation, refreshed not duplicated, scheduled posts going live, waiting for numbers, one failure not stopping the rest), small-sample shrinkage of lifts, the "learned" line on Ideas, and the weakest posts in the AI context.
+
 ### `tests/video-upload.test.ts`
 Video clip uploads: ffprobe parsing (including phone rotation), the length and size rules, the storage methods behind direct uploads, and the two-step flow with real ffmpeg-made clips: a valid clip becomes an asset with length, size and a poster; junk, over-long clips, another workspace's path and a missing upload are rejected and cleaned up; the browser-measured fallback without ffprobe.
 

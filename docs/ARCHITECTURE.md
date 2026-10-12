@@ -68,6 +68,31 @@ Generator UI ──POST──► create ContentGeneration (queued) ──► aft
 - **Short video** (`format: "video"`): the script adds one on-screen line per scene (`beats`); the storyboard plans one `reel` scene per line (picture, camera motion, text position) plus a closing brand card, with timing computed from reading speed so the video lands in 15–30 s; asset selection and image generation run per scene (scenes drawn in parallel). Composition renders each scene's text as a transparent overlay with the same composer (`mode: "overlay"`, `reel` and `end-card` layouts inside the Reels/Shorts safe area), prepares each picture at 2× for smooth motion, and hands a provider-neutral `VideoTimeline` to `renderVideo` (`src/lib/video/`): ffmpeg locally, Shotstack where ffmpeg cannot run. When a TTS provider is configured (`src/lib/ai/speech/`), composition also speaks one voiceover line per scene and for the closing card, times the scenes to it, mixes a narration track into the timeline and writes WebVTT subtitles; a failed voice leaves the video silent. Sitare owns every creative decision; the renderer is infrastructure, so Canva-like services plug in at that boundary. QC checks every scene, the length and the closing card.
 - Execution uses a persisted job row + Next.js `after()` + client polling — no external queue while usage is small. Jobs that stop updating for 10 minutes are marked failed on the next read. Switching to a queue later only changes how `runGeneration` is started.
 
+## Publishing and the learning loop (branch `feature/publishing`)
+
+Behind the `publishing` and `performance` flags (`src/lib/features.ts`).
+
+```
+finished generation ──► startPublication ──► Publication (queued)
+   (script: caption,        │ validates, never posts the same thing twice,
+    hashtags; output asset) │ stores Sitare's predicted score
+                            ▼
+                     runPublication (after())
+                            │ signed URL for the file + workspace's profile key
+                            ▼
+              PublishProvider (ayrshare | mock)  ──►  platform
+                            ▲
+ /api/cron/insights/sync ───┘ fetchInsights ─► Post (real numbers, generationId, externalId)
+                                                  │
+                          accountSignals ◄────────┘  (small samples shrunk toward average)
+                                  │
+              Ideas ("your educational posts earn 1.4×…"), predictor, AI context
+```
+
+- `src/lib/publish/` mirrors the AI layers: `types.ts` (contract), `providers/` (Ayrshare, mock), `index.ts` (config, retry), `service.ts` (publish flow), `insights.ts` (sync). Sitare owns what to post and when; a provider only carries it and reports numbers.
+- A `Post` exists only once it has real numbers, so a just-published item never drags averages down. A scheduled post becomes published when the sync first sees numbers for it.
+- Provider secrets (a workspace's profile key) are encrypted with `SOCIAL_TOKEN_KEY` (`src/lib/crypto/secret-box.ts`) in `SocialConnection`, which has RLS on and no policy: only the server reads it.
+
 ## Trend ingestion
 
 A background trend fetcher feeds Content Ideas with what is trending now. Source research and limits: `docs/research/TREND_SOURCES.md`.

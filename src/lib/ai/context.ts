@@ -38,6 +38,8 @@ export function summarizeContext(ctx: WorkspaceContext): string {
     .sort((a, b) => b.avgEngagementRate - a.avgEngagementRate)
     .slice(0, 3);
   const top = topPosts(ctx.posts, 5);
+  // With enough history the model should also know what did not work, so it stops recommending it.
+  const worst = ctx.posts.length >= 8 ? [...ctx.posts].sort((a, b) => a.performanceScore - b.performanceScore).slice(0, 3) : [];
   const trends = [...ctx.trends].sort((a, b) => b.opportunityScore - a.opportunityScore).slice(0, 6);
 
   return [
@@ -47,9 +49,12 @@ export function summarizeContext(ctx: WorkspaceContext): string {
     `FORMAT PERFORMANCE: ${formats.map((f) => `${f.label}: ${f.avgReach} reach, ${f.avgEngagementRate}% ER (${f.posts})`).join("; ")}`,
     `BEST POSTING HOURS: ${hours.map((h) => `${h.label} (${h.avgEngagementRate}% ER)`).join(", ")}`,
     `TOP POSTS: ${top.map((p) => `"${p.title}" [${p.platform}/${p.format}/${p.category}] reach ${p.reach}, saves ${p.saves}, score ${p.performanceScore}`).join("; ")}`,
+    worst.length ? `WEAKEST POSTS (avoid repeating): ${worst.map((p) => `"${p.title}" [${p.platform}/${p.format}/${p.category}] reach ${p.reach}, score ${p.performanceScore}`).join("; ")}` : "",
     `TRENDS (opportunity/growth/competition): ${trends.map((t) => `${t.name} [${t.label}] ${t.opportunityScore}/${t.growthRate}%/${t.competition}`).join("; ")}`,
     `COMPETITORS: ${ctx.competitors.map((c) => `${c.name} ${c.followers} followers, ${c.postsPerWeek}/wk, ${c.avgEngagementRate}% ER, topics: ${c.topTopics.join(", ")}`).join("; ")}`,
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 /** Business identity and brand voice only — for generation prompts that don't need analytics. */
