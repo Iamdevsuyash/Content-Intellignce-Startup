@@ -60,7 +60,7 @@ export async function runVideoCompositionStage({ workspace, generationId, script
   const videoScript = videoScriptSchema.safeParse(script).data;
   const spoken = videoScript ? voiceLines(videoScript, Boolean(storyboard.endCard)) : [];
   // The voice is synthesized while the frames are composed.
-  const voicePromise = spoken.length ? speakVoiceover(spoken, tone) : Promise.resolve(null);
+  const voicePromise = spoken.length ? speakVoiceover(spoken, tone, workspace.brand.voice) : Promise.resolve(null);
   // A deleted logo just means no logo on the closing card, not a failed video.
   const logo = selection.logoAssetId ? await readAssetBytes(workspace.id, selection.logoAssetId) : null;
 

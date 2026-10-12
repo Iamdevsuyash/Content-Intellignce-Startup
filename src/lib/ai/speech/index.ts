@@ -15,6 +15,7 @@ import { SpeechProviderError, type ResolvedSpeechConfig, type SpeechClip, type S
 
 export * from "./types";
 export { GEMINI_TONE_VOICES, DEFAULT_GEMINI_TTS_MODEL } from "./providers/gemini";
+export { SPEECH_VOICES, isSpeechVoice } from "./voices";
 
 const REGISTRY: Record<SpeechProviderName, SpeechProvider> = { gemini: geminiSpeechProvider };
 const TIMEOUT_MS = 60_000;
@@ -78,7 +79,7 @@ export async function synthesizeSpeech(req: SpeechRequest, cfg = resolveSpeechCo
       try {
         return await provider.synthesize(
           { ...req, signal: req.signal ? AbortSignal.any([req.signal, timeout]) : timeout },
-          { model, apiKey: slot.key, baseUrl: cfg.baseUrl, voice: cfg.voice },
+          { model, apiKey: slot.key, baseUrl: cfg.baseUrl, voice: req.voice || cfg.voice },
         );
       } catch (err) {
         if (req.signal?.aborted) throw err;

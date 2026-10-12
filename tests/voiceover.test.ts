@@ -150,6 +150,26 @@ describe("Gemini TTS provider", () => {
     assert.ok(Math.abs(durationOf(clip.audio) - 2.5) < 0.01);
   });
 
+  it("speaks in the brand's own voice when one is chosen, and a request's voice beats TTS_VOICE", async () => {
+    const requests = stubTts();
+    const voiceOf = (i: number) => (requests[i].body.generationConfig.speechConfig as { voiceConfig: { prebuiltVoiceConfig: { voiceName: string } } }).voiceConfig.prebuiltVoiceConfig.voiceName;
+    const clip = await synthesizeSpeech({ text: "Book a visit today.", tone: "witty", voice: "Kore", task: "t" });
+    assert.equal(voiceOf(0), "Kore");
+    assert.equal(clip.voice, "Kore");
+
+    const saved = process.env.TTS_VOICE;
+    process.env.TTS_VOICE = "Zephyr";
+    try {
+      await synthesizeSpeech({ text: "Book a visit today.", tone: "witty", task: "t" });
+      assert.equal(voiceOf(1), "Zephyr", "the env default applies when the brand has no voice");
+      await synthesizeSpeech({ text: "Book a visit today.", tone: "witty", voice: "Kore", task: "t" });
+      assert.equal(voiceOf(2), "Kore", "the brand's choice wins over the env default");
+    } finally {
+      if (saved === undefined) delete process.env.TTS_VOICE;
+      else process.env.TTS_VOICE = saved;
+    }
+  });
+
   it("is off with TTS_PROVIDER=none, and all or nothing when a line fails", async () => {
     process.env.TTS_PROVIDER = "none";
     assert.equal(resolveSpeechConfig(), null);

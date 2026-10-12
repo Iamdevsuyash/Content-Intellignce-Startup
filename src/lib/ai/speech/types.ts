@@ -12,6 +12,8 @@ export interface SpeechRequest {
   text: string;
   /** Brand tone; the provider picks a voice that suits it. */
   tone?: Tone;
+  /** A specific voice (a brand's choice); beats the `TTS_VOICE` default and the tone mapping. */
+  voice?: string;
   /** Logical task name for logs. */
   task: string;
   signal?: AbortSignal;
@@ -33,7 +35,7 @@ export interface ResolvedSpeechConfig {
   /** Every key; each call takes one with room in its rate budget. */
   apiKeys: string[];
   baseUrl?: string;
-  /** Overrides the tone-based voice (`TTS_VOICE`). */
+  /** Overrides the tone-based voice (`TTS_VOICE`); a request's own voice still wins. */
   voice?: string;
 }
 

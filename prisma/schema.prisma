@@ -30,6 +30,8 @@ model Workspace {
   usp             String   @default("")
   goals           String[] @default([])
   tone            String   @default("friendly")
+  ttsVoice        String   @default("")
+  musicEnabled    Boolean  @default(true)
   language        String   @default("English")
   brandColors     String[] @default([])
   headingFont     String   @default("Poppins")

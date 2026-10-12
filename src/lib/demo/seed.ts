@@ -34,6 +34,8 @@ export const demoWorkspace: Workspace = {
     usp: "Painless, transparent-priced dentistry with same-day appointments",
     goals: ["More appointment bookings", "Build trust through education"],
     tone: "friendly",
+    voice: "",
+    musicEnabled: true,
     language: "English",
     colors: ["#0f766e", "#f0fdfa", "#f59e0b"],
     headingFont: "Poppins",

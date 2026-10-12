@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
+import { SPEECH_VOICES } from "@/lib/ai/speech/voices";
 import { updateWorkspaceProfileAction, type ProfileActionResult } from "@/lib/workspace/actions";
 import { BRAND_FONTS, INDUSTRIES, TONES, type Asset, type Workspace } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -100,6 +101,26 @@ export function WorkspaceSettings({ workspace, logos, lockedReason }: WorkspaceS
               </select>
             </div>
             <Field label="Content language" name="language" defaultValue={brand.language} />
+            <div className="space-y-1.5">
+              <Label htmlFor="voice">Video voice</Label>
+              <select id="voice" name="voice" defaultValue={brand.voice} className={SELECT_CLASS}>
+                <option value="">Match the tone</option>
+                {SPEECH_VOICES.map((v) => (
+                  <option key={v.name} value={v.name}>
+                    {v.name} ({v.style})
+                  </option>
+                ))}
+              </select>
+              <p className="text-xs text-muted-foreground">Narrates your videos. “Match the tone” picks a voice that suits the default tone.</p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="musicEnabled">Background music</Label>
+              <label className="flex h-9 items-center gap-2 text-sm">
+                <input id="musicEnabled" name="musicEnabled" type="checkbox" defaultChecked={brand.musicEnabled} className="h-4 w-4 rounded border-input" />
+                Add a quiet music bed under the voice
+              </label>
+              <p className="text-xs text-muted-foreground">Needs a music provider; the music lowers whenever the voice speaks.</p>
+            </div>
             <LogoPicker className="sm:col-span-2" logos={logos} defaultValue={brand.logoAssetId} readOnly={readOnly} />
             <FontSelect label="Heading font" name="headingFont" defaultValue={brand.headingFont} />
             <FontSelect label="Body font" name="bodyFont" defaultValue={brand.bodyFont} />

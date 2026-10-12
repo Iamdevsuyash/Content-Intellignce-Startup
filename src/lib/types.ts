@@ -86,6 +86,10 @@ export interface BrandProfile {
   usp: string;
   goals: string[];
   tone: Tone;
+  /** Voiceover voice for videos (a name from `SPEECH_VOICES`); empty = choose by tone. */
+  voice: string;
+  /** Whether videos get a licensed background music bed (when a music provider is configured). */
+  musicEnabled: boolean;
   language: string;
   /** Hex colours, primary first. */
   colors: string[];
@@ -102,6 +106,8 @@ export const DEFAULT_BRAND: BrandProfile = {
   usp: "",
   goals: [],
   tone: "friendly",
+  voice: "",
+  musicEnabled: true,
   language: "English",
   colors: [],
   headingFont: "Poppins",

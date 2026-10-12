@@ -17,11 +17,12 @@ const SPEECH_CONCURRENCY = 3;
 export type VoiceoverResult = { clips: SpeechClip[] } | { error: string } | null;
 
 /** One clip per line, trimmed of the silence TTS adds; null when no TTS provider is configured. */
-export async function speakVoiceover(lines: string[], tone: Tone): Promise<VoiceoverResult> {
+/** `voice` is the brand's chosen voice; empty falls back to `TTS_VOICE`, then to a voice for the tone. */
+export async function speakVoiceover(lines: string[], tone: Tone, voice?: string): Promise<VoiceoverResult> {
   const cfg = resolveSpeechConfig();
   if (!cfg) return null;
   try {
-    const clips = await mapWithConcurrency(lines, SPEECH_CONCURRENCY, (text) => synthesizeSpeech({ text, tone, task: "pipeline.voiceover" }, cfg));
+    const clips = await mapWithConcurrency(lines, SPEECH_CONCURRENCY, (text) => synthesizeSpeech({ text, tone, voice: voice || undefined, task: "pipeline.voiceover" }, cfg));
     return { clips: clips.map((c) => ({ ...c, audio: trimSilence(c.audio) })) };
   } catch (err) {
     const reason = errorMessage(err);
