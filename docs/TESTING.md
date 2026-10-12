@@ -100,7 +100,7 @@ End-to-end pipeline with offline providers (local storage in a temp dir, `fetch`
 
 | Check | Result |
 |---|---|
-| `npm run check` | typecheck 0 errors, lint 0 problems, **157 tests in 56 suites pass** (video and voiceover render tests use the local ffmpeg) |
+| `npm run check` | typecheck 0 errors, lint 0 problems, **239 tests in 80 suites pass** (video and voiceover render tests use the local ffmpeg) |
 | Live TTS | Gemini TTS requests and responses confirmed; a real clip went through trim, mix, level and render (AAC 48 kHz, −17 LUFS). A full live narrated video could not be completed (network timeouts, TTS quota used up); it was delivered silent with the QC warning, as designed |
 
 ## Run 2026-10-07 (short video)
