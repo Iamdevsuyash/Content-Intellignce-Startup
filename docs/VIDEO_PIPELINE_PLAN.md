@@ -170,8 +170,18 @@ quota was used up. That run was delivered silent with the QC warning, as designe
   scene's key line, so captions are not burned in.
 - Editing a line makes the narrator say the edited line for that scene.
 
-Still open: licensed background music with ducking under the voice (needs a music library with
-clear licences), and a per-brand voice setting in the profile.
+### ✅ Phase 2b — brand voice and background music (2026-10-12)
+- **Per-brand voice:** `Workspace.ttsVoice` (Settings → *Video voice*), passed through
+  `SpeechRequest.voice`; precedence brand voice → `TTS_VOICE` → the tone's voice.
+- **Music:** a provider layer `src/lib/ai/music/` (ElevenLabs Music for real, a local mock for tests),
+  a cached track per tone and length bucket, and `src/lib/audio/music-bed.ts`, which loops the track
+  to the video's length, levels it to −26 dBFS RMS, fades its ends, ducks it 14 dB under each spoken
+  line (80 ms attack, 350 ms release, held across short pauses) and sums it with the narration. The
+  result is still the single audio track both renderers already play, so neither renderer changed.
+- Music-only videos are allowed (no voice, music on). A failing music provider never fails the
+  video: quality check warns. The composition output records provider, tone, cache hit and licence.
+- Tests: `tests/music.test.ts` (mixing maths, provider requests, cache, full offline renders with
+  and without music).
 
 ### Phase 3 — richer footage and editable output
 - Business video clips as scene backgrounds (trimmed and muted). This needs direct-to-storage

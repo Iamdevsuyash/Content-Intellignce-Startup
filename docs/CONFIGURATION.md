@@ -93,7 +93,7 @@ Videos are narrated when a TTS provider is configured; otherwise they are silent
 | `TTS_API_KEY` | Gemini key | Key for the TTS provider; lets the voice use a different (e.g. paid) key from the LLM. The first key of a comma-separated pool is used. |
 | `TTS_MODEL` | `gemini-3.8-flash-tts` | Gemini TTS model. It reads its whole input aloud and rejects system instructions, so Sitare sends only the words. |
 | `TTS_FALLBACK_MODELS` | `gemini-3.8-flash-lite-tts` | TTS models tried when the main one's quota is used up (comma list or `none`). |
-| `TTS_VOICE` | by brand tone | A Gemini prebuilt voice name that overrides the tone mapping (professional → Charon, friendly → Achird, educational → Sadaltager, witty → Puck, inspiring → Sulafat, urgent → Fenrir). |
+| `TTS_VOICE` | by brand tone | A Gemini prebuilt voice name that overrides the tone mapping (a brand's own choice in Settings still wins) (professional → Charon, friendly → Achird, educational → Sadaltager, witty → Puck, inspiring → Sulafat, urgent → Fenrir). |
 
 Each video makes one TTS call per scene plus one for the closing card (4–6 calls, ~10 s each). The
 free tier allows 3 TTS requests a minute and 10 a day per project and model, so on one key a
@@ -101,6 +101,36 @@ narrated video waits about a minute for its last lines and the day's quota cover
 More keys (from different projects) and the Lite TTS model add capacity. TTS calls use the same
 budgets and key rotation as LLM calls. If any line still fails, the whole video stays silent and
 quality check says why.
+
+**Per-brand voice.** Settings → Business & brand has a *Video voice* select (30 Gemini voices, or
+*Match the tone*). Order of precedence: the brand's voice, then `TTS_VOICE`, then the voice for the
+brand tone. The voice list is `src/lib/ai/speech/voices.ts`; the choice is stored in
+`Workspace.ttsVoice` (empty = by tone).
+
+### Background music
+
+Videos get a quiet instrumental bed that lowers by 14 dB whenever a line is spoken, when a music
+provider is configured and the brand's *Background music* switch (Settings, default on) is on.
+Code lives in `src/lib/ai/music/` (provider-agnostic, like speech) and `src/lib/audio/music-bed.ts`
+(looping, levelling, fades and ducking, mixed into the one narration track so ffmpeg and Shotstack
+need no changes).
+
+| Variable | Default | Description |
+|---|---|---|
+| `MUSIC_PROVIDER` | auto | `elevenlabs`, `mock` or `none`. If unset, ElevenLabs is used when a key is available. `mock` is a synthesized local pad for offline runs and tests and is never chosen automatically. |
+| `MUSIC_API_KEY` | `ELEVENLABS_API_KEY` | Key for the music provider. |
+| `MUSIC_MODEL` | `music_v1` | ElevenLabs Music model (`music_v1`, `music_v2`, `music_v2_5`). |
+| `MUSIC_BASE_URL` | provider default | Regional or proxy endpoint. |
+
+- A track is generated per brand **tone** and length bucket (20–60 s, in 10 s steps) and stored
+  under `_music/` in the storage backend, so later videos reuse it at no cost. Roughly $0.15 per
+  generated minute at ElevenLabs' published list price (vendor-stated; check the current price).
+- **Licensing:** the track's usage rights follow the ElevenLabs plan of the account that generated
+  it. Third-party summaries say self-serve plans exclude film, TV and games; we have not verified
+  ElevenLabs' current terms, so read your plan's terms before relying on it for paid advertising.
+  Quality check shows the licence line with each video.
+- Music is never a reason to fail a video: if the provider is off or errors, the video is made
+  without it and quality check warns. With no voiceover but music, the video has music only.
 
 ### Post composition
 

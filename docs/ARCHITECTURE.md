@@ -30,7 +30,7 @@ Browser ── page (RSC) ──► getRepository() ──► StaticRepository |
 | AI | `src/lib/ai/*` | Provider abstraction, key rotation, JSON validation, 9 services with mock fallbacks |
 | Generation pipeline | `src/lib/pipeline/*` | Stages, orchestrator and composer for image posts and short videos |
 | Video rendering | `src/lib/video/*` | Provider-neutral `VideoTimeline` → MP4; ffmpeg (local) and Shotstack (hosted) renderers; WebVTT subtitles |
-| Speech | `src/lib/ai/speech/*`, `src/lib/audio/*` | Text-to-speech abstraction (Gemini TTS) and PCM/WAV helpers for the narration track |
+| Speech and music | `src/lib/ai/speech/*`, `src/lib/ai/music/*`, `src/lib/audio/*` | Text-to-speech (Gemini) and background-music (ElevenLabs) abstractions, and PCM/WAV helpers for the narration track and the ducked music bed |
 | API | `src/app/api/*` | Zod-validated route handlers; `withAI()` wrapper |
 | UI | `src/app/(app)/*`, `src/components/*` | Server pages → client components; shared design-system components |
 

@@ -348,6 +348,22 @@ export const videoCompositionSchema = z.object({
   voiceoverError: z.string().optional(),
   /** WebVTT subtitles of the voiceover. */
   captions: z.string().nullable().default(null),
+  /** The background music bed, when one was mixed in (it ducks under every spoken line). */
+  music: z
+    .object({
+      provider: z.string(),
+      model: z.string(),
+      tone: z.string(),
+      /** A track made for an earlier video was reused. */
+      cached: z.boolean(),
+      /** Where the usage rights come from. */
+      licence: z.string(),
+      duckDb: z.number(),
+    })
+    .nullable()
+    .default(null),
+  /** Why music that was expected is missing. */
+  musicError: z.string().optional(),
 });
 export type VideoComposition = z.infer<typeof videoCompositionSchema>;
 

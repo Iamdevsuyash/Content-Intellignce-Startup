@@ -43,6 +43,8 @@ process.env.FONT_CACHE_DIR = path.join(tmp, "fonts");
 process.env.IMAGE_PROVIDER = "mock";
 process.env.VIDEO_RENDER_PRESET = "ultrafast";
 delete process.env.AI_PROVIDER;
+// Music has its own tests (music.test.ts); a key in the developer's shell must not reach a real provider here.
+process.env.MUSIC_PROVIDER = "none";
 delete process.env.VIDEO_RENDERER;
 delete process.env.SHOTSTACK_API_KEY;
 for (const k of ["AI_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY"]) delete process.env[k];

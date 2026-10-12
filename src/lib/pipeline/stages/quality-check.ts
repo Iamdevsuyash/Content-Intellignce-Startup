@@ -252,6 +252,11 @@ function videoRuleChecks({ workspace, script, storyboard, selection, images, com
   } else if (video.voiceoverError) {
     add("voiceover", "Voiceover", "warn", `No voiceover this time (${video.voiceoverError.slice(0, 160)}); the video is silent. Make a new version to try again.`, "composition");
   }
+  if (video.music) {
+    add("music", "Background music", "pass", `${video.music.tone} instrumental from ${video.music.provider} (${video.music.cached ? "reused" : "new"}), lowered ${video.music.duckDb} dB under the voice. ${video.music.licence}`, "composition");
+  } else if (video.musicError) {
+    add("music", "Background music", "warn", `No background music this time (${video.musicError.slice(0, 160)}). Make a new version to try again.`, "composition");
+  }
   const mb = composition.bytes / 1024 / 1024;
   add("file_size", "File size", composition.bytes <= MAX_VIDEO_BYTES ? "pass" : "fail", `${mb.toFixed(1)} MB (MP4, rendered with ${video.renderer}).`, "composition");
 

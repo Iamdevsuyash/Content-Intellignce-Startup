@@ -35,6 +35,8 @@ process.env.VIDEO_RENDER_PRESET = "ultrafast";
 for (const k of ["AI_PROVIDER", "AI_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "TTS_PROVIDER", "TTS_VOICE", "TTS_MODEL", "VIDEO_RENDERER"]) delete process.env[k];
 // The voice has its own key, so the LLM stays on the offline mock.
 process.env.TTS_API_KEY = "tts-test-key";
+// Music has its own tests (music.test.ts); a key in the developer's shell must not reach a real provider here.
+process.env.MUSIC_PROVIDER = "none";
 // TTS allows 3 requests a minute; these tests make more. Budgets are tested in quota.test.ts.
 process.env.AI_RATE_LIMITS = "off";
 

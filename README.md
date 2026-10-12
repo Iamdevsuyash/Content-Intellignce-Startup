@@ -27,10 +27,10 @@ How a post or video is made: **script → storyboard → asset selection → ima
 **Done recently**
 - Short video phase 2: narration per scene (Gemini TTS) mixed into the MP4, timed to the voice, plus downloadable subtitles.
 - AI quotas: per-key, per-model request budgets (Gemini free-tier limits built in), rotation across keys, and model chains that fall back to other models when one runs out.
+- Per-brand narrator voice, and background music that ducks under the voice (ElevenLabs Music behind a provider layer, cached per tone).
 - Provider fixes for GPT-5 / o-series and Claude 4.6+, and Gemini 3.x prices for cost tracking.
 
 **Next**
-- Background music with ducking under the voice; a per-brand voice setting.
 - Business video clips as scenes (needs direct-to-storage video upload); vision review of composed frames.
 - Publishing to social platforms and pulling performance data back into recommendations.
 
@@ -59,6 +59,7 @@ To create posts and videos you need:
 | Real pictures | `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN` (Workers AI free tier); without them a placeholder gradient is used |
 | Videos | `ffmpeg` on the server, or `VIDEO_RENDERER=shotstack` + `SHOTSTACK_API_KEY` |
 | Voiceover | Nothing extra with a Gemini key; `TTS_PROVIDER=none` keeps videos silent |
+| Background music | `MUSIC_API_KEY` (ElevenLabs); without it videos have no music |
 
 Without a model key every AI step uses a deterministic offline mock, so the whole flow still runs. All variables: [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 

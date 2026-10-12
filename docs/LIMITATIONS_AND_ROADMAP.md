@@ -33,7 +33,7 @@ An honest map of what is real, what is simulated, and what should come next. Upd
 ## Known limitations
 
 - **No publishing yet.** Posts and videos are downloaded or shared from a phone; nothing is posted to the platforms, and no performance data comes back into recommendations.
-- **Short videos have no music.** No background music library yet, no per-brand voice setting, and business video clips cannot be used as scenes (video upload needs direct-to-storage uploads; the request limit is 10 MB).
+- **Music is generated, not curated.** Background music comes from an AI music provider (ElevenLabs Music) behind `src/lib/ai/music`, one track per tone and length, cached. It needs an API key and a plan whose terms cover your use; there is no hand-picked track library. Business video clips still cannot be used as scenes (video upload needs direct-to-storage uploads; the request limit is 10 MB).
 - **Free-tier quotas.** Gemini's free tier allows about 20 requests per Flash model and 500 per Flash-Lite model a day per project, and 10 TTS requests per model (about 2 narrated videos). Calls rotate across keys and fall back through a model chain, but steady use needs a paid key. Cloudflare's free allocation is ~60 images a day per account.
 - **Videos need a renderer.** ffmpeg on the server, or Shotstack with Supabase storage on serverless hosts (Vercel has no ffmpeg). A video takes ~1–3 minutes.
 - **Quota and key-pool state is per process.** Fine for one instance; multi-instance deployments would need a shared store.
@@ -47,7 +47,6 @@ An honest map of what is real, what is simulated, and what should come next. Upd
 ## Roadmap
 
 ### Next — finish the MVP output
-- Background music with ducking under the voice; a voice setting in the brand profile.
 - Business video clips as scene backgrounds (direct-to-storage upload first).
 - Vision review of composed frames.
 - Server-side per-workspace AI secrets.

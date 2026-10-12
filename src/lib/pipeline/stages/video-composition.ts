@@ -8,6 +8,7 @@
  * All creative decisions were made upstream; the renderer only executes the timeline.
  */
 import { readAssetBytes, saveGeneratedAsset } from "@/lib/assets/service";
+import { DEFAULT_MUSIC_BED, mixMusicBed } from "@/lib/audio/music-bed";
 import { durationOf, encodeWav, levelSpeech, mixAt } from "@/lib/audio/wav";
 import type { Tone, Workspace } from "@/lib/types";
 import { OVERLAY_FADE_SEC, buildWebVtt, renderVideo, sceneStarts, timelineDuration, type TimelineScene, type VideoTimeline } from "@/lib/video";
@@ -27,6 +28,7 @@ import {
 } from "../schemas";
 import { loadSceneImage } from "./composition";
 import { generationFolder } from "./image-generation";
+import { prepareMusic } from "./music";
 import { sceneLines, timingWithVoice, voiceLeadSec, voiceLines } from "./video-storyboard";
 import { speakVoiceover } from "./voiceover";
 
@@ -61,6 +63,9 @@ export async function runVideoCompositionStage({ workspace, generationId, script
   const spoken = videoScript ? voiceLines(videoScript, Boolean(storyboard.endCard)) : [];
   // The voice is synthesized while the frames are composed.
   const voicePromise = spoken.length ? speakVoiceover(spoken, tone, workspace.brand.voice) : Promise.resolve(null);
+  // So is the music, sized for the planned length (the voice may stretch scenes; the track is looped or cut to fit).
+  const plannedSec = storyboard.scenes.reduce((sum, s) => sum + (s.durationSec ?? 4), 0) + (storyboard.endCard?.durationSec ?? 0);
+  const musicPromise = workspace.brand.musicEnabled ? prepareMusic(tone, plannedSec) : Promise.resolve(null);
   // A deleted logo just means no logo on the closing card, not a failed video.
   const logo = selection.logoAssetId ? await readAssetBytes(workspace.id, selection.logoAssetId) : null;
 
@@ -122,9 +127,15 @@ export async function runVideoCompositionStage({ workspace, generationId, script
   const timeline: VideoTimeline = { ...canvas, fps: VIDEO_FPS, transitionSec: VIDEO_TRANSITION_SEC, scenes: timelineScenes };
   const starts = sceneStarts(timeline);
   const placed = clips?.map((c, k) => ({ text: spoken[k], audio: c.audio, startSec: starts[k] + voiceLeadSec(k) })) ?? [];
-  if (clips) {
+  const music = await musicPromise;
+  const bed = music && "bed" in music ? music.bed : null;
+  if (clips || bed) {
     const duration = timelineDuration(timeline);
-    const track = levelSpeech(mixAt(placed, duration, NARRATION_RATE));
+    const narration = clips ? levelSpeech(mixAt(placed, duration, NARRATION_RATE)) : null;
+    // The music ducks under each spoken line; the result is still the one audio track the renderers play.
+    const track = bed
+      ? mixMusicBed(narration, bed.audio, placed.map((p) => ({ startSec: p.startSec, durationSec: durationOf(p.audio) })), duration, NARRATION_RATE)
+      : narration!;
     timeline.audio = { bytes: encodeWav(track), mimeType: "audio/wav", durationSec: duration };
   }
 
@@ -164,11 +175,13 @@ export async function runVideoCompositionStage({ workspace, generationId, script
           }
         : null,
       ...(voice && "error" in voice ? { voiceoverError: voice.error } : {}),
+      music: bed ? { provider: bed.provider, model: bed.model, tone: bed.tone, cached: bed.cached, licence: bed.licence, duckDb: DEFAULT_MUSIC_BED.duckDb } : null,
+      ...(music && "error" in music ? { musicError: music.error } : {}),
       captions: clips ? buildWebVtt(placed.map((p) => ({ text: p.text, startSec: p.startSec, durationSec: durationOf(p.audio) }))) : null,
     },
   });
   const speechCost = clips?.reduce((s, c) => s + (c.costUsd ?? 0), 0) ?? 0;
-  return { output, renderer: video.renderer, costUsd: video.costUsd + speechCost };
+  return { output, renderer: video.renderer, costUsd: video.costUsd + speechCost + (bed?.costUsd ?? 0) };
 }
 
 /**
