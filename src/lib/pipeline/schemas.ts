@@ -368,6 +368,30 @@ export const videoCompositionSchema = z.object({
 export type VideoComposition = z.infer<typeof videoCompositionSchema>;
 
 /**
+ * Vision review of the composed frames (picture + typeset text, as a viewer sees them), made by the
+ * composition stage. It catches what neither the copy review nor the image review can see: text
+ * sitting on a face, a subject cut off by the frame, text lost against a busy picture. Frames are
+ * numbered 1.. in order (a post's one frame, or a video's scenes; the closing card is not reviewed).
+ */
+export const frameReviewSchema = z.object({
+  frames: z
+    .array(
+      z.object({
+        frame: z.number().int().min(1),
+        /** Text covers a person's face or the main subject of the picture. */
+        textCoversSubject: z.boolean().default(false),
+        /** A person or the main subject is cut off awkwardly by the frame edge. */
+        awkwardCrop: z.boolean().default(false),
+        /** All text is easy to read against what is behind it. */
+        textLegible: z.boolean().default(true),
+        problems: z.array(prose(160)).default([]).transform((p) => p.slice(0, 3)),
+      }),
+    )
+    .max(12),
+});
+export type FrameReview = z.infer<typeof frameReviewSchema>;
+
+/**
  * Stored in `stages.composition.output`. The post or video itself is the `generated` Asset
  * `assetId`. For a video, `report` is the opening scene's and `video` has every scene's.
  */
@@ -380,6 +404,8 @@ export const compositionSchema = z.object({
   bytes: z.number().int(),
   report: compositionReportSchema,
   video: videoCompositionSchema.optional(),
+  /** Absent when no vision model looked (offline mock, a text-only model, an outage). */
+  frameReview: frameReviewSchema.optional(),
 });
 export type CompositionOutput = z.infer<typeof compositionSchema>;
 

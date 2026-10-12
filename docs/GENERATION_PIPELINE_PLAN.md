@@ -245,7 +245,7 @@ Flash-Lite. TTS uses the same budgets. See CONFIGURATION.md → *Rate limits and
 - The free allocation (10k neurons/day) is per Cloudflare account and shared by all workspaces.
 - Generation + QC can take 30–60 s; fine on a long-running server, may hit serverless limits.
 - Demo mode is read-only, so generating requires sign-in (or a demo-only exception).
-- Vision review covers generated backgrounds only, not the composed post or business photos.
+- Vision review covers generated backgrounds and, as warnings only, the composed frames (text over a face, awkward crops, hard-to-read text); business photos are not reviewed on their own.
 - Gemini's free tier allows ~20 requests per Flash model per day and 500 per Flash-Lite model. Calls
   now walk a chain of Flash models and then Flash-Lite, image checks start on Flash-Lite, and keys
   from several projects rotate within per-model budgets (CONFIGURATION.md → *Rate limits and key

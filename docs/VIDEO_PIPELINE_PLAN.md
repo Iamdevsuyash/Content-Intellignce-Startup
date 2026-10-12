@@ -183,12 +183,25 @@ quota was used up. That run was delivered silent with the QC warning, as designe
 - Tests: `tests/music.test.ts` (mixing maths, provider requests, cache, full offline renders with
   and without music).
 
+### ✅ Phase 2c — vision review of composed frames (2026-10-12)
+- `stages/frame-review.ts`: the composition stage builds a still of each scene (its background with the
+  typeset overlay on top, via sharp, no ffmpeg) and sends all of them in **one** vision call (fast tier,
+  1024 px JPEGs). Findings per scene: text over a face or the main subject, a subject cut off by the
+  frame, text hard to read. For an image post the composed post is the one frame.
+- Stored as `composition.frameReview`; quality check turns each finding into a **warning**
+  (`frame_review_<n>`, pointing at the storyboard for text placement or asset selection for a crop)
+  and a single pass line when all frames are fine. Warn-only on purpose: a wrong call from a small
+  model must not cost a new render. Promote to failures (with a text-position-only retry that keeps
+  the pictures) only if warnings prove too weak.
+- Cost: one LLM call per video or post, recorded on the composition stage; runs while the video
+  renders. No vision model (offline mock, outage) means no review and no check line.
+- Tests: `tests/frame-review.test.ts`.
+
 ### Phase 3 — richer footage and editable output
 - Business video clips as scene backgrounds (trimmed and muted). This needs direct-to-storage
   video upload first.
 - An AI clip for one hero shot behind a video-generation abstraction (~$0.50 per clip).
 - A Canva or Creatomate adapter for editable output; more transitions and text animations.
-- Vision review of composed frames (text over a face, awkward crops).
 
 ## Testing
 

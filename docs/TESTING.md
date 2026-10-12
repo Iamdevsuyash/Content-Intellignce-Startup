@@ -69,6 +69,12 @@ Video voiceover: WAV parse/write, silence trimming, placement and levelling to â
 ### `tests/image-review.test.ts`
 Vision review in the image-generation stage: an image with lettering is redrawn with a corrected prompt and the passing one kept, the best of `MAX_IMAGE_ATTEMPTS` kept when every image has problems, the first image kept unreviewed when no model can look at it, positive fixes added for what the review found, and long prose fields clamped at a word boundary instead of rejected.
 
+### `tests/music.test.ts`
+Background music: loop, level, fade and duck maths (the music drops ~14 dB under a spoken line and recovers between lines), the ElevenLabs request and raw-PCM reading (mono and stereo), the per-tone track cache, error and retry paths, the offline mock, and whole offline videos with music, with it off and with a failing provider (rendering tests skip without ffmpeg).
+
+### `tests/frame-review.test.ts`
+Vision review of composed frames: one request for all frames, scene stills (overlay over picture), findings becoming quality-check warnings (never failures), no review without a vision model, and whole offline posts and videos with a stubbed vision model.
+
 ### `tests/trend-sources.test.ts`, `tests/trend-ingest.test.ts`, `tests/trend-match.test.ts`
 Trend fetcher: a real Google Trends *Trending Now* feed parsed, traffic buckets, GDELT articles turned into industry-tagged news signals (plain-text errors, rate limits and deadlines handled); normalised keys, near-duplicate merging, Indian states from a location, the unsafe-topic prefilter; log-scale traffic, velocity, decay and the seasonal ramp; `runTrendFetch` storing and updating signals with failing sources isolated and the time budget respected; `runTrendMatch` storing relevant, safe trends as the workspace's live trends; the cron routes requiring the `CRON_SECRET` bearer token.
 

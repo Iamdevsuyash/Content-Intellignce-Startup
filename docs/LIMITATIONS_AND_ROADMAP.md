@@ -14,7 +14,7 @@ An honest map of what is real, what is simulated, and what should come next. Upd
 | Image posts: script → storyboard → asset selection → image generation → composition → quality check | Real end to end; live runs on Gemini + Cloudflare FLUX.2 klein |
 | Short videos (15–30 s, 1080×1920): per-scene pictures with camera motion, typeset lines, closing brand card, voiceover, WebVTT subtitles | Real; rendered by ffmpeg or Shotstack; narration by Gemini TTS |
 | Versioning and partial regeneration (change the words, different picture, new design, write again) | Real; source versions are never modified |
-| Quality control (measured checks + LLM copy review + vision review of generated pictures) routed back to the stage at fault | Real |
+| Quality control (measured checks + LLM copy review + vision review of generated pictures and composed frames) routed back to the stage at fault | Real |
 | Cost and provider tracking per stage | Real; list prices in `src/lib/ai/pricing.ts` (models without a published price count as $0) |
 | Provider-agnostic LLM, image and speech layers with key rotation, per-key per-model quotas and model chains | Real (Claude, OpenAI, Gemini; Cloudflare Workers AI; Gemini TTS) |
 | Live trends in Content Ideas (Google Trends RSS, GDELT, Calendarific) matched to each business by one LLM call | Real; runs on Vercel Cron |
@@ -39,7 +39,7 @@ An honest map of what is real, what is simulated, and what should come next. Upd
 - **Quota and key-pool state is per process.** Fine for one instance; multi-instance deployments would need a shared store.
 - **No job queue.** Generations run with Next.js `after()` and client polling; a stalled job is marked failed after 10 minutes.
 - **Browser-held API keys.** Keys pasted in Settings travel with each request; convenient for trying providers, not the right model for a multi-user product (server-side per-workspace secrets are on the roadmap).
-- **Vision review is partial.** Generated pictures are reviewed; composed frames (text over a face, awkward crops) and business photos are not.
+- **Vision review is advisory for composed frames.** Generated pictures are reviewed and redrawn; composed frames (text over a face, awkward crops, hard-to-read text) are reviewed too but only produce warnings. The closing card and business photos on their own are not reviewed.
 - **No UI translation.** Copy can be generated in the brand's language, but the interface is English only.
 - **Predictor is heuristic** (`feature/predict`). Directionally right and explainable, but not trained on outcomes yet.
 - **Not visually regression-tested.** Verification covers typecheck, lint, unit and offline end-to-end tests, builds and live runs, not screenshots.
@@ -48,7 +48,6 @@ An honest map of what is real, what is simulated, and what should come next. Upd
 
 ### Next — finish the MVP output
 - Business video clips as scene backgrounds (direct-to-storage upload first).
-- Vision review of composed frames.
 - Server-side per-workspace AI secrets.
 
 ### Milestone 1 — Publishing and real data for one account

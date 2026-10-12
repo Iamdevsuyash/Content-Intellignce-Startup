@@ -3,10 +3,12 @@
  * post (see `../compose`), and save it as a `generated` Asset.
  */
 import { readAssetBytes, saveGeneratedAsset } from "@/lib/assets/service";
+import type { AIRequestOverrides } from "@/lib/ai/config";
 import { getStorage } from "@/lib/storage";
 import type { Workspace } from "@/lib/types";
 import { composeScene } from "../compose";
 import { compositionSchema, type AssetSelection, type CompositionOutput, type ImageGenerationOutput, type PostScript, type Storyboard } from "../schemas";
+import { reviewComposedFrames } from "./frame-review";
 import { generationFolder } from "./image-generation";
 
 export interface CompositionStageInput {
@@ -16,9 +18,12 @@ export interface CompositionStageInput {
   storyboard: Storyboard;
   selection: AssetSelection;
   images: ImageGenerationOutput;
+  /** What the post is about, for the frame review (the headline when absent). */
+  topic?: string;
+  overrides?: AIRequestOverrides;
 }
 
-export async function runCompositionStage({ workspace, generationId, script, storyboard, selection, images }: CompositionStageInput): Promise<CompositionOutput> {
+export async function runCompositionStage({ workspace, generationId, script, storyboard, selection, images, topic, overrides }: CompositionStageInput): Promise<{ output: CompositionOutput; costUsd: number }> {
   const scene = storyboard.scenes[0]; // image_post has one scene
   const imageBytes = await loadSceneImage(workspace, images, scene.id);
 
@@ -33,13 +38,23 @@ export async function runCompositionStage({ workspace, generationId, script, sto
     logo: logoBytes,
   });
 
+  // A vision model checks the finished design for text over faces, bad crops and hard-to-read text.
+  const reviewing = reviewComposedFrames({
+    frames: [{ bytes: post.bytes, picture: scene.visual.description, text: scene.textZones.map((z) => z.text) }],
+    workspace,
+    topic: topic ?? script.headline,
+    kind: "post",
+    overrides,
+  });
+
   const storagePath = `${generationFolder(workspace.id, generationId)}/post-${Date.now()}.jpg`;
   const asset = await saveGeneratedAsset(workspace.id, storagePath, post, {
     description: script.altText,
     tags: ["post", ...script.hashtags.slice(0, 8)],
   });
 
-  return compositionSchema.parse({
+  const { review, costUsd } = await reviewing;
+  const output = compositionSchema.parse({
     assetId: asset.id,
     storagePath,
     mimeType: post.mimeType,
@@ -47,7 +62,9 @@ export async function runCompositionStage({ workspace, generationId, script, sto
     height: post.height,
     bytes: post.bytes.length,
     report: post.report,
+    ...(review ? { frameReview: review } : {}),
   });
+  return { output, costUsd };
 }
 
 /** The picture chosen for a scene: the business upload, or the generated background from storage. */

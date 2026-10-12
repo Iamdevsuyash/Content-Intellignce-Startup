@@ -7,6 +7,7 @@
  *
  * All creative decisions were made upstream; the renderer only executes the timeline.
  */
+import type { AIRequestOverrides } from "@/lib/ai/config";
 import { readAssetBytes, saveGeneratedAsset } from "@/lib/assets/service";
 import { DEFAULT_MUSIC_BED, mixMusicBed } from "@/lib/audio/music-bed";
 import { durationOf, encodeWav, levelSpeech, mixAt } from "@/lib/audio/wav";
@@ -28,6 +29,7 @@ import {
 } from "../schemas";
 import { loadSceneImage } from "./composition";
 import { generationFolder } from "./image-generation";
+import { reviewComposedFrames, stillOfScene, type ReviewFrameInput } from "./frame-review";
 import { prepareMusic } from "./music";
 import { sceneLines, timingWithVoice, voiceLeadSec, voiceLines } from "./video-storyboard";
 import { speakVoiceover } from "./voiceover";
@@ -49,6 +51,9 @@ export interface VideoCompositionStageInput {
   images: ImageGenerationOutput;
   /** Tone of this video (the request's, else the brand's); picks the narrator's voice. */
   tone: Tone;
+  /** What the video is about, for the frame review (the headline when absent). */
+  topic?: string;
+  overrides?: AIRequestOverrides;
 }
 
 export interface VideoCompositionResult {
@@ -57,7 +62,7 @@ export interface VideoCompositionResult {
   costUsd: number;
 }
 
-export async function runVideoCompositionStage({ workspace, generationId, script, storyboard, selection, images, tone }: VideoCompositionStageInput): Promise<VideoCompositionResult> {
+export async function runVideoCompositionStage({ workspace, generationId, script, storyboard, selection, images, tone, topic, overrides }: VideoCompositionStageInput): Promise<VideoCompositionResult> {
   const canvas = { width: storyboard.width, height: storyboard.height };
   const videoScript = videoScriptSchema.safeParse(script).data;
   const spoken = videoScript ? voiceLines(videoScript, Boolean(storyboard.endCard)) : [];
@@ -71,6 +76,7 @@ export async function runVideoCompositionStage({ workspace, generationId, script
 
   const timelineScenes: TimelineScene[] = [];
   const reports: CompositionReport[] = [];
+  const stills: ReviewFrameInput[] = [];
 
   for (const [i, scene] of storyboard.scenes.entries()) {
     const picture = await loadSceneImage(workspace, images, scene.id);
@@ -79,6 +85,7 @@ export async function runVideoCompositionStage({ workspace, generationId, script
       prepareMotionBackground(picture, canvas.width, canvas.height, scene.motion === "none" ? 1 : MOTION_SUPERSAMPLE),
     ]);
     reports.push(overlay.report);
+    stills.push({ bytes: await stillOfScene(background.bytes, overlay.bytes, canvas), picture: scene.visual.description, text: scene.textZones.map((z) => z.text) });
     timelineScenes.push({
       id: scene.id,
       durationSec: scene.durationSec ?? 4,
@@ -139,6 +146,9 @@ export async function runVideoCompositionStage({ workspace, generationId, script
     timeline.audio = { bytes: encodeWav(track), mimeType: "audio/wav", durationSec: duration };
   }
 
+  // A vision model checks the scenes while the video renders.
+  const reviewing = reviewComposedFrames({ frames: stills, workspace, topic: topic ?? script.headline, kind: "video", overrides });
+
   const folder = generationFolder(workspace.id, generationId);
   const stamp = Date.now();
   const video = await renderVideo(timeline, { publishFolder: `${folder}/render-${stamp}` });
@@ -151,6 +161,7 @@ export async function runVideoCompositionStage({ workspace, generationId, script
     { description: script.altText, tags: ["video", ...script.hashtags.slice(0, 8)] },
   );
 
+  const frames = await reviewing;
   const output = compositionSchema.parse({
     assetId: asset.id,
     storagePath,
@@ -159,6 +170,7 @@ export async function runVideoCompositionStage({ workspace, generationId, script
     height: video.height,
     bytes: video.bytes.length,
     report: reports[0],
+    ...(frames.review ? { frameReview: frames.review } : {}),
     video: {
       durationSec: video.durationSec,
       fps: timeline.fps,
@@ -181,7 +193,7 @@ export async function runVideoCompositionStage({ workspace, generationId, script
     },
   });
   const speechCost = clips?.reduce((s, c) => s + (c.costUsd ?? 0), 0) ?? 0;
-  return { output, renderer: video.renderer, costUsd: video.costUsd + speechCost + (bed?.costUsd ?? 0) };
+  return { output, renderer: video.renderer, costUsd: video.costUsd + speechCost + (bed?.costUsd ?? 0) + frames.costUsd };
 }
 
 /**

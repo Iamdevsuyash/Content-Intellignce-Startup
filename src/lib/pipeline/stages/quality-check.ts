@@ -65,6 +65,7 @@ export interface QualityCheckResult {
 
 export async function runQualityCheckStage(args: QualityCheckStageInput, opts: StageOptions = {}): Promise<QualityCheckResult> {
   const checks = ruleChecks(args);
+  checks.push(...frameReviewChecks(args.composition, args.storyboard));
   const review = await reviewCopy(args, opts);
   checks.push(...reviewChecks(review.data));
   return { data: summarize(checks, review.data), meta: review.meta };
@@ -289,6 +290,41 @@ function checkCaption(add: Add, script: PostScript) {
 function checkFonts(add: Add, workspace: Workspace, missing: string[]) {
   if (missing.length) add("fonts", "Brand fonts", "warn", `${missing.join(", ")} could not be loaded; a fallback font was used.`, "composition");
   else add("fonts", "Brand fonts", "pass", `${workspace.brand.headingFont} / ${workspace.brand.bodyFont}.`, "composition");
+}
+
+/**
+ * What the vision review of the composed frames found (made by the composition stage). Shown as
+ * warnings, never failures: a small model can be wrong, and acting on it means a whole new render.
+ * Nothing is reported when no model looked.
+ */
+export function frameReviewChecks(composition: CompositionOutput, storyboard: Storyboard): QualityCheckItem[] {
+  const review = composition.frameReview;
+  if (!review) return [];
+  const video = storyboard.format === "video";
+  const items: QualityCheckItem[] = [];
+  for (const f of review.frames) {
+    const problems: string[] = [];
+    if (f.textCoversSubject) problems.push("text covers the person or subject");
+    if (!f.textLegible) problems.push("text is hard to read against the picture");
+    if (f.awkwardCrop) problems.push("the subject is cut off by the frame");
+    if (!problems.length) continue;
+    const where = video ? `scene ${f.frame}` : "the post";
+    const detail = [...new Set([...problems, ...f.problems])];
+    items.push({
+      id: video ? `frame_review_${f.frame}` : "frame_review",
+      label: video ? `Layout check (scene ${f.frame})` : "Layout check",
+      status: "warn",
+      detail: `In ${where}: ${detail.join("; ")}. Try a different picture or make a new version.`,
+      // Cropping belongs to the picture; the rest to where the text sits.
+      stage: f.awkwardCrop && !f.textCoversSubject && f.textLegible ? "asset_selection" : "storyboard",
+      source: "review",
+    });
+  }
+  if (!items.length && review.frames.length) {
+    const n = review.frames.length;
+    items.push({ id: "frame_review", label: "Layout check", status: "pass", detail: `${n === 1 ? "The design" : `All ${n} scenes`} looked fine: nothing covers a face, nothing is cut off, the text is readable.`, stage: "storyboard", source: "review" });
+  }
+  return items;
 }
 
 /** Source and vision review of each scene's picture; ids and labels name the scene when there are several. */

@@ -157,10 +157,11 @@ export async function runGeneration(workspaceId: string, generationId: string, o
             images: outputOf(stages, "image_generation", imageGenerationSchema),
           };
           if (video) {
-            const r = await runVideoCompositionStage({ ...args, tone: gen.input.tone ?? ctx.workspace.brand.tone });
+            const r = await runVideoCompositionStage({ ...args, tone: gen.input.tone ?? ctx.workspace.brand.tone, topic: gen.input.topic, overrides: opts.overrides });
             result = { output: r.output, provider: r.renderer, model: "satori overlays", costUsd: r.costUsd };
           } else {
-            result = { output: await runCompositionStage(args), provider: "next/og", model: "satori", costUsd: 0 };
+            const r = await runCompositionStage({ ...args, topic: gen.input.topic, overrides: opts.overrides });
+            result = { output: r.output, provider: "next/og", model: "satori", costUsd: r.costUsd };
           }
           break;
         }
