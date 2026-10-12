@@ -69,8 +69,8 @@ export function PostResult({ generation: g, versions, business, readOnly, platfo
           ) : (
             <>
               <ReadyPanel generation={g} script={script} readOnly={readOnly} onRegenerate={onRegenerate} />
-              {FEATURES.publishing && !readOnly && <PublishPanel key={g.id} generationId={g.id} platforms={platforms} />}
-              {!readOnly && <ChangePanel key={g.id} generation={g} script={script} onRegenerate={onRegenerate} />}
+              {FEATURES.publishing && !readOnly && <PublishPanel key={`publish-${g.id}`} generationId={g.id} platforms={platforms} />}
+              {!readOnly && <ChangePanel key={`change-${g.id}`} generation={g} script={script} onRegenerate={onRegenerate} />}
               <DetailsPanel generation={g} />
             </>
           )}
