@@ -3,7 +3,7 @@ import path from "node:path";
 import { LocalStorage } from "./local";
 import type { StorageBackend } from "./types";
 
-export type { StorageBackend } from "./types";
+export type { StorageBackend, UploadTarget } from "./types";
 
 let storage: StorageBackend | null = null;
 

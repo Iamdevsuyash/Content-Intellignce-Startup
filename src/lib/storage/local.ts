@@ -1,6 +1,6 @@
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { assertSafePath, type StorageBackend } from "./types";
+import { assertSafePath, type StorageBackend, type UploadTarget } from "./types";
 
 /** Filesystem storage for local development. Not suitable for multi-instance or serverless hosts. */
 export class LocalStorage implements StorageBackend {
@@ -34,5 +34,23 @@ export class LocalStorage implements StorageBackend {
 
   async signedUrl() {
     return null;
+  }
+
+  async createUploadTarget(key: string): Promise<UploadTarget> {
+    assertSafePath(key);
+    return { kind: "local", path: key };
+  }
+
+  async stat(key: string) {
+    try {
+      return { bytes: (await stat(this.resolve(key))).size };
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw err;
+    }
+  }
+
+  async mediaSource(key: string) {
+    return (await this.stat(key)) ? this.resolve(key) : null;
   }
 }

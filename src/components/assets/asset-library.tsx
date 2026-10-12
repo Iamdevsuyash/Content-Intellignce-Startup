@@ -13,6 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ACCEPTED_IMAGE_TYPES, MAX_UPLOAD_BYTES, UPLOADABLE_ASSET_TYPES } from "@/lib/assets/upload";
+import { uploadVideoClip } from "@/lib/assets/video-client";
+import { ACCEPTED_VIDEO_TYPES, MAX_VIDEO_UPLOAD_BYTES, isVideoMime } from "@/lib/assets/video-upload";
 import type { Asset, AssetType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { AssetThumb } from "./asset-thumb";
@@ -160,12 +162,14 @@ function UploadPanel({ onUploaded }: { onUploaded: (assets: Asset[]) => void }) 
   const [description, setDescription] = useState("");
   const [tags, setTags] = useState("");
   const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
   const [dragOver, setDragOver] = useState(false);
 
   const pick = (list: FileList | null) => {
     const chosen = Array.from(list ?? []);
-    const rejected = chosen.filter((f) => !ACCEPTED_IMAGE_TYPES.includes(f.type as never) || f.size > MAX_UPLOAD_BYTES);
-    if (rejected.length) toast.error(`Skipped ${rejected.map((f) => f.name).join(", ")}: PNG, JPEG or WebP up to ${MAX_UPLOAD_BYTES / 1024 / 1024} MB only.`);
+    const fits = (f: File) => (isVideoMime(f.type) ? f.size <= MAX_VIDEO_UPLOAD_BYTES : ACCEPTED_IMAGE_TYPES.includes(f.type as never) && f.size <= MAX_UPLOAD_BYTES);
+    const rejected = chosen.filter((f) => !fits(f));
+    if (rejected.length) toast.error(`Skipped ${rejected.map((f) => f.name).join(", ")}: PNG, JPEG or WebP up to ${MAX_UPLOAD_BYTES / 1024 / 1024} MB, or MP4, MOV or WebM video up to ${MAX_VIDEO_UPLOAD_BYTES / 1024 / 1024} MB.`);
     setFiles(chosen.filter((f) => !rejected.includes(f)));
   };
 
@@ -176,6 +180,17 @@ function UploadPanel({ onUploaded }: { onUploaded: (assets: Asset[]) => void }) 
     const created: Asset[] = [];
     const failed: string[] = [];
     for (const file of files) {
+      if (isVideoMime(file.type)) {
+        // Videos go straight to storage, then the app reads and registers them.
+        try {
+          setStatus(`Uploading ${file.name}…`);
+          const tagList = tags.split(/[\n,]/).map((t) => t.trim()).filter(Boolean);
+          created.push(await uploadVideoClip(file, { description, tags: tagList }, (f) => setStatus(`Uploading ${file.name}… ${Math.round(f * 100)}%`)));
+        } catch (err) {
+          failed.push(`${file.name}: ${err instanceof Error ? err.message : "Upload failed"}`);
+        }
+        continue;
+      }
       const body = new FormData();
       body.set("file", file);
       body.set("type", type);
@@ -191,6 +206,7 @@ function UploadPanel({ onUploaded }: { onUploaded: (assets: Asset[]) => void }) 
       }
     }
     setBusy(false);
+    setStatus("");
     if (created.length) {
       onUploaded(created);
       toast.success(`Uploaded ${created.length} asset${created.length === 1 ? "" : "s"}`);
@@ -203,7 +219,7 @@ function UploadPanel({ onUploaded }: { onUploaded: (assets: Asset[]) => void }) 
   };
 
   return (
-    <SectionCard title="Upload" description="PNG, JPEG or WebP, up to 8 MB each. Describe and tag them so the generator can pick the right one.">
+    <SectionCard title="Upload" description="PNG, JPEG or WebP images up to 8 MB, or MP4, MOV or WebM clips up to 100 MB and 60 s (used as video scenes). Describe and tag them so the generator can pick the right one.">
       <form onSubmit={upload} className="grid gap-4 md:grid-cols-[1fr_1fr]">
         <label
           onDragOver={(e) => {
@@ -227,12 +243,12 @@ function UploadPanel({ onUploaded }: { onUploaded: (assets: Asset[]) => void }) 
               {files.length === 1 ? files[0].name : `${files.length} files selected`}
             </span>
           ) : (
-            <span>Drop images here or click to choose</span>
+            <span>Drop images or video clips here, or click to choose</span>
           )}
           <input
             ref={inputRef}
             type="file"
-            accept={ACCEPTED_IMAGE_TYPES.join(",")}
+            accept={[...ACCEPTED_IMAGE_TYPES, ...ACCEPTED_VIDEO_TYPES].join(",")}
             multiple
             className="sr-only"
             onChange={(e) => pick(e.target.files)}
@@ -270,7 +286,7 @@ function UploadPanel({ onUploaded }: { onUploaded: (assets: Asset[]) => void }) 
           <div className="flex justify-end">
             <Button type="submit" size="sm" className="gap-1.5" disabled={files.length === 0}>
               {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />}
-              {busy ? "Uploading…" : files.length > 1 ? `Upload ${files.length} files` : "Upload"}
+              {busy ? status || "Uploading…" : files.length > 1 ? `Upload ${files.length} files` : "Upload"}
             </Button>
           </div>
         </fieldset>
@@ -333,7 +349,7 @@ function EditAssetForm({ asset, onCancel, onSaved }: { asset: Asset; onCancel: (
     setBusy(true);
     try {
       const body = {
-        ...(asset.type !== "generated" ? { type } : {}),
+        ...(asset.type !== "generated" && asset.type !== "video" ? { type } : {}),
         description,
         tags: tags.split(","),
       };
@@ -361,7 +377,7 @@ function EditAssetForm({ asset, onCancel, onSaved }: { asset: Asset; onCancel: (
       </DialogHeader>
       <AssetThumb asset={asset} className="mx-auto aspect-square w-40 rounded-md" />
       <fieldset disabled={busy} className="grid gap-3">
-        {asset.type !== "generated" && (
+        {asset.type !== "generated" && asset.type !== "video" && (
           <div className="space-y-1.5">
             <Label htmlFor="edit-type">Type</Label>
             <select id="edit-type" value={type} onChange={(e) => setType(e.target.value as AssetType)} className={SELECT_CLASS}>

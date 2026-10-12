@@ -272,6 +272,8 @@ model Asset {
   width       Int?
   height      Int?
   bytes       Int       @default(0)
+  durationSec Float?
+  posterPath  String?
   description String    @default("")
   tags        String[]  @default([])
   attribution String?

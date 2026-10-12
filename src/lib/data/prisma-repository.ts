@@ -615,6 +615,8 @@ function toAsset(a: AssetRow): Asset {
     width: a.width,
     height: a.height,
     bytes: a.bytes,
+    durationSec: a.durationSec,
+    posterPath: a.posterPath,
     description: a.description,
     tags: a.tags,
     attribution: a.attribution,

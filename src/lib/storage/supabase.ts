@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { retryOnNetworkError } from "@/lib/errors";
-import { assertSafePath, type StorageBackend } from "./types";
+import { assertSafePath, type StorageBackend, type UploadTarget } from "./types";
 
 /**
  * Supabase Storage backed by a private bucket, accessed with the service-role client (server only).
@@ -65,6 +65,30 @@ export class SupabaseStorage implements StorageBackend {
     assertSafePath(key);
     const { data, error } = await this.client.storage.from(this.bucket).createSignedUrl(key, expiresInSeconds);
     return error || !data ? null : data.signedUrl;
+  }
+
+  async createUploadTarget(key: string): Promise<UploadTarget> {
+    assertSafePath(key);
+    return retryOnNetworkError(async () => {
+      await this.ensureBucket();
+      const { data, error } = await this.client.storage.from(this.bucket).createSignedUploadUrl(key);
+      if (error || !data) throw storageError("create an upload URL", error ?? new Error("no data"));
+      return { kind: "supabase" as const, bucket: this.bucket, path: key, token: data.token };
+    });
+  }
+
+  async stat(key: string) {
+    assertSafePath(key);
+    const slash = key.lastIndexOf("/");
+    const { data, error } = await this.client.storage.from(this.bucket).list(key.slice(0, slash), { search: key.slice(slash + 1), limit: 5 });
+    if (error) throw storageError("look up", error);
+    const entry = data?.find((o) => o.name === key.slice(slash + 1));
+    const size = (entry?.metadata as { size?: number } | null | undefined)?.size;
+    return entry ? { bytes: typeof size === "number" ? size : 0 } : null;
+  }
+
+  async mediaSource(key: string, expiresInSeconds: number) {
+    return this.signedUrl(key, expiresInSeconds);
   }
 }
 

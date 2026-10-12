@@ -21,16 +21,22 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     const asset = await repo.getAsset(workspaceId, id);
     if (!asset) throw new ApiError("Asset not found", 404);
 
+    // `?poster=1` serves a video's still frame instead of the video.
+    const poster = new URL(req.url).searchParams.get("poster") === "1";
+    const filePath = poster ? asset.posterPath : asset.storagePath;
+    if (!filePath) throw new ApiError("Asset has no poster", 404);
+    const mimeType = poster ? "image/jpeg" : asset.mimeType;
+
     const storage = await getStorage();
-    const signed = await storage.signedUrl(asset.storagePath, SIGNED_URL_TTL_SECONDS);
+    const signed = await storage.signedUrl(filePath, SIGNED_URL_TTL_SECONDS);
     if (signed) {
       return NextResponse.redirect(signed, { status: 302, headers: { "Cache-Control": `private, max-age=${SIGNED_URL_TTL_SECONDS - 60}` } });
     }
 
-    const data = await storage.get(asset.storagePath);
+    const data = await storage.get(filePath);
     if (!data) throw new ApiError("Asset file missing", 404);
     const headers = {
-      "Content-Type": asset.mimeType,
+      "Content-Type": mimeType,
       "Cache-Control": "private, max-age=86400, immutable",
       "X-Content-Type-Options": "nosniff",
       "Content-Disposition": "inline",
@@ -41,12 +47,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     if (range === "invalid") return new NextResponse(null, { status: 416, headers: { "Content-Range": `bytes */${data.byteLength}` } });
     if (range) {
       const part = data.subarray(range.start, range.end + 1);
-      return new NextResponse(new Blob([part as Uint8Array<ArrayBuffer>], { type: asset.mimeType }), {
+      return new NextResponse(new Blob([part as Uint8Array<ArrayBuffer>], { type: mimeType }), {
         status: 206,
         headers: { ...headers, "Content-Length": String(part.byteLength), "Content-Range": `bytes ${range.start}-${range.end}/${data.byteLength}` },
       });
     }
-    return new NextResponse(new Blob([data as Uint8Array<ArrayBuffer>], { type: asset.mimeType }), {
+    return new NextResponse(new Blob([data as Uint8Array<ArrayBuffer>], { type: mimeType }), {
       headers: { ...headers, "Content-Length": String(data.byteLength) },
     });
   } catch (err) {

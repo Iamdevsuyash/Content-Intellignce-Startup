@@ -1,9 +1,11 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { getRepository } from "@/lib/data";
-import { getStorage } from "@/lib/storage";
+import { getStorage, type UploadTarget } from "@/lib/storage";
 import type { Asset } from "@/lib/types";
-import { FILE_EXTENSIONS, validateImageUpload, type AssetMetadata } from "./upload";
+import { extractPoster, hasFfprobe, probeVideo } from "@/lib/video/probe";
+import { FILE_EXTENSIONS, UploadError, validateImageUpload, type AssetMetadata } from "./upload";
+import { MAX_VIDEO_UPLOAD_BYTES, VIDEO_EXTENSIONS, validateVideoMeta, type ClientVideoMeta, type VideoMimeType } from "./video-upload";
 
 /**
  * Stores an uploaded image and creates its Asset row. The file is written first; if the row
@@ -48,7 +50,9 @@ export async function deleteAssetAndFile(workspaceId: string, assetId: string): 
   await repo.deleteAsset(workspaceId, assetId);
   // Row first: a leftover file is harmless, a row pointing at a missing file is not.
   const storage = await getStorage();
-  await storage.delete(asset.storagePath).catch((err) => console.warn("[sitare/assets] failed to delete file", asset.storagePath, err));
+  for (const file of [asset.storagePath, asset.posterPath]) {
+    if (file) await storage.delete(file).catch((err) => console.warn("[sitare/assets] failed to delete file", file, err));
+  }
   return true;
 }
 
@@ -91,4 +95,84 @@ export async function readAssetBytes(workspaceId: string, assetId: string): Prom
   if (!asset) return null;
   const storage = await getStorage();
   return storage.get(asset.storagePath);
+}
+
+/* ---------------------------------- video clips ---------------------------------- */
+
+const UPLOAD_PATH = (workspaceId: string) => new RegExp(`^${workspaceId.replace(/[^A-Za-z0-9_-]/g, "")}/uploads/[0-9a-f-]{36}\\.(mp4|mov|webm)$`);
+
+/** Where the browser should send a video: the file goes straight to storage, not through the app. */
+export async function createVideoUploadTarget(workspaceId: string, contentType: VideoMimeType, bytes: number): Promise<{ target: UploadTarget; path: string; maxBytes: number }> {
+  if (bytes > MAX_VIDEO_UPLOAD_BYTES) throw new UploadError(`Videos must be ${MAX_VIDEO_UPLOAD_BYTES / 1024 / 1024} MB or smaller.`);
+  const path = `${workspaceId}/uploads/${randomUUID()}.${VIDEO_EXTENSIONS[contentType]}`;
+  return { target: await (await getStorage()).createUploadTarget(path), path, maxBytes: MAX_VIDEO_UPLOAD_BYTES };
+}
+
+/**
+ * Turns a finished direct upload into an Asset: checks the object is there and not too big, reads
+ * its length and size (ffprobe when installed, else what the browser measured), saves a poster
+ * frame, and creates the row. A rejected or failed upload leaves nothing behind.
+ */
+export async function completeVideoUpload(
+  workspaceId: string,
+  input: { path: string; contentType: VideoMimeType; description: string; tags: string[]; client?: ClientVideoMeta },
+): Promise<Asset> {
+  if (!UPLOAD_PATH(workspaceId).test(input.path)) throw new UploadError("That upload does not belong to this workspace.");
+  const storage = await getStorage();
+  const stored = await storage.stat(input.path);
+  if (!stored) throw new UploadError("The video was not uploaded. Try again.");
+  const posterPath = input.path.replace(/\.[a-z0-9]+$/, "-poster.jpg");
+  const discard = () => Promise.all([storage.delete(input.path), storage.delete(posterPath)]).catch(() => undefined);
+
+  try {
+    if (stored.bytes > MAX_VIDEO_UPLOAD_BYTES) throw new UploadError(`Videos must be ${MAX_VIDEO_UPLOAD_BYTES / 1024 / 1024} MB or smaller.`);
+    let meta: { width: number; height: number; durationSec: number };
+    let poster: Uint8Array | null = null;
+    const source = (await hasFfprobe()) ? await storage.mediaSource(input.path, 600) : null;
+    if (source) {
+      try {
+        meta = await probeVideo(source);
+      } catch (err) {
+        throw new UploadError(err instanceof Error ? err.message : "This file could not be read as a video.");
+      }
+      validateVideoMeta(meta);
+      poster = await extractPoster(source, Math.min(1, meta.durationSec / 2)).catch(() => null);
+    } else {
+      if (!input.client) throw new UploadError("The video's details could not be read; try a different browser.");
+      meta = input.client;
+      validateVideoMeta(meta);
+    }
+    if (!poster && input.client?.posterBase64) {
+      const bytes = new Uint8Array(Buffer.from(input.client.posterBase64, "base64"));
+      if (bytes[0] === 0xff && bytes[1] === 0xd8) poster = bytes;
+    }
+    if (poster) await storage.put(posterPath, poster, "image/jpeg");
+
+    const repo = await getRepository();
+    return await repo.createAsset(workspaceId, {
+      type: "video",
+      source: "upload",
+      storagePath: input.path,
+      mimeType: input.contentType,
+      width: meta.width,
+      height: meta.height,
+      bytes: stored.bytes,
+      durationSec: Math.round(meta.durationSec * 100) / 100,
+      posterPath: poster ? posterPath : null,
+      description: input.description,
+      tags: input.tags,
+      attribution: null,
+    });
+  } catch (err) {
+    await discard();
+    throw err;
+  }
+}
+
+/** A video asset's poster frame, or null when it has none. */
+export async function readAssetPoster(workspaceId: string, assetId: string): Promise<Uint8Array | null> {
+  const repo = await getRepository();
+  const asset = await repo.getAsset(workspaceId, assetId);
+  if (!asset?.posterPath) return null;
+  return (await getStorage()).get(asset.posterPath);
 }

@@ -22,7 +22,7 @@ export async function GET(req: Request, { params }: Params) {
   }
 }
 
-/** Edit metadata: `type`, `description`, `tags[]`. Generated assets keep their type. */
+/** Edit metadata: `type`, `description`, `tags[]`. Generated assets and videos keep their type. */
 export async function PATCH(req: Request, { params }: Params) {
   try {
     const { workspaceId } = await resolveWorkspaceFromRequest(req, { requireWrite: true });
@@ -31,7 +31,7 @@ export async function PATCH(req: Request, { params }: Params) {
     const repo = await getRepository();
     const existing = await repo.getAsset(workspaceId, id);
     if (!existing) throw new ApiError("Asset not found", 404);
-    if (existing.type === "generated" && update.type) throw new ApiError("Generated assets cannot change type");
+    if ((existing.type === "generated" || existing.type === "video") && update.type) throw new ApiError(`${existing.type === "video" ? "Videos" : "Generated assets"} cannot change type`);
     return ok(await repo.updateAsset(workspaceId, id, update));
   } catch (err) {
     return fail(err);

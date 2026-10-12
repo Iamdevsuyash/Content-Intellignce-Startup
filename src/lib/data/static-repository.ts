@@ -153,6 +153,8 @@ export class StaticRepository implements Repository {
   async createAsset(workspaceId: string, data: AssetInput): Promise<Asset> {
     const created: Asset = {
       ...data,
+      durationSec: data.durationSec ?? null,
+      posterPath: data.posterPath ?? null,
       id: `asset_${Date.now()}_${++this.idCounter}`,
       workspaceId,
       usageCount: 0,

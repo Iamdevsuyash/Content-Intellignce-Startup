@@ -77,6 +77,7 @@ renderer behind `src/lib/video/`. See [VIDEO_PIPELINE_PLAN.md](VIDEO_PIPELINE_PL
 | Variable | Default | Description |
 |---|---|---|
 | `VIDEO_RENDERER` | auto | `ffmpeg` or `shotstack`. If unset (or `auto`), ffmpeg is used when it runs, otherwise Shotstack when `SHOTSTACK_API_KEY` is set. With neither, the *Short video* option is disabled. |
+| `FFPROBE_PATH` | next to `FFMPEG_PATH`, else `ffprobe` on `PATH` | ffprobe binary, used to read uploaded video clips (length, size, rotation) and to take poster frames. Without it the browser's own measurements are used. |
 | `FFMPEG_PATH` | `ffmpeg` on `PATH` | Path to the ffmpeg binary (any build with libx264, the zoompan, xfade and overlay filters; ffmpeg 6+). |
 | `VIDEO_RENDER_PRESET` | `veryfast` | x264 preset. `ultrafast` renders ~2× faster with larger files (used by the tests). |
 | `SHOTSTACK_API_KEY` | unset | Key for Shotstack's Edit API (hosted rendering). Needs storage that can sign URLs (Supabase); local storage cannot. |

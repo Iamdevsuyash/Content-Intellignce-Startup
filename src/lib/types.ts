@@ -152,6 +152,10 @@ export interface Asset {
   width: number | null;
   height: number | null;
   bytes: number;
+  /** Length of a video asset, seconds; null for images. */
+  durationSec: number | null;
+  /** Storage key of a still frame (JPEG) of a video asset, for thumbnails and review; null for images. */
+  posterPath: string | null;
   description: string;
   tags: string[];
   /** Required credit line for stock assets (e.g. "Photo by X on Pexels"). */
@@ -161,7 +165,8 @@ export interface Asset {
   createdAt: string;
 }
 
-export type AssetInput = Omit<Asset, "id" | "workspaceId" | "usageCount" | "lastUsedAt" | "createdAt">;
+export type AssetInput = Omit<Asset, "id" | "workspaceId" | "usageCount" | "lastUsedAt" | "createdAt" | "durationSec" | "posterPath"> &
+  Partial<Pick<Asset, "durationSec" | "posterPath">>;
 export type AssetUpdate = Partial<Pick<Asset, "type" | "description" | "tags">>;
 
 /* ---------------------------------------------------------------------------------------------- */

@@ -42,6 +42,8 @@ function asset(over: Partial<Asset>): Asset {
     width: 1600,
     height: 2000,
     bytes: 1,
+    durationSec: null,
+    posterPath: null,
     description: "",
     tags: [],
     attribution: null,
