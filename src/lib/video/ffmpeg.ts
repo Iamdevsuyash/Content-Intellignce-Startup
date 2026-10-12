@@ -60,7 +60,9 @@ export const ffmpegRenderer: VideoRenderer = {
             overlay = path.join(dir, `scene-${k}-overlay.png`);
             await writeFile(overlay, scene.overlay.bytes);
           }
-          return { background, overlay };
+          // A clip plays instead of the still when storage can hand ffmpeg something to open; otherwise the still stands in.
+          const source = scene.clip ? await ctx.clipSource?.(scene.clip.storagePath) : null;
+          return { background, overlay, clip: scene.clip && source ? { source, trimStartSec: scene.clip.trimStartSec, durationSec: scene.clip.durationSec } : null };
         }),
       );
       let audio: string | null = null;
@@ -102,7 +104,7 @@ export const ffmpegRenderer: VideoRenderer = {
  */
 export function buildFfmpegArgs(
   t: VideoTimeline,
-  files: { background: string; overlay: string | null }[],
+  files: { background: string; overlay: string | null; /** A video to play instead of the picture: a path or URL, and the part of it to use. */ clip?: { source: string; trimStartSec: number; durationSec: number } | null }[],
   output: string,
   opts: { preset?: string; threads?: number; /** Narration WAV on disk, when the timeline has audio. */ audio?: string | null } = {},
 ): string[] {
@@ -113,8 +115,19 @@ export function buildFfmpegArgs(
 
   t.scenes.forEach((scene, k) => {
     const frames = sceneFrames(scene, fps);
-    inputs.push("-i", files[k].background);
-    graph.push(`[${input++}:v]${TO_YUV}yuv420p,zoompan=${zoompan(scene.motion, frames)}:d=${frames}:s=${W}x${H}:fps=${fps},setsar=1[b${k}]`);
+    const clip = files[k].clip;
+    if (clip) {
+      // Cover-crop to the frame, hold the last frame if the clip runs out, and cut to exactly the scene's frames.
+      const available = Math.max(0.1, clip.durationSec - clip.trimStartSec);
+      const hold = Math.max(0, frames - Math.round(available * fps)) + 2;
+      inputs.push("-ss", String(round3(clip.trimStartSec)), "-t", String(round3(Math.min(frames / fps, available) + 0.25)), "-i", clip.source);
+      graph.push(
+        `[${input++}:v]fps=${fps},scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H},${TO_YUV}yuv420p,setsar=1,tpad=stop_mode=clone:stop=${hold},trim=end_frame=${frames},setpts=PTS-STARTPTS[b${k}]`,
+      );
+    } else {
+      inputs.push("-i", files[k].background);
+      graph.push(`[${input++}:v]${TO_YUV}yuv420p,zoompan=${zoompan(scene.motion, frames)}:d=${frames}:s=${W}x${H}:fps=${fps},setsar=1[b${k}]`);
+    }
     if (files[k].overlay) {
       inputs.push("-i", files[k].overlay!);
       const fadeSec = Math.max(0, Math.min(scene.overlayFadeSec, frames / fps));

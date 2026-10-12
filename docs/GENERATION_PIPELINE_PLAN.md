@@ -67,7 +67,7 @@ Regeneration creates a new version (`parentId`) and restarts from any stage.
   filter, edit and delete. Read-only for demo and viewers.
 - Logo picker in Settings → Business & brand (sets `logoAssetId`, verified to belong to the workspace).
 - Tests: `tests/asset-storage.test.ts`.
-- **Not yet:** video upload (needs direct-to-storage uploads; the 10 MB request limit applies).
+- Video clips upload straight to storage and play as scenes in videos (see VIDEO_PIPELINE_PLAN.md, phase 3a); image posts use stills only.
   Stored dimensions are pre-EXIF-rotation; the composer rotates and converts WebP itself (Step 5).
 
 ### ✅ Step 3 — Script and storyboard stages (done)

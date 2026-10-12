@@ -18,7 +18,7 @@ export interface PostStudioProps {
   initialGenerations: ContentGeneration[];
   business: PreviewBusiness;
   /** Uploaded photos the business can pick for the post. */
-  photos: Pick<Asset, "id" | "type" | "description">[];
+  photos: Pick<Asset, "id" | "type" | "description" | "mimeType" | "posterPath" | "durationSec">[];
   platforms: Platform[];
   defaultTopic: string;
   suggestions: string[];

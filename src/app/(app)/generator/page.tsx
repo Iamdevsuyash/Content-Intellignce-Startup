@@ -10,6 +10,7 @@ import { requireWorkspace } from "@/lib/auth/session";
 import { getRepository } from "@/lib/data";
 import { failIfStale } from "@/lib/pipeline";
 import { SCENE_ASSET_TYPES } from "@/lib/pipeline/schemas";
+import { isSceneClip } from "@/lib/pipeline/stages/asset-selection";
 import { describeSpeechConfig } from "@/lib/ai/speech";
 import { describeVideoRenderer } from "@/lib/video";
 import GeneratorLoading from "./loading";
@@ -36,8 +37,8 @@ export default async function GeneratorPage({ searchParams }: { searchParams: Pr
     describeVideoRenderer(),
   ]);
   const photos = assets
-    .filter((a) => (SCENE_ASSET_TYPES as readonly string[]).includes(a.type))
-    .map((a) => ({ id: a.id, type: a.type, description: a.description }));
+    .filter((a) => (SCENE_ASSET_TYPES as readonly string[]).includes(a.type) || isSceneClip(a))
+    .map((a) => ({ id: a.id, type: a.type, description: a.description, mimeType: a.mimeType, posterPath: a.posterPath, durationSec: a.durationSec }));
   const recentTopics = [...new Set(generations.map((g) => g.input.topic))].slice(0, 2);
   const makeVideo = Boolean(params.contentType && VIDEO_FORMATS.has(params.contentType) && videoRenderer.available);
   const tab = params.contentType && SCRIPT_FORMATS.has(params.contentType) && !makeVideo ? "script" : "post";

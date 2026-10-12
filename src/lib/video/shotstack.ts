@@ -48,10 +48,15 @@ export function createShotstackRenderer({ apiKey, env = "stage", pollMs = 3000 }
       if (!publish) throw new VideoRenderError("Shotstack needs the scene files at public URLs, and no file host was given.", "shotstack");
 
       const urls = await Promise.all(
-        timeline.scenes.map(async (scene, k) => ({
-          background: await publish(`scene-${k + 1}-bg.${scene.background.mimeType === "image/png" ? "png" : "jpg"}`, scene.background),
-          overlay: scene.overlay ? await publish(`scene-${k + 1}-overlay.png`, scene.overlay) : null,
-        })),
+        timeline.scenes.map(async (scene, k) => {
+          // Shotstack downloads the clip itself, so it needs a URL; otherwise the still stands in.
+          const clipSource = scene.clip ? await ctx.clipSource?.(scene.clip.storagePath) : null;
+          return {
+            background: await publish(`scene-${k + 1}-bg.${scene.background.mimeType === "image/png" ? "png" : "jpg"}`, scene.background),
+            overlay: scene.overlay ? await publish(`scene-${k + 1}-overlay.png`, scene.overlay) : null,
+            clip: clipSource && /^https?:\/\//.test(clipSource) ? clipSource : null,
+          };
+        }),
       );
       if (urls.some((u, k) => !u.background || (timeline.scenes[k].overlay && !u.overlay))) {
         throw new VideoRenderError("Shotstack downloads the scene files from storage, which needs signed URLs: use Supabase storage (STORAGE_DRIVER=supabase).", "shotstack");
@@ -59,7 +64,7 @@ export function createShotstackRenderer({ apiKey, env = "stage", pollMs = 3000 }
 
       const audioUrl = timeline.audio ? await publish("narration.wav", timeline.audio) : null;
       if (timeline.audio && !audioUrl) throw new VideoRenderError("Shotstack could not be given the narration file; use Supabase storage.", "shotstack");
-      const edit = buildShotstackEdit(timeline, urls as { background: string; overlay: string | null }[], audioUrl);
+      const edit = buildShotstackEdit(timeline, urls as { background: string; overlay: string | null; clip: string | null }[], audioUrl);
       const queued = await call<{ response?: { id?: string } }>(`${base}/render`, { method: "POST", headers, body: JSON.stringify(edit) });
       const id = queued.response?.id;
       if (!id) throw new VideoRenderError("Shotstack did not return a render id.", "shotstack");
@@ -115,7 +120,7 @@ export function createShotstackRenderer({ apiKey, env = "stage", pollMs = 3000 }
  * picture), and later scenes sit on higher tracks (Shotstack draws the first track on top), so a
  * scene's picture fades in over the end of the previous one: a cross-fade.
  */
-export function buildShotstackEdit(t: VideoTimeline, urls: { background: string; overlay: string | null }[], audioUrl: string | null = null) {
+export function buildShotstackEdit(t: VideoTimeline, urls: { background: string; overlay: string | null; /** A video URL that plays instead of the picture (muted). */ clip?: string | null }[], audioUrl: string | null = null) {
   const starts = sceneStarts(t);
   const tracks: { clips: Record<string, unknown>[] }[] = [];
   for (let k = t.scenes.length - 1; k >= 0; k--) {
@@ -136,14 +141,16 @@ export function buildShotstackEdit(t: VideoTimeline, urls: { background: string;
         ],
       });
     }
+    const clipUrl = urls[k].clip;
     tracks.push({
       clips: [
         {
-          asset: { type: "image", src: urls[k].background },
+          // A business clip plays muted and uncropped by any camera move; a picture gets its motion.
+          asset: clipUrl ? { type: "video", src: clipUrl, trim: round3(scene.clip?.trimStartSec ?? 0), volume: 0 } : { type: "image", src: urls[k].background },
           start,
           length,
           fit: "cover",
-          ...(effect ? { effect } : {}),
+          ...(effect && !clipUrl ? { effect } : {}),
           ...(k > 0 && t.transitionSec > 0 ? { transition: { in: "fade" } } : {}),
         },
       ],

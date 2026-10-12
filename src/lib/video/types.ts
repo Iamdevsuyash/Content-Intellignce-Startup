@@ -29,12 +29,26 @@ export interface TimelineAudio extends TimelineMedia {
   durationSec: number;
 }
 
+/**
+ * A business video clip that plays as a scene's background instead of a still picture. Its own
+ * sound is never used. The renderer resolves `storagePath` through `RenderContext.clipSource`.
+ */
+export interface TimelineClip {
+  storagePath: string;
+  /** Length of the whole clip, seconds. */
+  durationSec: number;
+  /** Where in the clip this scene starts playing. */
+  trimStartSec: number;
+}
+
 export interface TimelineScene {
   id: string;
   /** Seconds on screen, including the cross-fade into the next scene. */
   durationSec: number;
-  /** Picture that fills the frame (same aspect ratio, may be larger so motion stays sharp). */
+  /** Picture that fills the frame (same aspect ratio, may be larger so motion stays sharp). With a `clip` it is the stand-in used if the clip cannot be opened. */
   background: TimelineImage;
+  /** A moving background that replaces the picture (and its camera motion) when the renderer can open it. */
+  clip?: TimelineClip | null;
   motion: Motion;
   /** Frame-sized transparent PNG drawn over the picture (text, scrim, logo). */
   overlay: TimelineImage | null;
@@ -74,6 +88,8 @@ export interface RenderContext {
   publish?: (name: string, file: TimelineMedia) => Promise<string | null>;
   /** Epoch ms by which the render must finish. */
   deadline?: number;
+  /** Something the renderer can open for a clip in storage (a local path or a URL), or null if it cannot be reached. */
+  clipSource?: (storagePath: string) => Promise<string | null>;
 }
 
 export interface VideoRenderer {

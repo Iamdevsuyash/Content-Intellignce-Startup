@@ -108,7 +108,7 @@ Plan and schedule.
    photo, picture, branding, quality check); you can leave the page and come back.
 3. The finished post appears in a feed-style preview with its caption (a video plays in a 9:16
    frame: an opening line, one line per scene over moving pictures, and a closing card with your
-   logo and call to action; when voiceovers are set up, a narrator speaks each scene; the preview
+   logo and call to action (your own video clips from Brand Assets can play as scenes); when voiceovers are set up, a narrator speaks each scene; the preview
    starts muted, so unmute it to listen). It says **Ready to post** when every check passed, or lists what to
    look at (with **Let Sitare try to fix it**).
 4. **Download image** / **Download video** and **Copy caption**. Narrated videos also offer

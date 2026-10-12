@@ -197,9 +197,28 @@ quota was used up. That run was delivered silent with the QC warning, as designe
   renders. No vision model (offline mock, outage) means no review and no check line.
 - Tests: `tests/frame-review.test.ts`.
 
+### ✅ Phase 3a — business video clips as scenes (2026-10-12)
+- **Upload:** clips (MP4, MOV, WebM; ≤ 100 MB, 1–60 s) go from the browser straight to storage
+  (`StorageBackend.createUploadTarget`: a Supabase signed upload, or a local PUT route in
+  development), then `/api/assets/video/complete` verifies, probes (ffprobe, else the browser's
+  measurements), saves a poster frame and creates the `video` Asset (`durationSec`, `posterPath`).
+- **Selection:** for videos, `isSceneClip` clips (size, ≥ 1 s, a poster) join the candidates; footage
+  that would keep less than 40 % of its frame in the 9:16 crop is left out; a clip that lasts the
+  whole scene scores higher. A clip the business picked in the generator is used as is.
+- **Composition:** the poster stands in for the picture when the scrim and text colours are tuned
+  and when the renderer cannot open the clip. `TimelineScene.clip` carries the clip (storage key,
+  length, trim start); renderers resolve it with `RenderContext.clipSource` (`mediaSource`: a path
+  or signed URL, never loaded into memory).
+- **ffmpeg:** per-scene `-ss/-t` input, `fps`, cover scale + crop to the frame, last frame held
+  (`tpad`) if the clip is short, cut to the scene's frames, picture only (the clip's sound is never
+  mapped). **Shotstack:** a muted `video` asset with `trim`, no camera effect.
+- Not done: tone-mapping HDR/10-bit footage, smart trim points (clips start at their beginning),
+  live Shotstack verification, an AI clip for one hero shot.
+- Tests: `tests/video-upload.test.ts`, `tests/video-clips.test.ts` (real ffmpeg: the clip is on
+  screen, its last frame is held, the next scene is a picture, a missing file falls back to the
+  still, and a whole video opens with a chosen clip).
+
 ### Phase 3 — richer footage and editable output
-- Business video clips as scene backgrounds (trimmed and muted). This needs direct-to-storage
-  video upload first.
 - An AI clip for one hero shot behind a video-generation abstraction (~$0.50 per clip).
 - A Canva or Creatomate adapter for editable output; more transitions and text animations.
 

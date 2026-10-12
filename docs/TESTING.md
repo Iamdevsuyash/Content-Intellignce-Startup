@@ -72,6 +72,12 @@ Vision review in the image-generation stage: an image with lettering is redrawn 
 ### `tests/music.test.ts`
 Background music: loop, level, fade and duck maths (the music drops ~14 dB under a spoken line and recovers between lines), the ElevenLabs request and raw-PCM reading (mono and stereo), the per-tone track cache, error and retry paths, the offline mock, and whole offline videos with music, with it off and with a failing provider (rendering tests skip without ffmpeg).
 
+### `tests/video-upload.test.ts`
+Video clip uploads: ffprobe parsing (including phone rotation), the length and size rules, the storage methods behind direct uploads, and the two-step flow with real ffmpeg-made clips: a valid clip becomes an asset with length, size and a poster; junk, over-long clips, another workspace's path and a missing upload are rejected and cleaned up; the browser-measured fallback without ffprobe.
+
+### `tests/video-clips.test.ts`
+Clips as scenes: which uploads can play and how they rank, the ffmpeg and Shotstack instructions, real renders (the clip is on screen, its last frame is held, the next scene is a picture, a missing file falls back to the still), and a whole offline video that opens with a chosen clip.
+
 ### `tests/frame-review.test.ts`
 Vision review of composed frames: one request for all frames, scene stills (overlay over picture), findings becoming quality-check warnings (never failures), no review without a vision model, and whole offline posts and videos with a stubbed vision model.
 

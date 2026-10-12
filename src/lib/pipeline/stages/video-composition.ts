@@ -9,10 +9,12 @@
  */
 import type { AIRequestOverrides } from "@/lib/ai/config";
 import { readAssetBytes, saveGeneratedAsset } from "@/lib/assets/service";
+import { getRepository } from "@/lib/data";
+import { getStorage } from "@/lib/storage";
 import { DEFAULT_MUSIC_BED, mixMusicBed } from "@/lib/audio/music-bed";
 import { durationOf, encodeWav, levelSpeech, mixAt } from "@/lib/audio/wav";
-import type { Tone, Workspace } from "@/lib/types";
-import { OVERLAY_FADE_SEC, buildWebVtt, renderVideo, sceneStarts, timelineDuration, type TimelineScene, type VideoTimeline } from "@/lib/video";
+import type { Asset, Tone, Workspace } from "@/lib/types";
+import { OVERLAY_FADE_SEC, buildWebVtt, renderVideo, sceneStarts, timelineDuration, type TimelineClip, type TimelineScene, type VideoTimeline } from "@/lib/video";
 import { composeScene, type CompositionReport } from "../compose";
 import { contrastRatio, parseHex, scenePalette, shade, toHex } from "../compose/colors";
 import { gradientBackdrop, prepareMotionBackground } from "../compose/images";
@@ -79,7 +81,8 @@ export async function runVideoCompositionStage({ workspace, generationId, script
   const stills: ReviewFrameInput[] = [];
 
   for (const [i, scene] of storyboard.scenes.entries()) {
-    const picture = await loadSceneImage(workspace, images, scene.id);
+    // A scene is a still picture, or one of the business's video clips: the clip's poster frame stands in for it here.
+    const { picture, clip } = await loadSceneMedia(workspace, images, scene.id);
     const [overlay, background] = await Promise.all([
       composeScene({ scene, canvas, brand: workspace.brand, image: picture, logo, mode: "overlay" }),
       prepareMotionBackground(picture, canvas.width, canvas.height, scene.motion === "none" ? 1 : MOTION_SUPERSAMPLE),
@@ -90,6 +93,8 @@ export async function runVideoCompositionStage({ workspace, generationId, script
       id: scene.id,
       durationSec: scene.durationSec ?? 4,
       background: { ...background, mimeType: "image/jpeg" },
+      // A clip plays from its start for as long as the scene lasts (it holds its last frame if it is shorter).
+      clip,
       motion: scene.motion ?? "zoom-in",
       overlay: { bytes: overlay.bytes, mimeType: "image/png", width: overlay.width, height: overlay.height },
       // The opening line is there from the first frame: it is the hook, and platforms use that frame as the cover.
@@ -208,4 +213,22 @@ function backdropEnd(background: string, text: string): string {
 
 function round2(n: number) {
   return Math.round(n * 100) / 100;
+}
+
+/**
+ * What fills a scene. A business video clip comes with its poster frame, which the text is designed
+ * against (scrim, contrast) and which stands in if a renderer cannot open the clip; anything else
+ * is the still picture `loadSceneImage` finds.
+ */
+async function loadSceneMedia(workspace: Workspace, images: ImageGenerationOutput, sceneId: string): Promise<{ picture: Uint8Array; clip: TimelineClip | null }> {
+  const chosen = images.scenes.find((s) => s.sceneId === sceneId);
+  if (chosen?.source === "asset" && chosen.assetId) {
+    const asset: Asset | null = await (await getRepository()).getAsset(workspace.id, chosen.assetId);
+    if (asset?.type === "video") {
+      const poster = asset.posterPath ? await (await getStorage()).get(asset.posterPath) : null;
+      if (!poster || !asset.durationSec) throw new Error("The chosen video clip has no poster frame; upload it again or re-run asset selection.");
+      return { picture: poster, clip: { storagePath: asset.storagePath, durationSec: asset.durationSec, trimStartSec: 0 } };
+    }
+  }
+  return { picture: await loadSceneImage(workspace, images, sceneId), clip: null };
 }

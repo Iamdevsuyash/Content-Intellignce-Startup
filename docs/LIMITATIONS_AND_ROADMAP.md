@@ -33,12 +33,13 @@ An honest map of what is real, what is simulated, and what should come next. Upd
 ## Known limitations
 
 - **No publishing yet.** Posts and videos are downloaded or shared from a phone; nothing is posted to the platforms, and no performance data comes back into recommendations.
-- **Music is generated, not curated.** Background music comes from an AI music provider (ElevenLabs Music) behind `src/lib/ai/music`, one track per tone and length, cached. It needs an API key and a plan whose terms cover your use; there is no hand-picked track library. Business video clips still cannot be used as scenes (video upload needs direct-to-storage uploads; the request limit is 10 MB).
+- **Music is generated, not curated.** Background music comes from an AI music provider (ElevenLabs Music) behind `src/lib/ai/music`, one track per tone and length, cached. It needs an API key and a plan whose terms cover your use; there is no hand-picked track library. 
 - **Free-tier quotas.** Gemini's free tier allows about 20 requests per Flash model and 500 per Flash-Lite model a day per project, and 10 TTS requests per model (about 2 narrated videos). Calls rotate across keys and fall back through a model chain, but steady use needs a paid key. Cloudflare's free allocation is ~60 images a day per account.
 - **Videos need a renderer.** ffmpeg on the server, or Shotstack with Supabase storage on serverless hosts (Vercel has no ffmpeg). A video takes ~1–3 minutes.
 - **Quota and key-pool state is per process.** Fine for one instance; multi-instance deployments would need a shared store.
 - **No job queue.** Generations run with Next.js `after()` and client polling; a stalled job is marked failed after 10 minutes.
 - **Browser-held API keys.** Keys pasted in Settings travel with each request; convenient for trying providers, not the right model for a multi-user product (server-side per-workspace secrets are on the roadmap).
+- **Video clips are basic.** Clips play from their start, muted and centre-cropped to 9:16 (footage wider than about 4:3 is not offered), and hold their last frame if shorter than the scene. HDR and 10-bit phone footage is not tone-mapped and may look flat. Only the ffmpeg path has been tested end to end; the Shotstack clip instructions are built and unit-tested but not run against the live service. Supabase's free plan limits an object to 50 MB (the app allows 100 MB). Without ffprobe on the host (Vercel), the browser's own measurements and poster frame are used, so a clip the browser cannot decode (e.g. HEVC in Chrome) cannot be uploaded there.
 - **Vision review is advisory for composed frames.** Generated pictures are reviewed and redrawn; composed frames (text over a face, awkward crops, hard-to-read text) are reviewed too but only produce warnings. The closing card and business photos on their own are not reviewed.
 - **No UI translation.** Copy can be generated in the brand's language, but the interface is English only.
 - **Predictor is heuristic** (`feature/predict`). Directionally right and explainable, but not trained on outcomes yet.
@@ -47,7 +48,6 @@ An honest map of what is real, what is simulated, and what should come next. Upd
 ## Roadmap
 
 ### Next — finish the MVP output
-- Business video clips as scene backgrounds (direct-to-storage upload first).
 - Server-side per-workspace AI secrets.
 
 ### Milestone 1 — Publishing and real data for one account

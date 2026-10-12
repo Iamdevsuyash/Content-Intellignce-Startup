@@ -27,6 +27,8 @@ import type { StageOptions } from "./options";
 const MAX_UPSCALE = 1.5;
 /** Candidates shown to the LLM. */
 const SHORTLIST_SIZE = 6;
+/** A clip is cover-cropped to 9:16; a clip that keeps less than this of its frame (16:9 footage) would lose most of the shot. */
+const MIN_CLIP_KEPT = 0.4;
 
 export interface AssetSelectionStageInput {
   workspace: Workspace;
@@ -49,12 +51,14 @@ export async function runAssetSelectionStage(args: AssetSelectionStageInput, opt
   let meta: AssetSelectionResult["meta"] = null;
 
   for (const [index, scene] of storyboard.scenes.entries()) {
-    const ranked = rankAssets(scene, input, assets.filter((a) => !used.has(a.id)));
+    // Short videos can also use the business's own video clips as moving backgrounds.
+    const clips = storyboard.format === "video";
+    const ranked = rankAssets(scene, input, assets.filter((a) => !used.has(a.id)), clips);
     const candidates = ranked.shortlist.map((c) => ({ assetId: c.asset.id, score: c.score }));
     const base = { sceneId: scene.id, candidates };
 
     let choice: SceneAssetChoice;
-    const picked = pickRequested(input, assets, used);
+    const picked = pickRequested(input, assets, used, clips);
     if (picked) {
       const fit = slotFit(picked, scene);
       const soft = fit.upscale > MAX_UPSCALE ? ` It is low-resolution for the ${scene.template} layout and may look soft.` : "";
@@ -89,8 +93,14 @@ export interface RankedAsset {
   relevance: number;
 }
 
-/** Uploaded still images of a scene-suitable type with known dimensions. */
-export function isSceneAsset(a: Asset) {
+/** An uploaded video clip that can play as a scene: known size and length, and a poster frame to design the text against. */
+export function isSceneClip(a: Asset) {
+  return a.source === "upload" && a.type === "video" && a.mimeType.startsWith("video/") && Boolean(a.width && a.height && a.posterPath && a.durationSec && a.durationSec >= 1);
+}
+
+/** Uploaded still images of a scene-suitable type with known dimensions; with `clips`, video clips too. */
+export function isSceneAsset(a: Asset, clips = false) {
+  if (clips && isSceneClip(a)) return true;
   return (
     a.source === "upload" &&
     (SCENE_ASSET_TYPES as readonly string[]).includes(a.type) &&
@@ -100,10 +110,10 @@ export function isSceneAsset(a: Asset) {
 }
 
 /** The first asset the business asked for that can fill a scene and is not used yet. */
-function pickRequested(input: GenerationInput, assets: Asset[], used: Set<string>) {
+function pickRequested(input: GenerationInput, assets: Asset[], used: Set<string>, clips: boolean) {
   for (const id of input.assetIds ?? []) {
     const a = assets.find((x) => x.id === id);
-    if (a && !used.has(a.id) && isSceneAsset(a)) return a;
+    if (a && !used.has(a.id) && isSceneAsset(a, clips)) return a;
   }
   return null;
 }
@@ -120,9 +130,10 @@ export function slotFit(a: Asset, scene: Pick<Scene, "template">) {
 }
 
 /** Score scene-suitable assets; keep the best few that are sharp enough for the layout. */
-export function rankAssets(scene: Scene, input: GenerationInput, assets: Asset[]): { shortlist: RankedAsset[]; emptyReason: string } {
-  const sceneAssets = assets.filter(isSceneAsset);
-  const sharp = sceneAssets.filter((a) => slotFit(a, scene).upscale <= MAX_UPSCALE);
+export function rankAssets(scene: Scene, input: GenerationInput, assets: Asset[], clips = false): { shortlist: RankedAsset[]; emptyReason: string } {
+  const sceneAssets = assets.filter((a) => isSceneAsset(a, clips));
+  // Footage that would lose most of its frame to the 9:16 crop is left out; stills are cropped by attention instead.
+  const sharp = sceneAssets.filter((a) => slotFit(a, scene).upscale <= MAX_UPSCALE && (a.type !== "video" || slotFit(a, scene).kept >= MIN_CLIP_KEPT));
   const query = keywords([scene.visual.description, input.topic, input.notes ?? ""].join(" "));
 
   const ranked = sharp
@@ -136,7 +147,9 @@ export function rankAssets(scene: Scene, input: GenerationInput, assets: Asset[]
       const score =
         (typeRank >= 0 ? 3 - Math.min(typeRank, 2) : 0) +
         Math.min(relevance, 8) +
-        (kept >= 0.75 ? 1 : kept < 0.5 ? -1 : 0) -
+        (kept >= 0.75 ? 1 : kept < 0.5 ? -1 : 0) +
+        // A clip that lasts the whole scene plays all the way through; a short one freezes on its last frame.
+        (asset.type === "video" ? ((asset.durationSec ?? 0) >= (scene.durationSec ?? 4) ? 1 : -0.5) : 0) -
         0.5 * Math.min(asset.usageCount, 4);
       return { asset, score: Math.round(score * 10) / 10, relevance };
     })
@@ -144,7 +157,7 @@ export function rankAssets(scene: Scene, input: GenerationInput, assets: Asset[]
     .slice(0, SHORTLIST_SIZE);
 
   const emptyReason = !sceneAssets.length
-    ? "No uploaded photos, product, team or marketing images, so the background is generated."
+    ? `No uploaded photos, product, team or marketing images${clips ? " or video clips" : ""}, so the background is generated.`
     : `None of the ${sceneAssets.length} uploaded image(s) is large enough for the ${scene.template} layout, so the background is generated.`;
   return { shortlist: ranked, emptyReason };
 }
@@ -195,7 +208,8 @@ async function chooseWithLLM(workspace: Workspace, input: GenerationInput, scene
     const orientation = a.width! > a.height! * 1.1 ? "landscape" : a.height! > a.width! * 1.1 ? "portrait" : "square";
     const tags = a.tags.length ? ` [${a.tags.join(", ")}]` : "";
     const uses = a.usageCount ? `, used in ${a.usageCount} earlier post(s)` : "";
-    return `- ${keys[i]}: ${a.type}, ${orientation}${uses}: ${a.description || "no description"}${tags}`;
+    const kind = a.type === "video" ? `video clip of ${Math.round(a.durationSec ?? 0)} s` : a.type;
+    return `- ${keys[i]}: ${kind}, ${orientation}${uses}: ${a.description || "no description"}${tags}`;
   });
 
   const result = await runAITask({

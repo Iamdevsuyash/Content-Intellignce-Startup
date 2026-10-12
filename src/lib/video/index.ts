@@ -60,6 +60,8 @@ export async function renderVideo(timeline: VideoTimeline, opts: RenderVideoOpti
   const published: string[] = [];
   const ctx: RenderContext = {
     deadline: opts.deadline,
+    // Business clips stay where they are: a local path for ffmpeg, a signed URL on Supabase (valid for either renderer).
+    clipSource: (storagePath: string) => storage.mediaSource(storagePath, PUBLISH_TTL_SECONDS),
     publish: async (name: string, file: TimelineMedia) => {
       const key = `${opts.publishFolder}/${name}`;
       await storage.put(key, file.bytes, file.mimeType);

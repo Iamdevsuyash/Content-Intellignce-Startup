@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import type { CreatePostBody } from "./api";
 
 interface Props {
-  photos: Pick<Asset, "id" | "type" | "description">[];
+  photos: Pick<Asset, "id" | "type" | "description" | "mimeType" | "posterPath" | "durationSec">[];
   platforms: Platform[];
   defaultTopic: string;
   /** One-tap topics built from the business profile and past posts. */
@@ -39,6 +39,8 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, hasLogo
   const choices = platforms.length ? platforms : (["instagram"] as Platform[]);
   const [format, setFormat] = useState<GenerationFormat>(video.available ? defaultFormat : "image_post");
   const isVideo = format === "video";
+  // Video clips can only be scenes of a video.
+  const shownPhotos = photos.filter((p) => isVideo || p.type !== "video");
   const [topic, setTopic] = useState(defaultTopic);
   const [platform, setPlatform] = useState<Platform>(choices[0]);
   const [tone, setTone] = useState<Tone | null>(null);
@@ -119,9 +121,9 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, hasLogo
 
         <div className="space-y-2">
           <div className="flex items-baseline justify-between gap-2">
-            <Label className="text-sm font-semibold">{isVideo ? "Photos" : "Photo"}</Label>
+            <Label className="text-sm font-semibold">{isVideo ? "Photos and clips" : "Photo"}</Label>
             <span className="text-xs text-muted-foreground">
-              {photoId ? (isVideo ? "The video opens with your photo" : "Your photo will be used") : isVideo ? "Sitare picks the best ones" : "Sitare picks the best one"}
+              {photoId ? (isVideo ? "The video opens with your choice" : "Your photo will be used") : isVideo ? "Sitare picks the best ones" : "Sitare picks the best one"}
             </span>
           </div>
           <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 scrollbar-thin">
@@ -131,7 +133,7 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, hasLogo
                 <span className="text-[10px] font-medium leading-none">Auto</span>
               </span>
             </PhotoTile>
-            {photos.slice(0, MAX_PHOTOS).map((p) => (
+            {shownPhotos.slice(0, MAX_PHOTOS).map((p) => (
               <PhotoTile key={p.id} selected={photoId === p.id} onClick={() => setPhotoId((id) => (id === p.id ? null : p.id))} label={p.description || p.type}>
                 <AssetThumb asset={p} className="size-full" />
               </PhotoTile>
@@ -144,7 +146,7 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, hasLogo
               <span className="text-[10px] font-medium leading-none">Add photos</span>
             </Link>
           </div>
-          {photos.length === 0 && <p className="text-xs text-muted-foreground">Posts look more trustworthy with real photos of your place, team or products.</p>}
+          {shownPhotos.length === 0 && <p className="text-xs text-muted-foreground">Posts look more trustworthy with real photos of your place, team or products.</p>}
         </div>
 
         <div className="rounded-lg border border-border">

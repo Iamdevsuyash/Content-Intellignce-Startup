@@ -21,6 +21,7 @@ import {
   type TextRole,
 } from "../schemas";
 import { capitalize, cityOf, industryPhrase } from "../text";
+import { isSceneClip } from "./asset-selection";
 import type { StageOptions } from "./options";
 
 /** Max asset descriptions listed in the prompt; enough to steer, cheap on tokens. */
@@ -155,22 +156,23 @@ export function buildBackgroundPrompt(scene: Pick<Scene, "template" | "textPosit
 
 /* ---------------------------------- assets in the prompt ---------------------------------- */
 
-export function usableAssets(assets: Asset[]) {
+/** Assets the storyboard may plan scenes around; a short video can also use video clips. */
+export function usableAssets(assets: Asset[], clips = false) {
   const types = SCENE_ASSET_TYPES as readonly string[];
-  return assets.filter((a) => a.source === "upload" && types.includes(a.type));
+  return assets.filter((a) => a.source === "upload" && (types.includes(a.type) || (clips && isSceneClip(a))));
 }
 
 export function describeAssets(assets: Asset[], requestedIds: string[] = []): string {
   if (!assets.length) return "none uploaded — the image will be generated.";
   const requested = new Set(requestedIds);
   const ordered = [...assets].sort((a, b) => Number(requested.has(b.id)) - Number(requested.has(a.id)));
-  const counts = SCENE_ASSET_TYPES.map((t) => [t, assets.filter((a) => a.type === t).length] as const)
+  const counts = [...SCENE_ASSET_TYPES, "video" as const].map((t) => [t, assets.filter((a) => a.type === t).length] as const)
     .filter(([, n]) => n > 0)
     .map(([t, n]) => `${n} ${t}`)
     .join(", ");
   const lines = ordered.slice(0, ASSET_PROMPT_LIMIT).map((a) => {
     const tags = a.tags.length ? ` [${a.tags.join(", ")}]` : "";
-    return `- ${a.type}${requested.has(a.id) ? " (chosen by the business — use it)" : ""}: ${a.description || "no description"}${tags}`;
+    return `- ${a.type === "video" ? `video clip (${Math.round(a.durationSec ?? 0)} s)` : a.type}${requested.has(a.id) ? " (chosen by the business — use it)" : ""}: ${a.description || "no description"}${tags}`;
   });
   return [`${counts}.`, ...lines].join("\n");
 }

@@ -46,7 +46,7 @@ export interface VideoStoryboardStageInput {
 
 export async function runVideoStoryboardStage(args: VideoStoryboardStageInput, opts: StageOptions = {}): Promise<AITaskResult<Storyboard>> {
   const { workspace, input, script } = args;
-  const assets = usableAssets(args.assets);
+  const assets = usableAssets(args.assets, true);
   const lines = sceneLines(script);
 
   const result = await runAITask<VideoStoryboardDraft>({
