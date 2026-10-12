@@ -48,6 +48,8 @@ model Workspace {
   memberships  WorkspaceMembership[]
   assets       Asset[]
   generations  ContentGeneration[]
+  connections  SocialConnection[]
+  publications Publication[]
 }
 
 enum WorkspaceRole {
@@ -107,9 +109,56 @@ model Post {
   engagementRate   Float
   performanceScore Int
   hookStrength     Int       @default(50)
+  // Set for posts Sitare published: links the numbers back to what produced them.
+  generationId     String?
+  externalId       String?
+  metricsUpdatedAt DateTime?
   createdAt        DateTime  @default(now())
 
+  @@unique([workspaceId, externalId])
   @@index([workspaceId, publishedAt])
+}
+
+/// A workspace's link to a publishing provider. The secret is encrypted (AES-256-GCM) and never sent to the browser.
+model SocialConnection {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  provider    String
+  label       String    @default("")
+  secretEnc   String
+  status      String    @default("active")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([workspaceId, provider])
+}
+
+/// One attempt to publish a finished post or video to a platform.
+model Publication {
+  id             String    @id @default(cuid())
+  workspaceId    String
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  generationId   String
+  assetId        String
+  platform       String
+  provider       String
+  status         String    @default("queued")
+  caption        String    @default("")
+  hashtags       String[]  @default([])
+  scheduledFor   DateTime?
+  externalId     String?
+  permalink      String?
+  attempts       Int       @default(0)
+  error          String?
+  predictedScore Int?
+  publishedAt    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([workspaceId, createdAt])
+  @@index([status, updatedAt])
+  @@index([generationId])
 }
 
 model DailyMetric {

@@ -266,6 +266,61 @@ export interface Post {
   engagementRate: number; // 0-100
   performanceScore: number; // 0-100
   hookStrength: number; // 0-100
+  /** Set for posts Sitare published: the generation that made them. */
+  generationId?: string | null;
+  /** The publishing provider's id for the post; the key insights are synced by. */
+  externalId?: string | null;
+  metricsUpdatedAt?: string | null;
+}
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Publishing                                                                                      */
+/* ---------------------------------------------------------------------------------------------- */
+
+export type PublicationStatus = "queued" | "running" | "scheduled" | "published" | "failed";
+
+/** One attempt to publish a finished post or video to a platform. */
+export interface Publication {
+  id: string;
+  workspaceId: string;
+  generationId: string;
+  /** The finished post or video (a `generated` Asset). */
+  assetId: string;
+  platform: Platform;
+  /** Publishing provider that carried it out (`ayrshare`, `mock`). */
+  provider: string;
+  status: PublicationStatus;
+  caption: string;
+  hashtags: string[];
+  scheduledFor: string | null;
+  /** The provider's id for the post, used to read its insights. */
+  externalId: string | null;
+  permalink: string | null;
+  attempts: number;
+  error: string | null;
+  /** What Sitare predicted for it when it was published; kept to learn from the outcome. */
+  predictedScore: number | null;
+  publishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type PublicationCreate = Pick<Publication, "generationId" | "assetId" | "platform" | "provider" | "caption" | "hashtags"> & Partial<Pick<Publication, "scheduledFor" | "predictedScore">>;
+export type PublicationUpdate = Partial<Pick<Publication, "status" | "externalId" | "permalink" | "attempts" | "error" | "publishedAt" | "scheduledFor">>;
+
+/** A workspace's link to a publishing provider, as the browser may see it: never the secret. */
+export interface SocialConnection {
+  id: string;
+  workspaceId: string;
+  provider: string;
+  label: string;
+  status: "active" | "error";
+  createdAt: string;
+}
+
+/** Server-side only: the connection with its encrypted secret. */
+export interface SocialConnectionRecord extends SocialConnection {
+  secretEnc: string;
 }
 
 export interface DailyMetric {

@@ -108,6 +108,29 @@ quality check says why.
 brand tone. The voice list is `src/lib/ai/speech/voices.ts`; the choice is stored in
 `Workspace.ttsVoice` (empty = by tone).
 
+### Publishing (branch `feature/publishing`, flag `publishing`)
+
+Finished posts and videos can be published to social platforms through a provider layer
+(`src/lib/publish/`, provider-agnostic like the AI layers). One aggregator adapter exists today,
+Ayrshare; direct Meta and YouTube adapters can be added behind the same interface.
+
+| Variable | Default | Description |
+|---|---|---|
+| `PUBLISH_PROVIDER` | auto | `ayrshare`, `mock` or `none`. If unset, Ayrshare is used when `AYRSHARE_API_KEY` is set; otherwise publishing is off. `mock` posts to a fake URL for demos and tests and is never chosen automatically. |
+| `AYRSHARE_API_KEY` | none | The Ayrshare API key (Primary Profile). Without a workspace Profile Key, posts go to the accounts linked to this profile. |
+| `AYRSHARE_BASE_URL` | `https://api.ayrshare.com/api` | Override for tests or a proxy. |
+| `SOCIAL_TOKEN_KEY` | none | Encrypts stored provider secrets (AES-256-GCM). Generate with `openssl rand -base64 32`. Required to store a workspace's Profile Key; changing it makes stored keys unreadable (enter them again). |
+
+- Each business links its own accounts in Ayrshare and (Business plan) enters its **Profile Key**
+  in Settings → Connections; the key is stored encrypted and never sent to the browser.
+- The platform downloads the file itself, so publishing needs files in **Supabase storage** (signed
+  URLs); local storage cannot be published.
+- Ayrshare's prices and plan limits (videos need a paid plan) are vendor-published; check them.
+  The adapter follows the documented API but has not been run against a live account.
+- Instagram, YouTube and TikTok apps that publish directly need their own review or audit
+  (Meta App Review; Google's compliance audit lifts the private-only upload limit; TikTok's audit
+  lifts the 5-users, private-only limit). An aggregator carries that.
+
 ### Background music
 
 Videos get a quiet instrumental bed that lowers by 14 dB whenever a line is spoken, when a music

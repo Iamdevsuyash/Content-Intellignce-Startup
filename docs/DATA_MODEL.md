@@ -20,8 +20,11 @@ One run of the content generation pipeline. `format` (`image_post`: one 1080×13
 
 Stages run in order: `script → storyboard → asset_selection → image_generation → composition → quality_check` (`GENERATION_STAGES`). Each stage's `output` is validated by its Zod schema in `src/lib/pipeline/schemas.ts` (`postScriptSchema`, `storyboardSchema`, `assetSelectionSchema`, `imageGenerationSchema`, `compositionSchema`, `qualityReportSchema`). `image_generation` is `skipped` when a business photo is used. A stage's `costUsd` accumulates across attempts (QC can send work back); `attempts` counts them. Generated backgrounds and the final post are stored under `{workspaceId}/generations/{generationId}/`; the post is also an `Asset` of type `generated`. For videos the script adds `beats` (one line per scene, `videoScriptSchema`) and `voiceover` (one spoken sentence per scene and for the closing card), the storyboard has several `reel` scenes with `motion` and `durationSec` plus an `endCard`, and the composition output adds `video` (duration, fps, renderer, per-scene start, length and report, the voiceover's lines and timing, the background `music` used (provider, tone, whether cached, licence), and WebVTT `captions`); the MP4 is a `generated` Asset with `mimeType` `video/mp4`.
 
+### Publication, SocialConnection (publishing; branch `feature/publishing`)
+`Publication`: one attempt to publish a finished post or video to a platform. `generationId`, `assetId` (the `generated` output), `platform`, `provider` (`ayrshare`, `mock`), `status` (queued · running · scheduled · published · failed), `caption` and `hashtags` (copied from the script when started), `scheduledFor?`, `externalId?` (the provider's post id, what insights are read by), `permalink?`, `attempts`, `error?`, `predictedScore?`, `publishedAt?`. A failed publication stays as history; publishing again is a new row. `SocialConnection`: a workspace's link to a provider, `provider`, `label`, `status` and `secretEnc` (the provider profile key, AES-256-GCM with `SOCIAL_TOKEN_KEY`). RLS is on with **no policy**, so only the server can read it; the browser sees the connection without the secret.
+
 ### Post
-A published piece of content.
+A published piece of content. Posts Sitare published also carry `generationId` (what made them), `externalId` and `metricsUpdatedAt`; `(workspaceId, externalId)` is unique.
 
 | Field | Type | Notes |
 |---|---|---|

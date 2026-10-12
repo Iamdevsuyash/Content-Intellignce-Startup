@@ -22,9 +22,13 @@ export const FEATURES: Record<FeatureKey, boolean> = {
   calendar: false,
   /** AI strategist chat (/strategist) — branch feature/strategist */
   strategist: false,
+  /** Publish finished posts to social platforms (generator, settings) — branch feature/publishing */
+  publishing: true,
+  /** Sync post performance back into recommendations (cron, ideas) — branch feature/publishing */
+  performance: true,
 };
 
-export type FeatureKey = "dashboard" | "analytics" | "trends" | "predict" | "competitors" | "calendar" | "strategist";
+export type FeatureKey = "dashboard" | "analytics" | "trends" | "predict" | "competitors" | "calendar" | "strategist" | "publishing" | "performance";
 
 /** Where sign-in, onboarding and the demo entry land. */
 export const HOME_PATH = FEATURES.dashboard ? "/dashboard" : "/generator";

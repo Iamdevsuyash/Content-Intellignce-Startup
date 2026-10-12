@@ -11,6 +11,11 @@ import type {
   GenerationUpdate,
   LiveTrendInput,
   Post,
+  Publication,
+  PublicationCreate,
+  PublicationUpdate,
+  SocialConnection,
+  SocialConnectionRecord,
   Trend,
   TrendSignal,
   TrendSignalInput,
@@ -78,4 +83,21 @@ export interface Repository {
   listAllWorkspaces(): Promise<Workspace[]>;
   /** Replaces the workspace's live trends with a freshly matched set. */
   replaceLiveTrends(workspaceId: string, trends: LiveTrendInput[]): Promise<void>;
+
+  // Publishing — scoped to the workspace like assets.
+  listPublications(workspaceId: string, filter?: { generationId?: string; limit?: number }): Promise<Publication[]>;
+  getPublication(workspaceId: string, publicationId: string): Promise<Publication | null>;
+  createPublication(workspaceId: string, data: PublicationCreate): Promise<Publication>;
+  updatePublication(workspaceId: string, publicationId: string, data: PublicationUpdate): Promise<Publication | null>;
+  /** Published or scheduled publications (with a provider id) created since `since`, across all workspaces, for the insights sync. */
+  listPublicationsToSync(since: Date): Promise<Publication[]>;
+  /** Connections as the browser may see them (never the secret). */
+  listSocialConnections(workspaceId: string): Promise<SocialConnection[]>;
+  /** The connection with its encrypted secret; server use only. */
+  getSocialConnection(workspaceId: string, provider: string): Promise<SocialConnectionRecord | null>;
+  /** Creates or replaces the workspace's connection to a provider. */
+  saveSocialConnection(workspaceId: string, data: { provider: string; label: string; secretEnc: string }): Promise<SocialConnection>;
+  deleteSocialConnection(workspaceId: string, provider: string): Promise<void>;
+  /** Creates or updates the Post that carries a publication's numbers, keyed by its provider id. */
+  upsertPublishedPost(workspaceId: string, post: Omit<Post, "id" | "workspaceId"> & { externalId: string }): Promise<Post>;
 }

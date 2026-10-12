@@ -11,6 +11,12 @@ import {
   type GenerationCreate,
   type GenerationUpdate,
   type LiveTrendInput,
+  type Post,
+  type Publication,
+  type PublicationCreate,
+  type PublicationUpdate,
+  type SocialConnection,
+  type SocialConnectionRecord,
   type Trend,
   type TrendSignal,
   type TrendSignalInput,
@@ -37,6 +43,9 @@ export class StaticRepository implements Repository {
   private userWorkspaces = new Map<string, Array<{ role: WorkspaceRole; workspace: Workspace }>>();
   private assets = new Map<string, Asset[]>();
   private generations = new Map<string, ContentGeneration[]>();
+  private publications = new Map<string, Publication[]>();
+  private connections = new Map<string, SocialConnectionRecord[]>();
+  private publishedPosts = new Map<string, Post[]>();
   private trendSignals: TrendSignal[] = [];
   private liveTrends = new Map<string, Trend[]>();
   private idCounter = 0;
@@ -49,11 +58,11 @@ export class StaticRepository implements Repository {
     if (workspaceId === DEMO_WORKSPACE_ID) return this.ds().workspace;
     return this.workspaceStore.get(workspaceId) ?? null;
   }
-  async listPosts() {
-    return this.ds().posts;
+  async listPosts(workspaceId?: string) {
+    return [...this.ds().posts, ...(workspaceId ? (this.publishedPosts.get(workspaceId) ?? []) : [])];
   }
-  async getPost(_ws: string, postId: string) {
-    return this.ds().posts.find((p) => p.id === postId) ?? null;
+  async getPost(workspaceId: string, postId: string) {
+    return (await this.listPosts(workspaceId)).find((p) => p.id === postId) ?? null;
   }
   async listMetrics() {
     return this.ds().metrics;
@@ -268,5 +277,78 @@ export class StaticRepository implements Repository {
       workspaceId,
       trends.map((t) => ({ ...t, id: `live_${Date.now()}_${++this.idCounter}`, origin: "live" as const })),
     );
+  }
+
+  /* ---------------------------------- publishing ---------------------------------- */
+
+  async listPublications(workspaceId: string, filter: { generationId?: string; limit?: number } = {}) {
+    const list = (this.publications.get(workspaceId) ?? []).filter((p) => !filter.generationId || p.generationId === filter.generationId);
+    return list.slice(0, filter.limit ?? 100);
+  }
+  async getPublication(workspaceId: string, publicationId: string) {
+    return (this.publications.get(workspaceId) ?? []).find((p) => p.id === publicationId) ?? null;
+  }
+  async createPublication(workspaceId: string, data: PublicationCreate): Promise<Publication> {
+    const now = new Date().toISOString();
+    const created: Publication = {
+      id: `pub_${Date.now()}_${++this.idCounter}`,
+      workspaceId,
+      generationId: data.generationId,
+      assetId: data.assetId,
+      platform: data.platform,
+      provider: data.provider,
+      status: "queued",
+      caption: data.caption,
+      hashtags: data.hashtags,
+      scheduledFor: data.scheduledFor ?? null,
+      externalId: null,
+      permalink: null,
+      attempts: 0,
+      error: null,
+      predictedScore: data.predictedScore ?? null,
+      publishedAt: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.publications.set(workspaceId, [created, ...(this.publications.get(workspaceId) ?? [])]);
+    return created;
+  }
+  async updatePublication(workspaceId: string, publicationId: string, data: PublicationUpdate) {
+    const existing = await this.getPublication(workspaceId, publicationId);
+    if (!existing) return null;
+    const updated: Publication = { ...existing, ...data, updatedAt: new Date().toISOString() };
+    this.publications.set(
+      workspaceId,
+      (this.publications.get(workspaceId) ?? []).map((p) => (p.id === publicationId ? updated : p)),
+    );
+    return updated;
+  }
+  async listPublicationsToSync(since: Date) {
+    return [...this.publications.values()].flat().filter((p) => (p.status === "published" || p.status === "scheduled") && p.externalId && new Date(p.createdAt) >= since);
+  }
+
+  private static safeConnection({ secretEnc: _secret, ...rest }: SocialConnectionRecord): SocialConnection {
+    return rest;
+  }
+  async listSocialConnections(workspaceId: string) {
+    return (this.connections.get(workspaceId) ?? []).map(StaticRepository.safeConnection);
+  }
+  async getSocialConnection(workspaceId: string, provider: string) {
+    return (this.connections.get(workspaceId) ?? []).find((c) => c.provider === provider) ?? null;
+  }
+  async saveSocialConnection(workspaceId: string, data: { provider: string; label: string; secretEnc: string }) {
+    const record: SocialConnectionRecord = { id: `conn_${Date.now()}_${++this.idCounter}`, workspaceId, provider: data.provider, label: data.label, secretEnc: data.secretEnc, status: "active", createdAt: new Date().toISOString() };
+    this.connections.set(workspaceId, [record, ...(this.connections.get(workspaceId) ?? []).filter((c) => c.provider !== data.provider)]);
+    return StaticRepository.safeConnection(record);
+  }
+  async deleteSocialConnection(workspaceId: string, provider: string) {
+    this.connections.set(workspaceId, (this.connections.get(workspaceId) ?? []).filter((c) => c.provider !== provider));
+  }
+  async upsertPublishedPost(workspaceId: string, post: Omit<Post, "id" | "workspaceId"> & { externalId: string }): Promise<Post> {
+    const list = this.publishedPosts.get(workspaceId) ?? [];
+    const existing = list.find((p) => p.externalId === post.externalId);
+    const saved: Post = { ...post, id: existing?.id ?? `post_${Date.now()}_${++this.idCounter}`, workspaceId };
+    this.publishedPosts.set(workspaceId, existing ? list.map((p) => (p.id === saved.id ? saved : p)) : [saved, ...list]);
+    return saved;
   }
 }
