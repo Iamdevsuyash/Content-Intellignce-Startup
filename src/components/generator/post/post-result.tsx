@@ -26,12 +26,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { COPY_TARGETS, type PostScript, type VideoScript } from "@/lib/pipeline/schemas";
-import { GENERATION_STAGES, type ContentGeneration, type GenerationStage } from "@/lib/types";
+import { GENERATION_STAGES, type ContentGeneration, type GenerationStage, type Platform } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { isActive, type RegenerateBody } from "./api";
 import { compositionOf, isVideo, outputNoun, placeholderNote, postFileName, reportOf, scriptOf, selectionOf, stageLabels } from "./model";
+import { FEATURES } from "@/lib/features";
 import { PostPreview, type PreviewBusiness } from "./post-preview";
 import { PostProgress } from "./post-progress";
+import { PublishPanel } from "./publish-panel";
 
 interface Props {
   generation: ContentGeneration;
@@ -39,11 +41,13 @@ interface Props {
   versions: ContentGeneration[];
   business: PreviewBusiness;
   readOnly: boolean;
+  /** The business's platforms; publishing offers the ones it can post to. */
+  platforms?: Platform[];
   onRegenerate: (source: ContentGeneration, body: RegenerateBody) => Promise<void>;
   onSelectVersion: (id: string) => void;
 }
 
-export function PostResult({ generation: g, versions, business, readOnly, onRegenerate, onSelectVersion }: Props) {
+export function PostResult({ generation: g, versions, business, readOnly, platforms = [], onRegenerate, onSelectVersion }: Props) {
   const script = scriptOf(g);
 
   return (
@@ -65,6 +69,7 @@ export function PostResult({ generation: g, versions, business, readOnly, onRege
           ) : (
             <>
               <ReadyPanel generation={g} script={script} readOnly={readOnly} onRegenerate={onRegenerate} />
+              {FEATURES.publishing && !readOnly && <PublishPanel key={g.id} generationId={g.id} platforms={platforms} />}
               {!readOnly && <ChangePanel key={g.id} generation={g} script={script} onRegenerate={onRegenerate} />}
               <DetailsPanel generation={g} />
             </>

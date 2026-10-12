@@ -327,8 +327,9 @@ export class StaticRepository implements Repository {
     return [...this.publications.values()].flat().filter((p) => (p.status === "published" || p.status === "scheduled") && p.externalId && new Date(p.createdAt) >= since);
   }
 
-  private static safeConnection({ secretEnc: _secret, ...rest }: SocialConnectionRecord): SocialConnection {
-    return rest;
+  /** The connection as the browser may see it: no secret. */
+  private static safeConnection(c: SocialConnectionRecord): SocialConnection {
+    return { id: c.id, workspaceId: c.workspaceId, provider: c.provider, label: c.label, status: c.status, createdAt: c.createdAt };
   }
   async listSocialConnections(workspaceId: string) {
     return (this.connections.get(workspaceId) ?? []).map(StaticRepository.safeConnection);

@@ -114,6 +114,10 @@ Plan and schedule.
 4. **Download image** / **Download video** and **Copy caption**. Narrated videos also offer
    **Download subtitles (.vtt)** for YouTube, Facebook or LinkedIn. On phones, **Share to WhatsApp /
    Instagram** hands the file to the app and copies the caption so you can paste it.
+   **Publishing (when set up):** the **Publish** card posts it straight to Instagram, Facebook or
+   YouTube now or at a time you choose, and shows each attempt (published, scheduled, or why it
+   failed; a failed one can be sent again). An owner links the business's publishing account in
+   **Settings → Publishing** (the provider's profile key, stored encrypted).
 5. **Want to change something?** — **Change the words** (edit the text yourself, same picture; for a
    video, the opening line, each scene's line and the closing line), **Try a different picture**,
    **Try a new design** (*Plan new scenes* for a video) or **Write it again**, each with an optional

@@ -123,6 +123,7 @@ export function PostStudio({ initialGenerations, business, photos, platforms, de
         <div ref={resultRef} className="scroll-mt-20">
           {active ? (
             <PostResult
+              platforms={platforms}
               key={active.id}
               generation={active}
               versions={versions}
