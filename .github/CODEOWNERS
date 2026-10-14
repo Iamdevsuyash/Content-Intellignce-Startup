@@ -1,101 +1,100 @@
 # Who reviews what. Full explanation: docs/TEAM.md
 #
-# Replace the four placeholders with real GitHub handles (one per lane):
-#   sed -i 's/@Iamdevsuyash/@alice/g; s/@chiranjeetbiswas/@bob/g; s/@Ompalyadav-beep/@carol/g; s/@debangsumisra/@dave/g' .github/CODEOWNERS
+# One owner per lane. To reassign a lane, replace that handle on its lines below.
 #
-#   Lane A  Business & Brand          @Iamdevsuyash
-#   Lane B  Content Intelligence      @chiranjeetbiswas
+#   Lane A  Business & Brand          @chiranjeetbiswas
+#   Lane B  Content Intelligence      @Iamdevsuyash
 #   Lane C  Generation                @Ompalyadav-beep
 #   Lane D  Distribution & Learning   @debangsumisra
 #
 # The LAST matching pattern wins, so shared core comes first and lanes override it.
 
 # --- Shared core: any one lane lead can review (author must not review their own PR) ---
-*                                   @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
-/.github/                           @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
-/CLAUDE.md                          @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
-/docs/                              @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
-/prisma/migrations/                 @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
-/prisma/schema/base.prisma          @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
-/src/components/ui/                 @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
-/src/components/shared/             @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
-/src/lib/types.ts                   @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
-/src/lib/features.ts                @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
-/src/lib/navigation.ts              @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
-/src/lib/nav-keys.ts                @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
-/src/lib/data/                      @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
-/src/lib/demo/                      @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
-/prisma/seed.ts                     @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
+*                                   @chiranjeetbiswas @Iamdevsuyash @Ompalyadav-beep @debangsumisra
+/.github/                           @chiranjeetbiswas @Iamdevsuyash @Ompalyadav-beep @debangsumisra
+/CLAUDE.md                          @chiranjeetbiswas @Iamdevsuyash @Ompalyadav-beep @debangsumisra
+/docs/                              @chiranjeetbiswas @Iamdevsuyash @Ompalyadav-beep @debangsumisra
+/prisma/migrations/                 @chiranjeetbiswas @Iamdevsuyash @Ompalyadav-beep @debangsumisra
+/prisma/schema/base.prisma          @chiranjeetbiswas @Iamdevsuyash @Ompalyadav-beep @debangsumisra
+/src/components/ui/                 @chiranjeetbiswas @Iamdevsuyash @Ompalyadav-beep @debangsumisra
+/src/components/shared/             @chiranjeetbiswas @Iamdevsuyash @Ompalyadav-beep @debangsumisra
+/src/lib/types.ts                   @chiranjeetbiswas @Iamdevsuyash @Ompalyadav-beep @debangsumisra
+/src/lib/features.ts                @chiranjeetbiswas @Iamdevsuyash @Ompalyadav-beep @debangsumisra
+/src/lib/navigation.ts              @chiranjeetbiswas @Iamdevsuyash @Ompalyadav-beep @debangsumisra
+/src/lib/nav-keys.ts                @chiranjeetbiswas @Iamdevsuyash @Ompalyadav-beep @debangsumisra
+/src/lib/data/                      @chiranjeetbiswas @Iamdevsuyash @Ompalyadav-beep @debangsumisra
+/src/lib/demo/                      @chiranjeetbiswas @Iamdevsuyash @Ompalyadav-beep @debangsumisra
+/prisma/seed.ts                     @chiranjeetbiswas @Iamdevsuyash @Ompalyadav-beep @debangsumisra
 
 # --- Broad rule that A and B override below for individual files (last match wins) ---
 /src/lib/ai/                        @Ompalyadav-beep
 
 # --- Lane A: Business & Brand ---
-/prisma/schema/business.prisma      @Iamdevsuyash
-/src/lib/workspace/                 @Iamdevsuyash
-/src/lib/onboarding/                @Iamdevsuyash
-/src/lib/verticals/                 @Iamdevsuyash
-/src/lib/compliance/                @Iamdevsuyash
-/src/lib/i18n/                      @Iamdevsuyash
-/src/lib/auth/                      @Iamdevsuyash
-/src/lib/supabase/                  @Iamdevsuyash
-/src/lib/crypto/                    @Iamdevsuyash
-/src/lib/storage/                   @Iamdevsuyash
-/src/lib/assets/                    @Iamdevsuyash
-/src/lib/theme/                     @Iamdevsuyash
-/src/lib/ai/workspace-secrets.ts    @Iamdevsuyash
-/src/components/onboarding/         @Iamdevsuyash
-/src/components/settings/           @Iamdevsuyash
-/src/components/assets/             @Iamdevsuyash
-/src/components/landing/            @Iamdevsuyash
-/src/components/theme/              @Iamdevsuyash
-/src/components/layout/             @Iamdevsuyash
-/src/app/page.tsx                   @Iamdevsuyash
-/src/app/layout.tsx                 @Iamdevsuyash
-/src/app/globals.css                @Iamdevsuyash
-/src/app/onboarding/                @Iamdevsuyash
-/src/app/login/                     @Iamdevsuyash
-/src/app/auth/                      @Iamdevsuyash
-/src/app/demo/                      @Iamdevsuyash
-/src/app/(app)/layout.tsx           @Iamdevsuyash
-/src/app/(app)/settings/            @Iamdevsuyash
-/src/app/(app)/assets/              @Iamdevsuyash
-/src/app/api/assets/                @Iamdevsuyash
-/src/app/api/ai/secrets/            @Iamdevsuyash
-/src/app/api/ai/config/             @Iamdevsuyash
-/src/middleware.ts                  @Iamdevsuyash
-/tests/ai-secrets.test.ts           @Iamdevsuyash
-/tests/asset-storage.test.ts        @Iamdevsuyash
-/tests/brand-theme.test.ts          @Iamdevsuyash
-/tests/business-details.test.ts     @Iamdevsuyash
-/tests/compliance.test.ts           @Iamdevsuyash
-/tests/demo-data.test.ts            @Iamdevsuyash
-/tests/i18n.test.ts                 @Iamdevsuyash
-/tests/multi-tenancy.test.ts        @Iamdevsuyash
-/tests/onboarding.test.ts           @Iamdevsuyash
-/tests/verticals.test.ts            @Iamdevsuyash
-/docs/ONBOARDING_PLAN.md            @Iamdevsuyash
+/prisma/schema/business.prisma      @chiranjeetbiswas
+/src/lib/workspace/                 @chiranjeetbiswas
+/src/lib/onboarding/                @chiranjeetbiswas
+/src/lib/verticals/                 @chiranjeetbiswas
+/src/lib/compliance/                @chiranjeetbiswas
+/src/lib/i18n/                      @chiranjeetbiswas
+/src/lib/auth/                      @chiranjeetbiswas
+/src/lib/supabase/                  @chiranjeetbiswas
+/src/lib/crypto/                    @chiranjeetbiswas
+/src/lib/storage/                   @chiranjeetbiswas
+/src/lib/assets/                    @chiranjeetbiswas
+/src/lib/theme/                     @chiranjeetbiswas
+/src/lib/ai/workspace-secrets.ts    @chiranjeetbiswas
+/src/components/onboarding/         @chiranjeetbiswas
+/src/components/settings/           @chiranjeetbiswas
+/src/components/assets/             @chiranjeetbiswas
+/src/components/landing/            @chiranjeetbiswas
+/src/components/theme/              @chiranjeetbiswas
+/src/components/layout/             @chiranjeetbiswas
+/src/app/page.tsx                   @chiranjeetbiswas
+/src/app/layout.tsx                 @chiranjeetbiswas
+/src/app/globals.css                @chiranjeetbiswas
+/src/app/onboarding/                @chiranjeetbiswas
+/src/app/login/                     @chiranjeetbiswas
+/src/app/auth/                      @chiranjeetbiswas
+/src/app/demo/                      @chiranjeetbiswas
+/src/app/(app)/layout.tsx           @chiranjeetbiswas
+/src/app/(app)/settings/            @chiranjeetbiswas
+/src/app/(app)/assets/              @chiranjeetbiswas
+/src/app/api/assets/                @chiranjeetbiswas
+/src/app/api/ai/secrets/            @chiranjeetbiswas
+/src/app/api/ai/config/             @chiranjeetbiswas
+/src/middleware.ts                  @chiranjeetbiswas
+/tests/ai-secrets.test.ts           @chiranjeetbiswas
+/tests/asset-storage.test.ts        @chiranjeetbiswas
+/tests/brand-theme.test.ts          @chiranjeetbiswas
+/tests/business-details.test.ts     @chiranjeetbiswas
+/tests/compliance.test.ts           @chiranjeetbiswas
+/tests/demo-data.test.ts            @chiranjeetbiswas
+/tests/i18n.test.ts                 @chiranjeetbiswas
+/tests/multi-tenancy.test.ts        @chiranjeetbiswas
+/tests/onboarding.test.ts           @chiranjeetbiswas
+/tests/verticals.test.ts            @chiranjeetbiswas
+/docs/ONBOARDING_PLAN.md            @chiranjeetbiswas
 
 # --- Lane B: Content Intelligence ---
-/prisma/schema/intelligence.prisma  @chiranjeetbiswas
-/src/lib/trends/                    @chiranjeetbiswas
-/src/lib/scoring/                   @chiranjeetbiswas
-/src/lib/ai/services/discover-trends.ts   @chiranjeetbiswas
-/src/lib/ai/services/match-trends.ts      @chiranjeetbiswas
-/src/lib/ai/services/analyze-competitors.ts @chiranjeetbiswas
-/src/lib/ai/services/analyze-content.ts   @chiranjeetbiswas
-/src/lib/ai/services/predict-performance.ts @chiranjeetbiswas
-/src/lib/ai/services/generate-strategy.ts @chiranjeetbiswas
-/src/lib/ai/services/strategist-chat.ts   @chiranjeetbiswas
-/src/components/ideas/              @chiranjeetbiswas
-/src/app/(app)/ideas/               @chiranjeetbiswas
-/src/app/api/ai/trends/             @chiranjeetbiswas
-/src/app/api/cron/trends/           @chiranjeetbiswas
-/tests/scoring.test.ts              @chiranjeetbiswas
-/tests/trend-ingest.test.ts         @chiranjeetbiswas
-/tests/trend-match.test.ts          @chiranjeetbiswas
-/tests/trend-sources.test.ts        @chiranjeetbiswas
-/docs/research/TREND_SOURCES.md     @chiranjeetbiswas
+/prisma/schema/intelligence.prisma  @Iamdevsuyash
+/src/lib/trends/                    @Iamdevsuyash
+/src/lib/scoring/                   @Iamdevsuyash
+/src/lib/ai/services/discover-trends.ts   @Iamdevsuyash
+/src/lib/ai/services/match-trends.ts      @Iamdevsuyash
+/src/lib/ai/services/analyze-competitors.ts @Iamdevsuyash
+/src/lib/ai/services/analyze-content.ts   @Iamdevsuyash
+/src/lib/ai/services/predict-performance.ts @Iamdevsuyash
+/src/lib/ai/services/generate-strategy.ts @Iamdevsuyash
+/src/lib/ai/services/strategist-chat.ts   @Iamdevsuyash
+/src/components/ideas/              @Iamdevsuyash
+/src/app/(app)/ideas/               @Iamdevsuyash
+/src/app/api/ai/trends/             @Iamdevsuyash
+/src/app/api/cron/trends/           @Iamdevsuyash
+/tests/scoring.test.ts              @Iamdevsuyash
+/tests/trend-ingest.test.ts         @Iamdevsuyash
+/tests/trend-match.test.ts          @Iamdevsuyash
+/tests/trend-sources.test.ts        @Iamdevsuyash
+/docs/research/TREND_SOURCES.md     @Iamdevsuyash
 
 # --- Lane C: Generation (pipeline, AI abstraction layer, generator UI) ---
 /prisma/schema/generation.prisma    @Ompalyadav-beep
