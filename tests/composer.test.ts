@@ -17,7 +17,7 @@ import { complexScriptFamily } from "../src/lib/pipeline/compose/fonts";
 import { buildFooter } from "../src/lib/pipeline/compose/footer";
 import { estimateLines, fitFontSize, planScene, TEXT_RULES, type TextMeter } from "../src/lib/pipeline/compose/layout";
 import { ShapedMeter } from "../src/lib/pipeline/compose/shaped-text";
-import { POST_TEMPLATE_IDS, type Scene } from "../src/lib/pipeline/schemas";
+import { POST_TEMPLATE_IDS, TEMPLATE_IMAGE_SLOTS, VIDEO_TEMPLATE_IDS, type Scene } from "../src/lib/pipeline/schemas";
 import { DEFAULT_BRAND, DEFAULT_DETAILS } from "../src/lib/types";
 
 const tmp = mkdtempSync(path.join(tmpdir(), "sitare-composer-"));
@@ -137,6 +137,74 @@ describe("Rendering", () => {
       assert.deepEqual(post.report.fontsMissing, ["Poppins", "Inter"]);
       if (template === "full-bleed") assert.ok(post.report.scrimOpacity !== null && post.report.scrimOpacity > 0.3, "white photo needs a strong scrim");
     }
+  });
+});
+
+describe("Card layouts", () => {
+  const REEL = { width: 1080, height: 1920 };
+  const within = (r: { left: number; top: number; width: number; height: number }, o: { left: number; top: number; width: number; height: number }) =>
+    r.left >= o.left && r.top >= o.top && r.left + r.width <= o.left + o.width && r.top + r.height <= o.top + o.height;
+
+  it("holds the text inside a solid card, on the requested edge", () => {
+    for (const template of ["card", "reel-card"] as const) {
+      const canvas = template === "card" ? CANVAS : REEL;
+      const tops = (["top", "center", "bottom"] as const).map((textPosition) => {
+        const plan = planScene(scene({ template, textPosition, logoPlacement: "none" }), canvas, FONTS, false);
+        assert.ok(plan.panel, `${template}/${textPosition}: has a card`);
+        assert.ok(within(plan.textBlock, plan.panel!), `${template}/${textPosition}: text inside the card`);
+        assert.ok(within(plan.panel!, { left: 0, top: 0, ...canvas }), `${template}/${textPosition}: card inside the canvas`);
+        return plan.panel!.top;
+      });
+      assert.ok(tops[0] < tops[1] && tops[1] < tops[2], `${template}: top < center < bottom`);
+    }
+  });
+
+  it("keeps the video card out of the platform UI", () => {
+    for (const textPosition of ["top", "center", "bottom"] as const)
+      for (const logoPlacement of ["top-left", "bottom-right", "none"] as const) {
+        const plan = planScene(scene({ template: "reel-card", textPosition, logoPlacement }), REEL, FONTS, true);
+        assert.ok(plan.panel!.top >= 260 && plan.panel!.top + plan.panel!.height <= 1920 - 480, `${textPosition}/${logoPlacement}: ${plan.panel!.top}+${plan.panel!.height}`);
+        assert.ok(plan.panel!.left + plan.panel!.width <= 1080 - 150, `${textPosition}/${logoPlacement}: clear of the buttons`);
+      }
+  });
+
+  it("gives other layouts no card, and the poster a wide picture slot under its text", () => {
+    for (const template of ["full-bleed", "split", "framed", "poster", "reel"] as const)
+      assert.equal(planScene(scene({ template }), template === "reel" ? REEL : CANVAS, FONTS, false).panel, undefined, template);
+    const poster = planScene(scene({ template: "poster" }), CANVAS, FONTS, false);
+    assert.equal(poster.image.width, TEMPLATE_IMAGE_SLOTS.poster.width);
+    assert.equal(poster.image.height, TEMPLATE_IMAGE_SLOTS.poster.height);
+    assert.ok(poster.textBlock.top + poster.textBlock.height <= poster.image.top, "text sits above the picture");
+  });
+
+  it("every layout has text rules and an image slot", () => {
+    for (const id of [...POST_TEMPLATE_IDS, ...VIDEO_TEMPLATE_IDS]) {
+      assert.ok(TEXT_RULES[id].headline && TEXT_RULES[id].cta, `${id}: text rules`);
+      assert.ok(TEMPLATE_IMAGE_SLOTS[id].width > 0, `${id}: image slot`);
+    }
+  });
+
+  it("card post stays readable on a white photo with no scrim; the card has no picture in an overlay", async () => {
+    globalThis.fetch = (async () => new Response("offline", { status: 503 })) as unknown as typeof fetch;
+    console.warn = () => undefined;
+    const photo = new Uint8Array(await sharp({ create: { width: 1200, height: 1500, channels: 3, background: "#ffffff" } }).jpeg().toBuffer());
+    const brand = { colors: ["#0f766e"], headingFont: "Poppins" as const, bodyFont: "Inter" as const };
+    const post = await composeScene({ scene: scene({ template: "card", colorScheme: "dark" }), canvas: CANVAS, brand, image: photo, logo: null });
+    assert.equal(post.report.scrimOpacity, null, "the card replaces the scrim");
+    assert.ok(post.report.textContrast >= 4.5, String(post.report.textContrast));
+
+    const overlay = await composeScene({ scene: scene({ template: "reel-card", logoPlacement: "none" }), canvas: REEL, brand, image: photo, logo: null, mode: "overlay" });
+    assert.equal(overlay.mimeType, "image/png");
+    assert.equal(overlay.report.template, "reel-card");
+    const { data, info } = await sharp(overlay.bytes).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    let solid = 0;
+    let clear = 0;
+    for (let i = 3; i < data.length; i += 4) {
+      if (data[i] > 240) solid++;
+      else if (data[i] === 0) clear++;
+    }
+    assert.ok(solid > info.width * info.height * 0.1, "the card is drawn");
+    assert.ok(clear > info.width * info.height * 0.4, "everything outside it stays transparent");
   });
 });
 

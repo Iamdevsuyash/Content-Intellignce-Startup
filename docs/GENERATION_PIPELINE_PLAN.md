@@ -126,7 +126,14 @@ Regeneration creates a new version (`parentId`) and restarts from any stage.
   re-encodes the result as a 1080×1350 JPEG (quality 92, 4:4:4).
 - Three layouts (`templates.tsx`, geometry in `layout.ts`): `full-bleed`, `split`, `framed`, laid out
   to `TEMPLATE_IMAGE_SLOTS`. Font sizes are chosen per text role to stay within a line budget
-  (`fitFontSize`, estimated glyph widths per brand font).
+  (`fitFontSize`, estimated glyph widths per brand font, widened 7 % for the bold headline and CTA).
+- Two more layouts, both still one picture and no new stage or model call, so asset selection,
+  image generation and quality check are unchanged: `card` (full-bleed photo, text on a solid
+  brand-colour card, so no scrim is needed) and `poster` (type-led: text on a brand-colour canvas,
+  a wide 880×520 picture card below; for offers and announcements). The storyboard prompt lists
+  every entry of `POST_TEMPLATES`, so adding a layout means: an entry there and in
+  `TEMPLATE_IMAGE_SLOTS`, `TEXT_RULES` and a `planScene` case in `layout.ts`, and, only if it needs
+  new drawing, a branch in `templates.tsx`. Tests loop over `POST_TEMPLATE_IDS`.
 - Images (`images.ts`, `sharp`, now a direct dependency): EXIF-rotated, cover-cropped to the slot
   with sharp's attention strategy (handles klein's 1088×1344 and schnell's 1024×1024), WebP
   converted, so Satori only sees JPEG/PNG. Logo fitted into a 200×72 box on a contrasting chip.

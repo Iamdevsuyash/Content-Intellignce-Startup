@@ -6,7 +6,7 @@
  * turns this timeline into an MP4. Swapping ffmpeg for a hosted renderer (Shotstack today; others
  * such as Creatomate or a Canva export later) changes nothing upstream.
  */
-import type { Motion } from "@/lib/pipeline/schemas";
+import type { Motion, Transition } from "@/lib/pipeline/schemas";
 
 export type VideoRendererName = "ffmpeg" | "shotstack";
 
@@ -77,8 +77,10 @@ export interface VideoTimeline {
   width: number;
   height: number;
   fps: number;
-  /** Cross-fade between consecutive scenes in seconds; 0 is a hard cut. */
+  /** Length of the transition between consecutive scenes in seconds; 0 is a hard cut. */
   transitionSec: number;
+  /** How scenes give way to each other; absent means a cross-fade. */
+  transition?: Transition;
   scenes: TimelineScene[];
   /** Layers above all scenes (see `TimelineLayer`); absent or empty for none. */
   layers?: TimelineLayer[];

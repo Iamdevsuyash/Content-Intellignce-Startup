@@ -137,15 +137,19 @@ function textZonesFor(requested: TextRole[], script: PostScript): Scene["textZon
  */
 export function buildBackgroundPrompt(scene: Pick<Scene, "template" | "textPosition"> & { visual: Pick<Scene["visual"], "imagePrompt"> }, workspace: Workspace): string {
   const colors = workspace.brand.colors;
+  const video = scene.template === "reel" || scene.template === "reel-card";
+  // Layouts that put text over the picture (on a gradient or a card) need that area calm and clear of the subject.
+  const calm = `Keep the ${scene.textPosition} third of the frame calm and low-detail for a text overlay; the subject sits away from it`;
   const space =
-    scene.template === "reel"
-      ? `Keep the ${scene.textPosition} third of the frame calm and low-detail for a text overlay; the subject sits away from it, with room around the edges for a slow camera move.`
-      : scene.template === "full-bleed"
-        ? `Keep the ${scene.textPosition} third of the frame calm and low-detail for a text overlay; the subject sits away from it.`
+    video
+      ? `${calm}, with room around the edges for a slow camera move.`
+      : scene.template === "full-bleed" || scene.template === "card"
+        ? `${calm}.`
         : "Clear, centred subject with breathing room around it.";
+  const shape = video ? "Vertical 9:16" : scene.template === "poster" ? "Wide landscape 5:3" : "Vertical 4:5";
   return [
     scene.visual.imagePrompt.replace(/["“”«»]/g, "").replace(/[.\s]+$/, "") + ".",
-    `Vertical ${scene.template === "reel" ? "9:16" : "4:5"} composition. ${space}`,
+    `${shape} composition. ${space}`,
     colors.length ? `Colour accents that harmonise with ${colors.slice(0, 3).join(", ")}.` : "",
     "Photorealistic, natural light, high detail, professional photography.",
     "No text, letters, words, numbers, signs, logos or watermarks anywhere in the image.",

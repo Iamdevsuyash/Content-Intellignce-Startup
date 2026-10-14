@@ -23,13 +23,15 @@ import {
   imageGenerationSchema,
   qualityReportSchema,
   storyboardSchema,
+  VIDEO_STYLES,
+  VIDEO_STYLE_IDS,
   videoScriptSchema,
   videoStoryboardDraftSchema,
   type VideoScript,
 } from "../src/lib/pipeline/schemas";
 import { reviewChecks, ruleChecks, summarize } from "../src/lib/pipeline/stages/quality-check";
 import { mockVideoScript } from "../src/lib/pipeline/stages/video-script";
-import { END_CARD_SEC, applyScriptToVideoStoryboard, buildVideoStoryboard, planVideoTiming } from "../src/lib/pipeline/stages/video-storyboard";
+import { END_CARD_SEC, applyScriptToVideoStoryboard, buildVideoStoryboard, mockVideoStoryboardDraft, planVideoTiming } from "../src/lib/pipeline/stages/video-storyboard";
 import { parseRange } from "../src/lib/http-range";
 import { getStorage } from "../src/lib/storage";
 import { DEFAULT_DETAILS, type Workspace } from "../src/lib/types";
@@ -146,6 +148,28 @@ describe("Video script and storyboard", () => {
     assert.equal(board.endCard?.durationSec, END_CARD_SEC);
   });
 
+  it("expands a named style into the scene layout and transition", () => {
+    for (const style of VIDEO_STYLE_IDS) {
+      const board = buildVideoStoryboard({ ...draft(4), style }, script, ws);
+      assert.ok(board.scenes.every((s) => s.template === VIDEO_STYLES[style].template), style);
+      assert.equal(board.transition, VIDEO_STYLES[style].transition, style);
+      assert.match(board.scenes[0].visual.backgroundPrompt, /Vertical 9:16 composition/, style);
+    }
+    assert.equal(draft(4).style, "classic", "an omitted style is the safe default");
+    assert.equal(storyboardSchema.parse({ ...buildVideoStoryboard(draft(4), script, ws), transition: undefined }).transition, undefined, "storyboards stored before styles still parse");
+  });
+
+  it("keeps the style through a copy edit, and the offline draft picks one from the tone", () => {
+    const board = buildVideoStoryboard({ ...draft(4), style: "bold" }, script, ws);
+    const next = applyScriptToVideoStoryboard(board, { ...script, beats: [script.beats[0], "Floss once a day, gently, before bed tonight", script.beats[2]] });
+    assert.equal(next.transition, "wipe");
+    assert.ok(next.scenes.every((s) => s.template === "reel-card"));
+    const input = { topic: "Diwali offer", platform: "instagram" as const };
+    assert.equal(mockVideoStoryboardDraft(ws, { ...input, tone: "urgent" }, script, []).style, "bold");
+    assert.equal(mockVideoStoryboardDraft(ws, { ...input, tone: "witty" }, script, []).style, "dynamic");
+    assert.equal(mockVideoStoryboardDraft(ws, input, script, []).style, "classic", "the friendly brand tone gets the default");
+  });
+
   it("repeats the last visual with a different motion when the model plans too few scenes", () => {
     const board = buildVideoStoryboard(draft(2), script, ws);
     assert.equal(board.scenes.length, 4);
@@ -207,6 +231,19 @@ describe("Video renderers", () => {
     assert.match(graph, /\[x1\]\[s2\]xfade=transition=fade:duration=0\.5:offset=8\[v\]/);
     assert.deepEqual(args.slice(-3), ["-movflags", "+faststart", "/t/out.mp4"]);
     assert.ok(args.includes("libx264") && args.includes("yuv420p"));
+  });
+
+  it("ffmpeg and shotstack: the timeline's transition replaces the cross-fade", () => {
+    const files = timeline.scenes.map((_, k) => ({ background: `/t/bg${k}.jpg`, overlay: null }));
+    const urls = timeline.scenes.map((_, k) => ({ background: `https://s/bg${k}`, overlay: null }));
+    for (const [transition, xfade, shot] of [["slide", "slideleft", "slideLeft"], ["wipe", "wipeleft", "wipeLeft"]] as const) {
+      const t = { ...timeline, transition };
+      const graph = buildFfmpegArgs(t, files, "/t/out.mp4")[buildFfmpegArgs(t, files, "/t/out.mp4").indexOf("-filter_complex") + 1];
+      assert.match(graph, new RegExp(`\\[s0\\]\\[s1\\]xfade=transition=${xfade}:duration=0\\.5:offset=3\\.5`), transition);
+      const clips = buildShotstackEdit(t, urls).timeline.tracks.map((tr) => tr.clips[0] as { transition?: { in: string } });
+      assert.deepEqual(clips[1].transition, { in: shot }, transition);
+      assert.equal(clips[2].transition, undefined, "the first scene does not transition in");
+    }
   });
 
   it("shotstack: later scenes on higher tracks, motion effects and fades", () => {

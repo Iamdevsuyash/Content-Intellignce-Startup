@@ -10,7 +10,7 @@ import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { availableParallelism, tmpdir } from "node:os";
 import path from "node:path";
-import type { Motion } from "@/lib/pipeline/schemas";
+import type { Motion, Transition } from "@/lib/pipeline/schemas";
 import { VideoRenderError, round3, sceneFrames, timelineDuration, type RenderContext, type VideoRenderer, type VideoTimeline } from "./types";
 
 /**
@@ -21,6 +21,8 @@ import { VideoRenderError, round3, sceneFrames, timelineDuration, type RenderCon
 const TO_YUV = "scale=out_color_matrix=bt709:out_range=tv,format=";
 /** How far the camera zooms (or how far a pan is zoomed in) over a scene. */
 export const MOTION_ZOOM = 0.1;
+/** ffmpeg `xfade` transition for each of ours. */
+const XFADE: Record<Transition, string> = { fade: "fade", slide: "slideleft", wipe: "wipeleft" };
 const DEFAULT_TIMEOUT_MS = 180_000;
 /** Most of the time goes to x264; more threads mostly cost memory. */
 const MAX_THREADS = 4;
@@ -170,7 +172,7 @@ export function buildFfmpegArgs(
     for (let k = 1; k < n; k++) {
       offset += sceneFrames(t.scenes[k - 1], fps) / fps - t.transitionSec;
       const label = k === n - 1 ? joined : `x${k}`;
-      graph.push(`[${prev}][s${k}]xfade=transition=fade:duration=${t.transitionSec}:offset=${round3(offset)}[${label}]`);
+      graph.push(`[${prev}][s${k}]xfade=transition=${XFADE[t.transition ?? "fade"]}:duration=${t.transitionSec}:offset=${round3(offset)}[${label}]`);
       prev = label;
     }
   } else {

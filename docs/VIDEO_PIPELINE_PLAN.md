@@ -54,6 +54,15 @@ lines     closing card   one fits           + vision review     + renderVideo   
   scheme, followed by an `endCard` (logo, business name, closing line, CTA). Text and timing are
   set in code: 1.8 s + 0.3 s per word (the hook gets 0.5 s more), then everything is scaled so the
   video, cross-fades included, lands between 16 and 29 s.
+- **Style**: the draft names one look for the whole video (`VIDEO_STYLES` in `schemas.ts`);
+  code expands it into a scene layout and a transition, so the pieces always go together and
+  nothing else in the pipeline changes. `classic` (`reel` gradient, cross-fade), `card`
+  (`reel-card`: text on a solid brand card, cross-fade), `dynamic` (`reel`, slide) and `bold`
+  (`reel-card`, wipe). The storyboard stores `template` per scene and `transition` once
+  (absent on older storyboards = cross-fade). Renderers map the transition: ffmpeg `xfade`
+  (`fade`, `slideleft`, `wipeleft`), Shotstack (`fade`, `slideLeft`, `wipeLeft`). The offline
+  draft picks from the tone (urgent → `bold`, witty/inspiring → `dynamic`). A new look is one
+  entry in `VIDEO_STYLES`; a new transition is one entry in each renderer's map.
 - **Asset selection and image generation** run per scene. One photo is used once per video;
   scenes without a photo are drawn in parallel (`SCENE_CONCURRENCY`) at 1080×1920 and reviewed
   like image posts.
@@ -115,7 +124,7 @@ Image posts carry a facts strip (doctor name, qualification, registration number
 - The hook is on screen from the first frame (no fade), so the platform's cover frame shows it.
 - Text stays inside the Reels/Shorts/TikTok safe area (`REEL_SAFE_AREA`: 260 px top, 480 px
   bottom, 150 px right). On video the scrim is a band that fades out below the text, not a solid block.
-- Later scenes cross-fade (0.5 s) and their text fades in once the cross-fade settles.
+- Later scenes transition in over 0.5 s (a cross-fade unless the style says otherwise) and their text fades in once the transition settles.
 - Output is H.264, yuv420p, BT.709 limited range, 30 fps, `+faststart` (plays everywhere and
   starts streaming before it has fully downloaded). Rendered colours stay within 2–4 levels of the brand colours.
 - The closing card's gradient only ever increases text contrast.

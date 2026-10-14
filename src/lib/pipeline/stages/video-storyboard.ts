@@ -14,6 +14,7 @@ import {
   SCENE_ASSET_TYPES,
   VIDEO_DURATION,
   VIDEO_SIZE,
+  VIDEO_STYLES,
   VIDEO_TRANSITION_SEC,
   storyboardSchema,
   videoStoryboardDraftSchema,
@@ -79,11 +80,13 @@ export async function runVideoStoryboardStage(args: VideoStoryboardStageInput, o
           `- motion: one of ${MOTIONS.join(", ")}. zoom-in draws attention to a subject, zoom-out reveals a setting, pans suit wide shots. Vary it between scenes.`,
           "- textPosition: top, center or bottom — wherever the line does not cover the subject.",
           "- colorScheme: dark (light text on a dark gradient), light (dark text on a light gradient) or brand (brand-coloured gradient).",
+          "- style: the look of the whole video, one of:",
+          ...Object.entries(VIDEO_STYLES).map(([id, d]) => `  ${id}: ${d.description}`),
           "- endCardScheme: brand, dark or light for the closing card.",
           "- Follow the brand guidelines.",
           opts.feedback ? `\nA previous version was rejected. Fix this: ${opts.feedback}` : "",
           "",
-          'Return JSON only: {"scenes":[{"visual":{"description":"","preferredAssetTypes":[],"imagePrompt":""},"motion":"zoom-in","textPosition":"bottom","colorScheme":"dark"}],"endCardScheme":"brand","rationale":""}',
+          'Return JSON only: {"scenes":[{"visual":{"description":"","preferredAssetTypes":[],"imagePrompt":""},"motion":"zoom-in","textPosition":"bottom","colorScheme":"dark"}],"style":"classic","endCardScheme":"brand","rationale":""}',
           "",
           `BUSINESS:\n${summarizeBusiness(workspace)}`,
         ]
@@ -105,12 +108,13 @@ export function sceneLines(script: Pick<VideoScript, "headline" | "beats">): str
 /* ---------------------------------- draft → storyboard ---------------------------------- */
 
 /**
- * The stored video storyboard: one `reel` scene per line (a short draft repeats its last visual
- * with a different motion), text from the script, timing from reading speed, and the closing card.
+ * The stored video storyboard: one scene per line in the draft's style (a short draft repeats its
+ * last visual with a different motion), text from the script, timing from reading speed, and the closing card.
  */
 export function buildVideoStoryboard(draft: VideoStoryboardDraft, script: VideoScript, workspace: Workspace): Storyboard {
   const lines = sceneLines(script);
   const timing = planVideoTiming(lines);
+  const look = VIDEO_STYLES[draft.style];
 
   const scenes: Scene[] = lines.map((text, i) => {
     const d = draft.scenes[Math.min(i, draft.scenes.length - 1)];
@@ -119,9 +123,9 @@ export function buildVideoStoryboard(draft: VideoStoryboardDraft, script: VideoS
     return {
       id: `scene-${i + 1}`,
       durationSec: timing.scenes[i],
-      template: "reel",
+      template: look.template,
       motion,
-      visual: { ...d.visual, backgroundPrompt: buildBackgroundPrompt({ template: "reel", textPosition: d.textPosition, visual: d.visual }, workspace) },
+      visual: { ...d.visual, backgroundPrompt: buildBackgroundPrompt({ template: look.template, textPosition: d.textPosition, visual: d.visual }, workspace) },
       textPosition: d.textPosition,
       colorScheme: d.colorScheme,
       logoPlacement: "none",
@@ -136,7 +140,7 @@ export function buildVideoStoryboard(draft: VideoStoryboardDraft, script: VideoS
     textZones: endCardZones(workspace.name, script),
   };
 
-  return storyboardSchema.parse({ format: "video", ...VIDEO_SIZE, scenes, endCard, rationale: draft.rationale });
+  return storyboardSchema.parse({ format: "video", ...VIDEO_SIZE, scenes, endCard, transition: look.transition, rationale: draft.rationale });
 }
 
 /**
@@ -266,6 +270,12 @@ const MOCK_SHOTS = [
   "Warm establishing shot of the entrance of a",
 ];
 
+/** Look for the offline draft, from the tone alone: urgent copy gets hard wipes, lively copy quick slides. */
+function mockStyle(tone: GenerationInput["tone"], workspace: Workspace): VideoStoryboardDraft["style"] {
+  const t = tone ?? workspace.brand.tone;
+  return t === "urgent" ? "bold" : t === "witty" || t === "inspiring" ? "dynamic" : "classic";
+}
+
 export function mockVideoStoryboardDraft(workspace: Workspace, input: GenerationInput, script: VideoScript, assets: Asset[]): VideoStoryboardDraft {
   const industry = industryPhrase(workspace.industry);
   const productLed = ["restaurant", "ecommerce", "beauty"].includes(workspace.industry);
@@ -283,6 +293,7 @@ export function mockVideoStoryboardDraft(workspace: Workspace, input: Generation
       textPosition: i === 0 ? "center" : "bottom",
       colorScheme: "dark",
     })),
+    style: mockStyle(input.tone, workspace),
     endCardScheme: workspace.brand.colors.length ? "brand" : "dark",
     rationale: assets.length
       ? "A short visit to the business, using its own photos where they fit and generated shots for the rest."

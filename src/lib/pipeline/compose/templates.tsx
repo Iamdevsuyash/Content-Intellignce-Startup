@@ -7,7 +7,7 @@
 import type { CSSProperties, ReactElement } from "react";
 import type { PostPalette } from "./colors";
 import type { PreparedImage } from "./images";
-import { ACCENT_BAR, CTA_PADDING, splitFramed, type ScenePlan, type TextStyle } from "./layout";
+import { ACCENT_BAR, CTA_PADDING, isOnImage, splitFramed, type ScenePlan, type TextStyle } from "./layout";
 
 /** Text zones typeset as pictures (scripts Satori cannot shape), by role. */
 export type ShapedPictures = Partial<Record<TextStyle["role"], PreparedImage>>;
@@ -30,7 +30,8 @@ export interface TemplateProps {
 
 export function PostTemplate(props: TemplateProps): ReactElement {
   const { plan, palette, image, logo, scrim, transparent } = props;
-  const framed = plan.template === "framed";
+  // The picture is an inset rounded card (not edge to edge) on these layouts.
+  const inset = plan.template === "framed" || plan.template === "poster";
 
   return (
     <div style={{ position: "relative", display: "flex", width: plan.width, height: plan.height, ...(transparent ? {} : { background: palette.background }) }}>
@@ -43,9 +44,9 @@ export function PostTemplate(props: TemplateProps): ReactElement {
             width: plan.image.width,
             height: plan.image.height,
             display: "flex",
-            borderRadius: framed ? 28 : 0,
+            borderRadius: inset ? 28 : 0,
             overflow: "hidden",
-            ...(framed ? { boxShadow: "0 18px 48px rgba(0,0,0,0.28)" } : {}),
+            ...(inset ? { boxShadow: "0 18px 48px rgba(0,0,0,0.28)" } : {}),
           }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text -- Satori markup, not a web page */}
@@ -53,7 +54,22 @@ export function PostTemplate(props: TemplateProps): ReactElement {
         </div>
       )}
       {scrim && <div style={{ position: "absolute", left: 0, top: 0, width: plan.width, height: plan.height, display: "flex", backgroundImage: scrim }} />}
-      {framed ? <FramedText {...props} /> : <BlockText {...props} />}
+      {plan.panel && (
+        <div
+          style={{
+            position: "absolute",
+            left: plan.panel.left,
+            top: plan.panel.top,
+            width: plan.panel.width,
+            height: plan.panel.height,
+            display: "flex",
+            background: palette.background,
+            borderRadius: 36,
+            boxShadow: "0 14px 40px rgba(0,0,0,0.30)",
+          }}
+        />
+      )}
+      {plan.template === "framed" ? <FramedText {...props} /> : <BlockText {...props} />}
       {logo && plan.logo && (
         <div
           style={{
@@ -80,7 +96,7 @@ export function PostTemplate(props: TemplateProps): ReactElement {
 
 /** One stacked text block. Text on solid colour (split, end card) gets an accent bar above it. */
 function BlockText({ plan, palette, overlayText, fonts, shaped }: TemplateProps) {
-  const onImage = plan.template === "full-bleed" || plan.template === "reel";
+  const onImage = isOnImage(plan.template);
   const color = onImage ? overlayText : palette.text;
   return (
     <div
