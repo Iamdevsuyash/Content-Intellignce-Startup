@@ -15,6 +15,17 @@ branch, ready to merge back.
 
 Plus the landing page, login/auth, demo mode and `/api/ai/config`.
 
+Two further modules were merged into `main` on 2026-10-14 and are **on** by default (flags `true` in
+`src/lib/features.ts`), because they close the product loop:
+
+| Module | Routes | Flag |
+|---|---|---|
+| Patient Follow-ups (assisted WhatsApp reminders and recalls; see docs/RETENTION.md) | `/retention`, `/api/retention/*` | `retention` |
+| Publishing and learning (publish or schedule posts, read results back into recommendations) | `/api/publish`, `/api/social/connection`, the Publish panel in the generator, the Connections card in Settings, the insights cron | `publishing`, `performance` |
+
+Set a flag to `false` to hide a module; nothing else changes. The remaining optional modules below stay on
+their own branches with their flags off.
+
 Backend libraries stay on `main` even where only an optional module calls them today: AI services
 (`src/lib/ai/services/*`), analytics aggregation, the scoring heuristic, the data repositories and the
 full Prisma schema. Content Ideas, the generator and the pipeline use them, and the database is
@@ -31,8 +42,6 @@ already migrated, so dropping tables would need a destructive migration.
 | `feature/competitors` | `/competitors`, `/api/competitors`, `/api/ai/competitors` | `competitors` |
 | `feature/calendar` | `/calendar`, `/api/calendar`, `/api/ai/strategy`; Add-to-calendar buttons | `calendar` |
 | `feature/strategist` | `/strategist`, `/api/ai/chat`; "Ask Strategist" button | `strategist` |
-| `feature/onboarding` (with the onboarding UI) | `/retention` Patient Follow-ups (assisted WhatsApp reminders and recalls), `/api/retention/*`; see docs/RETENTION.md | `retention` |
-| `feature/publishing` | `/api/publish`, `/api/social/connection`, the Publish panel in the generator and the Connections card in Settings; the insights cron (`performance`) | `publishing`, `performance` |
 
 The code as it was before the split is tagged `archive/pre-mvp-main`.
 
