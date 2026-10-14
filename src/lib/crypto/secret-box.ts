@@ -77,7 +77,7 @@ export function decryptSecret(sealed: string, opts: SecretBoxOptions = {}): stri
  * from `SOCIAL_TOKEN_KEY` for this purpose only. Tamper-evident, not secret: the payload is readable.
  */
 function signingKey(): Buffer {
-  return createHmac("sha256", key()).update("sitare:signed-payload:v1").digest();
+  return createHmac("sha256", key("social")).update("sitare:signed-payload:v1").digest();
 }
 
 export function signPayload(payload: Record<string, unknown>): string {
