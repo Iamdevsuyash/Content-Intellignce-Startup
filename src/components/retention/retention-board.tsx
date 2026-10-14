@@ -17,6 +17,8 @@ export interface BoardSettings {
   timeZone: string;
   defaultLanguage: RetentionLanguage;
   readOnly: boolean;
+  /** The WhatsApp API provider's name when sending through it is set up (opt-in), else null. */
+  apiProvider: string | null;
 }
 
 interface RetentionBoardProps {
@@ -27,14 +29,16 @@ interface RetentionBoardProps {
   defaultLanguage: RetentionLanguage;
   /** When set, edits are disabled and this explains why. */
   lockedReason?: string;
+  /** Set when a WhatsApp API provider is configured; shows the opt-in "Send via API" button. */
+  apiProvider?: string | null;
 }
 
-export function RetentionBoard({ initialContacts, initialDue, clinic, timeZone, defaultLanguage, lockedReason }: RetentionBoardProps) {
+export function RetentionBoard({ initialContacts, initialDue, clinic, timeZone, defaultLanguage, lockedReason, apiProvider = null }: RetentionBoardProps) {
   const [contacts, setContacts] = useState(initialContacts);
   const [due, setDue] = useState(initialDue);
   const [editing, setEditing] = useState<RetentionContact | "new" | null>(null);
   const [importing, setImporting] = useState(false);
-  const settings: BoardSettings = { clinic, timeZone, defaultLanguage, readOnly: Boolean(lockedReason) };
+  const settings: BoardSettings = { clinic, timeZone, defaultLanguage, readOnly: Boolean(lockedReason), apiProvider };
 
   /** Refetches both lists; every change goes through the API so the list rules stay on the server. */
   const reload = useCallback(async () => {

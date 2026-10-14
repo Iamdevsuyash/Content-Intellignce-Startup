@@ -43,7 +43,8 @@ function contact(overrides: Partial<RetentionContact> = {}): RetentionContact {
 }
 
 function outreach(contactId: string, kind: RetentionOutreach["kind"], hoursAgo: number): RetentionOutreach {
-  return { id: `o-${contactId}-${kind}`, workspaceId: "w1", contactId, kind, channel: "whatsapp-link", language: "en", message: "", createdAt: new Date(NOW.getTime() - hoursAgo * 3_600_000).toISOString() };
+  const at = new Date(NOW.getTime() - hoursAgo * 3_600_000).toISOString();
+  return { id: `o-${contactId}-${kind}`, workspaceId: "w1", contactId, kind, channel: "whatsapp-link", status: "opened", provider: null, providerMessageId: null, error: null, language: "en", message: "", createdAt: at, updatedAt: at };
 }
 
 const list = (contacts: RetentionContact[], history: RetentionOutreach[] = []) => buildDueList(contacts, history, { now: NOW, timeZone: TZ, clinic: "SmileCare" });

@@ -390,23 +390,35 @@ model RetentionContact {
   outreach RetentionOutreach[]
 
   @@unique([workspaceId, phone])
+  @@index([phone])
   @@index([workspaceId, followUpOn])
   @@index([workspaceId, appointmentAt])
 }
 
-/// One message the owner opened in WhatsApp from the daily list. The history behind the cooldown
-/// between nudges, and later the log of automated sends.
+/// One message to a contact: opened in WhatsApp from the daily list (phase 0) or sent through a
+/// WhatsApp Business API provider (phase 1, every attempt including blocked ones). The history behind
+/// the cooldown between nudges and the log of API sends and their delivery.
 model RetentionOutreach {
-  id          String           @id @default(cuid())
-  workspaceId String
-  contactId   String
-  contact     RetentionContact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  id                String           @id @default(cuid())
+  workspaceId       String
+  contactId         String
+  contact           RetentionContact @relation(fields: [contactId], references: [id], onDelete: Cascade)
   /// "appointment" | "followup" | "recall"
-  kind        String
-  channel     String           @default("whatsapp-link")
-  language    String           @default("en")
-  message     String           @default("")
-  createdAt   DateTime         @default(now())
+  kind              String
+  /// "whatsapp-link" (owner's own WhatsApp) | "whatsapp-api"
+  channel           String           @default("whatsapp-link")
+  /// "opened" | "pending" | "queued" | "sent" | "delivered" | "read" | "failed" | "blocked"
+  status            String           @default("opened")
+  /// API sends: "twilio" | "mock".
+  provider          String?
+  /// API sends: the provider's message id; delivery callbacks are matched on it.
+  providerMessageId String?          @unique
+  /// Why a send failed or was blocked.
+  error             String?
+  language          String           @default("en")
+  message           String           @default("")
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @default(now()) @updatedAt
 
   @@index([workspaceId, createdAt])
   @@index([contactId, kind, createdAt])

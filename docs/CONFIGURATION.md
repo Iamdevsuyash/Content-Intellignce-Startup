@@ -113,6 +113,31 @@ quality check says why.
 brand tone. The voice list is `src/lib/ai/speech/voices.ts`; the choice is stored in
 `Workspace.ttsVoice` (empty = by tone).
 
+### WhatsApp Business API for patient follow-ups (flag `retention`, opt-in)
+
+Patient Follow-ups works without any of this: the owner taps "Open in WhatsApp". When a provider is
+configured, a clearly labelled **Send via API** button appears next to it. See docs/RETENTION.md for the rules
+it enforces. One adapter exists (Twilio WhatsApp) plus a `mock`; others (Meta Cloud API, Gupshup, WATI) can be added
+behind `WhatsAppProvider` in `src/lib/retention/providers`.
+
+| Variable | Default | Description |
+|---|---|---|
+| `WHATSAPP_PROVIDER` | off | `twilio` or `mock`. Unset or `none` turns API sending off, even if Twilio credentials exist. `mock` sends nothing (a number ending `0000` fails, for testing) and is not for production. |
+| `TWILIO_ACCOUNT_SID` | none | Twilio Account SID. |
+| `TWILIO_AUTH_TOKEN` | none | Twilio Auth Token; it authenticates sends and signs webhook calls. |
+| `WHATSAPP_FROM` | none | The business's WhatsApp sender number with country code (`+14155238886`, `whatsapp:+14155238886` and `14155238886` are the same). |
+| `WHATSAPP_WEBHOOK_URL` | none | The public https URL of `/api/retention/webhook`. Sent to Twilio as each message's status callback and used to verify signatures (Twilio signs the exact URL it called). Without it every webhook call is refused. Also enter it as the sender's "when a message comes in" URL in the Twilio console so STOP replies arrive. |
+| `WHATSAPP_TEMPLATE_<KIND>[_<LANG>]` | none | The approved template for `APPOINTMENT`, `FOLLOWUP` or `RECALL`, optionally per language (`_EN`, `_HI`); the language-specific one wins. Twilio: the Content SID (`HX...`). Variables are `{{1}}` first name, `{{2}}` business, `{{3}}` treatment (`-` when empty), `{{4}}` date or time (`-` when none). With no template, the message goes as free-form text, which WhatsApp delivers only within 24 hours of the person's last message to the business; outside that window the send fails and is logged as failed. |
+| `TWILIO_BASE_URL` | `https://api.twilio.com` | Override for tests or a proxy. |
+| `WHATSAPP_WEBHOOK_SECRET` | `mock-secret` | Mock provider only: the key its test webhooks are signed with. |
+
+- Business-initiated messages (reminders, follow-ups, check-ins) need **templates approved by WhatsApp**; create them in the
+  provider's console and set the variables above. Sitare does not submit templates.
+- The adapter follows Twilio's documented REST API and has **never been run against a live account**, only against stubbed
+  responses. Try it with the Twilio WhatsApp sandbox first.
+- All workspaces on a deployment share one sender number, so a STOP sent to it opts that phone number out in every workspace.
+- Needs `npm run db:deploy` for migration `20261014090000_add_retention_whatsapp_api` when using PostgreSQL.
+
 ### Publishing (branch `feature/publishing`, flag `publishing`)
 
 Finished posts and videos can be published to social platforms through a provider layer

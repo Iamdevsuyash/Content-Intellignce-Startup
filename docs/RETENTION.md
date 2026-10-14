@@ -10,7 +10,7 @@ store and tests, and it shares only the workspace, sign-in and UI shell.
 | Phase | What | Status |
 |---|---|---|
 | **0 — Assisted sending** | Patient list (manual or CSV), daily "who to message" list, message written in English or Hindi, one tap opens WhatsApp with the text ready | **Built** |
-| 1 — WhatsApp Business API | Send template messages through a provider (Gupshup, Interakt, WATI, Twilio or Meta Cloud API), opt-in capture, delivery and read status webhooks, cost tracking | Not started |
+| 1 — WhatsApp Business API | Send template messages through a provider (Gupshup, Interakt, WATI, Twilio or Meta Cloud API), opt-in capture, delivery and read status webhooks, cost tracking | **Foundation built** (provider layer, Twilio adapter and mock, send rules, status and STOP webhook, opt-in button); never run against a live account; opt-in capture UI and cost tracking not yet |
 | 2 — Broadcast and FAQ bot | Send generated posts to opted-in patients; a bot for hours, location and booking requests with hand-off to a human | Not started |
 | 3 — Learning | Replies, reads and bookings feed the Content Intelligence Engine | Not started |
 
@@ -46,20 +46,75 @@ send, one person at a time. Its purpose is to find out whether clinics want this
   advertising under the NMC 2026 notice (see `src/lib/compliance` on `feature/onboarding`); reminders and
   follow-ups to existing patients are service messages. A test asserts the templates avoid such words. When
   phase 2 sends promotional content, run it through the same compliance check.
-- **Consent is recorded, not enforced, in phase 0.** The owner is messaging their own patients from their own
-  number. A "consent not recorded" badge is shown. Phase 1 will require recorded consent before any API send,
-  because WhatsApp's rules and India's DPDP Act (patient contact and visit data is sensitive) require it.
+- **Consent is recorded, not enforced, for assisted (wa.me) sends.** The owner is messaging their own patients
+  from their own number. A "consent not recorded" badge is shown. **API sends do enforce it**: nothing goes
+  through a provider unless the contact has `consent: confirmed`, because WhatsApp's rules and India's DPDP Act
+  (patient contact and visit data is sensitive) require it.
 - **Dates are calendar strings** (`YYYY-MM-DD`) in the workspace's timezone; the appointment is an instant.
   "Today" and "tomorrow" follow the workspace's calendar, not the server's.
+
+## Phase 1 foundation: sending through the WhatsApp Business API
+
+Optional and off by default. Setting `WHATSAPP_PROVIDER` (see docs/CONFIGURATION.md) adds a **Send via API** button
+beside "Open in WhatsApp" on each Today card; without it the page is exactly phase 0. It is behind the same
+`retention` flag, and the assisted flow is unchanged and still the default path.
+
+**Layers.** The Today card calls `POST /api/retention/send`; `sendViaApi` (`src/lib/retention/send.ts`) applies the rules;
+a `WhatsAppProvider` (`src/lib/retention/providers`) carries the message. Providers: `twilio` (Twilio WhatsApp REST API) and
+`mock` (deterministic, sends nothing). A provider implements three things: `send` (template or free-form message),
+`parseWebhook` (verify the signature and turn the call into delivery-status and inbound-message events) and `isOptOut`
+(whether a reply means stop). Adding Meta Cloud API, Gupshup or WATI means one new file and a registry line.
+
+**Rules enforced on every API send, in this order** (a refusal is logged, not silently dropped):
+
+1. The contact exists in this workspace (else 404).
+2. Not opted out. Opt-out is absolute here too.
+3. `consent` is `confirmed`.
+4. Not messaged within the cooldown for that kind (reminder 18 h, follow-up 3 days, check-in 30 days). Rows from any
+   channel count (a wa.me link the owner opened included); `failed` and `blocked` rows do not, so a failure can be retried.
+5. The text passes the workspace's compliance check (`src/lib/compliance`; NMC rules for clinics). Post copy only warns,
+   because the doctor reads and decides. An API send is blocked instead: it goes out on a tap with no second look.
+   With no ruleset set, nothing is checked.
+6. The attempt is recorded as `pending` *before* the provider is called (so a double tap or a crash cannot message the
+   person twice), then updated to `queued`/`sent` with the provider's message id, or to `failed` with the reason. There is
+   no automatic retry: repeating a send after a dropped connection could deliver it twice.
+
+Every attempt, blocked ones included, is a `RetentionOutreach` row with `channel: whatsapp-api` and a `status`.
+
+**Templates.** WhatsApp lets a business start a conversation, or write after 24 hours of silence, only with a template
+approved by WhatsApp. Create templates for the three kinds in the provider's console and set
+`WHATSAPP_TEMPLATE_<KIND>[_<LANG>]`; Sitare fills `{{1}}` first name, `{{2}}` business, `{{3}}` treatment, `{{4}}` date or time.
+When a template is used its wording is what is sent (the owner's edits to the text are not), and the row records Sitare's
+own rendering of that message. Without a template the message goes as free-form text, which only reaches people who
+messaged the business in the last 24 hours; otherwise the provider refuses it and the row is `failed`.
+
+**Delivery and STOP (`POST /api/retention/webhook`).** The provider calls it for delivery states and inbound replies.
+The signature is verified first (Twilio: HMAC-SHA1 of the URL in `WHATSAPP_WEBHOOK_URL` plus the sorted form parameters,
+keyed by the Auth Token); an unverifiable call changes nothing. Statuses only move forward (`queued` → `sent` →
+`delivered` → `read`; `failed` ends anything not yet delivered), so repeated or out-of-order callbacks are harmless. A reply
+that is exactly STOP, UNSUBSCRIBE, CANCEL, END, QUIT, OPT OUT and similar (and Hindi equivalents, `src/lib/retention/providers/keywords.ts`)
+opts the sender out. The sender number is shared by all workspaces on a deployment, so that opts the phone number out in every
+workspace. A sentence that merely contains "stop" is not an opt-out. Opting back in is a manual act by the owner.
+
+**Not proven.** The Twilio adapter is written to Twilio's documentation and exercised only against stubbed `fetch`
+responses and the documented signature algorithm. It has never sent a real message or received a real callback. Run it
+against the Twilio WhatsApp sandbox, and check template approval and the 24-hour window behaviour, before relying on it.
+
+**Known limits.** Two simultaneous sends to the same person could both pass the cooldown check before either records
+(no transaction); the pending-row design makes this rare, not impossible. A provider outage leaves `pending` rows, which hold the cooldown until
+someone looks (they are visible in the outreach log). There is no cost tracking or opt-in capture flow yet.
 
 ## Code map
 
 | Path | Role |
 |---|---|
-| `src/lib/retention/` | Pure logic: `phone`, `dates`, `validate`, `csv`, `messages`, `queue`; `store` (interface), `memory-store`, `prisma-store`; `index.ts` picks the store; `api.ts` shared route setup; `demo.ts` sample patients |
-| `src/app/api/retention/` | `contacts`, `contacts/[id]`, `import`, `due`, `outreach` — see docs/API.md |
+| `src/lib/retention/` | Pure logic: `phone`, `dates`, `validate`, `csv`, `messages`, `queue`, `status` (delivery-status rules); `store` (interface), `memory-store`, `prisma-store`; `index.ts` picks the store; `api.ts` shared route setup; `demo.ts` sample patients |
+| `src/lib/retention/providers/` | WhatsApp Business API layer: `types` (the `WhatsAppProvider` contract), `mock`, `twilio`, `keywords` (opt-out words), `index` (config from env, registry, templates) |
+| `src/lib/retention/send.ts`, `webhook.ts` | `sendViaApi` (consent, opt-out, cooldown, compliance, logging) and `applyWebhookEvents` (status updates, STOP) |
+| `src/app/api/retention/` | `contacts`, `contacts/[id]`, `import`, `due`, `outreach`, `send`, `webhook` — see docs/API.md |
 | `src/app/(app)/retention/` and `src/components/retention/` | The page: Today and Patients tabs, patient dialog, CSV import |
 | `tests/retention.test.ts` | Phone and date handling, CSV, templates, list rules, store isolation |
+| `tests/retention-whatsapp.test.ts` | Providers (mock, Twilio against stubbed fetch), signatures, opt-out words, status rules, send rules, webhook handling |
 
 The store is **not** part of the main `Repository`, so the module can be added or removed without touching it.
 `getRetentionStore` follows the main repository's choice: PostgreSQL when it is in use, otherwise an
@@ -71,18 +126,20 @@ in-process store (the demo workspace always uses it, seeded with made-up patient
 - `src/lib/navigation.ts`, `src/lib/nav-keys.ts` and the `nav` block of both i18n catalogs: the "Patient Follow-ups" sidebar entry, hidden when the flag is off.
 - `prisma/schema.prisma`: `RetentionContact` and `RetentionOutreach`, plus one back-relation line on `Workspace`.
   Migration `20261013090000_add_retention` creates both tables with row-level security on and no policy (only
-  the server reads patient data). Run `npm run db:deploy` before using the page against Postgres.
+  the server reads patient data). Migration `20261014090000_add_retention_whatsapp_api` adds the API send columns
+  (`status`, `provider`, `providerMessageId`, `error`, `updatedAt`) to `RetentionOutreach` and a phone index.
+  Run `npm run db:deploy` before using the page against Postgres.
 
 ## Not built (deliberately)
 
-- Any WhatsApp API, provider account or webhook (phase 1).
+- A live-verified WhatsApp provider integration; template submission; cost tracking; a patient opt-in capture flow (phase 1 remainder).
 - Appointment booking, a calendar, or clinic software integration. Sitare does not become a clinic CRM; dates
   come from the owner or a CSV export.
-- Bulk sending. Each message is one tap by a person.
+- Bulk sending. Each message, by link or by API, is one tap by a person on one card.
 - Medical content in messages. Templates mention a treatment name only.
 - Hindi for the page's own labels. Messages are bilingual; the interface is English (the app's i18n lives on
   `feature/onboarding`).
-- Reply tracking: Sitare cannot see replies to messages sent from the owner's own WhatsApp.
+- Reply tracking: Sitare cannot see replies to messages sent from the owner's own WhatsApp. Through the API only STOP-type replies are acted on; other replies are ignored (the FAQ bot is phase 2).
 
 ## Navigation and Hindi
 

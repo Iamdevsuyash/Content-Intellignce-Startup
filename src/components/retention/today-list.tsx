@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCheck, MessageCircle, Plus, Upload, Users } from "lucide-react";
+import { CheckCheck, MessageCircle, Plus, Send, Upload, Users } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +17,7 @@ import type { BoardSettings } from "./retention-board";
 
 const KIND_LABEL = { appointment: "Reminder", followup: "Follow-up", recall: "Check-in" } as const;
 const LANGUAGE_LABEL: Record<RetentionLanguage, string> = { en: "English", hi: "हिन्दी" };
+const PROVIDER_LABEL: Record<string, string> = { twilio: "Twilio WhatsApp", mock: "test mode, nothing is really sent" };
 
 interface TodayListProps {
   due: DueItem[];
@@ -89,6 +90,24 @@ function DueCard({ item, settings, onChanged }: { item: DueItem; settings: Board
     }
   };
 
+  /** Opt-in: the server sends through the WhatsApp Business API after checking consent, opt-out, cooldown and compliance. */
+  const sendViaApi = async () => {
+    if (!window.confirm(`Send this message to ${contact.name} automatically through ${PROVIDER_LABEL[settings.apiProvider ?? ""] ?? "the WhatsApp API"}?\n\nIt goes out straight away from your business WhatsApp number.`)) return;
+    setBusy(true);
+    try {
+      await retentionApi("POST", "/send", { contactId: contact.id, kind, language, message });
+      toast.success(`Sent to ${contact.name}. They leave this list for now.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't send the message");
+    }
+    // The attempt is logged either way; refresh so the list matches the server.
+    try {
+      await onChanged();
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const markDone = async () => {
     setBusy(true);
     try {
@@ -131,10 +150,27 @@ function DueCard({ item, settings, onChanged }: { item: DueItem; settings: Board
       </div>
       <Textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={4} className="mt-2 text-sm" aria-label={`Message to ${contact.name}`} />
 
+      {settings.apiProvider && !settings.readOnly && (
+        <p className="mt-2 text-[11px] text-muted-foreground">
+          <b>Send via API</b> is optional and automatic ({PROVIDER_LABEL[settings.apiProvider] ?? settings.apiProvider}): only for people who agreed to hear from you. If a message template is set up it is sent as written
+          there, so edits above may not apply.
+        </p>
+      )}
       <div className="mt-3 flex flex-wrap gap-2">
         <Button size="sm" onClick={send} disabled={busy || !message.trim()}>
           <MessageCircle className="size-4" /> Open in WhatsApp
         </Button>
+        {settings.apiProvider && !settings.readOnly && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={sendViaApi}
+            disabled={busy || !message.trim() || contact.consent !== "confirmed"}
+            title={contact.consent === "confirmed" ? "Sends automatically through the WhatsApp Business API" : "Record this person's consent on the Patients tab to send through the API"}
+          >
+            <Send className="size-4" /> Send via API
+          </Button>
+        )}
         {kind === "followup" && !settings.readOnly && (
           <Button size="sm" variant="outline" onClick={markDone} disabled={busy}>
             <CheckCheck className="size-4" /> Visited — mark done

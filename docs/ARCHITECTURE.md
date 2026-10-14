@@ -79,7 +79,7 @@ Generator UI ──POST──► create ContentGeneration (queued) ──► aft
 
 ## Retention (flag `retention`)
 
-Behind the `retention` flag. Phase 0 prepares a daily list of patients to message and the message text; the owner sends it from their own WhatsApp via a `wa.me` link. Nothing calls WhatsApp or any provider. It has its own store (`src/lib/retention/store.ts`, outside the main `Repository`), its own API under `/api/retention` and its own tables, so it adds and removes cleanly. A provider layer for the WhatsApp Business API would follow the pattern of `src/lib/publish/providers` (phase 1). Design, rules and phases: docs/RETENTION.md.
+Behind the `retention` flag. Phase 0 prepares a daily list of patients to message and the message text; the owner sends it from their own WhatsApp via a `wa.me` link. Nothing calls WhatsApp or any provider. It has its own store (`src/lib/retention/store.ts`, outside the main `Repository`), its own API under `/api/retention` and its own tables, so it adds and removes cleanly. Phase 1's foundation is an opt-in provider layer, `src/lib/retention/providers` (a `WhatsAppProvider` interface with a deterministic `mock` and a Twilio adapter, the same pattern as `src/lib/publish/providers`); `src/lib/retention/send.ts` holds the send rules (recorded consent, no opted-out contacts, per-kind cooldown, compliance check, every attempt logged) so they apply to every provider, and `/api/retention/webhook` receives signed delivery and STOP callbacks. Design, rules and phases: docs/RETENTION.md.
 
 ## Publishing and the learning loop (branch `feature/publishing`)
 

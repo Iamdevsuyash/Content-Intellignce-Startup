@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { advanceStatus } from "./status";
 import { DuplicateContactError, type RetentionStore } from "./store";
-import type { OutreachCreate, RetentionContact, RetentionContactUpdate, RetentionLanguage, RetentionOutreach } from "./types";
+import type { OutreachCreate, OutreachStatus, OutreachUpdate, RetentionContact, RetentionContactUpdate, RetentionLanguage, RetentionOutreach } from "./types";
 import type { ValidInput } from "./validate";
 
 /** In-process store for the demo workspace and for running without a database. Data is lost on restart. */
@@ -91,8 +92,54 @@ export class MemoryRetentionStore implements RetentionStore {
 
   async recordOutreach(workspaceId: string, data: OutreachCreate) {
     if (!(await this.getContact(workspaceId, data.contactId))) return null;
-    const entry: RetentionOutreach = { ...data, id: randomUUID(), workspaceId, channel: "whatsapp-link", createdAt: new Date().toISOString() };
+    const now = new Date().toISOString();
+    const entry: RetentionOutreach = {
+      id: randomUUID(),
+      workspaceId,
+      contactId: data.contactId,
+      kind: data.kind,
+      channel: data.channel ?? "whatsapp-link",
+      status: data.status ?? "opened",
+      provider: data.provider ?? null,
+      providerMessageId: null,
+      error: data.error ?? null,
+      language: data.language,
+      message: data.message,
+      createdAt: now,
+      updatedAt: now,
+    };
     this.outreach.push(entry);
     return entry;
+  }
+
+  async updateOutreach(workspaceId: string, id: string, patch: OutreachUpdate) {
+    const index = this.outreach.findIndex((o) => o.id === id && o.workspaceId === workspaceId);
+    if (index === -1) return null;
+    const next: RetentionOutreach = { ...this.outreach[index], updatedAt: new Date().toISOString() };
+    if (patch.status !== undefined) next.status = patch.status;
+    if (patch.providerMessageId !== undefined) next.providerMessageId = patch.providerMessageId;
+    if (patch.error !== undefined) next.error = patch.error;
+    this.outreach[index] = next;
+    return next;
+  }
+
+  async applyDeliveryStatus(providerMessageId: string, status: OutreachStatus, error?: string | null) {
+    const index = this.outreach.findIndex((o) => o.providerMessageId === providerMessageId);
+    if (index === -1) return null;
+    const advanced = advanceStatus(this.outreach[index].status, status);
+    if (!advanced) return null;
+    const next: RetentionOutreach = { ...this.outreach[index], status: advanced, error: advanced === "failed" ? (error ?? "Delivery failed") : this.outreach[index].error, updatedAt: new Date().toISOString() };
+    this.outreach[index] = next;
+    return next;
+  }
+
+  async optOutByPhone(phone: string) {
+    let changed = 0;
+    for (const c of this.contacts.values()) {
+      if (c.phone !== phone || c.optedOutAt) continue;
+      this.contacts.set(c.id, { ...c, optedOutAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+      changed++;
+    }
+    return changed;
   }
 }

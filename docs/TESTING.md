@@ -36,6 +36,13 @@ Verification is offline: static analysis plus unit and end-to-end tests that exe
 - Daily list: appointments today and tomorrow only, overdue follow-ups, check-ins, one nudge per person, booked-for-later people skipped, opt-outs excluded, cooldowns, the workspace calendar decides "today".
 - Store: workspace isolation, duplicate phones, default language, opt-out and back in, import keeps stored values and opt-outs, deleting removes history, the demo seed fills every group.
 
+### `tests/retention-whatsapp.test.ts` (39 tests)
+- Opt-out words (English and Hindi) match exact replies, not sentences containing "stop"; delivery status only moves forward and `failed` never undoes `delivered`.
+- Configuration: API sending stays off unless `WHATSAPP_PROVIDER` is set; templates picked by kind and language.
+- Mock provider: deterministic ids, signed webhooks, tampering refused. Twilio adapter (stubbed `fetch`, never live): documented endpoint, basic auth, form body, template variables, error mapping, signature algorithm, delivery and inbound parsing, wrong or missing signature refused.
+- Send rules: consent required, opted-out never messaged, cooldown per kind across channels, compliance check, every attempt (blocked and failed included) recorded with `whatsapp-api`, failed attempts do not hold the cooldown, a pending send does, templates, workspace isolation, phase 0 unchanged.
+- Webhook events: late callbacks ignored, failed delivery recorded, STOP opts the number out in every workspace.
+
 ### `tests/ai-layer.test.ts`
 - No configuration → mock provider; keys auto-detect the provider; per-request overrides win.
 - Comma-separated key pools round-robin and a 429 puts the failing key into cooldown.

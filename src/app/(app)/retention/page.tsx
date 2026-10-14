@@ -5,6 +5,7 @@ import { RetentionBoard } from "@/components/retention/retention-board";
 import { requireWorkspace } from "@/lib/auth/session";
 import { FEATURES } from "@/lib/features";
 import { getRetentionStore } from "@/lib/retention";
+import { describeWhatsAppConfig } from "@/lib/retention/providers";
 import { buildDueList, COOLDOWN_HOURS } from "@/lib/retention/queue";
 
 export const metadata: Metadata = { title: "Patient Follow-ups" };
@@ -37,6 +38,7 @@ export default async function RetentionPage() {
           timeZone={workspace.timezone}
           defaultLanguage={workspace.brand.language.toLowerCase().startsWith("hi") ? "hi" : "en"}
           lockedReason={lockedReason}
+          apiProvider={describeWhatsAppConfig().provider}
         />
       </div>
     </>

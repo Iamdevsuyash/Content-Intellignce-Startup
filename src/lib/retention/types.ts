@@ -1,7 +1,7 @@
 /**
- * Patient/customer retention, phase 0: Sitare prepares who to contact and what to say, the owner
- * sends it from their own WhatsApp. Nothing here talks to WhatsApp or any provider; see
- * docs/RETENTION.md for the phases that follow.
+ * Patient/customer retention. Phase 0: Sitare prepares who to contact and what to say, the owner
+ * sends it from their own WhatsApp (`wa.me` link). Phase 1 foundation: an optional, provider-agnostic
+ * WhatsApp Business API send (see ./providers and ./send.ts). See docs/RETENTION.md.
  */
 
 export const RETENTION_LANGUAGES = ["en", "hi"] as const;
@@ -51,22 +51,53 @@ export interface RetentionContactInput {
 
 export type RetentionContactUpdate = Partial<RetentionContactInput> & { optedOut?: boolean };
 
+/** How a message went out: the owner's own WhatsApp via a link, or a WhatsApp Business API provider. */
+export type OutreachChannel = "whatsapp-link" | "whatsapp-api";
+
+/**
+ * Where a message stands. `opened`: a wa.me link was opened (phase 0; Sitare cannot see more).
+ * API sends move `pending` (recorded, not yet handed over) → `queued`/`sent` → `delivered` → `read`,
+ * or end `failed`. `blocked`: Sitare refused to send (opted out, no consent, cooldown, compliance);
+ * nothing left the building. Only `failed` and `blocked` rows do not count toward the cooldown.
+ */
+export type OutreachStatus = "opened" | "pending" | "queued" | "sent" | "delivered" | "read" | "failed" | "blocked";
+
 export interface RetentionOutreach {
   id: string;
   workspaceId: string;
   contactId: string;
   kind: OutreachKind;
-  channel: "whatsapp-link";
+  channel: OutreachChannel;
+  status: OutreachStatus;
+  /** API sends: the provider that carried it ("twilio", "mock"). */
+  provider: string | null;
+  /** API sends: the provider's message id, what delivery callbacks refer to. */
+  providerMessageId: string | null;
+  /** Why a message failed or was blocked; null otherwise. */
+  error: string | null;
   language: RetentionLanguage;
   message: string;
   createdAt: string;
+  updatedAt: string;
 }
 
+/** A new outreach row. Without `channel` and `status` it is a phase 0 "opened a wa.me link" record. */
 export interface OutreachCreate {
   contactId: string;
   kind: OutreachKind;
   language: RetentionLanguage;
   message: string;
+  channel?: OutreachChannel;
+  status?: OutreachStatus;
+  provider?: string | null;
+  error?: string | null;
+}
+
+/** What may change on an outreach row after it is created. */
+export interface OutreachUpdate {
+  status?: OutreachStatus;
+  providerMessageId?: string | null;
+  error?: string | null;
 }
 
 /** One line of the daily list: a contact, why they are due, and the message prepared for them. */
