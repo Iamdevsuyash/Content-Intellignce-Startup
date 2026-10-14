@@ -76,6 +76,7 @@ function mockStrategy(ctx: WorkspaceContext, input: StrategyInput): StrategyPlan
       postingHour: hour,
       trends: ctx.trends,
       accountSignals: ctx.signals,
+      calibration: ctx.calibration,
     }).score;
     items.push({
       date,

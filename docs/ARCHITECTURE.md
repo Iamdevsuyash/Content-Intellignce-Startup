@@ -103,6 +103,8 @@ finished generation ──► startPublication ──► Publication (queued)
 ```
 
 - `src/lib/publish/` mirrors the AI layers: `types.ts` (contract), `providers/` (Ayrshare, mock), `index.ts` (config, retry), `service.ts` (publish flow), `insights.ts` (sync). Sitare owns what to post and when; a provider only carries it and reports numbers.
+- `snapshots.ts` runs in the same cron: per workspace it reads the account's own numbers through the optional `fetchAccountInsights` on the provider interface and upserts one `DailyMetric` row per day (`analytics/daily-metrics.ts` is the pure builder); `?backfill=1` asks for as much history as the provider has, up to 90 days.
+- Calibration: `scoring/calibration.ts` (pure) fits a per-workspace bias and slope from stored publish-time predictions vs. outcomes; `analytics/calibrate.ts` loads it, and `loadWorkspaceContext`, the Ideas page and the predictor pass it to `computePerformanceScore`. The prediction stored at publish time stays the raw score so the fit never learns from its own output.
 - A `Post` exists only once it has real numbers, so a just-published item never drags averages down. A scheduled post becomes published when the sync first sees numbers for it.
 - Provider secrets (a workspace's profile key) are encrypted with `SOCIAL_TOKEN_KEY` (`src/lib/crypto/secret-box.ts`) in `SocialConnection`, which has RLS on and no policy: only the server reads it.
 

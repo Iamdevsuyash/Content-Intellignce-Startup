@@ -43,6 +43,25 @@ export interface PostInsights {
   updatedAt: string;
 }
 
+/** One day of an account's numbers on one platform. Null where the platform does not say. Dates are UTC (`YYYY-MM-DD`). */
+export interface AccountDay {
+  date: string;
+  reach: number | null;
+  impressions: number | null;
+  /** Likes, comments, shares and saves together. */
+  engagement: number | null;
+  /** Followers at the end of that day. */
+  followers: number | null;
+  profileVisits: number | null;
+}
+
+export interface AccountInsightsOptions {
+  /** How many days back (including today) are wanted. A provider may return fewer; it never has to pad. */
+  days: number;
+  /** Today in UTC (`YYYY-MM-DD`), the last day asked for. */
+  today: string;
+}
+
 export interface ResolvedPublishConfig {
   provider: PublishProviderName;
   apiKey: string;
@@ -59,6 +78,13 @@ export interface PublishProvider {
   publish(req: PublishRequest, cfg: ResolvedPublishConfig, account: PublishAccount): Promise<PublishResult>;
   /** The post's numbers, or null while the platform has none yet. */
   fetchInsights(externalId: string, platform: Platform, cfg: ResolvedPublishConfig, account: PublishAccount): Promise<PostInsights | null>;
+  /**
+   * The account's own numbers per day on a platform, for the daily snapshots. As many days (up to
+   * `opts.days`, ending today) as the provider has: a provider that can only say how the account is
+   * right now returns just today. Null when the account has none (not linked, not supported).
+   * Optional: a provider without it is skipped by the snapshot job.
+   */
+  fetchAccountInsights?(platform: Platform, cfg: ResolvedPublishConfig, account: PublishAccount, opts: AccountInsightsOptions): Promise<AccountDay[] | null>;
 }
 
 export class PublishProviderError extends Error {

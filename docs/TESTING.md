@@ -27,6 +27,7 @@ Verification is offline: static analysis plus unit and end-to-end tests that exe
 - Score is bounded, seven factors with weights summing to 1, every factor has an explanation.
 - A strong educational reel at 7 PM outranks a promotional image at 3 AM and the weak idea receives concrete improvements.
 - Hook pattern scoring, trend matching and category inference behave as designed.
+- Calibration: off below the minimum sample, shrunk toward no change for small samples, recency-weighted, slope and bias clamped, pairs built from publications and posts (young, unpredicted and duplicate ones skipped), and the raw score kept beside the calibrated one.
 
 ### `tests/retention.test.ts` (36 tests)
 - Phone numbers: the formats people type normalise to one form; landlines and short numbers are rejected; `wa.me` links encode the message.
@@ -84,7 +85,7 @@ Background music: loop, level, fade and duck maths (the music drops ~14 dB under
 Publishing: secret encryption (round trip, tamper, wrong key), the Ayrshare adapter against stubbed responses (body, headers, profile key, `posts[]` wrapper, errors and retry rules, Instagram and YouTube analytics), and the service on real offline generations: validation, no double posting, scheduling, a failure kept with its reason and retried, the workspace's own profile key, and no secret in the browser view.
 
 ### `tests/insights.test.ts`
-Performance feedback: the score a real post gets, the insights sync (numbers into a Post tied to its generation, refreshed not duplicated, scheduled posts going live, waiting for numbers, one failure not stopping the rest), small-sample shrinkage of lifts, the "learned" line on Ideas, and the weakest posts in the AI context.
+Performance feedback: the score a real post gets, the insights sync (numbers into a Post tied to its generation, refreshed not duplicated, scheduled posts going live, waiting for numbers, one failure not stopping the rest), small-sample shrinkage of lifts, the "learned" line on Ideas, and the weakest posts in the AI context. Daily account snapshots: platforms added into one `DailyMetric` row per day, the 90-day window, follower deltas, idempotent re-runs, backfill capped to what the provider returns, the Ayrshare adapter, and no partial write when a platform fails. Calibration from real publications, and its line in the AI context.
 
 ### `tests/video-upload.test.ts`
 Video clip uploads: ffprobe parsing (including phone rotation), the length and size rules, the storage methods behind direct uploads, and the two-step flow with real ffmpeg-made clips: a valid clip becomes an asset with length, size and a poster; junk, over-long clips, another workspace's path and a missing upload are rejected and cleaned up; the browser-measured fallback without ffprobe.
@@ -108,7 +109,7 @@ End-to-end pipeline with offline providers (local storage in a temp dir, `fetch`
 
 | Check | Result |
 |---|---|
-| `npm run check` | typecheck 0 errors, lint 0 problems, **239 tests in 80 suites pass** (video and voiceover render tests use the local ffmpeg) |
+| `npm run check` | typecheck 0 errors, lint 0 problems, **383 tests in 114 suites pass** (video and voiceover render tests use the local ffmpeg) |
 | Live TTS | Gemini TTS requests and responses confirmed; a real clip went through trim, mix, level and render (AAC 48 kHz, −17 LUFS). A full live narrated video could not be completed (network timeouts, TTS quota used up); it was delivered silent with the QC warning, as designed |
 
 ## Run 2026-10-07 (short video)

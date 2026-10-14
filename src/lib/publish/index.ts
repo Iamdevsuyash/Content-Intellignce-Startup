@@ -11,7 +11,7 @@ import { errorMessage } from "@/lib/errors";
 import type { Platform } from "@/lib/types";
 import { ayrsharePublishProvider } from "./providers/ayrshare";
 import { mockPublishProvider } from "./providers/mock";
-import { PublishProviderError, type PostInsights, type PublishAccount, type PublishProvider, type PublishProviderName, type PublishRequest, type PublishResult, type ResolvedPublishConfig } from "./types";
+import { PublishProviderError, type AccountDay, type AccountInsightsOptions, type PostInsights, type PublishAccount, type PublishProvider, type PublishProviderName, type PublishRequest, type PublishResult, type ResolvedPublishConfig } from "./types";
 
 export * from "./types";
 
@@ -59,4 +59,10 @@ export function publishPost(req: PublishRequest, account: PublishAccount = {}, c
 export function fetchPostInsights(externalId: string, platform: Platform, account: PublishAccount = {}, cfg = resolvePublishConfig()): Promise<PostInsights | null> {
   if (!cfg) throw new PublishProviderError("Publishing is not set up.", "ayrshare");
   return withRetry(cfg, (p) => p.fetchInsights(externalId, platform, cfg, account));
+}
+
+/** The account's own daily numbers on a platform, or null when the provider has none or cannot say. */
+export function fetchAccountInsights(platform: Platform, account: PublishAccount, opts: AccountInsightsOptions, cfg = resolvePublishConfig()): Promise<AccountDay[] | null> {
+  if (!cfg) throw new PublishProviderError("Publishing is not set up.", "ayrshare");
+  return withRetry(cfg, async (p) => (p.fetchAccountInsights ? p.fetchAccountInsights(platform, cfg, account, opts) : null));
 }

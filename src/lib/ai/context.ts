@@ -1,5 +1,7 @@
 import "server-only";
 import { accountSignals, byCategory, byFormat, byHour, computeSummary, topPosts } from "@/lib/analytics/aggregate";
+import { calibrationFor } from "@/lib/analytics/calibrate";
+import { describeCalibration, type Calibration } from "@/lib/scoring/calibration";
 import { DEMO_WORKSPACE_ID, getRepository } from "@/lib/data";
 import type { CalendarItem, Competitor, DailyMetric, Post, Trend, Workspace } from "@/lib/types";
 
@@ -12,6 +14,8 @@ export interface WorkspaceContext {
   competitors: Competitor[];
   calendar: CalendarItem[];
   signals: ReturnType<typeof accountSignals>;
+  /** The predictor's correction from past predictions vs. outcomes; absent or unapplied until there is enough history. */
+  calibration?: Calibration;
 }
 
 export async function loadWorkspaceContext(workspaceId = DEMO_WORKSPACE_ID): Promise<WorkspaceContext> {
@@ -25,7 +29,8 @@ export async function loadWorkspaceContext(workspaceId = DEMO_WORKSPACE_ID): Pro
     repo.listCalendar(workspaceId),
   ]);
   if (!workspace) throw new Error(`Workspace ${workspaceId} not found`);
-  return { workspace, posts, metrics, trends, competitors, calendar, signals: accountSignals(posts) };
+  const calibration = await calibrationFor(workspaceId, posts);
+  return { workspace, posts, metrics, trends, competitors, calendar, signals: accountSignals(posts), calibration };
 }
 
 /** Compact, token-efficient summary of the account for LLM prompts. */
@@ -50,6 +55,7 @@ export function summarizeContext(ctx: WorkspaceContext): string {
     `BEST POSTING HOURS: ${hours.map((h) => `${h.label} (${h.avgEngagementRate}% ER)`).join(", ")}`,
     `TOP POSTS: ${top.map((p) => `"${p.title}" [${p.platform}/${p.format}/${p.category}] reach ${p.reach}, saves ${p.saves}, score ${p.performanceScore}`).join("; ")}`,
     worst.length ? `WEAKEST POSTS (avoid repeating): ${worst.map((p) => `"${p.title}" [${p.platform}/${p.format}/${p.category}] reach ${p.reach}, score ${p.performanceScore}`).join("; ")}` : "",
+    ctx.calibration?.applied ? `PREDICTOR CALIBRATION: ${describeCalibration(ctx.calibration)}` : "",
     `TRENDS (opportunity/growth/competition): ${trends.map((t) => `${t.name} [${t.label}] ${t.opportunityScore}/${t.growthRate}%/${t.competition}`).join("; ")}`,
     `COMPETITORS: ${ctx.competitors.map((c) => `${c.name} ${c.followers} followers, ${c.postsPerWeek}/wk, ${c.avgEngagementRate}% ER, topics: ${c.topTopics.join(", ")}`).join("; ")}`,
   ]

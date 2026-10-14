@@ -8,7 +8,7 @@
  * analytics unit for Reels watch time is not documented, so it is not used).
  */
 import type { Platform } from "@/lib/types";
-import { PublishProviderError, type PostInsights, type PublishAccount, type PublishProvider, type PublishRequest, type PublishResult, type ResolvedPublishConfig } from "../types";
+import { PublishProviderError, type AccountDay, type AccountInsightsOptions, type PostInsights, type PublishAccount, type PublishProvider, type PublishRequest, type PublishResult, type ResolvedPublishConfig } from "../types";
 
 export const DEFAULT_AYRSHARE_URL = "https://api.ayrshare.com/api";
 const TIMEOUT_MS = 60_000;
@@ -104,5 +104,34 @@ export const ayrsharePublishProvider: PublishProvider = {
       avgWatchSec: platform === "youtube" ? n(a.averageViewDuration) : null,
       updatedAt: block?.lastUpdated ?? new Date().toISOString(),
     };
+  },
+
+  /**
+   * `POST /analytics/social`: the account's numbers as they are now. It is a snapshot, not a
+   * history, so this returns only today (a backfill gets one day from this provider; the snapshots
+   * then build up day by day). Field names follow the documented per-platform analytics and are
+   * unverified against a live account: anything missing is null and a platform with none returns null.
+   */
+  async fetchAccountInsights(platform: Platform, cfg: ResolvedPublishConfig, account: PublishAccount, opts: AccountInsightsOptions): Promise<AccountDay[] | null> {
+    const { status, body } = await call<Record<string, unknown>>(`${cfg.baseUrl ?? DEFAULT_AYRSHARE_URL}/analytics/social`, {
+      method: "POST",
+      headers: headers(cfg, account),
+      body: JSON.stringify({ platforms: [platform] }),
+    });
+    if (status >= 500 || status === 429) throw new PublishProviderError(`Ayrshare account analytics returned ${status}`, "ayrshare", status, true);
+    if (status >= 400) return null; // not linked or not available
+    const a = (body[platform] as { analytics?: Record<string, number | undefined> } | undefined)?.analytics;
+    if (!a) return null;
+    const n = (v: number | undefined) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+    const parts = [n(a.likeCount), n(a.commentsCount), n(a.sharesCount), n(a.savedCount)].filter((v): v is number => v != null);
+    const day: AccountDay = {
+      date: opts.today,
+      reach: n(a.reachCount),
+      impressions: n(a.impressionsCount) ?? n(a.viewsCount),
+      engagement: parts.length ? parts.reduce((s, v) => s + v, 0) : null,
+      followers: n(a.followersCount) ?? n(a.subscribers),
+      profileVisits: n(a.profileViewsCount),
+    };
+    return Object.values(day).slice(1).every((v) => v === null) ? null : [day];
   },
 };

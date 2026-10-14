@@ -10,6 +10,7 @@ import {
   type CalendarItem,
   type Competitor,
   type ContentGeneration,
+  type DailyMetric,
   type GenerationCreate,
   type GenerationUpdate,
   type LiveTrendInput,
@@ -48,6 +49,7 @@ export class StaticRepository implements Repository {
   private publications = new Map<string, Publication[]>();
   private connections = new Map<string, SocialConnectionRecord[]>();
   private publishedPosts = new Map<string, Post[]>();
+  private dailyMetrics = new Map<string, Map<string, DailyMetric>>();
   private trendSignals: TrendSignal[] = [];
   private liveTrends = new Map<string, Trend[]>();
   private idCounter = 0;
@@ -66,8 +68,19 @@ export class StaticRepository implements Repository {
   async getPost(workspaceId: string, postId: string) {
     return (await this.listPosts(workspaceId)).find((p) => p.id === postId) ?? null;
   }
-  async listMetrics() {
-    return this.ds().metrics;
+  async listMetrics(workspaceId?: string) {
+    // Snapshots a workspace wrote sit on top of the demo series (which every demo-mode workspace shows until it has any).
+    const own = workspaceId ? this.dailyMetrics.get(workspaceId) : undefined;
+    if (!own) return this.ds().metrics;
+    const merged = new Map((workspaceId === DEMO_WORKSPACE_ID ? this.ds().metrics : []).map((m) => [m.date, m]));
+    for (const m of own.values()) merged.set(m.date, m);
+    return [...merged.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
+  }
+  async upsertDailyMetrics(workspaceId: string, rows: DailyMetric[]) {
+    const own = this.dailyMetrics.get(workspaceId) ?? new Map<string, DailyMetric>();
+    for (const m of rows) own.set(m.date, { ...m });
+    this.dailyMetrics.set(workspaceId, own);
+    return rows.length;
   }
   async listTrends(workspaceId: string) {
     const now = new Date().toISOString();
