@@ -62,9 +62,12 @@ export function createShotstackRenderer({ apiKey, env = "stage", pollMs = 3000 }
         throw new VideoRenderError("Shotstack downloads the scene files from storage, which needs signed URLs: use Supabase storage (STORAGE_DRIVER=supabase).", "shotstack");
       }
 
+      const layerUrls = await Promise.all((timeline.layers ?? []).map((layer, k) => publish(`layer-${k + 1}.png`, layer.overlay)));
+      if (layerUrls.some((u) => !u)) throw new VideoRenderError("Shotstack could not be given the doctor and AI-mark layers; use Supabase storage.", "shotstack");
+
       const audioUrl = timeline.audio ? await publish("narration.wav", timeline.audio) : null;
       if (timeline.audio && !audioUrl) throw new VideoRenderError("Shotstack could not be given the narration file; use Supabase storage.", "shotstack");
-      const edit = buildShotstackEdit(timeline, urls as { background: string; overlay: string | null; clip: string | null }[], audioUrl);
+      const edit = buildShotstackEdit(timeline, urls as { background: string; overlay: string | null; clip: string | null }[], audioUrl, layerUrls as string[]);
       const queued = await call<{ response?: { id?: string } }>(`${base}/render`, { method: "POST", headers, body: JSON.stringify(edit) });
       const id = queued.response?.id;
       if (!id) throw new VideoRenderError("Shotstack did not return a render id.", "shotstack");
@@ -118,9 +121,16 @@ export function createShotstackRenderer({ apiKey, env = "stage", pollMs = 3000 }
 /**
  * The Shotstack edit for a timeline. Each scene gets its own pair of tracks (overlay above
  * picture), and later scenes sit on higher tracks (Shotstack draws the first track on top), so a
- * scene's picture fades in over the end of the previous one: a cross-fade.
+ * scene's picture fades in over the end of the previous one: a cross-fade. The timeline's layers go
+ * on the first (topmost) tracks.
  */
-export function buildShotstackEdit(t: VideoTimeline, urls: { background: string; overlay: string | null; /** A video URL that plays instead of the picture (muted). */ clip?: string | null }[], audioUrl: string | null = null) {
+export function buildShotstackEdit(
+  t: VideoTimeline,
+  urls: { background: string; overlay: string | null; /** A video URL that plays instead of the picture (muted). */ clip?: string | null }[],
+  audioUrl: string | null = null,
+  /** Public URLs of the timeline's layers, in the same order. */
+  layerUrls: string[] = [],
+) {
   const starts = sceneStarts(t);
   const tracks: { clips: Record<string, unknown>[] }[] = [];
   for (let k = t.scenes.length - 1; k >= 0; k--) {
@@ -156,6 +166,19 @@ export function buildShotstackEdit(t: VideoTimeline, urls: { background: string;
       ],
     });
   }
+  // Layers (AI mark, doctor strip) sit on the topmost tracks, above every scene.
+  const layerTracks = (t.layers ?? []).map((layer, i) => ({
+    clips: [
+      {
+        asset: { type: "image", src: layerUrls[i] },
+        start: round3(layer.startSec),
+        length: round3(layer.durationSec),
+        fit: "cover",
+        ...(layer.fadeSec > 0 ? { transition: { in: layer.fadeSec <= 0.5 ? "fadeFast" : "fade" } } : {}),
+      },
+    ],
+  }));
+  tracks.unshift(...layerTracks);
   // The narration plays under everything from the start.
   if (audioUrl) tracks.push({ clips: [{ asset: { type: "audio", src: audioUrl, volume: 1 }, start: 0, length: timelineDuration(t) }] });
   return {

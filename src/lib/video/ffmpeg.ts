@@ -65,6 +65,14 @@ export const ffmpegRenderer: VideoRenderer = {
           return { background, overlay, clip: scene.clip && source ? { source, trimStartSec: scene.clip.trimStartSec, durationSec: scene.clip.durationSec } : null };
         }),
       );
+      // Layers (AI mark, doctor strip) are frame-sized PNGs drawn over the finished scenes.
+      const layers = await Promise.all(
+        (timeline.layers ?? []).map(async (layer, k) => {
+          const file = path.join(dir, `layer-${k}.png`);
+          await writeFile(file, layer.overlay.bytes);
+          return { file, startSec: layer.startSec, durationSec: layer.durationSec, fadeSec: layer.fadeSec };
+        }),
+      );
       let audio: string | null = null;
       if (timeline.audio) {
         audio = path.join(dir, "narration.wav");
@@ -77,6 +85,7 @@ export const ffmpegRenderer: VideoRenderer = {
         preset: process.env.VIDEO_RENDER_PRESET?.trim() || "veryfast",
         threads: Math.min(MAX_THREADS, availableParallelism()),
         audio,
+        layers,
       });
       const result = await run(bin, args, timeoutMs);
       if (result.timedOut) throw new VideoRenderError(`ffmpeg did not finish within ${Math.round(timeoutMs / 1000)} s.`, "ffmpeg");
@@ -106,7 +115,14 @@ export function buildFfmpegArgs(
   t: VideoTimeline,
   files: { background: string; overlay: string | null; /** A video to play instead of the picture: a path or URL, and the part of it to use. */ clip?: { source: string; trimStartSec: number; durationSec: number } | null }[],
   output: string,
-  opts: { preset?: string; threads?: number; /** Narration WAV on disk, when the timeline has audio. */ audio?: string | null } = {},
+  opts: {
+    preset?: string;
+    threads?: number;
+    /** Narration WAV on disk, when the timeline has audio. */
+    audio?: string | null;
+    /** The timeline's layers as files on disk, in the same order. */
+    layers?: { file: string; startSec: number; durationSec: number; fadeSec: number }[];
+  } = {},
 ): string[] {
   const { width: W, height: H, fps } = t;
   const inputs: string[] = [];
@@ -143,20 +159,37 @@ export function buildFfmpegArgs(
   });
 
   const n = t.scenes.length;
+  const layers = opts.layers ?? [];
+  // With layers, the scenes end in `vbase` and each layer is drawn over the one before.
+  const joined = layers.length ? "vbase" : "v";
   if (n === 1) {
-    graph.push("[s0]null[v]");
+    graph.push(`[s0]null[${joined}]`);
   } else if (t.transitionSec > 0) {
     let prev = "s0";
     let offset = 0;
     for (let k = 1; k < n; k++) {
       offset += sceneFrames(t.scenes[k - 1], fps) / fps - t.transitionSec;
-      const label = k === n - 1 ? "v" : `x${k}`;
+      const label = k === n - 1 ? joined : `x${k}`;
       graph.push(`[${prev}][s${k}]xfade=transition=fade:duration=${t.transitionSec}:offset=${round3(offset)}[${label}]`);
       prev = label;
     }
   } else {
-    graph.push(`${t.scenes.map((_, k) => `[s${k}]`).join("")}concat=n=${n}:v=1:a=0[v]`);
+    graph.push(`${t.scenes.map((_, k) => `[s${k}]`).join("")}concat=n=${n}:v=1:a=0[${joined}]`);
   }
+
+  // Layers last the whole video as a looped still, switched on for their stretch (and faded in).
+  const total = Math.round(timelineDuration(t) * fps) + 2;
+  let below = joined;
+  layers.forEach((layer, i) => {
+    inputs.push("-i", layer.file);
+    const fade = layer.fadeSec > 0 ? `,fade=t=in:st=${round3(layer.startSec)}:d=${layer.fadeSec}:alpha=1` : "";
+    const out = i === layers.length - 1 ? "v" : `y${i}`;
+    graph.push(
+      `[${input++}:v]${TO_YUV}yuva420p,loop=loop=${total - 1}:size=1:start=0,setpts=N/${fps}/TB${fade}[l${i}]`,
+      `[${below}][l${i}]overlay=0:0:format=yuv420:eof_action=pass:enable='between(t,${round3(layer.startSec)},${round3(layer.startSec + layer.durationSec)})'[${out}]`,
+    );
+    below = out;
+  });
 
   // Narration: one input after the pictures, AAC in the MP4, cut to the video's length.
   const audio = opts.audio
