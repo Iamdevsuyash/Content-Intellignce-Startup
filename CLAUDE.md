@@ -240,6 +240,11 @@ Before implementing a feature:
 8. Update relevant documentation when architecture changes.
 9. Prefer small, testable changes.
 10. Explain architectural consequences before making major changes.
+11. Four people work in parallel, one lane each (A Business & Brand, B Content Intelligence,
+    C Generation, D Distribution & Learning). Check docs/TEAM.md and .github/CODEOWNERS for who owns the
+    files you are about to change. Stay inside your lane's directories; reach other lanes only through
+    the seams listed in docs/TEAM.md, and keep edits to shared-core files (`types.ts`, `features.ts`,
+    `navigation.ts`, `data/`, migrations) minimal.
 
 ## Current Development Goal
 

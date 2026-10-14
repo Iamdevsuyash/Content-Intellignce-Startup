@@ -1,0 +1,121 @@
+// Business & brand lane: workspaces, users, memberships, per-workspace AI keys, brand assets.
+// Owner: see docs/TEAM.md (Lane A). Workspace is the tenant root; every lane adds its relation field to it.
+
+model Workspace {
+  id          String   @id @default(cuid())
+  name        String
+  industry    String
+  location    String
+  description String
+  handle      String
+  followers   Int      @default(0)
+  platforms   String[]
+  timezone    String   @default("Asia/Kolkata")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Brand profile (see BrandProfile in src/lib/types.ts)
+  services        String[] @default([])
+  targetAudience  String   @default("")
+  usp             String   @default("")
+  goals           String[] @default([])
+  tone            String   @default("friendly")
+  ttsVoice        String   @default("")
+  musicEnabled    Boolean  @default(true)
+  language        String   @default("English")
+  brandColors     String[] @default([])
+  headingFont     String   @default("Poppins")
+  bodyFont        String   @default("Inter")
+  brandGuidelines String   @default("")
+  logoAssetId     String?
+
+  // Contact, hours, team, compliance and onboarding progress (see BusinessDetails in src/lib/types.ts)
+  details Json @default("{}")
+
+  posts        Post[]
+  metrics      DailyMetric[]
+  trends       Trend[]
+  competitors  Competitor[]
+  calendar     CalendarItem[]
+  chatMessages ChatMessage[]
+  memberships  WorkspaceMembership[]
+  assets       Asset[]
+  generations  ContentGeneration[]
+  connections  SocialConnection[]
+  aiSecrets    WorkspaceAiSecret[]
+  publications Publication[]
+
+  retentionContacts RetentionContact[]
+}
+
+enum WorkspaceRole {
+  OWNER
+  MEMBER
+  VIEWER
+}
+
+model User {
+  id        String   @id
+  email     String   @unique
+  fullName  String?
+  avatarUrl String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships WorkspaceMembership[]
+}
+
+model WorkspaceMembership {
+  id          String        @id @default(cuid())
+  userId      String
+  workspaceId String
+  role        WorkspaceRole @default(MEMBER)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workspaceId])
+  @@index([workspaceId])
+  @@index([userId])
+}
+
+/// A workspace's own AI provider key (Claude, OpenAI, Gemini). Encrypted with AES-256-GCM (`AI_SECRETS_KEY`),
+/// bound to workspace + provider, write-only from the UI: the browser only learns that it is set and its last 4 characters.
+model WorkspaceAiSecret {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  provider    String
+  secretEnc   String
+  last4       String
+  updatedById String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([workspaceId, provider])
+}
+
+model Asset {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  type        String
+  source      String    @default("upload")
+  storagePath String
+  mimeType    String
+  width       Int?
+  height      Int?
+  bytes       Int       @default(0)
+  durationSec Float?
+  posterPath  String?
+  description String    @default("")
+  tags        String[]  @default([])
+  attribution String?
+  usageCount  Int       @default(0)
+  lastUsedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, type])
+}

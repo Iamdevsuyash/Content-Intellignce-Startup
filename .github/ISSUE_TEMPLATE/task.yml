@@ -1,0 +1,36 @@
+name: Task
+description: A feature, improvement or chore for one lane
+labels: []
+body:
+  - type: dropdown
+    id: lane
+    attributes:
+      label: Lane
+      options:
+        - "A: Business & Brand"
+        - "B: Content Intelligence"
+        - "C: Generation"
+        - "D: Distribution & Learning"
+        - "Shared core"
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What and why
+      description: The outcome for the user, in a few sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      description: Observable acceptance criteria.
+      placeholder: "- [ ] ..."
+    validations:
+      required: true
+  - type: textarea
+    id: seams
+    attributes:
+      label: Touches other lanes?
+      description: Any seam, shared-core file or schema change needed (see docs/TEAM.md).

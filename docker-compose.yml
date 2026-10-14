@@ -1,0 +1,20 @@
+# Local PostgreSQL so every developer has their own database (see docs/TEAM.md, "Database").
+#   docker compose up -d db
+#   DATABASE_URL=postgresql://postgres:postgres@localhost:5432/sitare
+#   DIRECT_URL=postgresql://postgres:postgres@localhost:5432/sitare
+#   npm run db:deploy && npm run db:seed
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: sitare
+    ports:
+      - "5432:5432"
+    volumes:
+      - sitare-db:/var/lib/postgresql/data
+
+volumes:
+  sitare-db:

@@ -1,0 +1,135 @@
+// Content intelligence lane: trends, competitors, content calendar, strategist chat.
+// Owner: see docs/TEAM.md (Lane B).
+
+model Trend {
+  id                String     @id @default(cuid())
+  workspaceId       String?
+  workspace         Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name              String
+  type              String
+  description       String
+  trendScore        Int
+  growthRate        Int
+  competition       Int
+  industryRelevance Int
+  opportunityScore  Int
+  label             String
+  volume            Int
+  history           Int[]
+  platforms         String[]
+  peakWindow        String?
+  contentIdeas      String[]
+  relatedHashtags   String[]
+  // "seed" (demo/seeded) or "live" (matched from a TrendSignal by the trend fetcher)
+  origin            String     @default("seed")
+  signalId          String?
+  expiresAt         DateTime?
+  updatedAt         DateTime   @updatedAt
+
+  @@index([workspaceId, origin])
+}
+
+// Raw trending keywords collected by the background fetcher (src/lib/trends). Global: shared by
+// every workspace and matched to each one into Trend rows.
+model TrendSignal {
+  id          String    @id @default(cuid())
+  source      String
+  key         String
+  title       String
+  kind        String
+  region      String
+  language    String    @default("en")
+  traffic     Int       @default(0)
+  newsItems   Json      @default("[]")
+  imageUrl    String?
+  eventDate   DateTime? @db.Date
+  topic       String?
+  firstSeenAt DateTime  @default(now())
+  lastSeenAt  DateTime  @default(now())
+  seenCount   Int       @default(1)
+
+  observations TrendObservation[]
+
+  @@unique([source, key, region])
+  @@index([region, lastSeenAt])
+}
+
+model TrendObservation {
+  id         String      @id @default(cuid())
+  signalId   String
+  signal     TrendSignal @relation(fields: [signalId], references: [id], onDelete: Cascade)
+  observedAt DateTime    @default(now())
+  traffic    Int         @default(0)
+
+  @@index([signalId, observedAt])
+}
+
+model Competitor {
+  id                String    @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name              String
+  handle            String
+  platform          String
+  location          String
+  followers         Int
+  followerHistory   Int[]
+  postsPerWeek      Float
+  avgEngagementRate Float
+  avgReach          Int
+  topTopics         String[]
+  formatMix         Json
+  categoryMix       Json
+  trendAdoption     Int
+  color             String    @default("#a78bfa")
+  addedAt           DateTime  @default(now())
+
+  posts CompetitorPost[]
+}
+
+model CompetitorPost {
+  id             String     @id @default(cuid())
+  competitorId   String
+  competitor     Competitor @relation(fields: [competitorId], references: [id], onDelete: Cascade)
+  title          String
+  format         String
+  category       String
+  platform       String
+  publishedAt    DateTime
+  likes          Int
+  comments       Int
+  shares         Int
+  reach          Int
+  engagementRate Float
+}
+
+model CalendarItem {
+  id             String    @id @default(cuid())
+  workspaceId    String
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  title          String
+  date           DateTime  @db.Date
+  time           String?
+  platform       String
+  format         String
+  category       String
+  status         String    @default("idea")
+  notes          String?
+  predictedScore Int?
+  source         String    @default("manual")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([workspaceId, date])
+}
+
+model ChatMessage {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  role        String
+  content     String
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, createdAt])
+}

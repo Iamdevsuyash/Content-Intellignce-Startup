@@ -76,3 +76,6 @@ If a branch falls behind `main`, refresh it with `git checkout feature/<key> && 
 
 To add a new optional module, add a flag (with its comment line) to `features.ts`, tag its nav item
 with `feature: "<key>"`, and gate any links to it from shared pages.
+
+Who works on which module, and the branching rules for day-to-day work, are in [TEAM.md](TEAM.md). New in-progress features there
+merge to `main` behind a flag; the `feature/*` branches above stay for the optional modules.

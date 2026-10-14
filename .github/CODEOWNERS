@@ -1,0 +1,146 @@
+# Who reviews what. Full explanation: docs/TEAM.md
+#
+# Replace the four placeholders with real GitHub handles (one per lane):
+#   sed -i 's/@Iamdevsuyash/@alice/g; s/@chiranjeetbiswas/@bob/g; s/@Ompalyadav-beep/@carol/g; s/@debangsumisra/@dave/g' .github/CODEOWNERS
+#
+#   Lane A  Business & Brand          @Iamdevsuyash
+#   Lane B  Content Intelligence      @chiranjeetbiswas
+#   Lane C  Generation                @Ompalyadav-beep
+#   Lane D  Distribution & Learning   @debangsumisra
+#
+# The LAST matching pattern wins, so shared core comes first and lanes override it.
+
+# --- Shared core: any one lane lead can review (author must not review their own PR) ---
+*                                   @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
+/.github/                           @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
+/CLAUDE.md                          @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
+/docs/                              @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
+/prisma/migrations/                 @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
+/prisma/schema/base.prisma          @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
+/src/components/ui/                 @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
+/src/components/shared/             @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
+/src/lib/types.ts                   @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
+/src/lib/features.ts                @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
+/src/lib/navigation.ts              @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
+/src/lib/nav-keys.ts                @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
+/src/lib/data/                      @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
+/src/lib/demo/                      @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
+/prisma/seed.ts                     @Iamdevsuyash @chiranjeetbiswas @Ompalyadav-beep @debangsumisra
+
+# --- Broad rule that A and B override below for individual files (last match wins) ---
+/src/lib/ai/                        @Ompalyadav-beep
+
+# --- Lane A: Business & Brand ---
+/prisma/schema/business.prisma      @Iamdevsuyash
+/src/lib/workspace/                 @Iamdevsuyash
+/src/lib/onboarding/                @Iamdevsuyash
+/src/lib/verticals/                 @Iamdevsuyash
+/src/lib/compliance/                @Iamdevsuyash
+/src/lib/i18n/                      @Iamdevsuyash
+/src/lib/auth/                      @Iamdevsuyash
+/src/lib/supabase/                  @Iamdevsuyash
+/src/lib/crypto/                    @Iamdevsuyash
+/src/lib/storage/                   @Iamdevsuyash
+/src/lib/assets/                    @Iamdevsuyash
+/src/lib/theme/                     @Iamdevsuyash
+/src/lib/ai/workspace-secrets.ts    @Iamdevsuyash
+/src/components/onboarding/         @Iamdevsuyash
+/src/components/settings/           @Iamdevsuyash
+/src/components/assets/             @Iamdevsuyash
+/src/components/landing/            @Iamdevsuyash
+/src/components/theme/              @Iamdevsuyash
+/src/components/layout/             @Iamdevsuyash
+/src/app/page.tsx                   @Iamdevsuyash
+/src/app/layout.tsx                 @Iamdevsuyash
+/src/app/globals.css                @Iamdevsuyash
+/src/app/onboarding/                @Iamdevsuyash
+/src/app/login/                     @Iamdevsuyash
+/src/app/auth/                      @Iamdevsuyash
+/src/app/demo/                      @Iamdevsuyash
+/src/app/(app)/layout.tsx           @Iamdevsuyash
+/src/app/(app)/settings/            @Iamdevsuyash
+/src/app/(app)/assets/              @Iamdevsuyash
+/src/app/api/assets/                @Iamdevsuyash
+/src/app/api/ai/secrets/            @Iamdevsuyash
+/src/app/api/ai/config/             @Iamdevsuyash
+/src/middleware.ts                  @Iamdevsuyash
+/tests/ai-secrets.test.ts           @Iamdevsuyash
+/tests/asset-storage.test.ts        @Iamdevsuyash
+/tests/brand-theme.test.ts          @Iamdevsuyash
+/tests/business-details.test.ts     @Iamdevsuyash
+/tests/compliance.test.ts           @Iamdevsuyash
+/tests/demo-data.test.ts            @Iamdevsuyash
+/tests/i18n.test.ts                 @Iamdevsuyash
+/tests/multi-tenancy.test.ts        @Iamdevsuyash
+/tests/onboarding.test.ts           @Iamdevsuyash
+/tests/verticals.test.ts            @Iamdevsuyash
+/docs/ONBOARDING_PLAN.md            @Iamdevsuyash
+
+# --- Lane B: Content Intelligence ---
+/prisma/schema/intelligence.prisma  @chiranjeetbiswas
+/src/lib/trends/                    @chiranjeetbiswas
+/src/lib/scoring/                   @chiranjeetbiswas
+/src/lib/ai/services/discover-trends.ts   @chiranjeetbiswas
+/src/lib/ai/services/match-trends.ts      @chiranjeetbiswas
+/src/lib/ai/services/analyze-competitors.ts @chiranjeetbiswas
+/src/lib/ai/services/analyze-content.ts   @chiranjeetbiswas
+/src/lib/ai/services/predict-performance.ts @chiranjeetbiswas
+/src/lib/ai/services/generate-strategy.ts @chiranjeetbiswas
+/src/lib/ai/services/strategist-chat.ts   @chiranjeetbiswas
+/src/components/ideas/              @chiranjeetbiswas
+/src/app/(app)/ideas/               @chiranjeetbiswas
+/src/app/api/ai/trends/             @chiranjeetbiswas
+/src/app/api/cron/trends/           @chiranjeetbiswas
+/tests/scoring.test.ts              @chiranjeetbiswas
+/tests/trend-ingest.test.ts         @chiranjeetbiswas
+/tests/trend-match.test.ts          @chiranjeetbiswas
+/tests/trend-sources.test.ts        @chiranjeetbiswas
+/docs/research/TREND_SOURCES.md     @chiranjeetbiswas
+
+# --- Lane C: Generation (pipeline, AI abstraction layer, generator UI) ---
+/prisma/schema/generation.prisma    @Ompalyadav-beep
+/src/lib/pipeline/                  @Ompalyadav-beep
+/src/lib/video/                     @Ompalyadav-beep
+/src/lib/audio/                     @Ompalyadav-beep
+/src/components/generator/          @Ompalyadav-beep
+/src/app/(app)/generator/           @Ompalyadav-beep
+/src/app/api/generations/           @Ompalyadav-beep
+/src/app/api/ai/generate/           @Ompalyadav-beep
+/src/app/api/ai/optimize/           @Ompalyadav-beep
+/scripts/                           @Ompalyadav-beep
+/tests/ai-layer.test.ts             @Ompalyadav-beep
+/tests/ai-services.test.ts          @Ompalyadav-beep
+/tests/asset-selection.test.ts      @Ompalyadav-beep
+/tests/brand-assets-generations.test.ts @Ompalyadav-beep
+/tests/composer.test.ts             @Ompalyadav-beep
+/tests/frame-review.test.ts         @Ompalyadav-beep
+/tests/generation-pipeline.test.ts  @Ompalyadav-beep
+/tests/image-providers.test.ts      @Ompalyadav-beep
+/tests/image-review.test.ts         @Ompalyadav-beep
+/tests/language-qc.test.ts          @Ompalyadav-beep
+/tests/music.test.ts                @Ompalyadav-beep
+/tests/pipeline-stages.test.ts      @Ompalyadav-beep
+/tests/quota.test.ts                @Ompalyadav-beep
+/tests/video-*.test.ts              @Ompalyadav-beep
+/tests/voiceover.test.ts            @Ompalyadav-beep
+/docs/GENERATION_PIPELINE_PLAN.md   @Ompalyadav-beep
+/docs/VIDEO_PIPELINE_PLAN.md        @Ompalyadav-beep
+/docs/research/GENERATION_TOOLING.md @Ompalyadav-beep
+
+# --- Lane D: Distribution & Learning (publishing, analytics, retention) ---
+/prisma/schema/distribution.prisma  @debangsumisra
+/src/lib/publish/                   @debangsumisra
+/src/lib/retention/                 @debangsumisra
+/src/lib/analytics/                 @debangsumisra
+/src/components/retention/          @debangsumisra
+/src/components/charts/             @debangsumisra
+/src/app/(app)/retention/           @debangsumisra
+/src/app/api/publish/               @debangsumisra
+/src/app/api/social/                @debangsumisra
+/src/app/api/retention/             @debangsumisra
+/src/app/api/cron/insights/         @debangsumisra
+/tests/insights.test.ts             @debangsumisra
+/tests/publishing*.test.ts          @debangsumisra
+/tests/retention*.test.ts           @debangsumisra
+/docs/RETENTION.md                  @debangsumisra
+/docs/DATA_SOURCES.md               @debangsumisra

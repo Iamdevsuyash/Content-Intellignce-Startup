@@ -74,6 +74,7 @@ Without a model key every AI step uses a deterministic offline mock, so the whol
 | [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) | Install, run, and configure the project on a new machine |
 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Use the product — a walkthrough of every page |
 | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | Understand every environment variable, the AI provider system, rate limits and key rotation |
+| [docs/TEAM.md](docs/TEAM.md) | Work with four people in parallel: lanes, ownership, branching, database rules |
 | [docs/MVP_SCOPE.md](docs/MVP_SCOPE.md) | See what ships on `main` and how to merge optional modules back from their `feature/*` branches |
 | [docs/GENERATION_PIPELINE_PLAN.md](docs/GENERATION_PIPELINE_PLAN.md) | Follow the image-post pipeline: stages, decisions, risks |
 | [docs/VIDEO_PIPELINE_PLAN.md](docs/VIDEO_PIPELINE_PLAN.md) | Follow the short-video pipeline: renderers, voiceover, phases |
