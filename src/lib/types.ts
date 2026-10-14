@@ -470,8 +470,9 @@ export type TrendOrigin = "seed" | "live";
 /* Trend signals — raw trending keywords collected by the background fetcher (src/lib/trends)      */
 /* ---------------------------------------------------------------------------------------------- */
 
-export type TrendSignalSource = "google_trends" | "gdelt" | "calendar";
-export type TrendSignalKind = "topic" | "news" | "seasonal";
+export type TrendSignalSource = "google_trends" | "gdelt" | "calendar" | "google_news" | "autocomplete" | "reddit" | "youtube";
+/** "demand" = what people search for locally (autocomplete); like "news" it is scoped to one industry. */
+export type TrendSignalKind = "topic" | "news" | "seasonal" | "demand";
 
 export interface TrendNewsItem {
   title: string;

@@ -176,12 +176,17 @@ Regeneration creates a new version (`parentId`) and restarts from any stage.
 - Tests: `tests/generation-pipeline.test.ts`.
 
 ### ✅ Step 7 — Generator UI (done)
-- `/generator` ("Create Post" in the nav) has an **Image post** tab (default) and the existing
-  **Reel script** workbench; Ideas opens the tab that matches the idea's format.
+- `/generator` ("Create Post" in the nav) is the **Image post / Short video** screen. The existing
+  **Reel script** workbench is a separate view (`?view=script`), linked quietly from the bottom of the
+  page; Ideas opens it directly for reel/text ideas when videos can't be rendered.
 - `src/components/generator/post/`: designed for owners of small/local businesses, not AI power
-  users — one question up front, optional photo strip (**Auto** default), offer/tone/platform folded
-  under *More options*; no stage or model names in the main flow (`STAGE_LABELS` in `model.ts`).
-- Progress: order-tracking checklist polled every 1.5 s, elapsed time, "you can leave this page".
+  users — one question, one box, one button; the first screen shows nothing else but a few tap-to-fill
+  ideas (`ideaChips` in `model.ts`) and the owner's photos if they have any. Language, tone, an offer to
+  mention and the platform are folded under *More options*; no stage or model names in the main flow
+  (`stageLabels` in `model.ts`). One screen at a time (form → post), each a history entry (`?post=<id>`)
+  so Back and a refresh behave; a job still running when the page opens is shown straight away.
+- Progress: one bar and the current step in plain words (`progressPercent`, `currentStageOf`), polled
+  every 1.5 s, "you can leave this page".
 - Result: feed-style preview (profile row, image, caption + hashtags); QC verdict in plain words with
   *Let Sitare try to fix it* (regenerates from `retryStage` with the report's feedback); placeholder
   notice when the mock image was used; Download, Copy caption, and Web Share (files) on phones —
@@ -190,7 +195,8 @@ Regeneration creates a new version (`parentId`) and restarts from any stage.
   *Different picture* → `asset_selection` + `differentPhoto`, *New design* → `storyboard`,
   *Write it again* → `script`; optional note becomes stage feedback. Failed jobs offer *Try again*
   from the failed stage. Version pills per chain; *Your posts* gallery groups versions by `parentId`.
-- *How this post was made* (collapsed): photo reason, every QC check, per-stage provider/model/time, cost.
+- *How this post was made* (a small collapsed link): photo reason, every QC check, per-stage provider/model/time, cost.
+- Tests: `tests/generator-ui.test.ts` (idea chips, progress, placeholder note).
 - **Not yet:** UI translation (Hindi etc.), image-level before/after compare, deleting posts.
 
 ### ✅ Step 8 — Docs and tests (done)

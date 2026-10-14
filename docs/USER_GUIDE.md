@@ -97,41 +97,57 @@ Plan and schedule.
 
 ## Create Post (`/generator`)
 
-**Post or video tab** (default)
+Made for someone who has never used a tool like this: one question, one box, one button. The screen
+shows one thing at a time (the form, then the post you made), and the browser's Back button, or a phone's
+back gesture, goes from a post back to the form.
 
-1. Choose **Image post** (4:5 for the feed) or **Short video** (15–30 s, 9:16 for Reels, Shorts and
-   TikTok; disabled when the server has no video renderer). Type what you want to post about, or
-   tap a suggestion (your services and recent topics). Optionally pick one of your photos (**Auto**
-   lets Sitare choose; a video opens with your photo) and open **More options** for an offer/date to
-   mention, a tone, or another platform.
-2. **Create my post** / **Create my video** starts the job. A checklist shows each step in plain words (writing, design,
-   photo, picture, branding, quality check); you can leave the page and come back.
-3. The finished post appears in a feed-style preview with its caption (a video plays in a 9:16
+**Making a post**
+
+1. Type what you want to post about. Not sure? Tap an idea under the box: a topic in season, one of your
+   services, or a kind of post such as **Offer** or **Useful tip** (those start the sentence for you to
+   finish; the bare starter can't be sent on its own). When the server can make videos, switch from
+   **Image post** to **Short video** (15–30 s, 9:16 for Reels, Shorts and TikTok) above the box;
+   otherwise only image posts are offered.
+2. Optional: tap one of your photos to use it (tap again to un-pick; a video opens with it), or **Add
+   photos** to upload some. If you pick none, Sitare chooses the best one. **More options** (closed by
+   default) holds an offer, price or date to mention, the language, the tone and, if you use several,
+   the platform.
+3. **Create my post** / **Create my video**. With nothing typed it asks you to write a few words first.
+   One line under the button appears only when something in your profile is worth adding next (for
+   example your logo), with a **Set up** link.
+4. While it is made you see a progress bar and the step it is on, in plain words. You can leave the
+   page: the post waits in **Your posts**, and a post still being made opens by itself when you come back.
+5. The finished post appears in a feed-style preview with its caption (a video plays in a 9:16
    frame: an opening line, one line per scene over moving pictures, and a closing card with your
    logo and call to action (your own video clips from Brand Assets can play as scenes); when voiceovers are set up, a narrator speaks each scene; the preview
    starts muted, so unmute it to listen). It says **Ready to post** when every check passed, or lists what to
-   look at (with **Let Sitare try to fix it**).
-4. **Download image** / **Download video** and **Copy caption**. Narrated videos also offer
-   **Download subtitles (.vtt)** for YouTube, Facebook or LinkedIn. On phones, **Share to WhatsApp /
-   Instagram** hands the file to the app and copies the caption so you can paste it.
-   **Publishing (when set up):** the **Publish** card posts it straight to Instagram, Facebook or
-   YouTube now or at a time you choose, and shows each attempt (published, scheduled, or why it
-   failed; a failed one can be sent again). An owner links the business's publishing account in
-   **Settings → Publishing** (the provider's profile key, stored encrypted).
-5. **Want to change something?** — **Change the words** (edit the text yourself, same picture; for a
+   look at (with **Let Sitare try to fix it**). If a plain background was used because AI pictures are off or
+   didn't answer, it says so, with a link to add your own photos.
+6. **Download image** / **Download video** and **Copy caption**. Narrated videos also offer
+   **Download subtitles**. On phones, **Share to WhatsApp / Instagram** hands the file to the app and
+   copies the caption so you can paste it.
+   **Publishing (when set up on the server):** under those buttons, **Post to Instagram** (or Facebook,
+   YouTube; pick one when there are several) sends it now, and **Choose a time instead** schedules it.
+   Each attempt is listed (published, scheduled, or why it failed; a failed one can be sent again).
+   An owner links the business's publishing account in **Settings → Publishing** (the provider's profile
+   key, stored encrypted). Nothing is shown when publishing isn't set up.
+7. **Want to change something?** opens **Change the words** (edit the text yourself, same picture; for a
    video, the opening line, each scene's line and the closing line), **Try a different picture**,
-   **Try a new design** (*Plan new scenes* for a video) or **Write it again**, each with an optional
+   **Try a new design** (*Plan new scenes* for a video) and **Write it again**, each with an optional
    note. Every change is a new version; the version pills switch between them.
-6. **Your posts** shows every post (newest version first). Demo and viewers can look but not create.
+8. **New post** (top left) goes back to the form. **Your posts** (below) shows every post, newest version
+   first; tap one to open it. **How this post was made** (a small link under a finished post) shows the
+   checks, the steps and the AI cost, for anyone who wants the detail. Demo and viewers can look but not create.
 
-**Reel script tab** (opened automatically from reel/video ideas)
+**Reel script tool** (the **Get a script** link at the bottom of Create Post, or `/generator?view=script`;
+reel and text ideas from Content Ideas open it directly when this server can't make videos)
 
 1. Choose industry, platform, content type, target audience and tone; optionally give a topic.
 2. **Generate** produces a complete content pack: hook (with alternative hooks you can swap in), content idea, script, scene-by-scene breakdown (duration, visual, audio), caption, hashtags, CTA and a predicted score.
 3. Copy any block or **Copy all**. **Regenerate** for a variation. **Predict performance** or **Add to calendar** (saved as a Draft with the caption in notes).
 4. **History** keeps your recent generations for this session.
 
-**Optimize existing content tab**
+**Optimize existing content** (the second tab of the reel script tool)
 
 Paste a caption or script, pick a goal (reach, engagement, saves, conversions) and get a rewritten version, a list of what changed and why, three hook options, hashtags, and the score before and after.
 

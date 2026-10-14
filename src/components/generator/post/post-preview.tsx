@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { Bookmark, Heart, MessageCircle, MoreHorizontal, Send } from "lucide-react";
 import { AssetThumb } from "@/components/assets/asset-thumb";
+import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
 export interface PreviewBusiness {
@@ -32,6 +33,7 @@ export function PostPreview({
   children: ReactNode;
   className?: string;
 }) {
+  const t = useT();
   const [expanded, setExpanded] = useState(false);
   const tags = hashtags?.length ? hashtags.map((h) => `#${h}`).join(" ") : "";
 
@@ -74,7 +76,7 @@ export function PostPreview({
         )}
         {caption && !expanded && caption.length + tags.length > 140 && (
           <button type="button" onClick={() => setExpanded(true)} className="mt-0.5 text-muted-foreground hover:text-foreground">
-            more
+            {t("post.result.more")}
           </button>
         )}
       </div>
