@@ -12,7 +12,7 @@ import { createShotstackRenderer, type ShotstackEnv } from "./shotstack";
 import { VideoRenderError, type RenderContext, type RenderedVideo, type TimelineMedia, type VideoRenderer, type VideoRendererName, type VideoTimeline } from "./types";
 
 export * from "./types";
-export { buildFfmpegArgs, findFfmpeg, MOTION_ZOOM } from "./ffmpeg";
+export { buildFfmpegArgs, findFfmpeg, lookFilter, MOTION_ZOOM } from "./ffmpeg";
 export { buildShotstackEdit, createShotstackRenderer } from "./shotstack";
 export { buildWebVtt, type CaptionLine } from "./captions";
 

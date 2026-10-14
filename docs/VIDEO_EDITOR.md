@@ -49,12 +49,26 @@ browser editor ──► EditPlan (JSON, Zod)  ──► planToTimeline ──�
 - The browser only previews (a `<video>` element and canvas thumbnails; lighting shown with CSS filters).
   The server renders.
 
+## Rendering
+
+`VideoTimeline` (`src/lib/video/types.ts`, Lane C) gained two optional, additive fields that old timelines
+never set: `TimelineScene.transitionIn` (a join kind and length per scene; no value means a cut) and
+`VideoTimeline.look` (brightness, contrast, saturation, warmth). When any scene sets `transitionIn` the
+timeline is in per-join mode: ffmpeg uses `xfade` for fades (`fade`, `slide`, `wipe`, `zoom`, `whip`) and
+`concat` for cuts, and the length equals `planDuration`. The look is applied to the footage only, before the
+layers, so overlays keep their colours. Timelines without `transitionIn` render exactly as before.
+
+`renderEditPlan` (`src/lib/editor/render.ts`) checks every file belongs to the workspace, is the right kind
+and is long enough, prepares stills (photos at 1.5× the frame so the slow zoom stays sharp), renders and
+saves a `generated` MP4 asset. Tests: `tests/editor-render.test.ts` (graph maths, plus real renders that read
+pixels) and `tests/editor-service.test.ts`.
+
 ## Chunks
 
 | # | Chunk | Status |
 |---|---|---|
 | 1 | Seam: `EditPlan` schema (videos, photos, look), plan → timeline, `videoEditor` flag | done (this PR) |
-| 2 | Render: per-join transitions, overlays and lighting (`eq`/colour filters) in the ffmpeg renderer, `/api/editor/render` | next |
+| 2 | Render: per-join transitions and lighting in the ffmpeg renderer, `renderEditPlan`, `POST /api/editor/render` | done (this PR) |
 | 3 | Entry question and upload with context; editor page shell (preview, filmstrip, handles, split) | |
 | 4 | Light panel, hook and follow-up templates, transition presets, tips strip | |
 | 5 | Memes: library with licence field, keyword matching, placement | |
@@ -62,11 +76,14 @@ browser editor ──► EditPlan (JSON, Zod)  ──► planToTimeline ──�
 
 ## Known gaps
 
-- **One cross-fade per video.** `VideoTimeline.transitionSec` is a single value, so today any non-cut
-  join makes every join cross-fade for the longest requested length (cuts included), and the video is
-  shorter than `planDuration` by those extra overlaps. Chunk 2 adds a per-join transition to the timeline
-  and removes this limit. Needs Lane C's review, because `lib/video` is theirs.
-- **Lighting is not rendered yet.** `plan.look` has no field on `VideoTimeline`; chunk 2 adds one.
+- **Overlays are not drawn yet.** The render service skips hook, meme and follow-up overlays (the response
+  reports `skippedOverlays`) until the template libraries of chunks 4 and 5 exist.
+- **Renders run inside the request.** `POST /api/editor/render` is synchronous (`maxDuration` 300, about a
+  minute for a minute of footage on one core). Move it to a job like generations if renders get longer or
+  the host's request limit is lower.
+- **ffmpeg only.** Shotstack ignores per-join kinds and the look, so the editor refuses to render without
+  ffmpeg (503).
+- **Source audio** is not used, as with clip scenes today.
 - **Upload limit.** The asset upload path caps clips at 60 s (`MAX_CLIP_SEC`, Lane A). The editor's limit
   is 78 s (`EDITOR_MAX_SEC`). See the request below.
 - **Entry question lives in the generator** (`app/(app)/generator`, Lane C): chunk 3 touches that page

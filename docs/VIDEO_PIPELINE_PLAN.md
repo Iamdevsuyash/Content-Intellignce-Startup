@@ -264,6 +264,7 @@ quota was used up. That run was delivered silent with the QC warning, as designe
 ### Phase 3 — richer footage and editable output
 - An AI clip for one hero shot behind a video-generation abstraction (~$0.50 per clip).
 - A Canva or Creatomate adapter for editable output; more transitions and text animations.
+- Per-join transitions (`TimelineScene.transitionIn`) and a lighting `look` are on the timeline for the manual video editor (see [VIDEO_EDITOR.md](VIDEO_EDITOR.md)); the pipeline's own videos do not set them.
 
 ## Testing
 

@@ -1,7 +1,7 @@
 /** Manual video editor seam: plan validation, duration maths and the plan → VideoTimeline conversion. */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { describePlan, planToTimeline, timelineTransitionSec } from "../src/lib/editor/plan";
+import { describePlan, planToTimeline } from "../src/lib/editor/plan";
 import { EDITOR_MAX_SEC, NEUTRAL_LOOK, PHOTO_MAX_SEC, editPlanSchema, planDuration, type EditPlan } from "../src/lib/editor/types";
 import { timelineDuration, type TimelineImage } from "../src/lib/video/types";
 
@@ -117,7 +117,8 @@ describe("planToTimeline", () => {
     assert.equal(t.scenes.length, 2);
     assert.equal(t.scenes[1].clip?.trimStartSec, 20);
     assert.equal(t.scenes[0].clip?.storagePath, "w/video.mp4");
-    assert.equal(t.transitionSec, 0.5);
+    assert.equal(t.scenes[0].transitionIn, null);
+    assert.deepEqual(t.scenes[1].transitionIn, { kind: "fade", durationSec: 0.5 });
     assert.equal(timelineDuration(t), planDuration(plan() as unknown as EditPlan));
   });
 
@@ -131,10 +132,27 @@ describe("planToTimeline", () => {
     assert.equal(t.scenes[1].durationSec, 3);
   });
 
-  it("has no cross-fade when every join is a cut, and the length is the sum of the parts", () => {
+  it("has no overlap when every join is a cut, and the length is the sum of the parts", () => {
     const p = plan({ segments: [{ id: "a", sourceId: "v1", startSec: 0, endSec: 4 }, { id: "b", sourceId: "v1", startSec: 9, endSec: 13, transitionIn: { kind: "cut" } }], overlays: [] });
-    assert.equal(timelineTransitionSec(editPlanSchema.parse(p)), 0);
     assert.equal(timelineDuration(build(p)), 8);
+  });
+
+  it("keeps each join's own kind and length, so mixed cuts and transitions match the plan's length", () => {
+    const segments = [
+      { id: "a", sourceId: "v1", startSec: 0, endSec: 5 },
+      { id: "b", sourceId: "v1", startSec: 10, endSec: 15, transitionIn: { kind: "slide", durationSec: 0.6 } },
+      { id: "c", sourceId: "v1", startSec: 20, endSec: 25, transitionIn: { kind: "cut" } },
+      { id: "d", sourceId: "v1", startSec: 30, endSec: 35, transitionIn: { kind: "whip", durationSec: 0.3 } },
+    ];
+    const t = build(plan({ segments, overlays: [] }));
+    assert.deepEqual(t.scenes.map((s) => s.transitionIn?.kind ?? null), [null, "slide", "cut", "whip"]);
+    assert.equal(timelineDuration(t), 19.1);
+    assert.equal(timelineDuration(t), planDuration(editPlanSchema.parse(plan({ segments, overlays: [] }))));
+  });
+
+  it("carries the lighting look only when something is changed", () => {
+    assert.equal(build(plan()).look, null);
+    assert.deepEqual(build(plan({ look: { brightness: 0.3, warmth: -0.2 } })).look, { brightness: 0.3, contrast: 0, saturation: 0, warmth: -0.2 });
   });
 
   it("places overlays as layers on the output timeline and skips unknown templates", () => {

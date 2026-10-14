@@ -41,10 +41,33 @@ export interface TimelineClip {
   trimStartSec: number;
 }
 
+/** How a scene joins the one before it; `cut` is a hard join, the others overlap the two for `durationSec`. */
+export type JoinKind = "cut" | "fade" | "slide" | "wipe" | "zoom" | "whip";
+
+export interface TimelineJoin {
+  kind: JoinKind;
+  durationSec: number;
+}
+
+/** Manual lighting and colour sliders, -1..1, 0 = untouched. */
+export interface TimelineLook {
+  brightness: number;
+  contrast: number;
+  saturation: number;
+  /** Negative is cooler, positive is warmer. */
+  warmth: number;
+}
+
 export interface TimelineScene {
   id: string;
   /** Seconds on screen, including the cross-fade into the next scene. */
   durationSec: number;
+  /**
+   * How this scene joins the one before it. When any scene sets it the timeline is in per-join mode:
+   * each join uses its own kind and length (no value means a cut) and `VideoTimeline.transitionSec` is
+   * ignored. When no scene sets it, every join cross-fades for `transitionSec` as before.
+   */
+  transitionIn?: TimelineJoin | null;
   /** Picture that fills the frame (same aspect ratio, may be larger so motion stays sharp). With a `clip` it is the stand-in used if the clip cannot be opened. */
   background: TimelineImage;
   /** A moving background that replaces the picture (and its camera motion) when the renderer can open it. */
@@ -86,6 +109,8 @@ export interface VideoTimeline {
   layers?: TimelineLayer[];
   /** Narration under the whole video; absent or null for a silent video. */
   audio?: TimelineAudio | null;
+  /** Lighting and colour for the pictures and clips (not the layers above them); absent for none. */
+  look?: TimelineLook | null;
 }
 
 export interface RenderedVideo {
@@ -134,21 +159,36 @@ export function sceneFrames(scene: Pick<TimelineScene, "durationSec">, fps: numb
   return Math.max(1, Math.round(scene.durationSec * fps));
 }
 
-/** Start of each scene on the timeline: scenes overlap by the transition. */
+/** Whether any scene sets its own join (see `TimelineScene.transitionIn`). */
+export function hasPerJoin(t: VideoTimeline): boolean {
+  return t.scenes.some((s) => s.transitionIn);
+}
+
+/** Seconds scene `k` overlaps the one before it: 0 for the first scene and for a cut. */
+export function joinOverlap(t: VideoTimeline, k: number): number {
+  if (k <= 0) return 0;
+  if (!hasPerJoin(t)) return t.transitionSec;
+  const join = t.scenes[k].transitionIn;
+  return join && join.kind !== "cut" ? join.durationSec : 0;
+}
+
+/** Start of each scene on the timeline: scenes overlap by their join. */
 export function sceneStarts(t: VideoTimeline): number[] {
   const starts: number[] = [];
   let at = 0;
-  for (const scene of t.scenes) {
+  t.scenes.forEach((scene, k) => {
+    at -= joinOverlap(t, k);
     starts.push(round3(at));
-    at += sceneFrames(scene, t.fps) / t.fps - t.transitionSec;
-  }
+    at += sceneFrames(scene, t.fps) / t.fps;
+  });
   return starts;
 }
 
 /** Total length of the rendered video in seconds. */
 export function timelineDuration(t: VideoTimeline): number {
   const frames = t.scenes.reduce((s, scene) => s + sceneFrames(scene, t.fps), 0);
-  return round3(frames / t.fps - Math.max(0, t.scenes.length - 1) * t.transitionSec);
+  const overlap = t.scenes.reduce((s, _, k) => s + joinOverlap(t, k), 0);
+  return round3(frames / t.fps - overlap);
 }
 
 export function round3(n: number) {

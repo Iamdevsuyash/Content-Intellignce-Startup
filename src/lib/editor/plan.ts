@@ -5,16 +5,11 @@
  * key and a still (a video's poster frame, or the photo itself), plus a function that draws each overlay
  * template. That keeps this seam testable offline and leaves template art to the template libraries.
  *
- * Not carried yet: `plan.look` (the lighting sliders) has no field on `VideoTimeline`; the renderer chunk
- * adds one and maps it to ffmpeg filters.
- *
- * Known gap: `VideoTimeline` has one cross-fade length for the whole video, so when any join is not a
- * cut, every join cross-fades for the longest requested length (cuts included), and the video is
- * `planDuration` minus those extra overlaps. The plan already carries each join's kind and length; the
- * renderer chunk adds per-join transitions to the timeline and removes this limit.
+ * Every join keeps its own kind and length (`TimelineScene.transitionIn`; no transition means a cut), so
+ * the rendered length equals `planDuration`. The lighting sliders become `VideoTimeline.look`.
  */
 import { VIDEO_FPS, VIDEO_SIZE } from "@/lib/pipeline/schemas";
-import type { TimelineImage, TimelineLayer, TimelineScene, VideoTimeline } from "@/lib/video/types";
+import type { TimelineImage, TimelineLayer, TimelineLook, TimelineScene, VideoTimeline } from "@/lib/video/types";
 import { planDuration, type EditPlan, type Overlay } from "./types";
 
 export interface PlanSourceMedia {
@@ -32,15 +27,9 @@ export interface PlanToTimelineInput {
   renderOverlay: (overlay: Overlay) => TimelineImage | null;
 }
 
-/** The cross-fade the timeline uses: the longest requested transition, or none when every join is a cut. */
-export function timelineTransitionSec(plan: EditPlan): number {
-  const secs = plan.segments.flatMap((s) => (s.transitionIn && s.transitionIn.kind !== "cut" ? [s.transitionIn.durationSec] : []));
-  return secs.length ? Math.max(...secs) : 0;
-}
-
 export function planToTimeline({ plan, media, renderOverlay }: PlanToTimelineInput): VideoTimeline {
   const sources = new Map(plan.sources.map((s) => [s.id, s]));
-  const scenes: TimelineScene[] = plan.segments.map((seg) => {
+  const scenes: TimelineScene[] = plan.segments.map((seg, i) => {
     const source = sources.get(seg.sourceId);
     const file = media[seg.sourceId];
     if (!source || !file) throw new Error(`No media for source "${seg.sourceId}".`);
@@ -50,6 +39,7 @@ export function planToTimeline({ plan, media, renderOverlay }: PlanToTimelineInp
     return {
       id: seg.id,
       durationSec: seg.endSec - seg.startSec,
+      transitionIn: i > 0 && seg.transitionIn ? { kind: seg.transitionIn.kind, durationSec: seg.transitionIn.durationSec } : null,
       background: file.still,
       clip: isVideo ? { storagePath: file.storagePath, durationSec: source.durationSec, trimStartSec: seg.startSec } : null,
       // A photo drifts slowly so a still does not feel frozen; video moves on its own.
@@ -66,7 +56,9 @@ export function planToTimeline({ plan, media, renderOverlay }: PlanToTimelineInp
     if (image) layers.push({ id: o.id, overlay: image, startSec: o.startSec, durationSec: o.durationSec, fadeSec: 0 });
   }
 
-  return { width: VIDEO_SIZE.width, height: VIDEO_SIZE.height, fps: VIDEO_FPS, transitionSec: timelineTransitionSec(plan), scenes, layers };
+  const look: TimelineLook | null = Object.values(plan.look).some((v) => v !== 0) ? { ...plan.look } : null;
+  // `transitionSec` is unused in per-join mode; scenes carry their own joins.
+  return { width: VIDEO_SIZE.width, height: VIDEO_SIZE.height, fps: VIDEO_FPS, transitionSec: 0, scenes, layers, look };
 }
 
 /** Numbers for the editor's "your video is N s" line. */
