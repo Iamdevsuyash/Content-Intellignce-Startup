@@ -49,6 +49,13 @@ export interface TimelineJoin {
   durationSec: number;
 }
 
+/**
+ * How far each lighting slider at ±1 moves the picture: brightness adds up to ±0.2 to luma, contrast and
+ * saturation scale by up to ±40 % and ±60 %, and warmth shifts red against blue by up to 0.2. Shared by
+ * the renderer and the editor's live preview so the two stay in step.
+ */
+export const LOOK_SCALE = { brightness: 0.2, contrast: 0.4, saturation: 0.6, warmth: 0.2 } as const;
+
 /** Manual lighting and colour sliders, -1..1, 0 = untouched. */
 export interface TimelineLook {
   brightness: number;

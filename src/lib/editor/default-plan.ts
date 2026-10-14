@@ -50,7 +50,7 @@ export function setPhotoLength(plan: EditPlan, segmentId: string, seconds: numbe
 }
 
 /** A part without its join to the one before it. */
-const noJoin = (s: EditPlan["segments"][number]): EditPlan["segments"][number] => {
+export const noJoin = (s: EditPlan["segments"][number]): EditPlan["segments"][number] => {
   const { transitionIn, ...rest } = s;
   void transitionIn;
   return rest;

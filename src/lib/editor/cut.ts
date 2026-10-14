@@ -3,7 +3,8 @@
  * needs. Pure, so the browser editor and the tests share it. Every function returns a plan that still
  * passes `editPlanSchema`, or the plan it was given when the change is not allowed.
  */
-import { EDITOR_MAX_SEC, MIN_SEGMENT_SEC, TRANSITION_RANGE, planDuration, type EditPlan, type Segment } from "./types";
+import { noJoin } from "./default-plan";
+import { DEFAULT_TRANSITION_SEC, EDITOR_MAX_SEC, MIN_SEGMENT_SEC, TRANSITION_RANGE, planDuration, type EditPlan, type Segment, type TransitionKind } from "./types";
 
 /** One frame at the editor's frame rate, the smallest step the "frame by frame" buttons take. */
 export const FRAME_SEC = 1 / 30;
@@ -70,6 +71,28 @@ export function splitPart(plan: EditPlan, segmentId: string, atSec: number): Edi
   const second: Segment = { id: freshId(plan.segments), sourceId: segment.sourceId, startSec: at, endSec: segment.endSec };
   const segments = plan.segments.flatMap((s) => (s.id === segmentId ? [{ ...s, endSec: at }, second] : [s]));
   return fitJoins({ ...plan, segments });
+}
+
+/** Longest transition that fits where a part begins (half the shorter of it and the part before, at most 1 s); 0 for the first part. */
+export function joinRoom(plan: EditPlan, segmentId: string): number {
+  const i = plan.segments.findIndex((s) => s.id === segmentId);
+  if (i <= 0) return 0;
+  const len = (s: Segment) => s.endSec - s.startSec;
+  return Math.floor(Math.min(TRANSITION_RANGE.max, Math.min(len(plan.segments[i]), len(plan.segments[i - 1])) / 2) * 100) / 100;
+}
+
+/**
+ * Sets how a part begins. "cut" removes any transition; another kind gets a length that fits between the
+ * two parts. Refused for the first part, and for a transition when the parts are too short for one.
+ */
+export function setJoin(plan: EditPlan, segmentId: string, kind: TransitionKind, durationSec: number = DEFAULT_TRANSITION_SEC): EditPlan {
+  const i = plan.segments.findIndex((s) => s.id === segmentId);
+  if (i <= 0) return plan;
+  if (kind === "cut") return { ...plan, segments: plan.segments.map((s) => (s.id === segmentId ? noJoin(s) : s)) };
+  const room = joinRoom(plan, segmentId);
+  if (room < TRANSITION_RANGE.min) return plan;
+  const length = round2(clamp(Number.isFinite(durationSec) ? durationSec : DEFAULT_TRANSITION_SEC, TRANSITION_RANGE.min, room));
+  return { ...plan, segments: plan.segments.map((s) => (s.id === segmentId ? { ...s, transitionIn: { kind, durationSec: length } } : s)) };
 }
 
 /** Moves a time in the source by whole frames, staying inside the video. */

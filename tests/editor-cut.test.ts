@@ -1,7 +1,7 @@
 /** Cutting video parts: range, split, frame steps and filmstrip timing. */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { FRAME_SEC, formatTime, setRange, splitPart, stepFrames, thumbCount, thumbTimes, videoSourceOf } from "../src/lib/editor/cut";
+import { FRAME_SEC, formatTime, joinRoom, setJoin, setRange, splitPart, stepFrames, thumbCount, thumbTimes, videoSourceOf } from "../src/lib/editor/cut";
 import { defaultPlan } from "../src/lib/editor/default-plan";
 import { editPlanSchema, planDuration, type EditPlan } from "../src/lib/editor/types";
 
@@ -121,3 +121,42 @@ describe("filmstrip and time helpers", () => {
     assert.equal(formatTime(-1), "0:00.0");
   });
 });
+
+describe("transitions between parts", () => {
+  const three = () => defaultPlan([{ assetId: "a", kind: "video", durationSec: 6 }, { assetId: "b", kind: "photo" }, { assetId: "c", kind: "video", durationSec: 8 }]);
+
+  it("sets a transition with a length that fits, and the video gets shorter by the overlap", () => {
+    const p = setJoin(three(), "p1", "slide", 0.6);
+    assert.deepEqual(p.segments[1].transitionIn, { kind: "slide", durationSec: 0.6 });
+    assert.equal(planDuration(p), 6 + 3 + 8 - 0.6);
+    valid(p);
+  });
+
+  it("uses the default length, clamps to the room there is, and to the minimum", () => {
+    assert.equal(setJoin(three(), "p1", "fade").segments[1].transitionIn?.durationSec, 0.4);
+    assert.equal(joinRoom(three(), "p1"), 1, "a 3 s photo after a 6 s clip leaves the full second");
+    const short = setRange(three(), "p0", 0, 1);
+    assert.equal(joinRoom(short, "p1"), 0.5);
+    assert.equal(setJoin(short, "p1", "zoom", 0.9).segments[1].transitionIn?.durationSec, 0.5);
+    assert.equal(setJoin(three(), "p1", "wipe", 0.05).segments[1].transitionIn?.durationSec, 0.2);
+    valid(setJoin(short, "p1", "zoom", 0.9));
+  });
+
+  it("removes the transition when set back to a cut", () => {
+    const p = setJoin(setJoin(three(), "p2", "whip", 0.3), "p2", "cut");
+    assert.equal(p.segments[2].transitionIn, undefined);
+    assert.equal(planDuration(p), 17);
+  });
+
+  it("refuses the first part and unknown parts; even the shortest parts (0.5 s) leave room for 0.25 s", () => {
+    const p = three();
+    assert.equal(setJoin(p, "p0", "fade"), p);
+    assert.equal(setJoin(p, "nope", "fade"), p);
+    assert.equal(joinRoom(p, "p0"), 0);
+    let tiny = setRange(p, "p0", 0, 0.5);
+    tiny = { ...tiny, segments: tiny.segments.map((s) => (s.id === "p1" ? { ...s, endSec: 0.5 } : s)) };
+    assert.equal(joinRoom(tiny, "p1"), 0.25);
+    assert.equal(setJoin(tiny, "p1", "fade").segments[1].transitionIn?.durationSec, 0.25);
+  });
+});
+

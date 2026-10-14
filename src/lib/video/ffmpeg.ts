@@ -11,7 +11,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { availableParallelism, tmpdir } from "node:os";
 import path from "node:path";
 import type { Motion } from "@/lib/pipeline/schemas";
-import { VideoRenderError, hasPerJoin, joinOverlap, round3, sceneFrames, timelineDuration, type JoinKind, type RenderContext, type TimelineLook, type VideoRenderer, type VideoTimeline } from "./types";
+import { LOOK_SCALE, VideoRenderError, hasPerJoin, joinOverlap, round3, sceneFrames, timelineDuration, type JoinKind, type RenderContext, type TimelineLook, type VideoRenderer, type VideoTimeline } from "./types";
 
 /**
  * Every picture is converted once, before motion, to what players expect from HD video: BT.709,
@@ -255,18 +255,18 @@ export function buildFfmpegArgs(
 const XFADE: Record<JoinKind, string> = { cut: "fade", fade: "fade", slide: "slideleft", wipe: "wipeleft", zoom: "zoomin", whip: "smoothleft" };
 
 /**
- * ffmpeg filters for the lighting sliders, or null when nothing is changed. Brightness moves up to
- * ±0.2, contrast and saturation up to ±40 % and ±60 %, and warmth shifts red against blue by up to 0.2
- * in the shadows, mids and highlights: strong enough to see, not enough to ruin a picture.
+ * ffmpeg filters for the lighting sliders, or null when nothing is changed. Strengths come from
+ * `LOOK_SCALE`; warmth shifts red against blue in the shadows, mids and highlights alike: strong enough
+ * to see, not enough to ruin a picture.
  */
 export function lookFilter(look: TimelineLook | null | undefined): string | null {
   if (!look) return null;
   const c = (v: number) => Math.max(-1, Math.min(1, Number.isFinite(v) ? v : 0));
   const [b, k, s, w] = [c(look.brightness), c(look.contrast), c(look.saturation), c(look.warmth)];
   const parts: string[] = [];
-  if (b || k || s) parts.push(`eq=brightness=${round3(b * 0.2)}:contrast=${round3(1 + k * 0.4)}:saturation=${round3(1 + s * 0.6)}`);
+  if (b || k || s) parts.push(`eq=brightness=${round3(b * LOOK_SCALE.brightness)}:contrast=${round3(1 + k * LOOK_SCALE.contrast)}:saturation=${round3(1 + s * LOOK_SCALE.saturation)}`);
   if (w) {
-    const x = round3(w * 0.2);
+    const x = round3(w * LOOK_SCALE.warmth);
     parts.push(`colorbalance=rs=${x}:bs=${-x}:rm=${x}:bm=${-x}:rh=${x}:bh=${-x}`);
   }
   return parts.length ? parts.join(",") : null;

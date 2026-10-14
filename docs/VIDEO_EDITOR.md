@@ -14,15 +14,15 @@ Behind the `videoEditor` flag in `src/lib/features.ts` (off). Related: [VIDEO_PI
 2. Own video or photos: pick files (videos up to 78 s each) and answer a short **context** box: what it
    is about, plus tags.
 3. They land on the **editing page**, which is the product. Minimal, one screen:
-   - **Preview** on top, **filmstrip timeline** below it. Drag two handles to pick a part; the chosen
-     part is highlighted in a bar above the strip. **Split** cuts the video into small chunks; each chunk
-     can be dropped, reordered or given a transition.
-   - **Light** panel: brightness, contrast, colour and warmth sliders, plus one-tap presets (Brighter,
-     Warm, Punchy). Manual: nothing measures the footage.
-   - **Shelf:** hook templates (first 2–4 s), transitions, memes suggested from the context, and a
-     follow-up card (business name and Instagram handle from the Business Profile).
-   - **Tips strip** at the bottom: short, saved advice that follows what the user is doing (for example
-     "Open with your hook in the first 2 seconds", "No cut for 8 s here: add a zoom or a meme").
+   - **Cut** tool: preview on top, **filmstrip timeline** below it. Drag two handles to pick a part; the
+     chosen part is stated in a bar above the strip. **Split** cuts the video into small chunks.
+   - **Light** tool: one-tap looks (Natural, Brighter, Warm, Punchy, Cool) and brightness, contrast,
+     colour and warmth sliders, previewed live. Manual: nothing measures the footage.
+   - **Parts list** below the tools: every chunk in order (reorder, remove, photo time on screen), with a
+     chip between each pair to pick its transition (cut, fade, slide, wipe, zoom, whip) and its length.
+   - Still to come: hook and follow-up templates (business name and Instagram handle from the Business
+     Profile), memes suggested from the context, and a **tips strip** with short, saved advice that
+     follows what the user is doing ("Open with your hook in the first 2 seconds", "No cut for 8 s here").
      Tips come from saved text and the user's own cut points, not from analysing the picture.
 4. Export an MP4.
 
@@ -46,8 +46,8 @@ browser editor ──► EditPlan (JSON, Zod)  ──► planToTimeline ──�
 - `planToTimeline` (`src/lib/editor/plan.ts`) converts a plan to the renderer-neutral `VideoTimeline`. The
   caller supplies each source's storage key and still and a function that draws each overlay, so the
   seam needs no files. Photos become still scenes with a slow zoom; videos become trimmed clip scenes.
-- The browser only previews (a `<video>` element and canvas thumbnails; lighting shown with CSS filters).
-  The server renders.
+- The browser only previews (a `<video>` element, canvas thumbnails, and an SVG colour matrix for the
+  lighting, see below). The server renders.
 
 ## Rendering
 
@@ -57,53 +57,84 @@ never set: `TimelineScene.transitionIn` (a join kind and length per scene; no va
 timeline is in per-join mode: ffmpeg uses `xfade` for fades (`fade`, `slide`, `wipe`, `zoom`, `whip`) and
 `concat` for cuts, and the length equals `planDuration`. The look is applied to the footage only, before the
 layers, so overlays keep their colours. Timelines without `transitionIn` render exactly as before.
+`LOOK_SCALE` in the same file sets how strong each slider is, for the renderer and the preview alike.
 
 `renderEditPlan` (`src/lib/editor/render.ts`) checks every file belongs to the workspace, is the right kind
 and is long enough, prepares stills (photos at 1.5× the frame so the slow zoom stays sharp), renders and
 saves a `generated` MP4 asset. Tests: `tests/editor-render.test.ts` (graph maths, plus real renders that read
 pixels) and `tests/editor-service.test.ts`.
 
-## Where things are (chunk 3a)
+## Lighting preview
+
+The preview has to show what the export will look like. `lookMatrix` (`src/lib/editor/looks.ts`) restates
+the renderer's ffmpeg filters as one 4×5 colour matrix:
+
+- `eq` works on limited-range BT.709 luma (a raw-level lookup table) and scales chroma for saturation. In
+  display RGB that is "add the luma change to every channel" plus "move each channel towards or away from its
+  luma".
+- `colorbalance` with the same shift in shadows, midtones and highlights moves red and blue by 70 % of the
+  shift at every brightness.
+
+The browser applies the matrix with an SVG `feColorMatrix` filter (`look-filter.tsx`) on the preview video, the
+cutter and its frames. Measured:
+
+- **Model vs export:** `tests/editor-look-fidelity.test.ts` renders swatches with real ffmpeg under every
+  preset and every slider at ±1. Mean error 4.3 levels of 255, worst 12 (a saturated blue with every slider
+  moved, where limited-range chroma clips). The rest is ffmpeg's integer `eq` path and its colour conversions,
+  which differ slightly between CPUs, so the test allows mean ≤ 5 and worst ≤ 12.
+- **Browser vs model:** in headless Edge the preview showed exactly the model's colours (error 0).
+
+## Where things are
 
 - `/editor` (`src/app/(app)/editor/`), listed in the sidebar as **Video Studio** while `videoEditor` is on.
   Without the flag the page is a 404, like the render route.
 - `src/components/editor/`: `editor-studio` (the guided flow), `entry-choice`, `media-step`, `context-step`,
-  `edit-step`. Text lives under `editor.*` in `en.ts` and `hi.ts` (Hindi is listed for native review).
+  `edit-step` (Cut and Light tabs over the parts list), `cutter`, `use-filmstrip`, `light-panel`,
+  `look-filter`, `parts-list`, `join-picker`. Text lives under `editor.*` in `en.ts` and `hi.ts` (Hindi is
+  listed for native review).
 - The first card, *AI-made trending video*, links to `/generator?contentType=video`, so the existing
-  generator is untouched. Agree with Lane C before moving that question into the generator itself.
-- `src/lib/editor/default-plan.ts` builds the starting plan and does the list edits (pure, tested);
-  `src/lib/editor/client.ts` posts the plan to `/api/editor/render`.
+  generator is untouched.
+- `src/lib/editor/`: `default-plan.ts` (starting plan, reorder, remove, photo time), `cut.ts` (range, split,
+  frame steps, filmstrip timing, transitions: `setJoin`, `joinRoom`), `looks.ts` (presets, sliders, preview
+  matrix), `client.ts` (posts the plan to `/api/editor/render`). All pure except `client.ts`, and tested.
 - Uploads reuse the Brand Assets endpoints, so a video over 60 s is refused until Lane A's change below lands.
-- **Cutter** (`cutter.tsx`, logic in `src/lib/editor/cut.ts`): select a video part with the scissors button and a
-  preview, a frame strip and two handles appear. Drag a handle, or focus it and use the arrow keys (0.1 s,
-  Shift 1 s, Alt one frame). The bar above the strip states the kept range. Back and forward buttons step one
-  frame, Play plays only the kept part, and **Split here** cuts the part into two chunks at the playhead
-  (the second follows with a hard cut; every chunk of the same video stays outlined on the strip). Pieces
-  shorter than 0.5 s and anything that would pass 78 s are refused.
+- **Cutter**: select a video part with the scissors button and a preview, a frame strip and two handles
+  appear. Drag a handle, or focus it and use the arrow keys (0.1 s, Shift 1 s, Alt one frame). Back and
+  forward buttons step one frame, Play plays only the kept part, and **Split here** cuts the part into two
+  chunks at the playhead (the second follows with a hard cut; every chunk of the same video stays outlined on
+  the strip). Pieces shorter than 0.5 s and anything that would pass 78 s are refused.
 - The strip's thumbnails are made in the browser (`use-filmstrip.ts`: a hidden video seeks and a canvas
-  grabs frames). If the browser cannot read frames (storage without CORS headers) the strip shows a
-  message and the handles still work.
-- Verified: the cutter was driven in headless Edge against a generated 10 s video (14 checks: thumbnails,
-  dragging both handles, keyboard, handles cannot cross, frame steps, playing the selection and stopping at
-  its end, click to seek, split, refused sliver, no console errors). That harness was temporary and is not in
-  the repo. Still to click through by hand: uploading files and the export step on a signed-in workspace.
+  grabs frames). If the browser cannot read frames (storage without CORS headers) the strip shows a message
+  and the handles still work.
+- **Transitions**: the chip between two parts opens a small picker. A transition can be at most half the
+  shorter of its two parts (and 1 s); every part is at least 0.5 s, so there is always room for 0.25 s.
+  Choosing Cut removes it. The finished video is shorter by each transition's overlap.
+- Verified in headless Edge with a generated test video (temporary harnesses, not in the repo): the cutter
+  (14 checks: thumbnails, both handles, keyboard, handles cannot cross, frame steps, playing the selection,
+  click to seek, split, refused sliver) and the light and transition tools (17 checks: presets, preview
+  colours, sliders by keyboard, reset, picking transitions and lengths, removing them). No console errors,
+  no horizontal scroll at 390 px. Still to click through by hand: uploading files and the export step on a
+  signed-in workspace (local demo mode is read-only).
 
 ## Chunks
 
 | # | Chunk | Status |
 |---|---|---|
-| 1 | Seam: `EditPlan` schema (videos, photos, look), plan → timeline, `videoEditor` flag | done (this PR) |
-| 2 | Render: per-join transitions and lighting in the ffmpeg renderer, `renderEditPlan`, `POST /api/editor/render` | done (this PR) |
-| 3a | `/editor` page: entry question, pick or upload videos and photos, context, a plain parts list (reorder, remove, photo time on screen) and Make my video | done (this PR) |
-| 3b | Cutting tools: preview, filmstrip, two handles, frame steps, split into chunks | done (this PR) |
-| 4 | Light panel, hook and follow-up templates, transition presets, tips strip | |
+| 1 | Seam: `EditPlan` schema (videos, photos, look), plan → timeline, `videoEditor` flag | done (`gen/video-editor-seam`) |
+| 2 | Render: per-join transitions and lighting in the ffmpeg renderer, `renderEditPlan`, `POST /api/editor/render` | done (`gen/video-editor-render`) |
+| 3a | `/editor` page: entry question, pick or upload videos and photos, context, parts list, Make my video | done (`gen/video-editor-ui`) |
+| 3b | Cutting tools: preview, filmstrip, two handles, frame steps, split into chunks | done (`gen/video-editor-cut`) |
+| 4a | Light tool (presets, sliders, faithful preview) and the transition picker between parts | done (`gen/video-editor-look`) |
+| 4b | Hook and follow-up templates drawn into the video, including the four local-retail hooks (stock drop, sensory demo, local alternative, secret counter); stock and offers typed by the owner, never invented | next |
+| 4c | Tips strip | |
 | 5 | Memes: library with licence field, keyword matching, placement | |
 | 6 | Polish: motion and empty states, i18n (`en.ts` and `hi.ts`), docs | |
 
 ## Known gaps
 
 - **Overlays are not drawn yet.** The render service skips hook, meme and follow-up overlays (the response
-  reports `skippedOverlays`) until the template libraries of chunks 4 and 5 exist.
+  reports `skippedOverlays`) until the template libraries of chunks 4b and 5 exist.
+- **Transitions are not previewed.** The picker names them; the finished video shows them.
 - **Renders run inside the request.** `POST /api/editor/render` is synchronous (`maxDuration` 300, about a
   minute for a minute of footage on one core). Move it to a job like generations if renders get longer or
   the host's request limit is lower.
@@ -112,11 +143,17 @@ pixels) and `tests/editor-service.test.ts`.
 - **Source audio** is not used, as with clip scenes today.
 - **Upload limit.** The asset upload path caps clips at 60 s (`MAX_CLIP_SEC`, Lane A). The editor's limit
   is 78 s (`EDITOR_MAX_SEC`). See the request below.
-- **Entry question lives in the generator** (`app/(app)/generator`, Lane C): chunk 3 touches that page
-  minimally; agree it with Lane C first.
+- **Entry question** is on `/editor`; its AI card links to the generator. Asking it inside the generator
+  itself (`app/(app)/generator`, Lane C) needs Lane C's agreement.
 - **Meme licensing.** Ship only memes we may use: our own text and sticker cards, or CC0 clips. Each meme
   stores its licence.
 - **Hosting.** The ffmpeg renderer needs an ffmpeg binary on the server (see VIDEO_PIPELINE_PLAN.md).
+
+## Shared-core change (chunk 4a)
+
+`src/components/ui/slider.tsx` now puts `aria-label` on the thumb (the element with `role="slider"`) instead
+of the wrapper, so screen readers and tests can find each slider by name. No other component used the slider,
+and its look is unchanged. Needs review from a lane lead other than the author, as for any `ui/` change.
 
 ## Request to Lane A (`@chiranjeetbiswas`): editor uploads up to 78 s
 
@@ -124,4 +161,4 @@ pixels) and `tests/editor-service.test.ts`.
 constant also bounds the generator's clip scenes. The editor needs 78 s. Smallest change that leaves
 generator behaviour as it is: add an optional second argument,
 `validateVideoMeta(meta, { maxDurationSec = MAX_CLIP_SEC } = {})`, and let the editor's upload route pass
-`EDITOR_MAX_SEC`. No change to existing callers. Needed before chunk 3.
+`EDITOR_MAX_SEC`. No change to existing callers. Needed for videos between 60 and 78 s.

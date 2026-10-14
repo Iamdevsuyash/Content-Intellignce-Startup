@@ -5,8 +5,9 @@ import { Pause, Play, Scissors, StepBack, StepForward } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { formatTime, setRange, splitPart, stepFrames, thumbCount, videoSourceOf } from "@/lib/editor/cut";
-import { MIN_SEGMENT_SEC, type EditPlan } from "@/lib/editor/types";
+import { MIN_SEGMENT_SEC, NEUTRAL_LOOK, type EditPlan, type Look } from "@/lib/editor/types";
 import { useT } from "@/lib/i18n/client";
+import { useLookFilter } from "./look-filter";
 import { useFilmstrip } from "./use-filmstrip";
 
 interface CutterProps {
@@ -14,6 +15,8 @@ interface CutterProps {
   segmentId: string;
   /** URL of the source video (the access-checked file route). */
   src: string;
+  /** The whole video's lighting, shown on the preview and the frames. */
+  look?: Look;
   onPlan: (plan: EditPlan) => void;
 }
 
@@ -23,7 +26,7 @@ type Handle = "start" | "end";
  * Cuts one video part: a preview, a strip of frames with two handles for the part to keep, frame-by-frame
  * steps, and a split button that makes chunks. The chosen range is also written out above the strip.
  */
-export function Cutter({ plan, segmentId, src, onPlan }: CutterProps) {
+export function Cutter({ plan, segmentId, src, look = NEUTRAL_LOOK, onPlan }: CutterProps) {
   const t = useT();
   const found = videoSourceOf(plan, segmentId);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -35,6 +38,7 @@ export function Cutter({ plan, segmentId, src, onPlan }: CutterProps) {
   const start = found?.segment.startSec ?? 0;
   const end = found?.segment.endSec ?? 0;
   const strip = useFilmstrip(src, duration, thumbCount(width));
+  const fx = useLookFilter(look);
   const others = found ? plan.segments.filter((s) => s.id !== segmentId && s.sourceId === found.segment.sourceId) : [];
 
   useEffect(() => {
@@ -141,7 +145,8 @@ export function Cutter({ plan, segmentId, src, onPlan }: CutterProps) {
         <span className="hidden text-xs text-muted-foreground sm:inline">{t("editor.cut.hint")}</span>
       </div>
 
-      <video ref={videoRef} src={src} playsInline preload="metadata" onLoadedMetadata={() => seek(start)} onPause={() => setPlaying(false)} className="mx-auto aspect-[9/16] max-h-[46vh] rounded-xl bg-black" />
+      {fx.defs}
+      <video ref={videoRef} src={src} playsInline preload="metadata" onLoadedMetadata={() => seek(start)} onPause={() => setPlaying(false)} className="mx-auto aspect-[9/16] max-h-[46vh] rounded-xl bg-black" style={fx.style} />
 
       <div className="flex flex-wrap items-center justify-center gap-2">
         <Button type="button" size="icon" variant="outline" aria-label={t("editor.cut.frameBack")} onClick={() => seek(stepFrames(now, -1, duration))}>
@@ -161,7 +166,7 @@ export function Cutter({ plan, segmentId, src, onPlan }: CutterProps) {
       {/* The strip clips its frames and shading to rounded corners; the handles sit outside that clip so the one at either end of the video can still be grabbed. */}
       <div ref={trackRef} className="relative h-16 select-none" onPointerDown={(e) => (e.target === e.currentTarget || (e.target as HTMLElement).dataset.strip ? seek(timeAt(e.clientX)) : undefined)}>
         <div className="absolute inset-0 overflow-hidden rounded-lg bg-muted" data-strip="1">
-          <div className="flex size-full" data-strip="1">
+          <div className="flex size-full" data-strip="1" style={fx.style}>
             {strip.frames.map((src, i) => (
               // eslint-disable-next-line @next/next/no-img-element -- small canvas-made data URL
               <img key={i} src={src} alt="" draggable={false} data-strip="1" className="h-full min-w-0 flex-1 object-cover" />
