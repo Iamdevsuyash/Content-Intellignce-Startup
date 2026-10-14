@@ -93,7 +93,7 @@ finished generation ──► startPublication ──► Publication (queued)
                      runPublication (after())
                             │ signed URL for the file + workspace's profile key
                             ▼
-              PublishProvider (ayrshare | mock)  ──►  platform
+              PublishProvider (ayrshare | meta | youtube | direct | mock)  ──►  platform
                             ▲
  /api/cron/insights/sync ───┘ fetchInsights ─► Post (real numbers, generationId, externalId)
                                                   │
@@ -102,12 +102,13 @@ finished generation ──► startPublication ──► Publication (queued)
               Ideas ("your educational posts earn 1.4×…"), predictor, AI context
 ```
 
-- `src/lib/publish/` mirrors the AI layers: `types.ts` (contract), `providers/` (Ayrshare, mock), `index.ts` (config, retry), `service.ts` (publish flow), `insights.ts` (sync). Sitare owns what to post and when; a provider only carries it and reports numbers.
+- `src/lib/publish/` mirrors the AI layers: `types.ts` (contract), `providers/` (Ayrshare, mock, `meta`, `youtube`, `direct`), `index.ts` (config, registry, retry), `service.ts` (publish flow), `insights.ts` (sync), `account.ts` (loads a workspace's decrypted credentials), `credentials.ts` and `oauth.ts` (the OAuth connection for the direct providers). Sitare owns what to post and when; a provider only carries it and reports numbers.
 - `snapshots.ts` runs in the same cron: per workspace it reads the account's own numbers through the optional `fetchAccountInsights` on the provider interface and upserts one `DailyMetric` row per day (`analytics/daily-metrics.ts` is the pure builder); `?backfill=1` asks for as much history as the provider has, up to 90 days.
 - Calibration: `scoring/calibration.ts` (pure) fits a per-workspace bias and slope from stored publish-time predictions vs. outcomes; `analytics/calibrate.ts` loads it, and `loadWorkspaceContext`, the Ideas page and the predictor pass it to `computePerformanceScore`. The prediction stored at publish time stays the raw score so the fit never learns from its own output.
 - A `Post` exists only once it has real numbers, so a just-published item never drags averages down. A scheduled post becomes published when the sync first sees numbers for it.
 - **Workspace AI keys** (`src/lib/ai/workspace-secrets.ts`, table `WorkspaceAiSecret`): an Owner stores a provider key in Settings; it is sealed with `AI_SECRETS_KEY` (AES-256-GCM, bound to `workspace:provider` so a copied row will not decrypt) and never returned, only "set" and the last 4 characters. Routes call `resolveAIOverrides(headers, workspaceId)` once, before queuing work, which decrypts the key for the provider in use and hands the AI layer an ordinary `AIRequestOverrides` marked `source: "workspace"` (never readable from headers). The AI layer, the orchestrator and the stages are unchanged and the browser still never calls a provider. Precedence: browser headers (only where the workspace has no key for that provider, or in development) > workspace key > environment. A stored key that cannot be read fails the request with a clear message rather than falling over to the environment's key. Only Owners can set or clear keys (`assertCanManageAISecrets`); RLS is on with no policy.
 - Provider secrets (a workspace's profile key) are encrypted with `SOCIAL_TOKEN_KEY` (`src/lib/crypto/secret-box.ts`) in `SocialConnection`, which has RLS on and no policy: only the server reads it.
+- **Direct providers** (`meta` = Instagram Graph API, `youtube` = YouTube Data API v3, `direct` = both by platform) sit behind the same `PublishProvider` interface, so callers are unchanged; Ayrshare stays the default. A workspace's OAuth tokens for Instagram and YouTube are one JSON document, encrypted into the existing `SocialConnection.secretEnc` (provider = the configured name; no new table). `loadPublishAccount` decrypts it per call and gives the adapter an `onCredentialsChanged` hook, so a token the adapter renews (Instagram's 60-day token, YouTube's hourly access token) is stored again. Connecting runs through `/api/social/oauth/[platform]/authorize|callback`; the `state` is HMAC-signed (key derived from `SOCIAL_TOKEN_KEY`) and bound to workspace, user, platform and a 10-minute expiry. Instagram cannot schedule or deduplicate, so scheduling is refused and the publish step is never retried blindly; YouTube scheduling uses private + `publishAt`. These adapters are tested with stubbed `fetch` only and have never been run against live accounts or passed platform review.
 
 ## Trend ingestion
 

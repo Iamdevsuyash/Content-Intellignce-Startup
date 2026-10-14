@@ -97,6 +97,9 @@ Background music: loop, level, fade and duck maths (the music drops ~14 dB under
 ### `tests/publishing.test.ts`
 Publishing: secret encryption (round trip, tamper, wrong key), the Ayrshare adapter against stubbed responses (body, headers, profile key, `posts[]` wrapper, errors and retry rules, Instagram and YouTube analytics), and the service on real offline generations: validation, no double posting, scheduling, a failure kept with its reason and retried, the workspace's own profile key, and no secret in the browser view.
 
+### `tests/publishing-direct.test.ts`
+Direct publishing against a stubbed `fetch` that follows Meta's and Google's documentation (never a live account): provider selection and credentials, the signed OAuth `state`, Instagram OAuth (authorize URL, code to long-lived token, refresh) and publishing (image and Reel containers, status polling, no blind retry of the publish step, no scheduling, token renewal stored back), Instagram insights; YouTube OAuth, resumable upload (resume after a dropped connection, scheduled uploads, quota and revoked-access errors, token refresh) and insights; routing in `direct`; and the encrypted stored connection (merge, one-platform disconnect, renewed token saved).
+
 ### `tests/insights.test.ts`
 Performance feedback: the score a real post gets, the insights sync (numbers into a Post tied to its generation, refreshed not duplicated, scheduled posts going live, waiting for numbers, one failure not stopping the rest), small-sample shrinkage of lifts, the "learned" line on Ideas, and the weakest posts in the AI context. Daily account snapshots: platforms added into one `DailyMetric` row per day, the 90-day window, follower deltas, idempotent re-runs, backfill capped to what the provider returns, the Ayrshare adapter, and no partial write when a platform fails. Calibration from real publications, and its line in the AI context.
 

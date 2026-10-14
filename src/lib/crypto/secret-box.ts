@@ -11,7 +11,7 @@
  * Format: `v1.<nonce>.<tag>.<ciphertext>`, each base64url.
  */
 import "server-only";
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 const VERSION = "v1";
 
@@ -69,5 +69,32 @@ export function decryptSecret(sealed: string, opts: SecretBoxOptions = {}): stri
     return Buffer.concat([decipher.update(Buffer.from(body, "base64url")), decipher.final()]).toString("utf8");
   } catch {
     throw new Error(`The stored secret could not be decrypted (wrong ${KEY_ENV[purpose]}, or the value was altered). Enter it again.`);
+  }
+}
+
+/**
+ * Short-lived signed values (OAuth `state`): `<payload>.<hmac>`, the HMAC keyed by a key derived
+ * from `SOCIAL_TOKEN_KEY` for this purpose only. Tamper-evident, not secret: the payload is readable.
+ */
+function signingKey(): Buffer {
+  return createHmac("sha256", key()).update("sitare:signed-payload:v1").digest();
+}
+
+export function signPayload(payload: Record<string, unknown>): string {
+  const body = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+  return `${body}.${createHmac("sha256", signingKey()).update(body).digest("base64url")}`;
+}
+
+/** The payload, or null when the signature does not match (altered, or signed with another key). */
+export function verifyPayload<T = Record<string, unknown>>(signed: string): T | null {
+  const [body, mac] = signed.split(".");
+  if (!body || !mac) return null;
+  const expected = createHmac("sha256", signingKey()).update(body).digest();
+  const given = Buffer.from(mac, "base64url");
+  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
+  try {
+    return JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as T;
+  } catch {
+    return null;
   }
 }

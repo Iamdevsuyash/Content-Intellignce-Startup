@@ -10,11 +10,11 @@
 import "server-only";
 import { engagementRateOf, performanceScoreOf } from "@/lib/analytics/post-score";
 import { mapWithConcurrency } from "@/lib/pipeline/concurrency";
-import { decryptSecret } from "@/lib/crypto/secret-box";
 import { getRepository } from "@/lib/data";
 import { errorMessage } from "@/lib/errors";
 import { inferCategory } from "@/lib/scoring/performance-score";
 import type { Post, Publication, Workspace } from "@/lib/types";
+import { loadPublishAccount } from "./account";
 import { fetchPostInsights, resolvePublishConfig, type PostInsights, type PublishAccount } from "./index";
 import { hourIn } from "./service";
 
@@ -81,14 +81,7 @@ export async function syncPublicationInsights({ now = new Date(), deadline }: { 
   const workspaces = new Map<string, Promise<Workspace | null>>();
   const accounts = new Map<string, Promise<PublishAccount>>();
   const workspaceOf = (id: string) => workspaces.get(id) ?? workspaces.set(id, repo.getWorkspace(id)).get(id)!;
-  const accountOf = (id: string) =>
-    accounts.get(id) ??
-    accounts
-      .set(
-        id,
-        repo.getSocialConnection(id, cfg.provider).then((c) => (c ? { profileKey: decryptSecret(c.secretEnc) } : {})),
-      )
-      .get(id)!;
+  const accountOf = (id: string) => accounts.get(id) ?? accounts.set(id, loadPublishAccount(id, cfg.provider)).get(id)!;
   const errorsBy: number[] = [];
 
   await mapWithConcurrency(due, CONCURRENCY, async (pub) => {

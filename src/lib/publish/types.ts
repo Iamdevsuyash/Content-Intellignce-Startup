@@ -5,7 +5,29 @@
  */
 import type { Platform } from "@/lib/types";
 
-export type PublishProviderName = "ayrshare" | "mock";
+/**
+ * `ayrshare` (aggregator, default) and `mock` (offline); `meta` (Instagram Graph API), `youtube`
+ * (YouTube Data API) and `direct` (both, routed by platform) post straight to the platforms.
+ */
+export type PublishProviderName = "ayrshare" | "mock" | "meta" | "youtube" | "direct";
+
+/** The providers that act with the workspace's own OAuth tokens rather than an API key. */
+export const DIRECT_PROVIDERS: readonly PublishProviderName[] = ["meta", "youtube", "direct"];
+export const isDirectProvider = (name: string): boolean => (DIRECT_PROVIDERS as readonly string[]).includes(name);
+
+/** Credentials of the app registered with Meta (Instagram API with Instagram Login). */
+export interface MetaAppConfig {
+  appId: string;
+  appSecret: string;
+  /** Graph API version, e.g. `v23.0`. */
+  graphVersion: string;
+}
+
+/** Credentials of the Google Cloud OAuth client used for YouTube. */
+export interface GoogleAppConfig {
+  clientId: string;
+  clientSecret: string;
+}
 
 export interface PublishRequest {
   platform: Platform;
@@ -66,11 +88,23 @@ export interface ResolvedPublishConfig {
   provider: PublishProviderName;
   apiKey: string;
   baseUrl?: string;
+  /** Direct providers only: the platform apps the workspace's OAuth tokens belong to. */
+  meta?: MetaAppConfig;
+  google?: GoogleAppConfig;
 }
 
 /** Per-workspace credentials the provider acts with (for Ayrshare: the workspace's Profile Key). */
 export interface PublishAccount {
+  /**
+   * The workspace's decrypted connection secret. Ayrshare: the Profile Key. Direct providers: a
+   * JSON document of OAuth tokens (see `credentials.ts`).
+   */
   profileKey?: string;
+  /**
+   * Direct providers call this with the updated secret after refreshing a token, so the caller can
+   * store it (encrypted) again. Absent = the refreshed token lives for this call only.
+   */
+  onCredentialsChanged?: (secret: string) => Promise<void>;
 }
 
 export interface PublishProvider {
