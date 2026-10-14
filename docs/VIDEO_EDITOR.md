@@ -1,0 +1,84 @@
+# Manual video editor — plan and status
+
+Goal: a user who has never edited video can cut their own videos and photos into short chunks, fix the
+lighting, add a hook, transitions, a meme and a follow-up card, and export an MP4. **No AI reads the
+video and no outside API key is needed.** The only "context" is what the user types at upload; meme and
+tip suggestions are plain keyword matching on it.
+
+Behind the `videoEditor` flag in `src/lib/features.ts` (off). Related: [VIDEO_PIPELINE_PLAN.md](VIDEO_PIPELINE_PLAN.md).
+
+## User flow
+
+1. **Entry question** when the user starts a video: *AI-generated trending video* (the existing
+   generator), *my own video*, or *my own photos*.
+2. Own video or photos: pick files (videos up to 78 s each) and answer a short **context** box: what it
+   is about, plus tags.
+3. They land on the **editing page**, which is the product. Minimal, one screen:
+   - **Preview** on top, **filmstrip timeline** below it. Drag two handles to pick a part; the chosen
+     part is highlighted in a bar above the strip. **Split** cuts the video into small chunks; each chunk
+     can be dropped, reordered or given a transition.
+   - **Light** panel: brightness, contrast, colour and warmth sliders, plus one-tap presets (Brighter,
+     Warm, Punchy). Manual: nothing measures the footage.
+   - **Shelf:** hook templates (first 2–4 s), transitions, memes suggested from the context, and a
+     follow-up card (business name and Instagram handle from the Business Profile).
+   - **Tips strip** at the bottom: short, saved advice that follows what the user is doing (for example
+     "Open with your hook in the first 2 seconds", "No cut for 8 s here: add a zoom or a meme").
+     Tips come from saved text and the user's own cut points, not from analysing the picture.
+4. Export an MP4.
+
+## Architecture
+
+```
+browser editor ──► EditPlan (JSON, Zod)  ──► planToTimeline ──► VideoTimeline ──► ffmpeg renderer ──► MP4
+ preview only       src/lib/editor/types.ts    src/lib/editor/plan.ts   src/lib/video (Lane C)
+```
+
+- `EditPlan` (`src/lib/editor/types.ts`):
+  - `sources`: uploaded videos (with length) and photos.
+  - `segments`: kept pieces, each from one source, with an optional `transitionIn` per join. A photo
+    piece starts at 0 and stays on screen 0.5–8 s.
+  - `look`: lighting sliders, -1..1, applied to the whole video.
+  - `overlays`: `hook` | `meme` | `followup`, placed on the output timeline.
+  - `context`: what the user typed at upload.
+  - Checks: videos ≤ 78 s, parts ≥ 0.5 s and inside their source, no transition on the first part, a
+    transition shorter than the parts it joins, unique ids, overlays inside the finished video, finished
+    video ≤ 78 s.
+- `planToTimeline` (`src/lib/editor/plan.ts`) converts a plan to the renderer-neutral `VideoTimeline`. The
+  caller supplies each source's storage key and still and a function that draws each overlay, so the
+  seam needs no files. Photos become still scenes with a slow zoom; videos become trimmed clip scenes.
+- The browser only previews (a `<video>` element and canvas thumbnails; lighting shown with CSS filters).
+  The server renders.
+
+## Chunks
+
+| # | Chunk | Status |
+|---|---|---|
+| 1 | Seam: `EditPlan` schema (videos, photos, look), plan → timeline, `videoEditor` flag | done (this PR) |
+| 2 | Render: per-join transitions, overlays and lighting (`eq`/colour filters) in the ffmpeg renderer, `/api/editor/render` | next |
+| 3 | Entry question and upload with context; editor page shell (preview, filmstrip, handles, split) | |
+| 4 | Light panel, hook and follow-up templates, transition presets, tips strip | |
+| 5 | Memes: library with licence field, keyword matching, placement | |
+| 6 | Polish: motion and empty states, i18n (`en.ts` and `hi.ts`), docs | |
+
+## Known gaps
+
+- **One cross-fade per video.** `VideoTimeline.transitionSec` is a single value, so today any non-cut
+  join makes every join cross-fade for the longest requested length (cuts included), and the video is
+  shorter than `planDuration` by those extra overlaps. Chunk 2 adds a per-join transition to the timeline
+  and removes this limit. Needs Lane C's review, because `lib/video` is theirs.
+- **Lighting is not rendered yet.** `plan.look` has no field on `VideoTimeline`; chunk 2 adds one.
+- **Upload limit.** The asset upload path caps clips at 60 s (`MAX_CLIP_SEC`, Lane A). The editor's limit
+  is 78 s (`EDITOR_MAX_SEC`). See the request below.
+- **Entry question lives in the generator** (`app/(app)/generator`, Lane C): chunk 3 touches that page
+  minimally; agree it with Lane C first.
+- **Meme licensing.** Ship only memes we may use: our own text and sticker cards, or CC0 clips. Each meme
+  stores its licence.
+- **Hosting.** The ffmpeg renderer needs an ffmpeg binary on the server (see VIDEO_PIPELINE_PLAN.md).
+
+## Request to Lane A (`@chiranjeetbiswas`): editor uploads up to 78 s
+
+`validateVideoMeta` in `src/lib/assets/video-upload.ts` rejects clips over `MAX_CLIP_SEC` (60 s), and that
+constant also bounds the generator's clip scenes. The editor needs 78 s. Smallest change that leaves
+generator behaviour as it is: add an optional second argument,
+`validateVideoMeta(meta, { maxDurationSec = MAX_CLIP_SEC } = {})`, and let the editor's upload route pass
+`EDITOR_MAX_SEC`. No change to existing callers. Needed before chunk 3.

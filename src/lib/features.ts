@@ -28,9 +28,11 @@ export const FEATURES: Record<FeatureKey, boolean> = {
   performance: true,
   /** Patient/customer retention: assisted WhatsApp follow-ups (/retention) — see docs/RETENTION.md */
   retention: true,
+  /** Manual video editor: cut, transitions, hook/meme/follow-up templates (/editor) — see docs/VIDEO_EDITOR.md */
+  videoEditor: false,
 };
 
-export type FeatureKey = "dashboard" | "analytics" | "trends" | "predict" | "competitors" | "calendar" | "strategist" | "publishing" | "performance" | "retention";
+export type FeatureKey = "dashboard" | "analytics" | "trends" | "predict" | "competitors" | "calendar" | "strategist" | "publishing" | "performance" | "retention" | "videoEditor";
 
 /** Where sign-in, onboarding and the demo entry land. */
 export const HOME_PATH = FEATURES.dashboard ? "/dashboard" : "/generator";
