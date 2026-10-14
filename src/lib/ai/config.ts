@@ -2,14 +2,18 @@ import { quotaSnapshot } from "./quota";
 import { AI_PROVIDER_NAMES, DEFAULT_MODELS, type AIProviderName, type ResolvedProviderConfig } from "./types";
 
 /**
- * Per-request overrides. The Settings page stores provider/model/key in the browser and sends
- * them as headers, so keys can be rotated at any time without redeploying.
+ * Per-request overrides. The Settings page can store provider/model/key in the browser and send
+ * them as headers (demo and development; see `resolveAIOverrides`). A workspace's own key is
+ * resolved on the server (`workspace-secrets.ts`) into the same shape, marked `source: "workspace"`.
+ * The marker is never read from headers, so a request cannot claim it.
  */
 export interface AIRequestOverrides {
   provider?: string | null;
   model?: string | null;
   apiKey?: string | null;
   baseUrl?: string | null;
+  /** Set by the server when `apiKey` is a workspace secret. */
+  source?: "request" | "workspace";
 }
 
 import { AI_HEADERS } from "./headers";
@@ -131,7 +135,7 @@ export function resolveProviderConfig(overrides: AIRequestOverrides = {}): Resol
       apiKey: pickKey(provider, rawKey),
       rawKey,
       baseUrl: overrides.baseUrl?.trim() || envBaseUrlFor(provider),
-      source: "request",
+      source: overrides.source ?? "request",
     };
   }
   if (overrides.provider === "mock") {
@@ -223,12 +227,14 @@ export function describeConfig(overrides: AIRequestOverrides = {}) {
     source: cfg.source,
     hasKey: Boolean(cfg.apiKey),
     keyCount,
-    keyHint: cfg.apiKey ? `${cfg.apiKey.slice(0, 6)}…${cfg.apiKey.slice(-4)}` : null,
+    // A workspace secret is write-only: only its last 4 characters ever leave the server.
+    keyHint: cfg.apiKey ? (cfg.source === "workspace" ? `…${cfg.apiKey.slice(-4)}` : `${cfg.apiKey.slice(0, 6)}…${cfg.apiKey.slice(-4)}`) : null,
     mockFallback: process.env.AI_FALLBACK_TO_MOCK !== "false",
     envProviders: (["anthropic", "openai", "gemini"] as const).filter((p) => Boolean(envKeyFor(p))),
   };
 }
 
+/** Overrides the browser sent as headers. Never carries `source`: that is decided on the server. */
 export function overridesFromHeaders(headers: Headers): AIRequestOverrides {
   return {
     provider: headers.get(AI_HEADERS.provider),

@@ -52,6 +52,7 @@ model Workspace {
   assets       Asset[]
   generations  ContentGeneration[]
   connections  SocialConnection[]
+  aiSecrets    WorkspaceAiSecret[]
   publications Publication[]
 
   retentionContacts RetentionContact[]
@@ -133,6 +134,22 @@ model SocialConnection {
   label       String    @default("")
   secretEnc   String
   status      String    @default("active")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([workspaceId, provider])
+}
+
+/// A workspace's own AI provider key (Claude, OpenAI, Gemini). Encrypted with AES-256-GCM (`AI_SECRETS_KEY`),
+/// bound to workspace + provider, write-only from the UI: the browser only learns that it is set and its last 4 characters.
+model WorkspaceAiSecret {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  provider    String
+  secretEnc   String
+  last4       String
+  updatedById String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 

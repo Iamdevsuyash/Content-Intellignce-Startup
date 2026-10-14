@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, KeyRound, Loader2, PlugZap, ShieldCheck, XCircle } from "lucide-react";
+import { CheckCircle2, KeyRound, Loader2, Lock, PlugZap, ShieldCheck, Trash2, XCircle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { providerLabel } from "@/components/shared/ai-meta";
@@ -15,13 +15,31 @@ import { cn } from "@/lib/utils";
 interface ServerConfig {
   provider: string;
   model: string;
-  source: "request" | "env" | "default";
+  source: "request" | "workspace" | "env" | "default";
   hasKey: boolean;
   keyCount: number;
   keyHint: string | null;
   mockFallback: boolean;
   envProviders: string[];
+  /** Set when the workspace's stored key cannot be read (wrong server key, altered value). */
+  secretError?: string | null;
 }
+
+type SecretProvider = "anthropic" | "openai" | "gemini";
+
+/** What the server says about the workspace's own keys: never the keys themselves. */
+interface WorkspaceKeys {
+  secrets: { provider: SecretProvider; last4: string; updatedAt: string }[];
+  canStore: boolean;
+  canManage: boolean;
+  browserKeysAllowed: boolean;
+}
+
+const SECRET_PROVIDERS: { id: SecretProvider; label: string; hint: string }[] = [
+  { id: "anthropic", label: "Claude (Anthropic)", hint: "sk-ant-…" },
+  { id: "openai", label: "OpenAI", hint: "sk-…" },
+  { id: "gemini", label: "Gemini (Google)", hint: "AIza…" },
+];
 
 interface TestResult {
   okay: boolean;
@@ -40,12 +58,15 @@ const MODEL_HINT: Record<BrowserAISettings["provider"], string> = {
   mock: "sitare-mock-v1",
 };
 
-export function AIProviderSettings() {
+export function AIProviderSettings({ lockedReason }: { lockedReason?: string }) {
   const [settings, setSettings] = useState<BrowserAISettings>(DEFAULT_BROWSER_AI_SETTINGS);
   const [saved, setSaved] = useState<BrowserAISettings>(DEFAULT_BROWSER_AI_SETTINGS);
   const [config, setConfig] = useState<ServerConfig | null>(null);
   const [testing, setTesting] = useState(false);
   const [test, setTest] = useState<TestResult | null>(null);
+  const [keys, setKeys] = useState<WorkspaceKeys | null>(null);
+  const [drafts, setDrafts] = useState<Partial<Record<SecretProvider, string>>>({});
+  const [busyKey, setBusyKey] = useState<SecretProvider | null>(null);
 
   const refreshConfig = useCallback(async () => {
     try {
@@ -57,6 +78,16 @@ export function AIProviderSettings() {
     }
   }, []);
 
+  const refreshKeys = useCallback(async () => {
+    try {
+      const res = await fetch("/api/ai/secrets", { cache: "no-store" });
+      const json = (await res.json()) as { data?: WorkspaceKeys };
+      setKeys(res.ok && json.data ? json.data : null);
+    } catch {
+      setKeys(null);
+    }
+  }, []);
+
   useEffect(() => {
     // Defer to a callback so the localStorage read happens after hydration.
     const t = setTimeout(() => {
@@ -64,9 +95,30 @@ export function AIProviderSettings() {
       setSettings(s);
       setSaved(s);
       void refreshConfig();
+      void refreshKeys();
     }, 0);
     return () => clearTimeout(t);
-  }, [refreshConfig]);
+  }, [refreshConfig, refreshKeys]);
+
+  const changeKey = async (provider: SecretProvider, action: "save" | "clear") => {
+    setBusyKey(provider);
+    try {
+      const res =
+        action === "save"
+          ? await fetch("/api/ai/secrets", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ provider, apiKey: drafts[provider] ?? "" }) })
+          : await fetch(`/api/ai/secrets?provider=${provider}`, { method: "DELETE" });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(json.error ?? "Something went wrong");
+      setDrafts((d) => ({ ...d, [provider]: "" }));
+      setTest(null);
+      toast.success(action === "save" ? "Key saved. It is stored encrypted and will not be shown again." : "Key removed");
+      await Promise.all([refreshKeys(), refreshConfig()]);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Something went wrong");
+    } finally {
+      setBusyKey(null);
+    }
+  };
 
   const dirty = JSON.stringify(settings) !== JSON.stringify(saved);
 
@@ -114,7 +166,7 @@ export function AIProviderSettings() {
               <div className="grid gap-3 text-sm sm:grid-cols-2">
                 <Info label="Provider" value={providerLabel(config.provider)} />
                 <Info label="Model" value={config.model} mono />
-                <Info label="Resolved from" value={config.source === "request" ? "Browser settings" : config.source === "env" ? "Server environment" : "Default (offline mock)"} />
+                <Info label="Resolved from" value={config.source === "request" ? "Browser settings" : config.source === "workspace" ? "Workspace key" : config.source === "env" ? "Server environment" : "Default (offline mock)"} />
                 <Info label="API key" value={config.hasKey ? `${config.keyHint ?? "configured"}${config.keyCount > 1 ? ` · ${config.keyCount} keys in rotation` : ""}` : "None — offline mock output"} mono={config.hasKey} />
                 <div className="sm:col-span-2 text-xs text-muted-foreground">
                   Server env keys: {config.envProviders.length ? config.envProviders.map(providerLabel).join(", ") : "none"} · Mock fallback {config.mockFallback ? "on" : "off"}
@@ -123,6 +175,18 @@ export function AIProviderSettings() {
             ) : (
               <div className="text-xs text-muted-foreground">Loading…</div>
             )}
+            {config?.secretError && <p className="mt-3 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">{config.secretError}</p>}
+          </div>
+
+          <WorkspaceKeysBlock keys={keys} drafts={drafts} setDrafts={setDrafts} busyKey={busyKey} locked={lockedReason} onChange={changeKey} />
+
+          <div className="space-y-1 border-t border-border pt-4">
+            <h3 className="text-sm font-medium">Browser key (demo and development)</h3>
+            <p className="text-xs text-muted-foreground">
+              {keys?.secrets.length && !keys.browserKeysAllowed
+                ? "This workspace has its own key, so a key entered here is ignored for that provider. Model and provider choices still apply."
+                : "Optional. Kept only in this browser and sent with each request to your Sitare server. Prefer a workspace key above for anything real."}
+            </p>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -191,10 +255,77 @@ export function AIProviderSettings() {
 
           <p className="flex items-start gap-2 text-xs text-muted-foreground">
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0" />
-            Keys entered here are stored only in this browser and sent as request headers to your own Sitare server for each AI call. They are never persisted server-side. For deployments, set them as environment variables instead (see .env.example).
+            Workspace keys are encrypted on the server and never sent to the browser. A key entered in the browser section stays in this browser and travels as a request header to your own Sitare server; it is never stored server-side. Deployments can also set keys as environment variables (see .env.example).
           </p>
         </div>
       </SectionCard>
+    </div>
+  );
+}
+
+function WorkspaceKeysBlock({
+  keys,
+  drafts,
+  setDrafts,
+  busyKey,
+  locked,
+  onChange,
+}: {
+  keys: WorkspaceKeys | null;
+  drafts: Partial<Record<SecretProvider, string>>;
+  setDrafts: (updater: (d: Partial<Record<SecretProvider, string>>) => Partial<Record<SecretProvider, string>>) => void;
+  busyKey: SecretProvider | null;
+  locked?: string;
+  onChange: (provider: SecretProvider, action: "save" | "clear") => void;
+}) {
+  if (!keys) return null;
+  const readOnly = !keys.canManage || Boolean(locked);
+  const disabled = readOnly || !keys.canStore;
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2">
+        <h3 className="text-sm font-medium">Workspace keys</h3>
+        {readOnly && <Lock className="size-3.5 text-muted-foreground" aria-label={locked ?? "Only owners can change keys"} />}
+      </div>
+      <p className="text-xs text-muted-foreground">
+        Stored encrypted on the server and used for everyone in this workspace. Keys are write-only: once saved they are never shown again, only the last four characters.
+        {readOnly ? " Only the account owner can change them." : ""}
+      </p>
+      {!keys.canStore && <p className="rounded-md border border-border bg-surface px-3 py-2 text-xs text-muted-foreground">Storing keys is not set up on this server (AI_SECRETS_KEY is missing). Use environment variables for now.</p>}
+      <div className="space-y-2">
+        {SECRET_PROVIDERS.map((p) => {
+          const stored = keys.secrets.find((s) => s.provider === p.id);
+          const busy = busyKey === p.id;
+          return (
+            <div key={p.id} className="grid items-center gap-2 rounded-lg border border-border p-3 sm:grid-cols-[10rem_1fr_auto]">
+              <div>
+                <div className="text-sm font-medium">{p.label}</div>
+                <div className="text-[11px] text-muted-foreground">{stored ? `Set · …${stored.last4}` : "Not set"}</div>
+              </div>
+              <Input
+                aria-label={`${p.label} API key`}
+                type="password"
+                autoComplete="off"
+                value={drafts[p.id] ?? ""}
+                onChange={(e) => setDrafts((d) => ({ ...d, [p.id]: e.target.value }))}
+                placeholder={stored ? "•••••••• (enter a new key to replace)" : p.hint}
+                disabled={disabled || busy}
+                className="font-mono text-xs"
+              />
+              <div className="flex gap-2">
+                <Button size="sm" onClick={() => onChange(p.id, "save")} disabled={disabled || busy || (drafts[p.id] ?? "").trim().length < 8} className="gap-1.5">
+                  {busy ? <Loader2 className="size-3.5 animate-spin" /> : <KeyRound className="size-3.5" />} {stored ? "Replace" : "Save"}
+                </Button>
+                {stored && (
+                  <Button size="sm" variant="outline" onClick={() => onChange(p.id, "clear")} disabled={readOnly || busy} className="gap-1.5">
+                    <Trash2 className="size-3.5" /> Remove
+                  </Button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

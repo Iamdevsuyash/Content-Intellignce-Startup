@@ -37,7 +37,7 @@ export default async function SettingsPage() {
         <WorkspaceSettings workspace={workspace} logos={logos} lockedReason={lockedReason} />
         <DetailsSettings workspace={workspace} lockedReason={lockedReason} />
         {FEATURES.publishing && <ConnectionsSettings lockedReason={lockedReason} />}
-        <AIProviderSettings />
+        <AIProviderSettings lockedReason={lockedReason} />
         <DataSettings
           workspaceName={workspace.name}
           location={workspace.location}

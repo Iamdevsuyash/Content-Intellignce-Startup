@@ -43,6 +43,9 @@ Verification is offline: static analysis plus unit and end-to-end tests that exe
 - A provider that stops answering is abandoned after the per-attempt timeout and retried once.
 - JSON extraction handles fenced, prefixed and bare JSON; Zod validation rejects out-of-range output.
 
+### `tests/ai-secrets.test.ts`
+Workspace AI keys: encryption round trip with a fresh nonce and no plaintext; tampered value, nonce, tag and truncation detected; a value bound to its workspace and provider will not decrypt elsewhere; its own key separate from the publishing key; saving fails closed without `AI_SECRETS_KEY`; Owner-only set and clear (members, viewers and anonymous rejected, nothing changes); workspace isolation; precedence browser (development only) > workspace > environment, including the environment's provider, a browser base URL ignored for a workspace key, `source` not forgeable from headers, an unreadable key failing loudly; and the key absent from every browser-facing response (only the last 4 characters).
+
 ### `tests/ai-services.test.ts`
 All nine services run in mock mode against the demo workspace and their outputs are validated against the same Zod schemas used for live LLM output:
 `analyzeContent`, `analyzePost`, `discoverTrends`, `generateContentIdeas`, `predictPerformance`, `analyzeCompetitors`, `generateContentStrategy`, `optimizeContent`, `strategistChat` (all six core questions).

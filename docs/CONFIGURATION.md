@@ -124,6 +124,8 @@ Ayrshare; direct Meta and YouTube adapters can be added behind the same interfac
 | `PUBLISH_PROVIDER` | auto | `ayrshare`, `mock` or `none`. If unset, Ayrshare is used when `AYRSHARE_API_KEY` is set; otherwise publishing is off. `mock` posts to a fake URL for demos and tests and is never chosen automatically. |
 | `AYRSHARE_API_KEY` | none | The Ayrshare API key (Primary Profile). Without a workspace Profile Key, posts go to the accounts linked to this profile. |
 | `AYRSHARE_BASE_URL` | `https://api.ayrshare.com/api` | Override for tests or a proxy. |
+| `AI_SECRETS_KEY` | none | Encrypts the AI provider keys an Owner stores per workspace (Settings → AI provider; AES-256-GCM, separate from `SOCIAL_TOKEN_KEY`). Generate with `openssl rand -base64 32`. Without it the form is disabled and saving a key is refused (nothing is stored in the clear); if it is removed or changed, stored keys cannot be read and AI calls for that workspace fail with a message asking the owner to enter them again, instead of using another key. |
+| `AI_ALLOW_BROWSER_KEYS` | `false` (always on when `NODE_ENV=development`) | When `true`, a key in the browser's `x-sitare-ai-key` header overrides a workspace key. Leave off in production. |
 | `SOCIAL_TOKEN_KEY` | none | Encrypts stored provider secrets (AES-256-GCM). Generate with `openssl rand -base64 32`. Required to store a workspace's Profile Key; changing it makes stored keys unreadable (enter them again). |
 
 - Each business links its own accounts in Ayrshare and (Business plan) enters its **Profile Key**
@@ -222,9 +224,18 @@ Sitare is deliberately **not** bound to one LLM. For every AI request, `resolveP
 
 1. **Per-request overrides** — headers sent by the browser from *Settings → AI Provider*:
    `x-sitare-ai-provider`, `x-sitare-ai-model`, `x-sitare-ai-key`, `x-sitare-ai-base-url`.
-   If the header provider has no key in the header, the matching env key is used.
-2. **Environment** — `AI_PROVIDER` or auto-detection from whichever key exists.
-3. **Mock** — deterministic, data-derived output. Also used as a fallback when a real call fails (unless `AI_FALLBACK_TO_MOCK=false`).
+   If the header provider has no key in the header, the matching env key is used. Once the workspace
+   has a stored key (next item) for the provider in use, the header's key and base URL are **ignored**
+   (the provider and model headers still choose among stored providers), except in development or with
+   `AI_ALLOW_BROWSER_KEYS=true`. Kept for the demo and for trying providers.
+2. **Workspace key** — an Owner stores a Claude, OpenAI or Gemini key in *Settings → AI provider → Workspace keys*.
+   It is encrypted with `AI_SECRETS_KEY`, bound to the workspace and provider, never sent back to the browser (only
+   "set" and the last 4 characters), and used for everyone in the workspace, including the background generation
+   pipeline. With no provider header, the environment's `AI_PROVIDER` is used if the workspace has a key for it, else
+   the first stored of Claude, OpenAI, Gemini. It only ever goes to the provider's own endpoint (or the server's `*_BASE_URL`).
+   The route resolves it (`resolveAIOverrides` in `src/lib/ai/workspace-secrets.ts`) before calling the AI layer.
+3. **Environment** — `AI_PROVIDER` or auto-detection from whichever key exists.
+4. **Mock** — deterministic, data-derived output. Also used as a fallback when a real call fails (unless `AI_FALLBACK_TO_MOCK=false`).
 
 Every response carries `meta.provider`, `meta.model`, `meta.mock` and `meta.latencyMs` so the UI can show which path was taken (the *AI badge*). When a fallback happened, `meta.fallbackReason` contains the provider error.
 
@@ -242,6 +253,7 @@ The pool is per process and per provider+key-string, held in memory (`src/lib/ai
 
 ### Settings page semantics
 
+- This is the *Browser key (demo and development)* section; production keys belong in *Workspace keys* (server-side, above).
 - Values are stored in the browser under `localStorage["sitare.ai.settings"]` (`provider`, `model`, `apiKey`, `baseUrl`).
 - They are attached as headers by `aiHeaders()` in `src/lib/ai/browser.ts` on every AI call from the UI.
 - The server never persists them. Clearing site data or *Settings → Reset local data* removes them.

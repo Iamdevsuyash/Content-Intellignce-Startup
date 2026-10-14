@@ -7,7 +7,7 @@ All routes live under `/api` and are implemented as Next.js route handlers in `s
 - **Responses**: success → `{ "data": ..., "meta"?: ... }` with status 200. Errors → `{ "error": "message" }` with 400 (validation), 404 or 500.
 - **Validation**: every body is validated with Zod (`src/lib/ai/schemas.ts`, route files). Validation errors list each failing field.
 - **Workspace**: the MVP has one workspace (`ws_smilecare`). A different id can be passed as `?workspace=` or the `x-sitare-workspace` header (only meaningful with a database containing that workspace).
-- **AI overrides** (optional headers on any `/api/ai/*` call): `x-sitare-ai-provider` (`anthropic|openai|gemini|mock`), `x-sitare-ai-model`, `x-sitare-ai-key` (comma-separated pool allowed), `x-sitare-ai-base-url`.
+- **AI overrides** (optional headers on any `/api/ai/*` call and on `POST /api/generations`): `x-sitare-ai-provider` (`anthropic|openai|gemini|mock`), `x-sitare-ai-model`, `x-sitare-ai-key` (comma-separated pool allowed), `x-sitare-ai-base-url`. For demo and development: once the workspace has its own stored key for the provider in use (see `/api/ai/secrets`), the key and base URL headers are ignored (unless `NODE_ENV=development` or `AI_ALLOW_BROWSER_KEYS=true`). Precedence: headers > workspace key > environment. A stored key that cannot be decrypted gives `503` with a message.
 - **AI meta**: `meta = { provider, model, mock, latencyMs, fallbackReason? }`.
 - All routes are dynamic (never cached).
 
@@ -84,7 +84,16 @@ Returns `{ optimized, changes: [{ what, why }], hookOptions[], hashtags[], score
 Strategist chat. Body: `{ "messages": [{ "role": "user", "content": "What should I post this week?" }] }` (1–30 messages, roles user|assistant). Returns `data` as a Markdown string.
 
 ### `GET /api/ai/config`
-Describe the active configuration (honours override headers): `{ provider, model, source: "request"|"env"|"default", hasKey, keyCount, keyHint, mockFallback, envProviders[] }`. Never returns raw keys.
+Describe the active configuration for the caller's workspace (honours override headers and the workspace key): `{ provider, model, source: "request"|"workspace"|"env"|"default", hasKey, keyCount, keyHint, mockFallback, envProviders[], secretError }`. Never returns raw keys; for a workspace key `keyHint` is `…` plus the last 4 characters. `secretError` is a message when the stored key cannot be read, else `null`.
+
+### `GET /api/ai/secrets`
+Which providers have a workspace key: `{ secrets: [{ provider, last4, updatedAt }], canStore, canManage, browserKeysAllowed }`. Never returns a key or its ciphertext. `canStore` is false when the server has no `AI_SECRETS_KEY`; `canManage` is true for Owners.
+
+### `PUT /api/ai/secrets`
+Owners only (`403` for members and viewers, `401` in demo mode). Body `{ "provider": "anthropic"|"openai"|"gemini", "apiKey": "…" }` (a comma-separated list is kept as a rotation pool, up to 10 keys). Stores the key encrypted, replacing any earlier key for that provider, and returns `{ provider, last4, updatedAt }` only. `503` when `AI_SECRETS_KEY` is not set (nothing is stored), `400` for a key that does not look valid.
+
+### `DELETE /api/ai/secrets?provider=openai`
+Owners only. Removes the workspace's key for that provider: `{ cleared: true }`.
 
 ### `POST /api/ai/config`
 Connection test with the effective configuration: `{ okay: true, provider, model, latencyMs, reply }` or `{ okay: false, error, latencyMs }`. Always 200.

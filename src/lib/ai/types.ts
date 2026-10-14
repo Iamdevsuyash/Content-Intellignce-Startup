@@ -61,7 +61,7 @@ export interface ResolvedProviderConfig {
   apiKey?: string;
   baseUrl?: string;
   /** Where the config came from (for the Settings UI / logs) */
-  source: "request" | "env" | "default";
+  source: "request" | "workspace" | "env" | "default";
 }
 
 export class AIProviderError extends Error {

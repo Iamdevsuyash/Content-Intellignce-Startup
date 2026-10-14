@@ -2,7 +2,8 @@ import "server-only";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import type { ZodType } from "zod";
-import { overridesFromHeaders, type AIRequestOverrides } from "@/lib/ai/config";
+import type { AIRequestOverrides } from "@/lib/ai/config";
+import { AISecretError, resolveAIOverrides } from "@/lib/ai/workspace-secrets";
 import { loadWorkspaceContext, type WorkspaceContext } from "@/lib/ai/context";
 import { DEMO_WORKSPACE_ID, getRepository } from "@/lib/data";
 import { getCurrentUser, WORKSPACE_COOKIE } from "@/lib/auth/session";
@@ -23,7 +24,7 @@ export function ok<T>(data: T, meta?: unknown, init?: ResponseInit) {
 }
 
 export function fail(err: unknown) {
-  if (err instanceof ApiError) return NextResponse.json({ error: err.message }, { status: err.status });
+  if (err instanceof ApiError || err instanceof AISecretError) return NextResponse.json({ error: err.message }, { status: err.status });
   console.error("[sitare/api]", err);
   const message = err instanceof Error ? err.message : "Unexpected error";
   return NextResponse.json({ error: message }, { status: 500 });
@@ -122,7 +123,7 @@ export async function withAI<T>(req: Request, fn: (ctx: WorkspaceContext, overri
   try {
     const { workspaceId } = await resolveWorkspaceFromRequest(req);
     const ctx = await loadWorkspaceContext(workspaceId);
-    const overrides = overridesFromHeaders(req.headers);
+    const overrides = await resolveAIOverrides(req.headers, workspaceId);
     const result = await fn(ctx, overrides);
     return ok(result.data, result.meta);
   } catch (err) {
