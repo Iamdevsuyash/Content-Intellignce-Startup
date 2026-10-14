@@ -3,7 +3,7 @@
 Two representations exist and are kept in sync:
 
 - **Domain types** in `src/lib/types.ts` — what the UI, analytics and AI services use.
-- **Prisma schema** in `prisma/schema.prisma` — how the same entities are stored in PostgreSQL. `src/lib/data/prisma-repository.ts` maps between them.
+- **Prisma schema** in `prisma/schema/` (one file per lane, see [TEAM.md](TEAM.md)) — how the same entities are stored in PostgreSQL. `src/lib/data/prisma-repository.ts` maps between them.
 
 ## Entities
 
@@ -115,7 +115,7 @@ Asset and generation methods are always scoped by `workspaceId`; an id from anot
 ## Prisma workflow
 
 ```bash
-npm run db:generate   # regenerate the client after editing schema.prisma
+npm run db:generate   # regenerate the client after editing a file in prisma/schema/
 npm run db:push       # sync schema to the database without migrations (dev)
 npm run db:migrate    # create a migration (needs a shadow DB without Supabase's auth schema: fails against Supabase)
 npm run db:deploy     # apply pending migrations to an existing database such as Supabase

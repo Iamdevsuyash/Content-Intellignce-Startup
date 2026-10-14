@@ -1,0 +1,25 @@
+// Generation lane: generated content, versions and costs.
+// Owner: see docs/TEAM.md (Lane C).
+
+model ContentGeneration {
+  id            String    @id @default(cuid())
+  workspaceId   String
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdById   String?
+  parentId      String?
+  version       Int       @default(1)
+  format        String
+  input         Json
+  status        String    @default("queued")
+  currentStage  String?
+  stages        Json      @default("{}")
+  outputAssetId String?
+  error         String?
+  costUsd       Float     @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  completedAt   DateTime?
+
+  @@index([workspaceId, createdAt])
+  @@index([status, updatedAt])
+}

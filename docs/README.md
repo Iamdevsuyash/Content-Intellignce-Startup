@@ -16,6 +16,8 @@ Start with the top-level [README](../README.md), which has the current project s
 - [Limitations & roadmap](LIMITATIONS_AND_ROADMAP.md) — what is mock vs real
 
 **Working on the code**
+- [AI kickoff prompt](AI_KICKOFF_PROMPT.md) — the shared prompt every team member pastes into their AI tool
+- [Team structure](TEAM.md) — four lanes, ownership map, shared-file rules, database and PR workflow
 - [Architecture](ARCHITECTURE.md) — layers and request flow
 - [Generation pipeline](GENERATION_PIPELINE_PLAN.md) and [short video pipeline](VIDEO_PIPELINE_PLAN.md) — stages, decisions, risks
 - [Developer guide](DEVELOPER_GUIDE.md) — conventions, how to extend

@@ -13,7 +13,7 @@ How the code is organised, the conventions it follows, and recipes for extending
 ├── components.json             shadcn/ui configuration (radix, nova preset)
 ├── prisma.config.ts            Prisma CLI config (schema path, seed command, datasource URL)
 ├── prisma/
-│   ├── schema.prisma           PostgreSQL schema
+│   ├── schema/                 PostgreSQL schema, one .prisma file per lane (base, business, intelligence, generation, distribution)
 │   └── seed.ts                 Seeds the demo dataset into PostgreSQL
 ├── tests/                      Node test-runner suites (small sample)
 └── src/

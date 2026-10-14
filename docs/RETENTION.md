@@ -124,7 +124,7 @@ in-process store (the demo workspace always uses it, seeded with made-up patient
 
 - `src/lib/features.ts`: the `retention` flag.
 - `src/lib/navigation.ts`, `src/lib/nav-keys.ts` and the `nav` block of both i18n catalogs: the "Patient Follow-ups" sidebar entry, hidden when the flag is off.
-- `prisma/schema.prisma`: `RetentionContact` and `RetentionOutreach`, plus one back-relation line on `Workspace`.
+- `prisma/schema/distribution.prisma`: `RetentionContact` and `RetentionOutreach`, plus one back-relation line on `Workspace` (in `business.prisma`).
   Migration `20261013090000_add_retention` creates both tables with row-level security on and no policy (only
   the server reads patient data). Migration `20261014090000_add_retention_whatsapp_api` adds the API send columns
   (`status`, `provider`, `providerMessageId`, `error`, `updatedAt`) to `RetentionOutreach` and a phone index.
