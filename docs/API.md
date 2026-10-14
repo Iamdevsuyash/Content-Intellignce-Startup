@@ -7,7 +7,7 @@ All routes live under `/api` and are implemented as Next.js route handlers in `s
 - **Responses**: success → `{ "data": ..., "meta"?: ... }` with status 200. Errors → `{ "error": "message" }` with 400 (validation), 404 or 500.
 - **Validation**: every body is validated with Zod (`src/lib/ai/schemas.ts`, route files). Validation errors list each failing field.
 - **Workspace**: the MVP has one workspace (`ws_smilecare`). A different id can be passed as `?workspace=` or the `x-sitare-workspace` header (only meaningful with a database containing that workspace).
-- **AI overrides** (optional headers on any `/api/ai/*` call): `x-sitare-ai-provider` (`anthropic|openai|gemini|mock`), `x-sitare-ai-model`, `x-sitare-ai-key` (comma-separated pool allowed), `x-sitare-ai-base-url`.
+- **AI overrides** (optional headers on any `/api/ai/*` call and on `POST /api/generations`): `x-sitare-ai-provider` (`anthropic|openai|gemini|mock`), `x-sitare-ai-model`, `x-sitare-ai-key` (comma-separated pool allowed), `x-sitare-ai-base-url`. For demo and development: once the workspace has its own stored key for the provider in use (see `/api/ai/secrets`), the key and base URL headers are ignored (unless `NODE_ENV=development` or `AI_ALLOW_BROWSER_KEYS=true`). Precedence: headers > workspace key > environment. A stored key that cannot be decrypted gives `503` with a message.
 - **AI meta**: `meta = { provider, model, mock, latencyMs, fallbackReason? }`.
 - All routes are dynamic (never cached).
 
@@ -84,7 +84,16 @@ Returns `{ optimized, changes: [{ what, why }], hookOptions[], hashtags[], score
 Strategist chat. Body: `{ "messages": [{ "role": "user", "content": "What should I post this week?" }] }` (1–30 messages, roles user|assistant). Returns `data` as a Markdown string.
 
 ### `GET /api/ai/config`
-Describe the active configuration (honours override headers): `{ provider, model, source: "request"|"env"|"default", hasKey, keyCount, keyHint, mockFallback, envProviders[] }`. Never returns raw keys.
+Describe the active configuration for the caller's workspace (honours override headers and the workspace key): `{ provider, model, source: "request"|"workspace"|"env"|"default", hasKey, keyCount, keyHint, mockFallback, envProviders[], secretError }`. Never returns raw keys; for a workspace key `keyHint` is `…` plus the last 4 characters. `secretError` is a message when the stored key cannot be read, else `null`.
+
+### `GET /api/ai/secrets`
+Which providers have a workspace key: `{ secrets: [{ provider, last4, updatedAt }], canStore, canManage, browserKeysAllowed }`. Never returns a key or its ciphertext. `canStore` is false when the server has no `AI_SECRETS_KEY`; `canManage` is true for Owners.
+
+### `PUT /api/ai/secrets`
+Owners only (`403` for members and viewers, `401` in demo mode). Body `{ "provider": "anthropic"|"openai"|"gemini", "apiKey": "…" }` (a comma-separated list is kept as a rotation pool, up to 10 keys). Stores the key encrypted, replacing any earlier key for that provider, and returns `{ provider, last4, updatedAt }` only. `503` when `AI_SECRETS_KEY` is not set (nothing is stored), `400` for a key that does not look valid.
+
+### `DELETE /api/ai/secrets?provider=openai`
+Owners only. Removes the workspace's key for that provider: `{ cleared: true }`.
 
 ### `POST /api/ai/config`
 Connection test with the effective configuration: `{ okay: true, provider, model, latencyMs, reply }` or `{ okay: false, error, latencyMs }`. Always 200.
@@ -128,7 +137,9 @@ Videos (MP4, MOV, WebM; up to 100 MB and 1–60 s) are too big for a request to 
 
 ### Publishing (flag `publishing`; returns 404 when off)
 `POST /api/publish` `{generationId, platform, scheduledFor?}` (members and owners): publishes a finished post or video. Returns **202** with the queued publication; poll `GET /api/publish?generationId=…` (publications newest first, with `meta.publishing` = `{enabled, provider}`). `scheduledFor` is an ISO time 5 minutes to a year ahead. Errors: `409` (not finished, or already queued, scheduled or published on that platform), `422` (platform not the business's, bad time), `503` (publishing not set up). The same post is never published twice to a platform; a failed one can be published again.
-`GET|PUT|DELETE /api/social/connection`: the workspace's provider connection. `PUT {profileKey, label?}` (owner only) stores the provider profile key encrypted; `GET` returns the connection without it.
+`GET|PUT|DELETE /api/social/connection`: the workspace's provider connection. `PUT {profileKey, label?}` (owner only) stores the provider profile key encrypted (`400` when the server uses a direct provider: those connect through OAuth); `GET` returns the connection without any secret, plus `oauth: {available, connected}` (the platforms this server can connect and the ones this business has; empty unless `PUBLISH_PROVIDER` is `meta`, `youtube` or `direct`). `DELETE` removes the connection; with a direct provider `DELETE ?platform=instagram|youtube` forgets just that platform.
+`GET /api/social/oauth/[platform]/authorize` (`platform` = `instagram` or `youtube`; owner only): returns `{url}`, the platform's consent-screen URL, carrying a signed `state` valid 10 minutes and bound to the workspace and the signed-in user. `503` when that platform's app is not configured.
+`GET /api/social/oauth/[platform]/callback`: the redirect URI registered with the platform. Checks the `state`, exchanges the `code`, stores the tokens encrypted and redirects to `/settings?social=connected` (or `?social=error&reason=...`). Never returns JSON. Direct providers have never been run against live accounts; see CONFIGURATION.md.
 
 ### `GET|PATCH|DELETE /api/assets/[id]`
 `GET` returns one asset. `PATCH` body: any of `{ "type", "description", "tags": [] }`; generated assets cannot change type. `DELETE` removes the row and the stored file, and clears the workspace logo if it pointed at this asset. Assets of other workspaces return `404`.
@@ -172,6 +183,8 @@ All routes are scoped to the workspace; writes need a signed-in member or owner 
 - `POST /api/retention/import` `{csv, dryRun?}`: parses a patient list. `dryRun` validates only. Returns `{ready, created, updated, errors:[{line, message}]}`; bad rows are skipped, new numbers added, known numbers updated, opt-outs kept. At most 2,000 rows.
 - `GET /api/retention/due`: today's list, each `{contact, kind, overdueDays, reason, message, whatsappUrl}`.
 - `POST /api/retention/outreach` `{contactId, kind, language, message}`: records that a message was opened in WhatsApp (the person leaves the list for the kind's cooldown). `409` when the contact has opted out.
+- `POST /api/retention/send` `{contactId, kind, language, message}`: sends through the configured WhatsApp Business API provider (opt-in; `503` when `WHATSAPP_PROVIDER` is not set up). Needs a signed-in member or owner. Returns `201 {outreach, usedTemplate}`; `usedTemplate` means an approved template's wording was sent instead of `message`. Every attempt is recorded in `RetentionOutreach` (channel `whatsapp-api`), including the ones it refuses: `409` opted out or still in the cooldown for that kind, `422` consent not recorded or the text fails the workspace's compliance check (a blocked attempt is logged with status `blocked` and does not start a cooldown), `502` the provider rejected or could not send it (logged `failed` with the reason), `404` unknown contact.
+- `POST /api/retention/webhook`: called by the WhatsApp provider, not the browser; no session. The provider's signature (Twilio: `X-Twilio-Signature`, HMAC-SHA1 over the URL in `WHATSAPP_WEBHOOK_URL` plus the sorted form parameters) is verified before anything is read; a call that fails verification gets `403` and changes nothing. Delivery states (queued, sent, delivered, read, failed) update the row with that provider message id, moving only forward; an inbound STOP, UNSUBSCRIBE, CANCEL and similar (also Hindi) opts the sender's phone number out in every workspace. Answers `200` with an empty `<Response/>`; `404` when the flag or provider is off, `500` on a store error so the provider retries.
 
 ## Other routes
 

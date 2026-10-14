@@ -113,18 +113,50 @@ quality check says why.
 brand tone. The voice list is `src/lib/ai/speech/voices.ts`; the choice is stored in
 `Workspace.ttsVoice` (empty = by tone).
 
-### Publishing (branch `feature/publishing`, flag `publishing`)
+### WhatsApp Business API for patient follow-ups (flag `retention`, opt-in)
 
-Finished posts and videos can be published to social platforms through a provider layer
-(`src/lib/publish/`, provider-agnostic like the AI layers). One aggregator adapter exists today,
-Ayrshare; direct Meta and YouTube adapters can be added behind the same interface.
+Patient Follow-ups works without any of this: the owner taps "Open in WhatsApp". When a provider is
+configured, a clearly labelled **Send via API** button appears next to it. See docs/RETENTION.md for the rules
+it enforces. One adapter exists (Twilio WhatsApp) plus a `mock`; others (Meta Cloud API, Gupshup, WATI) can be added
+behind `WhatsAppProvider` in `src/lib/retention/providers`.
 
 | Variable | Default | Description |
 |---|---|---|
-| `PUBLISH_PROVIDER` | auto | `ayrshare`, `mock` or `none`. If unset, Ayrshare is used when `AYRSHARE_API_KEY` is set; otherwise publishing is off. `mock` posts to a fake URL for demos and tests and is never chosen automatically. |
+| `WHATSAPP_PROVIDER` | off | `twilio` or `mock`. Unset or `none` turns API sending off, even if Twilio credentials exist. `mock` sends nothing (a number ending `0000` fails, for testing) and is not for production. |
+| `TWILIO_ACCOUNT_SID` | none | Twilio Account SID. |
+| `TWILIO_AUTH_TOKEN` | none | Twilio Auth Token; it authenticates sends and signs webhook calls. |
+| `WHATSAPP_FROM` | none | The business's WhatsApp sender number with country code (`+14155238886`, `whatsapp:+14155238886` and `14155238886` are the same). |
+| `WHATSAPP_WEBHOOK_URL` | none | The public https URL of `/api/retention/webhook`. Sent to Twilio as each message's status callback and used to verify signatures (Twilio signs the exact URL it called). Without it every webhook call is refused. Also enter it as the sender's "when a message comes in" URL in the Twilio console so STOP replies arrive. |
+| `WHATSAPP_TEMPLATE_<KIND>[_<LANG>]` | none | The approved template for `APPOINTMENT`, `FOLLOWUP` or `RECALL`, optionally per language (`_EN`, `_HI`); the language-specific one wins. Twilio: the Content SID (`HX...`). Variables are `{{1}}` first name, `{{2}}` business, `{{3}}` treatment (`-` when empty), `{{4}}` date or time (`-` when none). With no template, the message goes as free-form text, which WhatsApp delivers only within 24 hours of the person's last message to the business; outside that window the send fails and is logged as failed. |
+| `TWILIO_BASE_URL` | `https://api.twilio.com` | Override for tests or a proxy. |
+| `WHATSAPP_WEBHOOK_SECRET` | `mock-secret` | Mock provider only: the key its test webhooks are signed with. |
+
+- Business-initiated messages (reminders, follow-ups, check-ins) need **templates approved by WhatsApp**; create them in the
+  provider's console and set the variables above. Sitare does not submit templates.
+- The adapter follows Twilio's documented REST API and has **never been run against a live account**, only against stubbed
+  responses. Try it with the Twilio WhatsApp sandbox first.
+- All workspaces on a deployment share one sender number, so a STOP sent to it opts that phone number out in every workspace.
+- Needs `npm run db:deploy` for migration `20261014090000_add_retention_whatsapp_api` when using PostgreSQL.
+
+### Publishing (branch `feature/publishing`, flag `publishing`)
+
+Finished posts and videos can be published to social platforms through a provider layer
+(`src/lib/publish/`, provider-agnostic like the AI layers). Ayrshare (an aggregator) is the default;
+direct Instagram (Meta Graph API) and YouTube (Data API v3) adapters sit behind the same interface
+and are chosen with `PUBLISH_PROVIDER` (see *Direct publishing* below).
+
+| Variable | Default | Description |
+|---|---|---|
+| `PUBLISH_PROVIDER` | auto | `ayrshare`, `meta`, `youtube`, `direct`, `mock` or `none`. If unset, Ayrshare is used when `AYRSHARE_API_KEY` is set; otherwise publishing is off. `meta`, `youtube` and `direct` are never chosen automatically and need their app credentials (below). `mock` posts to a fake URL for demos and tests and is never chosen automatically. |
 | `AYRSHARE_API_KEY` | none | The Ayrshare API key (Primary Profile). Without a workspace Profile Key, posts go to the accounts linked to this profile. |
 | `AYRSHARE_BASE_URL` | `https://api.ayrshare.com/api` | Override for tests or a proxy. |
-| `SOCIAL_TOKEN_KEY` | none | Encrypts stored provider secrets (AES-256-GCM). Generate with `openssl rand -base64 32`. Required to store a workspace's Profile Key; changing it makes stored keys unreadable (enter them again). |
+| `AI_SECRETS_KEY` | none | Encrypts the AI provider keys an Owner stores per workspace (Settings → AI provider; AES-256-GCM, separate from `SOCIAL_TOKEN_KEY`). Generate with `openssl rand -base64 32`. Without it the form is disabled and saving a key is refused (nothing is stored in the clear); if it is removed or changed, stored keys cannot be read and AI calls for that workspace fail with a message asking the owner to enter them again, instead of using another key. |
+| `AI_ALLOW_BROWSER_KEYS` | `false` (always on when `NODE_ENV=development`) | When `true`, a key in the browser's `x-sitare-ai-key` header overrides a workspace key. Leave off in production. |
+| `SOCIAL_TOKEN_KEY` | none | Encrypts stored provider secrets (AES-256-GCM) and signs the OAuth `state`. Generate with `openssl rand -base64 32`. Required to store a workspace's Profile Key or OAuth tokens; changing it makes stored secrets unreadable (enter or connect them again). |
+| `META_APP_ID`, `META_APP_SECRET` | none | The Meta app (Instagram API with Instagram Login) behind `meta` / `direct`. |
+| `META_GRAPH_VERSION` | `v23.0` | Graph API version used for `graph.instagram.com` calls. Meta retires old versions; bump it when the default nears its end of life. |
+| `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` | none | The Google Cloud OAuth client (Web application) behind `youtube` / `direct`. |
+| `APP_BASE_URL` | request origin | Origin used to build the OAuth redirect URIs, e.g. `https://app.example.com`. Set it in production: the redirect URI must match the one registered with the platform exactly. |
 
 - Each business links its own accounts in Ayrshare and (Business plan) enters its **Profile Key**
   in Settings → Connections; the key is stored encrypted and never sent to the browser.
@@ -135,6 +167,62 @@ Ayrshare; direct Meta and YouTube adapters can be added behind the same interfac
 - Instagram, YouTube and TikTok apps that publish directly need their own review or audit
   (Meta App Review; Google's compliance audit lifts the private-only upload limit; TikTok's audit
   lifts the 5-users, private-only limit). An aggregator carries that.
+
+#### Direct publishing: Instagram and YouTube (`PUBLISH_PROVIDER=meta|youtube|direct`)
+
+> **Never run against a live account.** The adapters (`src/lib/publish/providers/meta.ts`,
+> `youtube.ts`) are written strictly to Meta's and Google's documentation and tested with a stubbed
+> `fetch` only. Expect to fix details (permission names, metric availability, error shapes) on the
+> first real run. Neither works for real businesses until the platform has reviewed your app, below.
+
+`meta` posts to Instagram, `youtube` to YouTube, `direct` to either by the post's platform
+(Facebook, LinkedIn and TikTok are not supported directly; use Ayrshare for those). Each business
+connects its own accounts in **Settings -> Publishing** (owner only) with the *Connect Instagram* /
+*Connect YouTube* buttons, which run OAuth. The tokens are stored as one JSON document encrypted
+with `SOCIAL_TOKEN_KEY` in `SocialConnection` (provider `meta`, `youtube` or `direct`, whichever is
+configured; no schema change). Access tokens are renewed automatically and the renewed value is
+stored again; a revoked connection fails the publish with a "connect again" message.
+
+Redirect URIs to register (replace the origin with `APP_BASE_URL`):
+
+| Platform | Redirect URI |
+|---|---|
+| Instagram | `https://app.example.com/api/social/oauth/instagram/callback` |
+| YouTube | `https://app.example.com/api/social/oauth/youtube/callback` |
+
+**Instagram (Meta).** Create a Meta app with the *Instagram API with Instagram Login* product and
+use its Instagram app id and secret as `META_APP_ID` / `META_APP_SECRET`. Permissions requested:
+`instagram_business_basic`, `instagram_business_content_publish`, `instagram_business_manage_insights`.
+The Instagram account must be a professional (Business or Creator) account.
+- Flow: `POST /{ig-user-id}/media` (a container: `image_url`, or `media_type=REELS` + `video_url`),
+  poll `status_code` until `FINISHED` (up to about 2.5 minutes), then `POST /{ig-user-id}/media_publish`.
+  Insights: `reach`, `views`, `likes`, `comments`, `shares`, `saved`, and `ig_reels_avg_watch_time` for Reels.
+- The tokens last 60 days and are renewed once they have under 10 days left (whenever a publish or the
+  insights sync runs). A connection nobody uses for 60 days lapses and has to be connected again.
+- **No scheduling.** Instagram's API cannot schedule posts, so a scheduled publication fails with a
+  clear message; publish now, or use Ayrshare. There is also no idempotency key, so the publish step is
+  never retried after a dropped connection (a failed publication can be published again by hand).
+- Instagram downloads the file from the signed storage URL, so it must be a public HTTPS image
+  or video that Instagram accepts (see Meta's media specifications).
+- Review: using the app with accounts other than its own admins/testers needs **App Review** for the
+  three permissions (advanced access) and Meta **business verification**.
+
+**YouTube (Google).** Create a Google Cloud project, enable *YouTube Data API v3* and *YouTube
+Analytics API*, and create an OAuth client of type *Web application* (`YOUTUBE_CLIENT_ID` /
+`YOUTUBE_CLIENT_SECRET`). Scopes requested: `youtube.upload`, `youtube.readonly`,
+`yt-analytics.readonly`; consent is offline with `prompt=consent` so Google issues a refresh token.
+- Flow: the video is downloaded from the signed URL into memory (Shorts are small), then uploaded with the
+  resumable protocol (`videos.insert`); a dropped upload asks the session how far it got and
+  continues. A vertical video of 3 minutes or less is a Short; `#Shorts` is added to the description.
+  Images cannot be published to YouTube. Scheduling works: the video is uploaded private with `status.publishAt`.
+- Insights: `videos.list` (views, likes, comments) and YouTube Analytics (shares, average view
+  duration, about two days behind). YouTube reports no reach or saves, so reach falls back to views and saves are 0.
+- **Quota:** `videos.insert` costs 1,600 units of the default 10,000 per day, about six uploads a day
+  for the whole project. Request more quota from Google if needed.
+- Review: the `youtube.upload` and `yt-analytics.readonly` scopes are sensitive, so the OAuth consent
+  screen needs Google's **app verification** (until then only listed test users can connect, and
+  refresh tokens issued in testing mode expire after 7 days). Videos uploaded through an API project
+  that has not passed Google's **API compliance audit** are locked to private.
 
 ### Background music
 
@@ -222,9 +310,18 @@ Sitare is deliberately **not** bound to one LLM. For every AI request, `resolveP
 
 1. **Per-request overrides** — headers sent by the browser from *Settings → AI Provider*:
    `x-sitare-ai-provider`, `x-sitare-ai-model`, `x-sitare-ai-key`, `x-sitare-ai-base-url`.
-   If the header provider has no key in the header, the matching env key is used.
-2. **Environment** — `AI_PROVIDER` or auto-detection from whichever key exists.
-3. **Mock** — deterministic, data-derived output. Also used as a fallback when a real call fails (unless `AI_FALLBACK_TO_MOCK=false`).
+   If the header provider has no key in the header, the matching env key is used. Once the workspace
+   has a stored key (next item) for the provider in use, the header's key and base URL are **ignored**
+   (the provider and model headers still choose among stored providers), except in development or with
+   `AI_ALLOW_BROWSER_KEYS=true`. Kept for the demo and for trying providers.
+2. **Workspace key** — an Owner stores a Claude, OpenAI or Gemini key in *Settings → AI provider → Workspace keys*.
+   It is encrypted with `AI_SECRETS_KEY`, bound to the workspace and provider, never sent back to the browser (only
+   "set" and the last 4 characters), and used for everyone in the workspace, including the background generation
+   pipeline. With no provider header, the environment's `AI_PROVIDER` is used if the workspace has a key for it, else
+   the first stored of Claude, OpenAI, Gemini. It only ever goes to the provider's own endpoint (or the server's `*_BASE_URL`).
+   The route resolves it (`resolveAIOverrides` in `src/lib/ai/workspace-secrets.ts`) before calling the AI layer.
+3. **Environment** — `AI_PROVIDER` or auto-detection from whichever key exists.
+4. **Mock** — deterministic, data-derived output. Also used as a fallback when a real call fails (unless `AI_FALLBACK_TO_MOCK=false`).
 
 Every response carries `meta.provider`, `meta.model`, `meta.mock` and `meta.latencyMs` so the UI can show which path was taken (the *AI badge*). When a fallback happened, `meta.fallbackReason` contains the provider error.
 
@@ -242,6 +339,7 @@ The pool is per process and per provider+key-string, held in memory (`src/lib/ai
 
 ### Settings page semantics
 
+- This is the *Browser key (demo and development)* section; production keys belong in *Workspace keys* (server-side, above).
 - Values are stored in the browser under `localStorage["sitare.ai.settings"]` (`provider`, `model`, `apiKey`, `baseUrl`).
 - They are attached as headers by `aiHeaders()` in `src/lib/ai/browser.ts` on every AI call from the UI.
 - The server never persists them. Clearing site data or *Settings → Reset local data* removes them.

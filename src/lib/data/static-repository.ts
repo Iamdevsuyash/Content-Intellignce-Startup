@@ -10,6 +10,7 @@ import {
   type CalendarItem,
   type Competitor,
   type ContentGeneration,
+  type DailyMetric,
   type GenerationCreate,
   type GenerationUpdate,
   type LiveTrendInput,
@@ -19,6 +20,8 @@ import {
   type PublicationUpdate,
   type SocialConnection,
   type SocialConnectionRecord,
+  type WorkspaceAiSecret,
+  type WorkspaceAiSecretRecord,
   type Trend,
   type TrendSignal,
   type TrendSignalInput,
@@ -47,7 +50,9 @@ export class StaticRepository implements Repository {
   private generations = new Map<string, ContentGeneration[]>();
   private publications = new Map<string, Publication[]>();
   private connections = new Map<string, SocialConnectionRecord[]>();
+  private aiSecrets = new Map<string, WorkspaceAiSecretRecord[]>();
   private publishedPosts = new Map<string, Post[]>();
+  private dailyMetrics = new Map<string, Map<string, DailyMetric>>();
   private trendSignals: TrendSignal[] = [];
   private liveTrends = new Map<string, Trend[]>();
   private idCounter = 0;
@@ -66,8 +71,19 @@ export class StaticRepository implements Repository {
   async getPost(workspaceId: string, postId: string) {
     return (await this.listPosts(workspaceId)).find((p) => p.id === postId) ?? null;
   }
-  async listMetrics() {
-    return this.ds().metrics;
+  async listMetrics(workspaceId?: string) {
+    // Snapshots a workspace wrote sit on top of the demo series (which every demo-mode workspace shows until it has any).
+    const own = workspaceId ? this.dailyMetrics.get(workspaceId) : undefined;
+    if (!own) return this.ds().metrics;
+    const merged = new Map((workspaceId === DEMO_WORKSPACE_ID ? this.ds().metrics : []).map((m) => [m.date, m]));
+    for (const m of own.values()) merged.set(m.date, m);
+    return [...merged.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
+  }
+  async upsertDailyMetrics(workspaceId: string, rows: DailyMetric[]) {
+    const own = this.dailyMetrics.get(workspaceId) ?? new Map<string, DailyMetric>();
+    for (const m of rows) own.set(m.date, { ...m });
+    this.dailyMetrics.set(workspaceId, own);
+    return rows.length;
   }
   async listTrends(workspaceId: string) {
     const now = new Date().toISOString();
@@ -347,6 +363,20 @@ export class StaticRepository implements Repository {
   }
   async deleteSocialConnection(workspaceId: string, provider: string) {
     this.connections.set(workspaceId, (this.connections.get(workspaceId) ?? []).filter((c) => c.provider !== provider));
+  }
+  async listAiSecrets(workspaceId: string): Promise<WorkspaceAiSecret[]> {
+    return (this.aiSecrets.get(workspaceId) ?? []).map(({ workspaceId: w, provider, last4, updatedAt }) => ({ workspaceId: w, provider, last4, updatedAt }));
+  }
+  async getAiSecretRecords(workspaceId: string) {
+    return [...(this.aiSecrets.get(workspaceId) ?? [])];
+  }
+  async saveAiSecret(workspaceId: string, data: { provider: WorkspaceAiSecret["provider"]; secretEnc: string; last4: string }) {
+    const record: WorkspaceAiSecretRecord = { workspaceId, provider: data.provider, secretEnc: data.secretEnc, last4: data.last4, updatedAt: new Date().toISOString() };
+    this.aiSecrets.set(workspaceId, [...(this.aiSecrets.get(workspaceId) ?? []).filter((s) => s.provider !== data.provider), record]);
+    return { workspaceId, provider: record.provider, last4: record.last4, updatedAt: record.updatedAt };
+  }
+  async deleteAiSecret(workspaceId: string, provider: WorkspaceAiSecret["provider"]) {
+    this.aiSecrets.set(workspaceId, (this.aiSecrets.get(workspaceId) ?? []).filter((s) => s.provider !== provider));
   }
   async upsertPublishedPost(workspaceId: string, post: Omit<Post, "id" | "workspaceId"> & { externalId: string }): Promise<Post> {
     const list = this.publishedPosts.get(workspaceId) ?? [];

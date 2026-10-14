@@ -18,7 +18,7 @@ Sitare answers six questions (what to post, what's trending, will it perform, wh
 ### Instagram Graph API (Business / Creator accounts)
 - Media-level insights via `GET /{ig-media-id}/insights` and account-level via `GET /{ig-user-id}/insights`. Available metrics include reach, impressions, engagement, saves, shares, views, likes, comments, profile activity. ([Meta docs](https://developers.facebook.com/docs/instagram-platform/insights/), [Elfsight guide 2026](https://elfsight.com/blog/instagram-graph-api-complete-developer-guide-for-2026/))
 - Since Graph API v21 (Jan 2025) several legacy metrics were deprecated: `video_views` for non-Reels, `profile_views`, `website_clicks`, `email_contacts`, etc. Sitare's schema deliberately models the surviving core set (reach, impressions, likes, comments, shares, saves, views) so it maps cleanly. ([insightIQ](https://www.insightiq.ai/blog/instagram-insights-api), [Phyllo](https://www.getphyllo.com/post/how-to-use-instagram-api-for-social-media-analytics))
-- **Retention constraint:** account-level (user) insights are only queryable for the last ~90 days; media-level insights persist up to ~2 years. Sitare therefore stores a `DailyMetric` snapshot per workspace per day — the ingestion job must run daily and archive, because 6-month trend lines cannot be back-filled later. ([social-api.ai](https://social-api.ai/blog/social-media-analytics-api))
+- **Retention constraint:** account-level (user) insights are only queryable for the last ~90 days; media-level insights persist up to ~2 years. Sitare therefore stores a `DailyMetric` snapshot per workspace per day — the ingestion job must run daily and archive, because 6-month trend lines cannot be back-filled later. The insights cron (`/api/cron/insights/sync`, every 6 hours) does this through the publishing provider (`fetchAccountInsights`), upserting yesterday and today per workspace; `?backfill=1` asks for up to 90 days and writes only what the provider returns. ([social-api.ai](https://social-api.ai/blog/social-media-analytics-api))
 - Access requires a Facebook App, App Review for `instagram_basic`, `instagram_manage_insights`, `pages_read_engagement`, and the Instagram account linked to a Facebook Page. Tokens are long-lived (60 days) and must be refreshed.
 
 ### Facebook Pages
@@ -74,6 +74,8 @@ The predictor (`src/lib/scoring/performance-score.ts`) is a transparent heuristi
 | Competition | 0.10 | Inverted trend competition | Hashtag/topic saturation from Hashtag Search + Data API |
 | Format | 0.12 | Platform×format base table × account format lift | Account's own format performance |
 | Posting Time | 0.08 | Account best-hour table | Follower-online-hours (`online_followers` insight) |
+
+**Calibration.** The weights above are the editorial prior and are not refitted. Once a workspace has 8+ published posts with a stored publish-time prediction (`Publication.predictedScore`, the raw heuristic score) and real insights (`Post.performanceScore`), `src/lib/scoring/calibration.ts` fits `adjusted = pivot + slope·(raw − pivot) + bias` by recency-weighted least squares (60-day half-life; posts under 3 days old are not judged), shrinks it toward no change by `n_eff / (n_eff + 10)`, and clamps it (bias ±15, slope 0.7–1.3). Below 8 posts, or if the fit would not have reduced the error on those posts, nothing is applied.
 
 ## 6. Demo dataset (SmileCare Dental Clinic, Varanasi)
 

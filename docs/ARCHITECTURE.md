@@ -8,7 +8,7 @@ Browser ── page (RSC) ──► getRepository() ──► StaticRepository |
    │
    └── client component ──► /api/ai/<service> ──► withAI()
                                │                    ├─ loadWorkspaceContext()  (repository)
-                               │                    ├─ overridesFromHeaders()  (Settings → headers)
+                               │                    ├─ resolveAIOverrides()    (headers > workspace key > env)
                                │                    └─ service(ctx, input, overrides)
                                │                          └─ runAITask()
                                │                               ├─ resolveProviderConfig()  env / headers / key pool
@@ -36,7 +36,7 @@ Browser ── page (RSC) ──► getRepository() ──► StaticRepository |
 
 ## Key design decisions
 
-- **Provider-agnostic AI.** No SDK lock-in: each provider is a ~60-line `fetch` adapter behind a common `AIProvider` interface. Model and key come from request headers, env, or a rotating key pool. Every service degrades to a deterministic mock so the product is always demoable.
+- **Provider-agnostic AI.** No SDK lock-in: each provider is a ~60-line `fetch` adapter behind a common `AIProvider` interface. Model and key come from request headers (demo/dev), the workspace's stored key, env, or a rotating key pool. Every service degrades to a deterministic mock so the product is always demoable.
 - **Explainable prediction.** The score is a weighted sum of seven named factors, each with an explanation and suggestion. LLM output only *narrates* and proposes edits; it never decides the number.
 - **Deterministic demo.** All demo data derives from fixed seeds and a fixed "today" (2026-09-03), so server and client render identical charts and screenshots are reproducible.
 - **Repository boundary.** Pages never import Prisma directly. Swapping the demo dataset for PostgreSQL (or a live ingestion pipeline) is confined to `src/lib/data`.
@@ -47,9 +47,9 @@ Browser ── page (RSC) ──► getRepository() ──► StaticRepository |
 
 - **Onboarding** (`/onboarding`, `src/lib/onboarding`): a resumable five-step flow (business, offering, contact, doctors for healthcare, look and feel) that saves each step to `Workspace.details`/`brand` through the repository and finishes with a first post. Validation (`steps.ts`) and persistence (`apply.ts`) are pure and unit-tested; the screens are in `src/components/onboarding`. The same fields are edited later in Settings → Contact, hours & doctors.
 - **Vertical packs** (`src/lib/verticals`): industry-level suggestions (services, post types, seasons, photo checklist, hidden categories). Skin & Hair and General Physician have packs; other industries get a generic one.
-- **Languages**: interface language is a cookie (`src/lib/i18n`, English source catalog, Hindi typed against it); content language is the workspace's `brand.language` (overridable per post). The script and video-script prompts carry a Hindi contract (Devanagari, spoken register, respectful *aap*).
+- **Languages**: interface language is a cookie (`src/lib/i18n`, English source catalog, Hindi typed against it; sections whose Hindi is unreviewed are listed in `HI_NEEDS_NATIVE_REVIEW`); content language is the workspace's `brand.language` (overridable per post). The script and video-script prompts carry a Hindi contract (Devanagari, spoken register, respectful *aap*).
 - **Hindi on images**: Satori cannot shape Devanagari, so text zones with Indic or Arabic script are typeset by sharp/Pango (`compose/shaped-text.ts`) and placed as pictures; measured line counts feed the layout through a `TextMeter`. Latin zones are unchanged.
-- **Compliance** (`src/lib/compliance`): a ruleset (`nmc-india`) gives generation prompts their rules, quality check its warnings, and the composer its facts strip (`compose/footer.ts`). Facts on posts come from structured profile data, never from a model.
+- **Compliance** (`src/lib/compliance`): a ruleset (`nmc-india`) gives generation prompts their rules, quality check its warnings, and the composer its facts strip (`compose/footer.ts`): under an image post, and on a video as `VideoTimeline.layers` (`compose/footer-layers.ts`: the AI mark throughout, the doctor/contact strip over the closing card) that both renderers draw. Facts on posts and videos come from structured profile data, never from a model.
 - **Workspace look and feel** (`src/lib/theme`, `src/components/theme`): the app is themed per business. `brand-theme.ts` turns the business's colours (else its kind of business's default) into an OKLCH override stylesheet for light and dark; the primary is nudged until text on it, and it as text, meets WCAG 4.5:1, and only validated hex values ever reach the CSS. `(app)/layout.tsx` injects it with `BrandTheme` and sets light/dark before first paint (cookie `sitare-theme`, else the vertical pack's `defaultTheme`: light for clinics). `identity.ts` gives the shell the business's name, mark (uploaded logo, else initials), kind of business, owner title ("Dr."), navigation vocabulary from the pack ("Clinic photos", "Clinic profile") and profile gaps; the sidebar, top bar, phone bottom navigation and the home welcome header read it. Sitare appears as "Powered by". Onboarding previews the chosen palette live.
 
 ## Content generation pipeline
@@ -79,7 +79,7 @@ Generator UI ──POST──► create ContentGeneration (queued) ──► aft
 
 ## Retention (flag `retention`)
 
-Behind the `retention` flag. Phase 0 prepares a daily list of patients to message and the message text; the owner sends it from their own WhatsApp via a `wa.me` link. Nothing calls WhatsApp or any provider. It has its own store (`src/lib/retention/store.ts`, outside the main `Repository`), its own API under `/api/retention` and its own tables, so it adds and removes cleanly. A provider layer for the WhatsApp Business API would follow the pattern of `src/lib/publish/providers` (phase 1). Design, rules and phases: docs/RETENTION.md.
+Behind the `retention` flag. Phase 0 prepares a daily list of patients to message and the message text; the owner sends it from their own WhatsApp via a `wa.me` link. Nothing calls WhatsApp or any provider. It has its own store (`src/lib/retention/store.ts`, outside the main `Repository`), its own API under `/api/retention` and its own tables, so it adds and removes cleanly. Phase 1's foundation is an opt-in provider layer, `src/lib/retention/providers` (a `WhatsAppProvider` interface with a deterministic `mock` and a Twilio adapter, the same pattern as `src/lib/publish/providers`); `src/lib/retention/send.ts` holds the send rules (recorded consent, no opted-out contacts, per-kind cooldown, compliance check, every attempt logged) so they apply to every provider, and `/api/retention/webhook` receives signed delivery and STOP callbacks. Design, rules and phases: docs/RETENTION.md.
 
 ## Publishing and the learning loop (branch `feature/publishing`)
 
@@ -93,7 +93,7 @@ finished generation ──► startPublication ──► Publication (queued)
                      runPublication (after())
                             │ signed URL for the file + workspace's profile key
                             ▼
-              PublishProvider (ayrshare | mock)  ──►  platform
+              PublishProvider (ayrshare | meta | youtube | direct | mock)  ──►  platform
                             ▲
  /api/cron/insights/sync ───┘ fetchInsights ─► Post (real numbers, generationId, externalId)
                                                   │
@@ -102,9 +102,13 @@ finished generation ──► startPublication ──► Publication (queued)
               Ideas ("your educational posts earn 1.4×…"), predictor, AI context
 ```
 
-- `src/lib/publish/` mirrors the AI layers: `types.ts` (contract), `providers/` (Ayrshare, mock), `index.ts` (config, retry), `service.ts` (publish flow), `insights.ts` (sync). Sitare owns what to post and when; a provider only carries it and reports numbers.
+- `src/lib/publish/` mirrors the AI layers: `types.ts` (contract), `providers/` (Ayrshare, mock, `meta`, `youtube`, `direct`), `index.ts` (config, registry, retry), `service.ts` (publish flow), `insights.ts` (sync), `account.ts` (loads a workspace's decrypted credentials), `credentials.ts` and `oauth.ts` (the OAuth connection for the direct providers). Sitare owns what to post and when; a provider only carries it and reports numbers.
+- `snapshots.ts` runs in the same cron: per workspace it reads the account's own numbers through the optional `fetchAccountInsights` on the provider interface and upserts one `DailyMetric` row per day (`analytics/daily-metrics.ts` is the pure builder); `?backfill=1` asks for as much history as the provider has, up to 90 days.
+- Calibration: `scoring/calibration.ts` (pure) fits a per-workspace bias and slope from stored publish-time predictions vs. outcomes; `analytics/calibrate.ts` loads it, and `loadWorkspaceContext`, the Ideas page and the predictor pass it to `computePerformanceScore`. The prediction stored at publish time stays the raw score so the fit never learns from its own output.
 - A `Post` exists only once it has real numbers, so a just-published item never drags averages down. A scheduled post becomes published when the sync first sees numbers for it.
+- **Workspace AI keys** (`src/lib/ai/workspace-secrets.ts`, table `WorkspaceAiSecret`): an Owner stores a provider key in Settings; it is sealed with `AI_SECRETS_KEY` (AES-256-GCM, bound to `workspace:provider` so a copied row will not decrypt) and never returned, only "set" and the last 4 characters. Routes call `resolveAIOverrides(headers, workspaceId)` once, before queuing work, which decrypts the key for the provider in use and hands the AI layer an ordinary `AIRequestOverrides` marked `source: "workspace"` (never readable from headers). The AI layer, the orchestrator and the stages are unchanged and the browser still never calls a provider. Precedence: browser headers (only where the workspace has no key for that provider, or in development) > workspace key > environment. A stored key that cannot be read fails the request with a clear message rather than falling over to the environment's key. Only Owners can set or clear keys (`assertCanManageAISecrets`); RLS is on with no policy.
 - Provider secrets (a workspace's profile key) are encrypted with `SOCIAL_TOKEN_KEY` (`src/lib/crypto/secret-box.ts`) in `SocialConnection`, which has RLS on and no policy: only the server reads it.
+- **Direct providers** (`meta` = Instagram Graph API, `youtube` = YouTube Data API v3, `direct` = both by platform) sit behind the same `PublishProvider` interface, so callers are unchanged; Ayrshare stays the default. A workspace's OAuth tokens for Instagram and YouTube are one JSON document, encrypted into the existing `SocialConnection.secretEnc` (provider = the configured name; no new table). `loadPublishAccount` decrypts it per call and gives the adapter an `onCredentialsChanged` hook, so a token the adapter renews (Instagram's 60-day token, YouTube's hourly access token) is stored again. Connecting runs through `/api/social/oauth/[platform]/authorize|callback`; the `state` is HMAC-signed (key derived from `SOCIAL_TOKEN_KEY`) and bound to workspace, user, platform and a 10-minute expiry. Instagram cannot schedule or deduplicate, so scheduling is refused and the publish step is never retried blindly; YouTube scheduling uses private + `publishAt`. These adapters are tested with stubbed `fetch` only and have never been run against live accounts or passed platform review.
 
 ## Trend ingestion
 

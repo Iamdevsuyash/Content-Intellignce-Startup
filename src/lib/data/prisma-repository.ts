@@ -1,4 +1,4 @@
-import type { Asset as AssetRow, ContentGeneration as GenerationRow, Post as PostRow, Prisma, PrismaClient, Publication as PublicationRow, SocialConnection as ConnectionRow, TrendObservation as ObservationRow, TrendSignal as SignalRow, Workspace as WorkspaceRow } from "@prisma/client";
+import type { Asset as AssetRow, ContentGeneration as GenerationRow, Post as PostRow, Prisma, PrismaClient, Publication as PublicationRow, SocialConnection as ConnectionRow, WorkspaceAiSecret as AiSecretRow, TrendObservation as ObservationRow, TrendSignal as SignalRow, Workspace as WorkspaceRow } from "@prisma/client";
 import type {
   Asset,
   AssetInput,
@@ -29,6 +29,8 @@ import type {
   PublicationUpdate,
   SocialConnection,
   SocialConnectionRecord,
+  WorkspaceAiSecret,
+  WorkspaceAiSecretRecord,
   Tone,
   LiveTrendInput,
   Trend,
@@ -84,6 +86,18 @@ export class PrismaRepository implements Repository {
       posts: r.posts,
       profileVisits: r.profileVisits,
     }));
+  }
+
+  async upsertDailyMetrics(workspaceId: string, rows: DailyMetric[]): Promise<number> {
+    if (!rows.length) return 0;
+    await this.prisma.$transaction(
+      rows.map((m) => {
+        const data = { reach: m.reach, impressions: m.impressions, engagement: m.engagement, followers: m.followers, followerDelta: m.followerDelta, posts: m.posts, profileVisits: m.profileVisits };
+        const date = new Date(`${m.date}T00:00:00.000Z`);
+        return this.prisma.dailyMetric.upsert({ where: { workspaceId_date: { workspaceId, date } }, create: { workspaceId, date, ...data }, update: data });
+      }),
+    );
+    return rows.length;
   }
 
   async listTrends(workspaceId: string): Promise<Trend[]> {
@@ -623,6 +637,29 @@ export class PrismaRepository implements Repository {
     await this.prisma.socialConnection.deleteMany({ where: { workspaceId, provider } });
   }
 
+  async listAiSecrets(workspaceId: string): Promise<WorkspaceAiSecret[]> {
+    const rows = await this.prisma.workspaceAiSecret.findMany({ where: { workspaceId }, orderBy: { provider: "asc" } });
+    return rows.map(toAiSecret);
+  }
+
+  async getAiSecretRecords(workspaceId: string): Promise<WorkspaceAiSecretRecord[]> {
+    const rows = await this.prisma.workspaceAiSecret.findMany({ where: { workspaceId }, orderBy: { provider: "asc" } });
+    return rows.map((r) => ({ ...toAiSecret(r), secretEnc: r.secretEnc }));
+  }
+
+  async saveAiSecret(workspaceId: string, data: { provider: WorkspaceAiSecret["provider"]; secretEnc: string; last4: string; updatedById?: string | null }): Promise<WorkspaceAiSecret> {
+    const row = await this.prisma.workspaceAiSecret.upsert({
+      where: { workspaceId_provider: { workspaceId, provider: data.provider } },
+      create: { workspaceId, provider: data.provider, secretEnc: data.secretEnc, last4: data.last4, updatedById: data.updatedById ?? null },
+      update: { secretEnc: data.secretEnc, last4: data.last4, updatedById: data.updatedById ?? null },
+    });
+    return toAiSecret(row);
+  }
+
+  async deleteAiSecret(workspaceId: string, provider: WorkspaceAiSecret["provider"]): Promise<void> {
+    await this.prisma.workspaceAiSecret.deleteMany({ where: { workspaceId, provider } });
+  }
+
   async upsertPublishedPost(workspaceId: string, post: Omit<Post, "id" | "workspaceId"> & { externalId: string }): Promise<Post> {
     const data = {
       title: post.title,
@@ -825,4 +862,8 @@ function toPublication(r: PublicationRow): Publication {
 
 function toConnection(r: ConnectionRow): SocialConnection {
   return { id: r.id, workspaceId: r.workspaceId, provider: r.provider, label: r.label, status: r.status === "error" ? "error" : "active", createdAt: r.createdAt.toISOString() };
+}
+
+function toAiSecret(r: AiSecretRow): WorkspaceAiSecret {
+  return { workspaceId: r.workspaceId, provider: r.provider as WorkspaceAiSecret["provider"], last4: r.last4, updatedAt: r.updatedAt.toISOString() };
 }

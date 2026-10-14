@@ -53,11 +53,15 @@ export function firstName(fullName: string): string {
   return fullName.trim().split(/\s+/)[0] ?? "";
 }
 
-/** Builds the message for one contact. `clinic` is the business name. */
-export function buildMessage(kind: OutreachKind, contact: RetentionContact, language: RetentionLanguage, clinic: string, timeZone: string): string {
+/** The values a template is filled with; also what an approved provider template receives as its variables. */
+export function messageVars(kind: OutreachKind, contact: RetentionContact, language: RetentionLanguage, clinic: string, timeZone: string): MessageVars {
   let when = "";
   if (kind === "appointment" && contact.appointmentAt) when = formatWhen(contact.appointmentAt, language, timeZone, true);
   if (kind === "followup" && contact.followUpOn) when = formatWhen(new Date(`${contact.followUpOn}T12:00:00Z`), language, "UTC", false);
-  const vars: MessageVars = { name: firstName(contact.name), clinic, treatment: contact.treatment, when };
-  return (language === "hi" ? HI : EN)[kind](vars);
+  return { name: firstName(contact.name), clinic, treatment: contact.treatment, when };
+}
+
+/** Builds the message for one contact. `clinic` is the business name. */
+export function buildMessage(kind: OutreachKind, contact: RetentionContact, language: RetentionLanguage, clinic: string, timeZone: string): string {
+  return (language === "hi" ? HI : EN)[kind](messageVars(kind, contact, language, clinic, timeZone));
 }

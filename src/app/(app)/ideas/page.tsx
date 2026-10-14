@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { IdeasBoard, type IdeaCard } from "@/components/ideas/ideas-board";
 import { accountSignals } from "@/lib/analytics/aggregate";
+import { calibrationFor } from "@/lib/analytics/calibrate";
 import { learnedFromPosts } from "@/lib/analytics/learned";
 import { getRepository } from "@/lib/data";
 import { requireWorkspace } from "@/lib/auth/session";
@@ -10,7 +11,10 @@ import { computePerformanceScore, inferCategory } from "@/lib/scoring/performanc
 import type { ContentFormat } from "@/lib/types";
 import { describeVideoRenderer } from "@/lib/video";
 
-export const metadata: Metadata = { title: "Content Ideas" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("nav.ideas") };
+}
 
 export default async function IdeasPage() {
   const { workspace } = await requireWorkspace();
@@ -21,6 +25,7 @@ export default async function IdeasPage() {
     describeVideoRenderer(),
   ]);
   const signals = accountSignals(posts);
+  const calibration = await calibrationFor(workspace!.id, posts);
   const industry = workspace?.industry ?? "healthcare-dental";
   const { t, locale } = await getT();
   // Clinics are not offered promotional, testimonial or before-after ideas (advertising rules).
@@ -42,6 +47,7 @@ export default async function IdeasPage() {
           postingHour: signals.bestHours[0] ?? 19,
           trends,
           accountSignals: signals,
+          calibration,
         });
         return {
           id: `${t.id}_${i}`,

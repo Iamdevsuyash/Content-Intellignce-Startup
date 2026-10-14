@@ -409,6 +409,22 @@ export interface SocialConnectionRecord extends SocialConnection {
   secretEnc: string;
 }
 
+/**
+ * A workspace's own AI provider key, as the browser may see it: that one is set and its last four
+ * characters, never the key. Owners set and clear these in Settings.
+ */
+export interface WorkspaceAiSecret {
+  workspaceId: string;
+  provider: "anthropic" | "openai" | "gemini";
+  last4: string;
+  updatedAt: string;
+}
+
+/** Server-side only: the secret with its encrypted key. */
+export interface WorkspaceAiSecretRecord extends WorkspaceAiSecret {
+  secretEnc: string;
+}
+
 export interface DailyMetric {
   date: string; // YYYY-MM-DD
   reach: number;

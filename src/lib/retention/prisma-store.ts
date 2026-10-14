@@ -1,6 +1,7 @@
 import type { Prisma, PrismaClient, RetentionContact as Row, RetentionOutreach as OutreachRow } from "@prisma/client";
+import { advanceStatus } from "./status";
 import { DuplicateContactError, type RetentionStore } from "./store";
-import type { OutreachCreate, OutreachKind, RetentionContact, RetentionContactUpdate, RetentionLanguage, RetentionOutreach } from "./types";
+import type { OutreachCreate, OutreachKind, OutreachStatus, OutreachUpdate, RetentionContact, RetentionContactUpdate, RetentionLanguage, RetentionOutreach } from "./types";
 import type { ValidInput } from "./validate";
 
 function toContact(r: Row): RetentionContact {
@@ -29,10 +30,15 @@ function toOutreach(r: OutreachRow): RetentionOutreach {
     workspaceId: r.workspaceId,
     contactId: r.contactId,
     kind: r.kind as OutreachKind,
-    channel: "whatsapp-link",
+    channel: r.channel === "whatsapp-api" ? "whatsapp-api" : "whatsapp-link",
+    status: r.status as OutreachStatus,
+    provider: r.provider,
+    providerMessageId: r.providerMessageId,
+    error: r.error,
     language: r.language === "hi" ? "hi" : "en",
     message: r.message,
     createdAt: r.createdAt.toISOString(),
+    updatedAt: r.updatedAt.toISOString(),
   };
 }
 
@@ -126,6 +132,30 @@ export class PrismaRetentionStore implements RetentionStore {
   async recordOutreach(workspaceId: string, data: OutreachCreate) {
     const contact = await this.db.retentionContact.findFirst({ where: { id: data.contactId, workspaceId }, select: { id: true } });
     if (!contact) return null;
-    return toOutreach(await this.db.retentionOutreach.create({ data: { ...data, workspaceId } }));
+    const { channel, status, provider, error, ...rest } = data;
+    return toOutreach(
+      await this.db.retentionOutreach.create({
+        data: { ...rest, workspaceId, channel: channel ?? "whatsapp-link", status: status ?? "opened", provider: provider ?? null, error: error ?? null },
+      }),
+    );
+  }
+
+  async updateOutreach(workspaceId: string, id: string, patch: OutreachUpdate) {
+    const current = await this.db.retentionOutreach.findFirst({ where: { id, workspaceId }, select: { id: true } });
+    if (!current) return null;
+    return toOutreach(await this.db.retentionOutreach.update({ where: { id }, data: patch }));
+  }
+
+  async applyDeliveryStatus(providerMessageId: string, status: OutreachStatus, error?: string | null) {
+    const row = await this.db.retentionOutreach.findUnique({ where: { providerMessageId } });
+    if (!row) return null;
+    const advanced = advanceStatus(row.status as OutreachStatus, status);
+    if (!advanced) return null;
+    return toOutreach(await this.db.retentionOutreach.update({ where: { id: row.id }, data: { status: advanced, ...(advanced === "failed" ? { error: error ?? "Delivery failed" } : {}) } }));
+  }
+
+  async optOutByPhone(phone: string) {
+    const { count } = await this.db.retentionContact.updateMany({ where: { phone, optedOutAt: null }, data: { optedOutAt: new Date() } });
+    return count;
   }
 }

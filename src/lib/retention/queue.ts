@@ -1,6 +1,7 @@
 import { addDays, daysBetween, localDate } from "./dates";
 import { buildMessage } from "./messages";
 import { whatsappUrl } from "./phone";
+import { countsTowardCooldown } from "./status";
 import type { DueItem, OutreachKind, RetentionContact, RetentionOutreach } from "./types";
 
 /** Hours before the same kind of message to the same person may appear on the list again. */
@@ -21,9 +22,13 @@ export interface QueueOptions {
   clinic: string;
 }
 
-function recentlyContacted(history: RetentionOutreach[], contactId: string, kind: OutreachKind, now: Date): boolean {
+/**
+ * Whether the person already got (or is getting) this kind of message within its cooldown, by any
+ * channel. Failed and blocked attempts never reached them, so they do not count.
+ */
+export function recentlyContacted(history: RetentionOutreach[], contactId: string, kind: OutreachKind, now: Date): boolean {
   const cutoff = now.getTime() - COOLDOWN_HOURS[kind] * 3_600_000;
-  return history.some((o) => o.contactId === contactId && o.kind === kind && Date.parse(o.createdAt) >= cutoff);
+  return history.some((o) => o.contactId === contactId && o.kind === kind && countsTowardCooldown(o.status) && Date.parse(o.createdAt) >= cutoff);
 }
 
 /**
@@ -31,13 +36,13 @@ function recentlyContacted(history: RetentionOutreach[], contactId: string, kind
  * an upcoming appointment beats an open follow-up, which beats a return-visit recall (someone
  * with a booking is already coming, so no recall is shown).
  */
-function dueKind(c: RetentionContact, today: string, now: Date, timeZone: string): { kind: OutreachKind; overdueDays: number; reason: string } | null {
+function dueKind(c: RetentionContact, today: string, now: Date, timeZone: string): Pick<DueItem, "kind" | "overdueDays" | "reason" | "reasonCode" | "reasonDays"> | null {
   if (c.appointmentAt) {
     const at = new Date(c.appointmentAt);
     if (at.getTime() > now.getTime()) {
       const ahead = daysBetween(today, localDate(at, timeZone));
       if (ahead <= APPOINTMENT_LOOKAHEAD_DAYS) {
-        return { kind: "appointment", overdueDays: 0, reason: ahead === 0 ? "Appointment today" : "Appointment tomorrow" };
+        return { kind: "appointment", overdueDays: 0, reason: ahead === 0 ? "Appointment today" : "Appointment tomorrow", reasonCode: ahead === 0 ? "appointmentToday" : "appointmentTomorrow", reasonDays: ahead };
       }
       // Already booked for later: nothing else to chase until the visit has happened.
       return null;
@@ -45,12 +50,19 @@ function dueKind(c: RetentionContact, today: string, now: Date, timeZone: string
   }
   if (c.followUpOn && c.followUpOn <= today) {
     const late = daysBetween(c.followUpOn, today);
-    return { kind: "followup", overdueDays: late, reason: late === 0 ? "Follow-up due today" : `Follow-up ${late} day${late === 1 ? "" : "s"} overdue` };
+    return {
+      kind: "followup",
+      overdueDays: late,
+      reason: late === 0 ? "Follow-up due today" : `Follow-up ${late} day${late === 1 ? "" : "s"} overdue`,
+      reasonCode: late === 0 ? "followupToday" : "followupOverdue",
+      reasonDays: late,
+    };
   }
   if (c.lastVisitOn && c.recallAfterDays) {
     const dueOn = addDays(c.lastVisitOn, c.recallAfterDays);
     if (dueOn <= today) {
-      return { kind: "recall", overdueDays: daysBetween(dueOn, today), reason: `Last visit ${daysBetween(c.lastVisitOn, today)} days ago` };
+      const since = daysBetween(c.lastVisitOn, today);
+      return { kind: "recall", overdueDays: daysBetween(dueOn, today), reason: `Last visit ${since} days ago`, reasonCode: "recallSince", reasonDays: since };
     }
   }
   return null;

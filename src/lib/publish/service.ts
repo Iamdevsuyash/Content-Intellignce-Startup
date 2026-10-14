@@ -8,7 +8,6 @@
  */
 import "server-only";
 import { createHash } from "node:crypto";
-import { decryptSecret } from "@/lib/crypto/secret-box";
 import { getRepository } from "@/lib/data";
 import { errorMessage } from "@/lib/errors";
 import { postScriptSchema } from "@/lib/pipeline/schemas";
@@ -16,7 +15,8 @@ import { accountSignals } from "@/lib/analytics/aggregate";
 import { computePerformanceScore, inferCategory } from "@/lib/scoring/performance-score";
 import { getStorage } from "@/lib/storage";
 import type { Platform, Publication } from "@/lib/types";
-import { publishPost, resolvePublishConfig, type PublishAccount } from "./index";
+import { loadPublishAccount } from "./account";
+import { publishPost, resolvePublishConfig } from "./index";
 
 /** Scheduled posts must be at least this far ahead, and no further than a year. */
 const MIN_LEAD_MS = 5 * 60_000;
@@ -87,7 +87,11 @@ export async function startPublication(workspaceId: string, input: StartPublicat
   });
 }
 
-/** The performance score Sitare predicts for this post, from the account's own history. */
+/**
+ * The performance score Sitare predicts for this post, from the account's own history. This is the
+ * raw heuristic score on purpose (no calibration passed, `rawScore` stored): calibration is fitted
+ * from these stored predictions, so storing a calibrated one would make it learn from its own output.
+ */
 async function predictScore(workspaceId: string, caption: string, platform: Platform, isVideo: boolean, scheduledFor?: string): Promise<number | null> {
   const repo = await getRepository();
   const [workspace, posts, trends] = await Promise.all([repo.getWorkspace(workspaceId), repo.listPosts(workspaceId), repo.listTrends(workspaceId)]);
@@ -101,18 +105,12 @@ async function predictScore(workspaceId: string, caption: string, platform: Plat
     postingHour: hourIn(workspace.timezone, scheduledFor ? new Date(scheduledFor) : new Date()),
     trends,
     accountSignals: accountSignals(posts),
-  }).score;
+  }).rawScore;
 }
 
 /** The text that is posted: the caption, then the hashtags. */
 export function fullCaption(caption: string, hashtags: string[]): string {
   return [caption.trim(), hashtags.map((h) => `#${h.replace(/^#/, "")}`).join(" ")].filter(Boolean).join("\n\n");
-}
-
-/** The workspace's own provider credentials, if it has any. */
-async function accountFor(workspaceId: string, provider: string): Promise<PublishAccount> {
-  const connection = await (await getRepository()).getSocialConnection(workspaceId, provider);
-  return connection ? { profileKey: decryptSecret(connection.secretEnc) } : {};
 }
 
 /** Carries a queued (or failed) publication out. Never throws: the outcome is on the publication. */
@@ -148,7 +146,7 @@ export async function runPublication(workspaceId: string, publicationId: string)
         // Stable per publication and attempt count: a retry after a dropped connection cannot post twice.
         idempotencyKey: createHash("sha256").update(`${pub.id}:${pub.attempts}`).digest("hex").slice(0, 32),
       },
-      await accountFor(workspaceId, cfg.provider),
+      await loadPublishAccount(workspaceId, cfg.provider),
       cfg,
     );
 

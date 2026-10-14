@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { z } from "zod";
-import { overridesFromHeaders } from "@/lib/ai/config";
+import { resolveAIOverrides } from "@/lib/ai/workspace-secrets";
 import { ApiError, fail, ok, parseBody, resolveWorkspaceFromRequest } from "@/lib/api";
 import { getRepository } from "@/lib/data";
 import { MAX_ACTIVE_PER_WORKSPACE, countActiveGenerations, failIfStale, runGeneration } from "@/lib/pipeline";
@@ -42,6 +42,8 @@ export async function POST(req: Request) {
     const { workspaceId, userId } = await resolveWorkspaceFromRequest(req, { requireWrite: true });
     const { format, ...input } = await parseBody(req, createSchema);
     const repo = await getRepository();
+    // Before the job exists: an unreadable workspace key fails the request instead of a queued job.
+    const overrides = await resolveAIOverrides(req.headers, workspaceId, repo);
 
     if (format === "video") {
       const renderer = await describeVideoRenderer();
@@ -56,7 +58,6 @@ export async function POST(req: Request) {
     }
 
     const generation = await repo.createGeneration(workspaceId, { format, input, createdById: userId });
-    const overrides = overridesFromHeaders(req.headers);
     after(() => runGeneration(workspaceId, generation.id, { overrides }));
     return ok(generation, undefined, { status: 202 });
   } catch (err) {

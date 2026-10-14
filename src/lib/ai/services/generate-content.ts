@@ -42,6 +42,7 @@ function mockGenerate(ctx: WorkspaceContext, input: GenerateInput): GeneratedCon
     postingHour: 19,
     trends: ctx.trends,
     accountSignals: ctx.signals,
+    calibration: ctx.calibration,
   }).score;
 
   const ctas: Record<string, string> = {

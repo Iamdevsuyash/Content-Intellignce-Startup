@@ -58,6 +58,21 @@ export interface TimelineScene {
   overlayFadeSec: number;
 }
 
+/**
+ * A frame-sized transparent picture drawn over the finished scenes (above their cross-fades) for a
+ * stretch of the video: the AI-generated mark and the doctor/contact strip that regulated
+ * businesses must show. Unlike a scene's overlay it does not fade with its scene.
+ */
+export interface TimelineLayer {
+  id: string;
+  overlay: TimelineImage;
+  /** Seconds from the start of the video. */
+  startSec: number;
+  durationSec: number;
+  /** Fade-in length in seconds; 0 shows the layer at once. */
+  fadeSec: number;
+}
+
 export interface VideoTimeline {
   width: number;
   height: number;
@@ -65,6 +80,8 @@ export interface VideoTimeline {
   /** Cross-fade between consecutive scenes in seconds; 0 is a hard cut. */
   transitionSec: number;
   scenes: TimelineScene[];
+  /** Layers above all scenes (see `TimelineLayer`); absent or empty for none. */
+  layers?: TimelineLayer[];
   /** Narration under the whole video; absent or null for a silent video. */
   audio?: TimelineAudio | null;
 }

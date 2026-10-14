@@ -212,7 +212,11 @@ export const CTA_PADDING = CTA_PAD;
 /** Accent bar above the headline on solid panels. */
 export const ACCENT_BAR = { width: 96, height: 8, gap: 28 };
 
-export function planScene(scene: LayoutScene, canvas: { width: number; height: number }, fonts: { heading: BrandFont; body: BrandFont }, hasLogo: boolean, meter?: TextMeter): ScenePlan {
+/**
+ * `bottomReserve` keeps that many px free at the foot of the closing card's safe area, for the facts
+ * strip a video lays over it (see `footer-layers.ts`); other templates ignore it.
+ */
+export function planScene(scene: LayoutScene, canvas: { width: number; height: number }, fonts: { heading: BrandFont; body: BrandFont }, hasLogo: boolean, meter?: TextMeter, bottomReserve = 0): ScenePlan {
   const { width: W, height: H } = canvas;
   const corner = hasLogo && scene.logoPlacement !== "none" ? scene.logoPlacement : null;
   const boxWidth = W - 2 * CANVAS_PAD;
@@ -335,7 +339,7 @@ export function planScene(scene: LayoutScene, canvas: { width: number; height: n
       // Centred column in the safe area: the logo as the hero, then name, closing line and CTA.
       const safe = REEL_SAFE_AREA;
       const box = W - 2 * END_CARD_PAD_X;
-      const safeHeight = H - safe.top - safe.bottom;
+      const safeHeight = H - safe.top - safe.bottom - bottomReserve;
       const logoChip = hasLogo && scene.logoPlacement !== "none" ? { width: END_CARD_LOGO_BOX.width + 2 * LOGO_CHIP_PAD, height: END_CARD_LOGO_BOX.height + 2 * LOGO_CHIP_PAD } : null;
       const logoSpace = logoChip ? logoChip.height + 64 : 0;
       const block = fitBlock(scene, "end-card", box, safeHeight - logoSpace - ACCENT_BAR.height - ACCENT_BAR.gap, fonts, meter);

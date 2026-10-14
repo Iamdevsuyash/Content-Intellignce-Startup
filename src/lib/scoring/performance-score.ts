@@ -11,6 +11,7 @@
  *   Posting Time        0.08
  */
 import type { ContentCategory, ContentFormat, Industry, Platform, Trend } from "@/lib/types";
+import { applyCalibration, calibrationNote, type Calibration, type CalibrationApplied } from "./calibration";
 
 export interface ScoreInput {
   idea: string;
@@ -28,6 +29,11 @@ export interface ScoreInput {
     formatLift?: Partial<Record<ContentFormat, number>>;
     bestHours?: number[];
   };
+  /**
+   * This workspace's correction, fitted from past predictions against outcomes (see calibration.ts).
+   * The factor weights stay the editorial prior; this only nudges the finished score. Omit for the raw heuristic.
+   */
+  calibration?: Calibration;
 }
 
 export interface ScoreFactor {
@@ -41,7 +47,12 @@ export interface ScoreFactor {
 }
 
 export interface ScoreResult {
+  /** The score to show: `rawScore` with the workspace's calibration applied, when there is one. */
   score: number;
+  /** The heuristic's own score, the sum of the factor contributions. This is what is stored to learn from. */
+  rawScore: number;
+  /** Set only when calibration is applied; says by how much it moved this score and from how many posts. */
+  calibration?: CalibrationApplied;
   grade: "A" | "B" | "C" | "D";
   factors: ScoreFactor[];
   matchedTrends: { id: string; name: string; similarity: number }[];
@@ -260,7 +271,8 @@ export function computePerformanceScore(input: ScoreInput): ScoreResult {
   });
   if (!best.includes(hour)) improvements.push(`Post between ${fmtHour(best[0])} and ${fmtHour(best[best.length - 1] + 1)} when your followers are most active.`);
 
-  const score = Math.round(clamp(factors.reduce((s, f) => s + f.contribution, 0)));
+  const rawScore = Math.round(clamp(factors.reduce((s, f) => s + f.contribution, 0)));
+  const { score, delta } = applyCalibration(rawScore, input.calibration);
   const grade = score >= 80 ? "A" : score >= 65 ? "B" : score >= 50 ? "C" : "D";
 
   // Expected reach: scale by score exponentially relative to account baseline
@@ -271,8 +283,11 @@ export function computePerformanceScore(input: ScoreInput): ScoreResult {
   const expectedEngagementRate = Math.round((2.2 + (score / 100) * 6.5 + (input.format === "carousel" ? 0.8 : 0)) * 10) / 10;
   const viralityProbability = Math.round(clamp(Math.pow(score / 100, 3.2) * 100 * (input.format === "reel" ? 1.15 : 0.85), 1, 92));
 
+  const calibration = calibrationNote(input.calibration, delta);
   return {
     score,
+    rawScore,
+    ...(calibration ? { calibration } : {}),
     grade,
     factors,
     matchedTrends: matched.map(({ id, name, similarity }) => ({ id, name, similarity })),

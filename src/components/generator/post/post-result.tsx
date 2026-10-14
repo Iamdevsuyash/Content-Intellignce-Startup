@@ -25,11 +25,13 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useT } from "@/lib/i18n/client";
+import type { MessageKey, TFunction } from "@/lib/i18n";
 import { COPY_TARGETS, type PostScript, type VideoScript } from "@/lib/pipeline/schemas";
 import { GENERATION_STAGES, type ContentGeneration, type GenerationStage, type Platform } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { isActive, type RegenerateBody } from "./api";
-import { compositionOf, isVideo, outputNoun, placeholderNote, postFileName, reportOf, scriptOf, selectionOf, stageLabels } from "./model";
+import { compositionOf, isVideo, placeholderNote, postFileName, reportOf, scriptOf, selectionOf, stageLabels } from "./model";
 import { FEATURES } from "@/lib/features";
 import { PostPreview, type PreviewBusiness } from "./post-preview";
 import { PostProgress } from "./post-progress";
@@ -83,6 +85,7 @@ export function PostResult({ generation: g, versions, business, readOnly, platfo
 /* ---------------------------------- preview media ---------------------------------- */
 
 function Media({ generation: g }: { generation: ContentGeneration }) {
+  const t = useT();
   const [loaded, setLoaded] = useState(false);
   if (g.status === "completed" && g.outputAssetId && isVideo(g)) {
     return (
@@ -117,7 +120,7 @@ function Media({ generation: g }: { generation: ContentGeneration }) {
     return (
       <div className="flex size-full flex-col items-center justify-center gap-2 text-muted-foreground">
         <ImageIcon className="size-8" />
-        <span className="text-xs">No {isVideo(g) ? "video" : "image"} this time</span>
+        <span className="text-xs">{t(isVideo(g) ? "post.result.noVideo" : "post.result.noImage")}</span>
       </div>
     );
   }
@@ -125,7 +128,7 @@ function Media({ generation: g }: { generation: ContentGeneration }) {
     <div className="flex size-full flex-col items-center justify-center gap-3 bg-gradient-to-br from-primary/10 via-muted to-muted">
       <div className="absolute inset-0 animate-pulse bg-gradient-to-t from-primary/5 to-transparent" />
       <Wand2 className="relative size-8 animate-pulse text-primary/70" />
-      <span className="relative text-xs font-medium text-muted-foreground">{g.currentStage ? stageLabels(g.format)[g.currentStage].doing : "Getting started"}…</span>
+      <span className="relative text-xs font-medium text-muted-foreground">{g.currentStage ? stageLabels(g.format, t)[g.currentStage].doing : t("post.result.mediaStarting")}…</span>
     </div>
   );
 }
@@ -133,9 +136,10 @@ function Media({ generation: g }: { generation: ContentGeneration }) {
 /* ---------------------------------- versions ---------------------------------- */
 
 function VersionPills({ versions, activeId, onSelect }: { versions: ContentGeneration[]; activeId: string; onSelect: (id: string) => void }) {
+  const t = useT();
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      <span className="mr-1 text-xs text-muted-foreground">Versions</span>
+      <span className="mr-1 text-xs text-muted-foreground">{t("post.result.versions")}</span>
       {versions.map((v) => (
         <button
           key={v.id}
@@ -187,9 +191,9 @@ function downloadCaptions(g: ContentGeneration) {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-async function fetchPost(g: ContentGeneration): Promise<File> {
+async function fetchPost(g: ContentGeneration, t: TFunction): Promise<File> {
   const res = await fetch(assetFileUrl(g.outputAssetId!));
-  if (!res.ok) throw new Error(`Could not load the ${outputNoun(g)}`);
+  if (!res.ok) throw new Error(t(isVideo(g) ? "post.result.couldNotLoadVideo" : "post.result.couldNotLoadPost"));
   const blob = await res.blob();
   return new File([blob], postFileName(g), { type: blob.type || (isVideo(g) ? "video/mp4" : "image/jpeg") });
 }
@@ -205,6 +209,7 @@ function ReadyPanel({
   readOnly: boolean;
   onRegenerate: Props["onRegenerate"];
 }) {
+  const t = useT();
   const report = reportOf(g);
   const issues = report?.checks.filter((c) => c.status === "fail") ?? [];
   const [busy, setBusy] = useState<"download" | "share" | "fix" | null>(null);
@@ -216,22 +221,22 @@ function ReadyPanel({
       await navigator.clipboard.writeText(captionText(script));
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-      if (!silent) toast.success("Caption copied");
+      if (!silent) toast.success(t("post.result.captionCopied"));
     } catch {
-      if (!silent) toast.error("Could not copy — select the caption and copy it manually");
+      if (!silent) toast.error(t("post.result.copyFailed"));
     }
   };
 
   const download = async () => {
     setBusy("download");
     try {
-      const file = await fetchPost(g);
+      const file = await fetchPost(g, t);
       const url = URL.createObjectURL(file);
       const a = Object.assign(document.createElement("a"), { href: url, download: file.name });
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Download failed");
+      toast.error(err instanceof Error ? err.message : t("post.result.downloadFailed"));
     } finally {
       setBusy(null);
     }
@@ -242,10 +247,10 @@ function ReadyPanel({
     try {
       // Instagram drops shared text, so the caption goes to the clipboard to paste.
       await copyCaption(true);
-      const file = await fetchPost(g);
+      const file = await fetchPost(g, t);
       await navigator.share({ files: [file], text: captionText(script) });
     } catch (err) {
-      if ((err as Error)?.name !== "AbortError") toast.error("Sharing failed — try Download instead");
+      if ((err as Error)?.name !== "AbortError") toast.error(t("post.result.shareFailed"));
     } finally {
       setBusy(null);
     }
@@ -259,8 +264,8 @@ function ReadyPanel({
             <ShieldCheck className="size-5" />
           </span>
           <div>
-            <h3 className="text-base font-semibold">Ready to post</h3>
-            <p className="text-sm text-muted-foreground">Spelling, {isVideo(g) ? "timing, " : ""}text fit, colours and your branding were checked.</p>
+            <h3 className="text-base font-semibold">{t("post.result.readyTitle")}</h3>
+            <p className="text-sm text-muted-foreground">{t(isVideo(g) ? "post.result.readyBodyVideo" : "post.result.readyBodyPost")}</p>
           </div>
         </div>
       ) : (
@@ -270,8 +275,8 @@ function ReadyPanel({
               <AlertTriangle className="size-5" />
             </span>
             <div>
-              <h3 className="text-base font-semibold">Ready — please have a quick look</h3>
-              <p className="text-sm text-muted-foreground">Our check spotted {issues.length === 1 ? "one thing" : "a few things"} we couldn&apos;t fix on our own.</p>
+              <h3 className="text-base font-semibold">{t("post.result.lookTitle")}</h3>
+              <p className="text-sm text-muted-foreground">{t(issues.length === 1 ? "post.result.lookOne" : "post.result.lookMany")}</p>
             </div>
           </div>
           {issues.length > 0 && (
@@ -296,31 +301,31 @@ function ReadyPanel({
                 setBusy(null);
               }}
             >
-              {busy === "fix" ? <Loader2 className="size-3.5 animate-spin" /> : <Wand2 className="size-3.5" />} Let Sitare try to fix it
+              {busy === "fix" ? <Loader2 className="size-3.5 animate-spin" /> : <Wand2 className="size-3.5" />} {t("post.result.tryFix")}
             </Button>
           )}
         </div>
       )}
 
-      {placeholderNote(g) && <p className="rounded-lg bg-muted px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">{placeholderNote(g)}</p>}
+      {placeholderNote(g, t) && <p className="rounded-lg bg-muted px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">{placeholderNote(g, t)}</p>}
 
       <div className="grid gap-2 sm:grid-cols-2">
         {canShare && (
           <Button className="h-11 gap-2 text-[15px] sm:col-span-2" onClick={share} disabled={busy !== null}>
-            {busy === "share" ? <Loader2 className="size-4 animate-spin" /> : <Share2 className="size-4" />} Share to WhatsApp / Instagram
+            {busy === "share" ? <Loader2 className="size-4 animate-spin" /> : <Share2 className="size-4" />} {t("post.result.share")}
           </Button>
         )}
         <Button variant={canShare ? "outline" : "default"} className="h-11 gap-2 text-[15px]" onClick={download} disabled={busy !== null}>
-          {busy === "download" ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />} Download {isVideo(g) ? "video" : "image"}
+          {busy === "download" ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />} {t(isVideo(g) ? "post.result.downloadVideo" : "post.result.downloadImage")}
         </Button>
         <Button variant="outline" className="h-11 gap-2 text-[15px]" onClick={() => copyCaption()} disabled={!script}>
-          {copied ? <Check className="size-4 text-success" /> : <Copy className="size-4" />} {copied ? "Caption copied" : "Copy caption"}
+          {copied ? <Check className="size-4 text-success" /> : <Copy className="size-4" />} {copied ? t("post.result.captionCopied") : t("post.result.copyCaption")}
         </Button>
       </div>
-      {canShare && <p className="-mt-1 text-xs text-muted-foreground">When you share, the caption is copied too — just paste it.</p>}
+      {canShare && <p className="-mt-1 text-xs text-muted-foreground">{t("post.result.shareHint")}</p>}
       {compositionOf(g)?.video?.captions && (
         <button type="button" onClick={() => downloadCaptions(g)} className="-mt-1 inline-flex items-center gap-1.5 self-start text-xs font-medium text-primary hover:underline">
-          <Subtitles className="size-3.5" /> Download subtitles (.vtt) for YouTube, Facebook or LinkedIn
+          <Subtitles className="size-3.5" /> {t("post.result.subtitles")}
         </button>
       )}
     </Card>
@@ -333,25 +338,24 @@ type ChangeKind = "words" | "photo" | "design" | "rewrite";
 
 type Change = { kind: ChangeKind; icon: typeof Type; title: string; hint: string; stage: GenerationStage; placeholder?: string };
 
-const CHANGES: Change[] = [
-  { kind: "words", icon: Type, title: "Change the words", hint: "Edit the text yourself — same picture", stage: "composition" },
-  { kind: "photo", icon: ImageIcon, title: "Try a different picture", hint: "Keep the words, swap the photo", stage: "asset_selection", placeholder: "e.g. Show the clinic reception" },
-  { kind: "design", icon: LayoutTemplate, title: "Try a new design", hint: "New layout and picture, same words", stage: "storyboard", placeholder: "e.g. Make the text bigger, use a plain background" },
-  { kind: "rewrite", icon: PenLine, title: "Write it again", hint: "Fresh words and design", stage: "script", placeholder: "e.g. Mention the Sunday timings, sound warmer" },
-];
-
-const VIDEO_CHANGES: Change[] = [
-  { kind: "words", icon: Type, title: "Change the words", hint: "Edit the lines yourself — same pictures", stage: "composition" },
-  { kind: "photo", icon: ImageIcon, title: "Try different pictures", hint: "Keep the words, swap the photos", stage: "asset_selection", placeholder: "e.g. Show the clinic reception" },
-  { kind: "design", icon: LayoutTemplate, title: "Plan new scenes", hint: "New pictures and motion, same words", stage: "storyboard", placeholder: "e.g. Show more of the team, slower moves" },
-  { kind: "rewrite", icon: PenLine, title: "Write it again", hint: "Fresh lines and scenes", stage: "script", placeholder: "e.g. Mention the Sunday timings, sound warmer" },
-];
+/** The four ways to change a post or video, worded for what it is. */
+function buildChanges(video: boolean, t: TFunction): Change[] {
+  const v = video ? "Video" : "Post";
+  const k = (key: string) => t(`post.change.${key}` as MessageKey);
+  return [
+    { kind: "words", icon: Type, title: k("wordsTitle"), hint: k(`wordsHint${v}`), stage: "composition" },
+    { kind: "photo", icon: ImageIcon, title: k(`photoTitle${v}`), hint: k(`photoHint${v}`), stage: "asset_selection", placeholder: k("photoPlaceholder") },
+    { kind: "design", icon: LayoutTemplate, title: k(`designTitle${v}`), hint: k(`designHint${v}`), stage: "storyboard", placeholder: k(`designPlaceholder${v}`) },
+    { kind: "rewrite", icon: PenLine, title: k("rewriteTitle"), hint: k(`rewriteHint${v}`), stage: "script", placeholder: k("rewritePlaceholder") },
+  ];
+}
 
 function ChangePanel({ generation: g, script, onRegenerate }: { generation: ContentGeneration; script: Script | null; onRegenerate: Props["onRegenerate"] }) {
+  const t = useT();
   const [open, setOpen] = useState<ChangeKind | null>(null);
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState(false);
-  const changes = isVideo(g) ? VIDEO_CHANGES : CHANGES;
+  const changes = buildChanges(isVideo(g), t);
   const change = changes.find((c) => c.kind === open);
 
   const run = async (body: RegenerateBody) => {
@@ -362,7 +366,7 @@ function ChangePanel({ generation: g, script, onRegenerate }: { generation: Cont
 
   return (
     <Card className="gap-3 p-5">
-      <h3 className="text-sm font-semibold">Want to change something?</h3>
+      <h3 className="text-sm font-semibold">{t("post.change.title")}</h3>
       <div className="grid gap-2 sm:grid-cols-2">
         {changes.filter((c) => c.kind !== "words" || script).map((c) => (
           <button
@@ -398,13 +402,13 @@ function ChangePanel({ generation: g, script, onRegenerate }: { generation: Cont
           }}
         >
           <Label htmlFor="change-feedback" className="text-xs font-normal text-muted-foreground">
-            Anything specific? (optional)
+            {t("post.change.specific")}
           </Label>
           <Input id="change-feedback" value={feedback} onChange={(e) => setFeedback(e.target.value)} placeholder={change.placeholder} maxLength={500} />
           <Button type="submit" className="w-full gap-2" disabled={busy}>
-            {busy ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />} Make version {g.version + 1}
+            {busy ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />} {t("post.change.makeVersion", { n: g.version + 1 })}
           </Button>
-          <p className="text-center text-xs text-muted-foreground">This version stays saved — you can switch back any time.</p>
+          <p className="text-center text-xs text-muted-foreground">{t("post.change.staysSaved")}</p>
         </form>
       )}
     </Card>
@@ -415,6 +419,7 @@ type Script = PostScript & Partial<Pick<VideoScript, "beats">>;
 
 /** Edit the copy. A video shows its opening line, one line per scene and the closing card's line. */
 function EditWords({ script, busy, onSave }: { script: Script; busy: boolean; onSave: (edits: NonNullable<RegenerateBody["edits"]>) => void }) {
+  const t = useT();
   const video = Boolean(script.beats);
   const [headline, setHeadline] = useState(script.headline);
   const [beats, setBeats] = useState(script.beats ?? []);
@@ -444,45 +449,44 @@ function EditWords({ script, busy, onSave }: { script: Script; busy: boolean; on
         if (changed && valid) onSave(edits);
       }}
     >
-      <Field id="edit-headline" label={video ? "Opening line" : "Big text"} value={headline} onChange={setHeadline} target={COPY_TARGETS.headline} max={80} />
+      <Field id="edit-headline" label={t(video ? "post.edit.openingLine" : "post.edit.bigText")} value={headline} onChange={setHeadline} target={COPY_TARGETS.headline} max={80} />
       {beats.map((b, i) => (
         <Field
           key={i}
           id={`edit-beat-${i}`}
-          label={`Scene ${i + 2} line`}
+          label={t("post.edit.sceneLine", { n: i + 2 })}
           value={b}
           onChange={(v) => setBeats((list) => list.map((x, j) => (j === i ? v : x)))}
           target={COPY_TARGETS.beat}
           max={100}
         />
       ))}
-      <Field id="edit-supporting" label={video ? "Closing line" : "Small text"} value={supportingLine} onChange={setSupportingLine} target={COPY_TARGETS.supportingLine} max={160} />
-      <Field id="edit-cta" label="Button text" value={cta} onChange={setCta} target={COPY_TARGETS.cta} max={40} />
+      <Field id="edit-supporting" label={t(video ? "post.edit.closingLine" : "post.edit.smallText")} value={supportingLine} onChange={setSupportingLine} target={COPY_TARGETS.supportingLine} max={160} />
+      <Field id="edit-cta" label={t("post.edit.buttonText")} value={cta} onChange={setCta} target={COPY_TARGETS.cta} max={40} />
       <div className="space-y-1.5">
         <Label htmlFor="edit-caption" className="text-xs">
-          Caption
+          {t("post.edit.caption")}
         </Label>
         <Textarea id="edit-caption" value={caption} onChange={(e) => setCaption(e.target.value)} rows={4} maxLength={2200} />
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="edit-tags" className="text-xs">
-          Hashtags
+          {t("post.edit.hashtags")}
         </Label>
         <Input id="edit-tags" value={hashtags} onChange={(e) => setHashtags(e.target.value)} />
       </div>
       <Button type="submit" className="w-full gap-2" disabled={!changed || !valid || busy}>
-        {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Update {video ? "video" : "post"}
+        {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} {t(video ? "post.edit.updateVideo" : "post.edit.updatePost")}
       </Button>
       {!valid && (
-        <p className="text-xs text-destructive">
-          {video ? "Every line" : "Big text"}, button text, a caption of 20+ characters and 3+ hashtags are needed.
-        </p>
+        <p className="text-xs text-destructive">{t(video ? "post.edit.invalidVideo" : "post.edit.invalidPost")}</p>
       )}
     </form>
   );
 }
 
 function Field({ id, label, value, onChange, target, max }: { id: string; label: string; value: string; onChange: (v: string) => void; target: number; max: number }) {
+  const t = useT();
   const n = [...value].length;
   return (
     <div className="space-y-1.5">
@@ -490,7 +494,7 @@ function Field({ id, label, value, onChange, target, max }: { id: string; label:
         <Label htmlFor={id} className="text-xs">
           {label}
         </Label>
-        <span className={cn("tabular text-[11px]", n > target ? "text-warning" : "text-muted-foreground")}>{n > target ? `${n}/${target} — shorter reads better` : `${n}/${target}`}</span>
+        <span className={cn("tabular text-[11px]", n > target ? "text-warning" : "text-muted-foreground")}>{n > target ? t("post.edit.shorter", { n, target }) : `${n}/${target}`}</span>
       </div>
       <Input id={id} value={value} onChange={(e) => onChange(e.target.value)} maxLength={max} />
     </div>
@@ -500,6 +504,7 @@ function Field({ id, label, value, onChange, target, max }: { id: string; label:
 /* ---------------------------------- failed ---------------------------------- */
 
 function FailedPanel({ generation: g, readOnly, onRegenerate }: { generation: ContentGeneration; readOnly: boolean; onRegenerate: Props["onRegenerate"] }) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const stage = g.currentStage ?? "script";
   return (
@@ -509,10 +514,8 @@ function FailedPanel({ generation: g, readOnly, onRegenerate }: { generation: Co
           <AlertTriangle className="size-5" />
         </span>
         <div>
-          <h3 className="text-base font-semibold">This {outputNoun(g)} didn&apos;t finish</h3>
-          <p className="text-sm text-muted-foreground">
-            Something went wrong while {stageLabels(g.format)[stage].doing.toLowerCase()}. Trying again usually works — finished steps are kept.
-          </p>
+          <h3 className="text-base font-semibold">{t(isVideo(g) ? "post.failed.titleVideo" : "post.failed.titlePost")}</h3>
+          <p className="text-sm text-muted-foreground">{t("post.failed.body", { doing: stageLabels(g.format, t)[stage].doing.toLowerCase() })}</p>
         </div>
       </div>
       {!readOnly && (
@@ -525,10 +528,10 @@ function FailedPanel({ generation: g, readOnly, onRegenerate }: { generation: Co
             setBusy(false);
           }}
         >
-          {busy ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />} Try again
+          {busy ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />} {t("post.failed.tryAgain")}
         </Button>
       )}
-      {g.error && <p className="break-words text-xs text-muted-foreground">Details: {g.error}</p>}
+      {g.error && <p className="break-words text-xs text-muted-foreground">{t("post.failed.details", { error: g.error })}</p>}
     </Card>
   );
 }
@@ -536,23 +539,24 @@ function FailedPanel({ generation: g, readOnly, onRegenerate }: { generation: Co
 /* ---------------------------------- details ---------------------------------- */
 
 function DetailsPanel({ generation: g }: { generation: ContentGeneration }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const report = reportOf(g);
   const choices = selectionOf(g)?.scenes ?? [];
-  const labels = stageLabels(g.format);
+  const labels = stageLabels(g.format, t);
   const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
 
   return (
     <div className="rounded-xl border border-border">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center justify-between px-4 py-3 text-sm font-medium">
-        How this {outputNoun(g)} was made
+        {t(isVideo(g) ? "post.details.howVideo" : "post.details.howPost")}
         <ChevronDown className={cn("size-4 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
       {open && (
         <div className="space-y-4 border-t border-border px-4 py-4 text-sm">
           {choices.length > 0 && (
             <section className="space-y-1">
-              <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{choices.length > 1 ? "Pictures" : "Picture"}</h4>
+              <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t(choices.length > 1 ? "post.details.pictures" : "post.details.picture")}</h4>
               {choices.length === 1 ? (
                 <p>{choices[0].reason}</p>
               ) : (
@@ -566,7 +570,7 @@ function DetailsPanel({ generation: g }: { generation: ContentGeneration }) {
           )}
           {report && (
             <section className="space-y-1.5">
-              <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Quality checks</h4>
+              <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("post.details.checks")}</h4>
               <ul className="space-y-1">
                 {report.checks.map((c) => (
                   <li key={c.id} className="flex gap-2">
@@ -584,7 +588,7 @@ function DetailsPanel({ generation: g }: { generation: ContentGeneration }) {
             </section>
           )}
           <section className="space-y-1.5">
-            <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Steps</h4>
+            <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("post.details.steps")}</h4>
             <table className="w-full text-xs">
               <tbody>
                 {GENERATION_STAGES.map((s) => {
@@ -593,7 +597,7 @@ function DetailsPanel({ generation: g }: { generation: ContentGeneration }) {
                   return (
                     <tr key={s} className="border-b border-border/60 last:border-0">
                       <td className="py-1.5 pr-2">{labels[s].done}</td>
-                      <td className="py-1.5 pr-2 text-muted-foreground">{r.status === "skipped" ? "skipped" : [r.provider, r.model].filter(Boolean).join(" · ") || "—"}</td>
+                      <td className="py-1.5 pr-2 text-muted-foreground">{r.status === "skipped" ? t("post.details.skipped") : [r.provider, r.model].filter(Boolean).join(" · ") || "—"}</td>
                       <td className="tabular py-1.5 pr-2 text-right text-muted-foreground">{r.attempts > 1 ? `${r.attempts}×` : ""}</td>
                       <td className="tabular py-1.5 text-right text-muted-foreground">{seconds(r.latencyMs)}</td>
                     </tr>
@@ -603,7 +607,7 @@ function DetailsPanel({ generation: g }: { generation: ContentGeneration }) {
             </table>
             {isVideo(g) && <VoiceoverNote generation={g} />}
             <p className="text-xs text-muted-foreground">
-              AI cost for this version: <span className="tabular">${g.costUsd.toFixed(4)}</span>
+              {t("post.details.cost")} <span className="tabular">${g.costUsd.toFixed(4)}</span>
             </p>
           </section>
         </div>
@@ -613,15 +617,16 @@ function DetailsPanel({ generation: g }: { generation: ContentGeneration }) {
 }
 
 function VoiceoverNote({ generation: g }: { generation: ContentGeneration }) {
+  const t = useT();
   const video = compositionOf(g)?.video;
   if (!video) return null;
   return (
     <p className="text-xs text-muted-foreground">
       {video.voiceover
-        ? `Voiceover: voice ${video.voiceover.voice} (${video.voiceover.model}), ${video.durationSec.toFixed(1)} s video, rendered with ${video.renderer}.`
+        ? t("post.details.voiceover", { voice: video.voiceover.voice, model: video.voiceover.model, sec: video.durationSec.toFixed(1), renderer: video.renderer })
         : video.voiceoverError
-          ? `No voiceover this time: ${video.voiceoverError}`
-          : `Silent video (no voice set up), ${video.durationSec.toFixed(1)} s, rendered with ${video.renderer}.`}
+          ? t("post.details.voiceoverError", { error: video.voiceoverError })
+          : t("post.details.silent", { sec: video.durationSec.toFixed(1), renderer: video.renderer })}
     </p>
   );
 }

@@ -23,6 +23,7 @@ follows the same split, and the boundary is a single, provider-neutral contract:
 | Photo choice: the business's own photos first | Sitare (rules + LLM) | `stages/asset-selection.ts` |
 | Pictures no photo can fill | Image model behind `src/lib/ai/image`, checked by Sitare's vision review | `stages/image-generation.ts` |
 | Typography, brand colours, logo, contrast, platform safe area | Sitare (composer) | `compose/` (`reel` and `end-card` layouts, overlay mode) |
+| Doctor identity, contact and "AI-generated" mark (when the workspace has a compliance ruleset or contact details) | Sitare (composer, from profile data, never a model) | `compose/footer.ts`, `compose/footer-layers.ts`; carried as `VideoTimeline.layers` |
 | Turning the timeline into an MP4 | **Renderer** (ffmpeg or Shotstack) | `src/lib/video` |
 | Quality checks and sending work back | Sitare | `stages/quality-check.ts` |
 
@@ -70,11 +71,44 @@ lines     closing card   one fits           + vision review     + renderVideo   
   - **Subtitles.** WebVTT cues of at most two 42-character lines come from the same timing.
   - **All or nothing.** If any line fails, the video stays silent (a voice that drops out half way
     sounds broken) and QC says why.
+- **Facts layers** (compliance and contact; see below): the composition stage builds them from the
+  workspace's structured profile with the same `buildFooter` content and `renderFooter` typesetting
+  as image posts, so they are never written by a model.
 - **Quality check**: copy length per line, exact text per scene, text fit and contrast on every
-  frame, the CTA on the closing card, 1080×1920, 15–30 s, file size, logo, fonts, the picture
+  frame, the CTA on the closing card, the doctor identity and AI mark where the ruleset requires
+  them, 1080×1920, 15–30 s, file size, logo, fonts, the picture
   source and review per scene, the voiceover, and an LLM copy review that reads the lines and the
   narration in order with what each picture shows. With a voiceover, a video over 30 s goes back to
   the script ("shorten the voiceover to about N words"), keeping the pictures.
+
+### Doctor identity and AI mark on video (2026-10-14)
+
+Image posts carry a facts strip (doctor name, qualification, registration number, contact, an
+"AI-generated" mark) under the picture. Videos now carry the same facts, as part of the contract:
+
+- **`VideoTimeline.layers`** (`TimelineLayer`: a frame-sized transparent PNG with `startSec`,
+  `durationSec`, `fadeSec`) are drawn above every scene and their cross-fades. Both renderers
+  implement them: ffmpeg as looped stills overlaid with an `enable` window (and a fade-in), Shotstack
+  as image clips on the topmost tracks. Another renderer (Canva, Creatomate) receives the same layers.
+- **Two layers**, built by `renderVideoFacts` (`compose/footer-layers.ts`):
+  - the **AI mark**, a small filled pill in the top margin above the platform's text area, on screen
+    for the whole video, including the cover frame;
+  - the **identity and contact strip**, at the foot of the closing card's safe area (just above the
+    caption area the platform covers), shown with the card's text (about 3 s). The card is planned
+    above it (`reserveBottom` in `planScene`), so the strip never covers the card's text.
+- **Switches and content** follow the post: `compliance.doctorFooter` shows the doctor lines
+  (practitioners marked "show on posts"), `compliance.aiMark` the mark, and contact details show
+  whenever they are filled in. No details, no layers.
+- **Hindi** is typeset by sharp/Pango (Satori cannot shape Devanagari), the same path as the post's
+  strip, in the workspace's content language.
+- **Quality check** (warn-only, like the other advertising checks): `footer_doctor` and
+  `footer_ai_mark` use the post's rules (switched off, no doctor, no registration number, mark
+  missing), and `footer_duration` warns when the doctor line is on screen for under 2 s. The old
+  blanket `footer_video` warning is gone. The composition output records what was carried in
+  `video.footer` (flags, strip height, seconds on screen); videos made earlier read as carrying nothing.
+- **Choice to revisit:** identity is on the closing card, not on every scene. A frame-long strip
+  would sit in the area Reels, Shorts and TikTok cover with their own UI and collide with bottom-placed
+  text. If the owner or the rules want the doctor on screen throughout, add a second, smaller layer.
 
 ### Quality choices
 
@@ -243,5 +277,13 @@ quota was used up. That run was delivered silent with the QC warning, as designe
 - a full offline video with a stubbed voice: the MP4 has an AAC track, every line is spoken inside
   its scene, subtitles are produced, QC passes, and an edited line is re-spoken;
 - a failing voice that leaves the video silent with a QC warning.
+
+`tests/video-facts.test.ts` (doctor identity and AI mark on video):
+- the layers (English and Hindi): mark in the top margin, strip at the foot of the safe area, nothing without details, mark-only and strip-only cases;
+- the closing card planned above the strip;
+- both renderers: the ffmpeg filter graph (layer windows, fade, audio input index) and the Shotstack edit (topmost tracks, timing);
+- the quality checks (pass, missing, switched off, no registration number, too brief, no ruleset);
+- a real ffmpeg render: the mark is on in the first scene, the strip appears only over the closing card, and nothing else changes;
+- a full offline run for a workspace with a doctor: `video.footer` recorded, QC passes the footer checks.
 
 The rendering tests are skipped when ffmpeg is not installed.

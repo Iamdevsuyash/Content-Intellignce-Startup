@@ -16,9 +16,14 @@ import { summarizeContext, type WorkspaceContext } from "../src/lib/ai/context";
 import { encryptSecret } from "../src/lib/crypto/secret-box";
 import { getRepository } from "../src/lib/data";
 import { getDemoDataset } from "../src/lib/demo/seed";
-import { syncPublicationInsights } from "../src/lib/publish/insights";
+import { calibrationFor } from "../src/lib/analytics/calibrate";
+import { buildDailyMetrics } from "../src/lib/analytics/daily-metrics";
+import { postFromInsights, syncPublicationInsights } from "../src/lib/publish/insights";
+import { MOCK_ACCOUNT_HISTORY_DAYS, mockPublishProvider } from "../src/lib/publish/providers/mock";
+import { syncAccountSnapshots } from "../src/lib/publish/snapshots";
+import type { AccountDay } from "../src/lib/publish/types";
 import { learnedFromPosts } from "../src/lib/analytics/learned";
-import type { Post, Publication } from "../src/lib/types";
+import type { DailyMetric, Post, Publication } from "../src/lib/types";
 
 const tmp = mkdtempSync(path.join(tmpdir(), "sitare-insights-"));
 process.env.SITARE_FORCE_STATIC = "true";
@@ -168,5 +173,171 @@ describe("Learning from real posts", () => {
     assert.match(text, /WEAKEST POSTS \(avoid repeating\)/);
     const few = summarizeContext({ ...ctx, posts: ds.posts.slice(0, 4) });
     assert.doesNotMatch(few, /WEAKEST POSTS/);
+  });
+});
+
+/* ---------------------------------- daily account snapshots ---------------------------------- */
+
+const day = (date: string, over: Partial<AccountDay> = {}): AccountDay => ({ date, reach: 100, impressions: 150, engagement: 10, followers: 1000, profileVisits: 5, ...over });
+const metric = (date: string, over: Partial<DailyMetric> = {}): DailyMetric => ({ date, reach: 1, impressions: 1, engagement: 1, followers: 500, followerDelta: 0, posts: 0, profileVisits: 0, ...over });
+const todayOf = (now: Date) => now.toISOString().slice(0, 10);
+const shiftDays = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+async function connectedWorkspace(platforms: string[] = ["instagram"], provider = "mock") {
+  const repo = await getRepository();
+  const ws = await repo.createWorkspace(`usr_${Math.random()}`, { name: "SmileCare", industry: "dental", location: "Varanasi", description: "", handle: "@s", followers: 1, platforms, timezone: "Asia/Kolkata" } as never);
+  await repo.saveSocialConnection(ws.id, { provider, label: "", secretEnc: encryptSecret(`PK-${ws.id}`) });
+  return { repo, ws };
+}
+
+describe("Daily account snapshots", () => {
+  it("builds one row per day across platforms, capped to the window, with follower change against the day before", () => {
+    const today = "2026-10-14";
+    const rows = buildDailyMetrics({
+      perPlatform: [
+        [day("2026-10-13", { followers: 1000 }), day("2026-10-14", { followers: 1010 }), day("2026-10-15", { followers: 9999 }), day("2026-06-01")],
+        [day("2026-10-14", { reach: 50, impressions: null, engagement: null, followers: 200, profileVisits: null })],
+      ],
+      existing: [metric("2026-10-12", { followers: 990 })],
+      postCounts: new Map([["2026-10-14", 2]]),
+      today,
+    });
+    assert.deepEqual(rows.map((r) => r.date), ["2026-10-13", "2026-10-14"], "the future and anything before the 90-day window is dropped");
+    const [first, second] = rows;
+    assert.equal(first.followerDelta, 10, "against the stored day before it");
+    assert.deepEqual([second.reach, second.impressions, second.engagement, second.followers, second.profileVisits, second.posts], [150, 150, 10, 1210, 5, 2], "platforms are added up; a missing figure counts as nothing");
+    assert.equal(second.followerDelta, 210, "1210 followers today (1010 + 200) against 1000 yesterday");
+    assert.deepEqual(buildDailyMetrics({ perPlatform: [[day("2026-10-14", { reach: null, impressions: null, engagement: null, followers: null, profileVisits: null })]], existing: [], today }), [], "a day with no numbers is not recorded");
+  });
+
+  it("recomputes the next stored day's follower change and carries followers over when a platform has none", () => {
+    const rows = buildDailyMetrics({ perPlatform: [[day("2026-10-13", { followers: 1100 }), day("2026-10-14", { followers: null })]], existing: [metric("2026-10-14", { followers: 1000, followerDelta: 5 })], today: "2026-10-14" });
+    assert.equal(rows.find((r) => r.date === "2026-10-14")?.followers, 1000, "followers carried from the stored day");
+    assert.equal(rows.find((r) => r.date === "2026-10-14")?.followerDelta, -100);
+    const neighbour = buildDailyMetrics({ perPlatform: [[day("2026-10-13", { followers: 1100 })]], existing: [metric("2026-10-14", { followers: 1000, followerDelta: 5 })], today: "2026-10-14" });
+    assert.deepEqual(neighbour.map((r) => [r.date, r.followerDelta]), [["2026-10-13", 0], ["2026-10-14", -100]], "the day after a written day has its change recomputed");
+  });
+
+  it("writes yesterday and today for every platform once, and a re-run changes nothing", async () => {
+    process.env.PUBLISH_PROVIDER = "mock";
+    const { repo, ws } = await connectedWorkspace(["instagram", "facebook"]);
+    const now = new Date();
+    const today = todayOf(now);
+    const first = await syncAccountSnapshots({ now, workspaceId: ws.id });
+    assert.deepEqual([first.workspaces, first.written, first.failed, first.skipped], [1, 2, 0, 0]);
+    assert.deepEqual(first.range, { from: shiftDays(today, -1), to: today });
+    const stored = await repo.listMetrics(ws.id);
+    assert.deepEqual(stored.map((m) => m.date), [shiftDays(today, -1), today]);
+    const account = { profileKey: `PK-${ws.id}` };
+    const fetched = await Promise.all(["instagram", "facebook"].map((p) => mockPublishProvider.fetchAccountInsights!(p as never, {} as never, account, { days: 2, today })));
+    const expected = fetched.flatMap((days) => days ?? []).filter((d) => d.date === today);
+    const sum = (f: (d: AccountDay) => number | null) => expected.reduce((s, d) => s + (f(d) ?? 0), 0);
+    const last = stored[1];
+    assert.deepEqual([last.reach, last.impressions, last.engagement, last.followers, last.profileVisits], [sum((d) => d.reach), sum((d) => d.impressions), sum((d) => d.engagement), sum((d) => d.followers), sum((d) => d.profileVisits)]);
+    assert.equal(last.followerDelta, 4, "two platforms each gaining 2 followers a day");
+
+    // (The in-memory demo repository shows its demo series until a workspace has its own rows, which skews the very first delta only.)
+    await syncAccountSnapshots({ now, workspaceId: ws.id });
+    const settled = await repo.listMetrics(ws.id);
+    const again = await syncAccountSnapshots({ now, workspaceId: ws.id });
+    assert.equal(again.failed, 0);
+    assert.equal(settled.length, 2);
+    assert.deepEqual(await repo.listMetrics(ws.id), settled, "the same rows, not duplicates");
+  });
+
+  it("backfills as far as the provider goes and no further than 90 days", async () => {
+    process.env.PUBLISH_PROVIDER = "mock";
+    const { repo, ws } = await connectedWorkspace();
+    const now = new Date();
+    const report = await syncAccountSnapshots({ now, backfill: true, days: 500, workspaceId: ws.id });
+    assert.equal(report.requestedDays, 90, "capped at the 90 days platforms keep");
+    assert.equal(report.written, MOCK_ACCOUNT_HISTORY_DAYS, "the mock only has 60 days, so 60 rows");
+    const stored = await repo.listMetrics(ws.id);
+    assert.equal(stored.length, MOCK_ACCOUNT_HISTORY_DAYS);
+    assert.equal(stored[0].date, shiftDays(todayOf(now), -(MOCK_ACCOUNT_HISTORY_DAYS - 1)));
+    assert.ok(stored.slice(1).every((m) => m.followerDelta === 2), "follower change is worked out day to day");
+    const shortened = await syncAccountSnapshots({ now, backfill: true, days: 7, workspaceId: ws.id });
+    assert.equal(shortened.written, 7);
+    assert.equal((await repo.listMetrics(ws.id)).length, MOCK_ACCOUNT_HISTORY_DAYS, "a shorter backfill refreshes days, it does not remove any");
+  });
+
+  it("reads an Ayrshare account as a single snapshot of today", async () => {
+    process.env.AYRSHARE_API_KEY = "ay-key";
+    const { repo, ws } = await connectedWorkspace(["instagram"], "ayrshare");
+    const urls: string[] = [];
+    globalThis.fetch = (async (url: string | URL, init: RequestInit = {}) => {
+      urls.push(String(url));
+      assert.equal(new Headers(init.headers).get("profile-key"), `PK-${ws.id}`);
+      return Response.json({ status: "success", instagram: { analytics: { followersCount: 4200, reachCount: 800, impressionsCount: 1300, likeCount: 40, commentsCount: 5, sharesCount: 3, savedCount: 12, profileViewsCount: 66 } } });
+    }) as typeof fetch;
+    const now = new Date();
+    const report = await syncAccountSnapshots({ now, backfill: true, workspaceId: ws.id });
+    assert.deepEqual([report.written, report.failed], [1, 0]);
+    assert.ok(urls[0].endsWith("/analytics/social"));
+    const [row] = await repo.listMetrics(ws.id);
+    assert.deepEqual([row.date, row.followers, row.reach, row.impressions, row.engagement, row.profileVisits], [todayOf(now), 4200, 800, 1300, 60, 66]);
+  });
+
+  it("writes nothing for a workspace when one of its platforms cannot be read, and leaves others alone", async () => {
+    process.env.AYRSHARE_API_KEY = "ay-key";
+    const broken = await connectedWorkspace(["instagram", "facebook"], "ayrshare");
+    const fine = await connectedWorkspace(["instagram"], "ayrshare");
+    const unconnected = await (await getRepository()).createWorkspace(`usr_${Math.random()}`, { name: "No link", industry: "dental", location: "x", description: "", handle: "@n", followers: 1, platforms: ["instagram"], timezone: "UTC" } as never);
+    globalThis.fetch = (async (_url: string | URL, init: RequestInit = {}) => {
+      const key = new Headers(init.headers).get("profile-key");
+      if (key === `PK-${broken.ws.id}`) return new Response("down", { status: 500 });
+      return Response.json({ instagram: { analytics: { followersCount: 10, reachCount: 5 } } });
+    }) as typeof fetch;
+    const realSetTimeout = globalThis.setTimeout;
+    globalThis.setTimeout = ((fn: () => void) => realSetTimeout(fn, 0)) as typeof setTimeout; // do not wait out the retry delay
+    try {
+      const forBroken = await syncAccountSnapshots({ now: new Date(), workspaceId: broken.ws.id });
+      assert.equal(forBroken.failed, 1);
+      assert.equal(forBroken.written, 0);
+      const forFine = await syncAccountSnapshots({ now: new Date(), workspaceId: fine.ws.id });
+      assert.equal(forFine.written, 1, "a healthy workspace is still written");
+    } finally {
+      globalThis.setTimeout = realSetTimeout;
+    }
+    assert.equal((await broken.repo.listMetrics(broken.ws.id)).some((m) => m.date === todayOf(new Date())), false, "no partial total was recorded");
+    assert.equal((await syncAccountSnapshots({ now: new Date(), workspaceId: unconnected.id })).workspaces, 0, "a workspace with no account is not looked at");
+  });
+
+  it("does nothing when publishing is not configured", async () => {
+    const report = await syncAccountSnapshots({ now: new Date() });
+    assert.deepEqual([report.workspaces, report.written], [0, 0]);
+  });
+});
+
+/* ---------------------------------- predictor calibration, end to end ---------------------------------- */
+
+describe("Calibration from published posts", () => {
+  async function publishedWith(n: number, predicted: number, actual: number) {
+    const { repo, ws } = await workspaceWithPublication();
+    for (let i = 0; i < n; i++) {
+      const externalId = `cal_${ws.id}_${i}`;
+      const at = new Date(Date.now() - (10 + i) * 86_400_000).toISOString();
+      const pub = await repo.createPublication(ws.id, { generationId: `g${i}`, assetId: "a", platform: "instagram", provider: "mock", caption: `Post ${i}`, hashtags: [], predictedScore: predicted + (i % 5) * 4 });
+      await repo.updatePublication(ws.id, pub.id, { status: "published", externalId, publishedAt: at });
+      const insights = { views: 100, reach: 100, likes: 1, comments: 0, shares: 0, saves: 0, avgWatchSec: null, updatedAt: at };
+      await repo.upsertPublishedPost(ws.id, { ...postFromInsights({ ...pub, externalId }, ws, false, at, insights), externalId, performanceScore: actual + (i % 5) * 4 });
+    }
+    return { repo, ws };
+  }
+
+  it("stays off until there are enough published posts with results, then says what it applied", async () => {
+    const few = await publishedWith(3, 80, 50);
+    const off = await calibrationFor(few.ws.id);
+    assert.equal(off.applied, false);
+    assert.equal(off.samples, 3);
+
+    const enough = await publishedWith(12, 80, 50);
+    const on = await calibrationFor(enough.ws.id);
+    assert.equal(on.applied, true);
+    assert.equal(on.samples, 12);
+    assert.ok(on.bias < 0, "predictions ran 30 points too high");
+    const ctx = { ...getDemoDataset(), signals: accountSignals(getDemoDataset().posts), calibration: on } as unknown as WorkspaceContext;
+    assert.match(summarizeContext(ctx), /PREDICTOR CALIBRATION: Predicted scores are calibrated from 12 of this account's published posts/);
+    assert.doesNotMatch(summarizeContext({ ...ctx, calibration: off }), /PREDICTOR CALIBRATION/);
   });
 });

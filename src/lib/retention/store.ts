@@ -1,4 +1,4 @@
-import type { OutreachCreate, RetentionContact, RetentionContactUpdate, RetentionLanguage, RetentionOutreach } from "./types";
+import type { OutreachCreate, OutreachStatus, OutreachUpdate, RetentionContact, RetentionContactUpdate, RetentionLanguage, RetentionOutreach } from "./types";
 import type { ValidInput } from "./validate";
 
 export class DuplicateContactError extends Error {
@@ -28,4 +28,17 @@ export interface RetentionStore {
   listOutreach(workspaceId: string, since: Date): Promise<RetentionOutreach[]>;
   /** Records a message and bumps nothing else. Null when the contact is not in this workspace. */
   recordOutreach(workspaceId: string, data: OutreachCreate): Promise<RetentionOutreach | null>;
+  /** Changes an outreach row (after an API send was handed over or failed). Null when it is not in this workspace. */
+  updateOutreach(workspaceId: string, id: string, patch: OutreachUpdate): Promise<RetentionOutreach | null>;
+  /**
+   * Applies a provider's delivery callback to the row with that provider message id. Not scoped to a
+   * workspace (callbacks carry none; provider ids are unique). The status only moves forward (see
+   * advanceStatus). Null when no row matches or the callback changes nothing.
+   */
+  applyDeliveryStatus(providerMessageId: string, status: OutreachStatus, error?: string | null): Promise<RetentionOutreach | null>;
+  /**
+   * Opts out every contact with this phone number, in any workspace: a STOP sent to the WhatsApp
+   * number is a STOP for that number, which all workspaces share. Returns how many were newly opted out.
+   */
+  optOutByPhone(phone: string): Promise<number>;
 }

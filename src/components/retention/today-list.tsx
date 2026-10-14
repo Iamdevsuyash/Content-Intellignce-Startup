@@ -1,22 +1,41 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCheck, MessageCircle, Plus, Upload, Users } from "lucide-react";
+import { CheckCheck, MessageCircle, Plus, Send, Upload, Users } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { useT } from "@/lib/i18n/client";
 import { localDate } from "@/lib/retention/dates";
 import { buildMessage } from "@/lib/retention/messages";
 import { formatPhone, whatsappUrl } from "@/lib/retention/phone";
+import type { MessageKey, TFunction } from "@/lib/i18n";
 import { RETENTION_LANGUAGES, type DueItem, type RetentionLanguage } from "@/lib/retention/types";
 import { cn } from "@/lib/utils";
 import { retentionApi } from "./api";
 import type { BoardSettings } from "./retention-board";
 
-const KIND_LABEL = { appointment: "Reminder", followup: "Follow-up", recall: "Check-in" } as const;
-const LANGUAGE_LABEL: Record<RetentionLanguage, string> = { en: "English", hi: "हिन्दी" };
+const KIND_LABEL = { appointment: "retention.kindAppointment", followup: "retention.kindFollowup", recall: "retention.kindRecall" } as const;
+const LANGUAGE_LABEL: Record<RetentionLanguage, MessageKey> = { en: "common.english", hi: "common.hindi" };
+const PROVIDER_LABEL: Record<string, string> = { twilio: "Twilio WhatsApp", mock: "test mode, nothing is really sent" };
+
+/** The reason a person is listed, worded in the interface language. */
+function reasonText(item: DueItem, t: TFunction): string {
+  switch (item.reasonCode) {
+    case "appointmentToday":
+      return t("retention.reasonAppointmentToday");
+    case "appointmentTomorrow":
+      return t("retention.reasonAppointmentTomorrow");
+    case "followupToday":
+      return t("retention.reasonFollowupToday");
+    case "followupOverdue":
+      return item.reasonDays === 1 ? t("retention.reasonFollowupOverdueOne") : t("retention.reasonFollowupOverdue", { n: item.reasonDays });
+    case "recallSince":
+      return t("retention.reasonRecallSince", { n: item.reasonDays });
+  }
+}
 
 interface TodayListProps {
   due: DueItem[];
@@ -28,25 +47,22 @@ interface TodayListProps {
 }
 
 export function TodayList({ due, settings, hasContacts, onChanged, onAdd, onImport }: TodayListProps) {
+  const t = useT();
   if (due.length === 0) {
     return (
       <EmptyState
         icon={hasContacts ? CheckCheck : Users}
-        title={hasContacts ? "Nobody to message today" : "Add your patients to get started"}
-        description={
-          hasContacts
-            ? "Everyone with an appointment, follow-up or check-in due has been messaged. New ones appear here as dates come up."
-            : "Add patients with their last visit, follow-up or appointment dates. Each morning this page lists who to message and writes the message for you."
-        }
+        title={hasContacts ? t("retention.nobodyTitle") : t("retention.startTitle")}
+        description={hasContacts ? t("retention.nobodyBody") : t("retention.startBody")}
         action={
           !hasContacts &&
           !settings.readOnly && (
             <div className="flex gap-2">
               <Button onClick={onAdd}>
-                <Plus className="size-4" /> Add patient
+                <Plus className="size-4" /> {t("retention.addPatient")}
               </Button>
               <Button variant="outline" onClick={onImport}>
-                <Upload className="size-4" /> Import CSV
+                <Upload className="size-4" /> {t("retention.importCsv")}
               </Button>
             </div>
           )
@@ -64,6 +80,7 @@ export function TodayList({ due, settings, hasContacts, onChanged, onAdd, onImpo
 }
 
 function DueCard({ item, settings, onChanged }: { item: DueItem; settings: BoardSettings; onChanged: () => Promise<void> }) {
+  const t = useT();
   const { contact, kind } = item;
   const [language, setLanguage] = useState<RetentionLanguage>(contact.language);
   const [message, setMessage] = useState(item.message);
@@ -81,10 +98,28 @@ function DueCard({ item, settings, onChanged }: { item: DueItem; settings: Board
     setBusy(true);
     try {
       await retentionApi("POST", "/outreach", { contactId: contact.id, kind, language, message });
-      toast.success(`Opened for ${contact.name}. They leave this list for now.`);
+      toast.success(t("retention.sentToast", { name: contact.name }));
       await onChanged();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't record the message");
+      toast.error(err instanceof Error ? err.message : t("retention.couldNotRecord"));
+      setBusy(false);
+    }
+  };
+
+  /** Opt-in: the server sends through the WhatsApp Business API after checking consent, opt-out, cooldown and compliance. */
+  const sendViaApi = async () => {
+    if (!window.confirm(`Send this message to ${contact.name} automatically through ${PROVIDER_LABEL[settings.apiProvider ?? ""] ?? "the WhatsApp API"}?\n\nIt goes out straight away from your business WhatsApp number.`)) return;
+    setBusy(true);
+    try {
+      await retentionApi("POST", "/send", { contactId: contact.id, kind, language, message });
+      toast.success(`Sent to ${contact.name}. They leave this list for now.`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't send the message");
+    }
+    // The attempt is logged either way; refresh so the list matches the server.
+    try {
+      await onChanged();
+    } finally {
       setBusy(false);
     }
   };
@@ -93,10 +128,10 @@ function DueCard({ item, settings, onChanged }: { item: DueItem; settings: Board
     setBusy(true);
     try {
       await retentionApi("PATCH", `/contacts/${contact.id}`, { followUpOn: null, lastVisitOn: localDate(new Date(), settings.timeZone) });
-      toast.success(`${contact.name}'s follow-up is marked done`);
+      toast.success(t("retention.doneToast", { name: contact.name }));
       await onChanged();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't update the follow-up");
+      toast.error(err instanceof Error ? err.message : t("retention.couldNotUpdateFollowUp"));
       setBusy(false);
     }
   };
@@ -106,10 +141,10 @@ function DueCard({ item, settings, onChanged }: { item: DueItem; settings: Board
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="text-sm font-medium">{contact.name}</span>
         <span className="text-xs text-muted-foreground">{formatPhone(contact.phone)}</span>
-        <Badge variant={kind === "followup" && item.overdueDays > 0 ? "destructive" : "secondary"}>{KIND_LABEL[kind]}</Badge>
-        {contact.consent === "unknown" && <Badge variant="outline">Consent not recorded</Badge>}
+        <Badge variant={kind === "followup" && item.overdueDays > 0 ? "destructive" : "secondary"}>{t(KIND_LABEL[kind])}</Badge>
+        {contact.consent === "unknown" && <Badge variant="outline">{t("retention.consentUnknown")}</Badge>}
         <span className="text-xs text-muted-foreground sm:ml-auto">
-          {item.reason}
+          {reasonText(item, t)}
           {contact.treatment ? ` · ${contact.treatment}` : ""}
         </span>
       </div>
@@ -125,19 +160,36 @@ function DueCard({ item, settings, onChanged }: { item: DueItem; settings: Board
               language === l ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground",
             )}
           >
-            {LANGUAGE_LABEL[l]}
+            {t(LANGUAGE_LABEL[l])}
           </button>
         ))}
       </div>
-      <Textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={4} className="mt-2 text-sm" aria-label={`Message to ${contact.name}`} />
+      <Textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={4} className="mt-2 text-sm" aria-label={t("retention.messageTo", { name: contact.name })} />
 
+      {settings.apiProvider && !settings.readOnly && (
+        <p className="mt-2 text-[11px] text-muted-foreground">
+          <b>Send via API</b> is optional and automatic ({PROVIDER_LABEL[settings.apiProvider] ?? settings.apiProvider}): only for people who agreed to hear from you. If a message template is set up it is sent as written
+          there, so edits above may not apply.
+        </p>
+      )}
       <div className="mt-3 flex flex-wrap gap-2">
         <Button size="sm" onClick={send} disabled={busy || !message.trim()}>
-          <MessageCircle className="size-4" /> Open in WhatsApp
+          <MessageCircle className="size-4" /> {t("retention.openWhatsapp")}
         </Button>
+        {settings.apiProvider && !settings.readOnly && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={sendViaApi}
+            disabled={busy || !message.trim() || contact.consent !== "confirmed"}
+            title={contact.consent === "confirmed" ? "Sends automatically through the WhatsApp Business API" : "Record this person's consent on the Patients tab to send through the API"}
+          >
+            <Send className="size-4" /> Send via API
+          </Button>
+        )}
         {kind === "followup" && !settings.readOnly && (
           <Button size="sm" variant="outline" onClick={markDone} disabled={busy}>
-            <CheckCheck className="size-4" /> Visited — mark done
+            <CheckCheck className="size-4" /> {t("retention.markDone")}
           </Button>
         )}
       </div>

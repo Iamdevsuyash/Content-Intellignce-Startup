@@ -27,6 +27,7 @@ Verification is offline: static analysis plus unit and end-to-end tests that exe
 - Score is bounded, seven factors with weights summing to 1, every factor has an explanation.
 - A strong educational reel at 7 PM outranks a promotional image at 3 AM and the weak idea receives concrete improvements.
 - Hook pattern scoring, trend matching and category inference behave as designed.
+- Calibration: off below the minimum sample, shrunk toward no change for small samples, recency-weighted, slope and bias clamped, pairs built from publications and posts (young, unpredicted and duplicate ones skipped), and the raw score kept beside the calibrated one.
 
 ### `tests/retention.test.ts` (36 tests)
 - Phone numbers: the formats people type normalise to one form; landlines and short numbers are rejected; `wa.me` links encode the message.
@@ -36,12 +37,22 @@ Verification is offline: static analysis plus unit and end-to-end tests that exe
 - Daily list: appointments today and tomorrow only, overdue follow-ups, check-ins, one nudge per person, booked-for-later people skipped, opt-outs excluded, cooldowns, the workspace calendar decides "today".
 - Store: workspace isolation, duplicate phones, default language, opt-out and back in, import keeps stored values and opt-outs, deleting removes history, the demo seed fills every group.
 
+### `tests/retention-whatsapp.test.ts` (39 tests)
+- Opt-out words (English and Hindi) match exact replies, not sentences containing "stop"; delivery status only moves forward and `failed` never undoes `delivered`.
+- Configuration: API sending stays off unless `WHATSAPP_PROVIDER` is set; templates picked by kind and language.
+- Mock provider: deterministic ids, signed webhooks, tampering refused. Twilio adapter (stubbed `fetch`, never live): documented endpoint, basic auth, form body, template variables, error mapping, signature algorithm, delivery and inbound parsing, wrong or missing signature refused.
+- Send rules: consent required, opted-out never messaged, cooldown per kind across channels, compliance check, every attempt (blocked and failed included) recorded with `whatsapp-api`, failed attempts do not hold the cooldown, a pending send does, templates, workspace isolation, phase 0 unchanged.
+- Webhook events: late callbacks ignored, failed delivery recorded, STOP opts the number out in every workspace.
+
 ### `tests/ai-layer.test.ts`
 - No configuration → mock provider; keys auto-detect the provider; per-request overrides win.
 - Comma-separated key pools round-robin and a 429 puts the failing key into cooldown.
 - `describeConfig()` never leaks raw keys.
 - A provider that stops answering is abandoned after the per-attempt timeout and retried once.
 - JSON extraction handles fenced, prefixed and bare JSON; Zod validation rejects out-of-range output.
+
+### `tests/ai-secrets.test.ts`
+Workspace AI keys: encryption round trip with a fresh nonce and no plaintext; tampered value, nonce, tag and truncation detected; a value bound to its workspace and provider will not decrypt elsewhere; its own key separate from the publishing key; saving fails closed without `AI_SECRETS_KEY`; Owner-only set and clear (members, viewers and anonymous rejected, nothing changes); workspace isolation; precedence browser (development only) > workspace > environment, including the environment's provider, a browser base URL ignored for a workspace key, `source` not forgeable from headers, an unreadable key failing loudly; and the key absent from every browser-facing response (only the last 4 characters).
 
 ### `tests/ai-services.test.ts`
 All nine services run in mock mode against the demo workspace and their outputs are validated against the same Zod schemas used for live LLM output:
@@ -68,6 +79,9 @@ Composer: readable text colours for any brand colour and scheme, default palette
 ### `tests/video-pipeline.test.ts`
 Short videos: timing inside 15–30 s for 2–5 lines, storyboard building (one `reel` scene per line plus the closing card, exact text, short drafts repeated with new motion), copy edits re-timed and a changed line count refused, the ffmpeg filter graph (motion, overlay fades, cross-fade offsets, BT.709 limited range), the Shotstack edit (track order, timing, effects), its publish → render → poll → download flow and failure messages (stubbed `fetch`), renderer selection from configuration, video QC (length and text-accuracy failures), and the whole pipeline offline: a real ffmpeg render probed for 1080×1920 H.264 yuv420p and duration, QC passed with per-scene checks, and an edit-only version that re-renders without new pictures. Rendering tests are skipped when ffmpeg is not installed.
 
+### `tests/video-facts.test.ts`
+Doctor identity and AI mark on video: the facts layers in English and Hindi (mark in the top margin, strip at the foot of the closing card's safe area, none without details, mark-only and strip-only), the closing card planned above the strip, the layers in the ffmpeg filter graph and the Shotstack edit, the video quality checks (pass, missing, switched off, no registration number, doctor line too brief, no ruleset), a real ffmpeg render (mark from the first frame, strip only over the closing card, nothing else changed), and a full offline run for a workspace with a doctor. Rendering tests are skipped without ffmpeg.
+
 ### `tests/quota.test.ts`
 Rate budgets and model chains: Gemini free-tier limits with overrides and `off`; keys rotating within per-minute limits, a wait when every key is full and `exhausted` at the daily limit; Gemini 429 details (daily vs per-minute, retry delay); the Pacific-midnight reset across PDT/PST; chains for writing and for frequent tasks; and `complete()` rotating keys on a used-up model, skipping a retired one (404) and not calling a model again once it is known to be out.
 
@@ -83,8 +97,11 @@ Background music: loop, level, fade and duck maths (the music drops ~14 dB under
 ### `tests/publishing.test.ts`
 Publishing: secret encryption (round trip, tamper, wrong key), the Ayrshare adapter against stubbed responses (body, headers, profile key, `posts[]` wrapper, errors and retry rules, Instagram and YouTube analytics), and the service on real offline generations: validation, no double posting, scheduling, a failure kept with its reason and retried, the workspace's own profile key, and no secret in the browser view.
 
+### `tests/publishing-direct.test.ts`
+Direct publishing against a stubbed `fetch` that follows Meta's and Google's documentation (never a live account): provider selection and credentials, the signed OAuth `state`, Instagram OAuth (authorize URL, code to long-lived token, refresh) and publishing (image and Reel containers, status polling, no blind retry of the publish step, no scheduling, token renewal stored back), Instagram insights; YouTube OAuth, resumable upload (resume after a dropped connection, scheduled uploads, quota and revoked-access errors, token refresh) and insights; routing in `direct`; and the encrypted stored connection (merge, one-platform disconnect, renewed token saved).
+
 ### `tests/insights.test.ts`
-Performance feedback: the score a real post gets, the insights sync (numbers into a Post tied to its generation, refreshed not duplicated, scheduled posts going live, waiting for numbers, one failure not stopping the rest), small-sample shrinkage of lifts, the "learned" line on Ideas, and the weakest posts in the AI context.
+Performance feedback: the score a real post gets, the insights sync (numbers into a Post tied to its generation, refreshed not duplicated, scheduled posts going live, waiting for numbers, one failure not stopping the rest), small-sample shrinkage of lifts, the "learned" line on Ideas, and the weakest posts in the AI context. Daily account snapshots: platforms added into one `DailyMetric` row per day, the 90-day window, follower deltas, idempotent re-runs, backfill capped to what the provider returns, the Ayrshare adapter, and no partial write when a platform fails. Calibration from real publications, and its line in the AI context.
 
 ### `tests/video-upload.test.ts`
 Video clip uploads: ffprobe parsing (including phone rotation), the length and size rules, the storage methods behind direct uploads, and the two-step flow with real ffmpeg-made clips: a valid clip becomes an asset with length, size and a poster; junk, over-long clips, another workspace's path and a missing upload are rejected and cleaned up; the browser-measured fallback without ffprobe.
@@ -108,7 +125,7 @@ End-to-end pipeline with offline providers (local storage in a temp dir, `fetch`
 
 | Check | Result |
 |---|---|
-| `npm run check` | typecheck 0 errors, lint 0 problems, **239 tests in 80 suites pass** (video and voiceover render tests use the local ffmpeg) |
+| `npm run check` | typecheck 0 errors, lint 0 problems, **491 tests in 140 suites pass** (video and voiceover render tests use the local ffmpeg) |
 | Live TTS | Gemini TTS requests and responses confirmed; a real clip went through trim, mix, level and render (AAC 48 kHz, −17 LUFS). A full live narrated video could not be completed (network timeouts, TTS quota used up); it was delivered silent with the QC warning, as designed |
 
 ## Run 2026-10-07 (short video)

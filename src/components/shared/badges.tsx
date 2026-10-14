@@ -44,10 +44,11 @@ export function PlatformBadge({ platform, className, showLabel = true }: { platf
   );
 }
 
-export function FormatBadge({ format, className }: { format: ContentFormat; className?: string }) {
+/** `label` overrides the English name, for screens that translate it. */
+export function FormatBadge({ format, className, label }: { format: ContentFormat; className?: string; label?: string }) {
   return (
     <Badge variant="secondary" className={cn("rounded-sm font-medium", className)}>
-      {FORMAT_META[format].label}
+      {label ?? FORMAT_META[format].label}
     </Badge>
   );
 }
@@ -64,8 +65,8 @@ const CATEGORY_COLORS: Record<ContentCategory, string> = {
   community: "bg-muted text-muted-foreground",
 };
 
-export function CategoryBadge({ category, className }: { category: ContentCategory; className?: string }) {
-  return <span className={cn("inline-flex rounded-sm px-1.5 py-0.5 text-[11px] font-medium", CATEGORY_COLORS[category], className)}>{CATEGORY_META[category].label}</span>;
+export function CategoryBadge({ category, className, label }: { category: ContentCategory; className?: string; label?: string }) {
+  return <span className={cn("inline-flex rounded-sm px-1.5 py-0.5 text-[11px] font-medium", CATEGORY_COLORS[category], className)}>{label ?? CATEGORY_META[category].label}</span>;
 }
 
 const TREND_COLORS: Record<TrendLabel, string> = {
@@ -75,8 +76,8 @@ const TREND_COLORS: Record<TrendLabel, string> = {
   Rising: "bg-chart-2/15 text-chart-2 border-chart-2/30",
 };
 
-export function TrendLabelBadge({ label, className }: { label: TrendLabel; className?: string }) {
-  return <span className={cn("inline-flex items-center rounded-sm border px-1.5 py-0.5 text-[11px] font-semibold", TREND_COLORS[label], className)}>{label}</span>;
+export function TrendLabelBadge({ label, className, text }: { label: TrendLabel; className?: string; text?: string }) {
+  return <span className={cn("inline-flex items-center rounded-sm border px-1.5 py-0.5 text-[11px] font-semibold", TREND_COLORS[label], className)}>{text ?? label}</span>;
 }
 
 export function StatusBadge({ status, className }: { status: CalendarStatus; className?: string }) {

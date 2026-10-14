@@ -4,6 +4,7 @@ import { ApiError, resolveWorkspaceFromRequest } from "@/lib/api";
 import { getRepository } from "@/lib/data";
 import { FEATURES } from "@/lib/features";
 import { getRetentionStore, type RetentionStore } from "./index";
+import type { ComplianceRuleset } from "@/lib/types";
 import type { RetentionLanguage } from "./types";
 
 export interface RetentionRequest {
@@ -14,6 +15,8 @@ export interface RetentionRequest {
   timeZone: string;
   /** Default language for new contacts, from the workspace's content language. */
   defaultLanguage: RetentionLanguage;
+  /** Advertising rules the business's messages are checked against. */
+  complianceRuleset: ComplianceRuleset;
 }
 
 /** Shared setup for the retention routes: feature flag, workspace access, store, and business settings. */
@@ -28,6 +31,7 @@ export async function resolveRetention(req: Request, options?: { requireWrite?: 
     clinic: workspace.name,
     timeZone: workspace.timezone,
     defaultLanguage: workspace.brand.language.toLowerCase().startsWith("hi") ? "hi" : "en",
+    complianceRuleset: workspace.details.compliance.ruleset,
   };
 }
 
