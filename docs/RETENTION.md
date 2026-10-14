@@ -80,14 +80,16 @@ in-process store (the demo workspace always uses it, seeded with made-up patient
   come from the owner or a CSV export.
 - Bulk sending. Each message is one tap by a person.
 - Medical content in messages. Templates mention a treatment name only.
-- Hindi for the page's own labels. Messages are bilingual; the interface is English (the app's i18n lives on
-  `feature/onboarding`).
+- Server-written text in Hindi: API and CSV-import error messages stay English (the page's own labels, dialogs and
+  toasts are in the catalogs; see below).
 - Reply tracking: Sitare cannot see replies to messages sent from the owner's own WhatsApp.
 
 ## Navigation and Hindi
 
 The sidebar entry uses the typed nav key `retention` (`src/lib/nav-keys.ts`) with `nav.retention` and
 `nav.descRetention` in the English and Hindi catalogs, so the sidebar, top bar, command palette and mobile
-drawer show the Hindi label. The page body (headings, tabs, buttons, dialogs) is still English until it is moved
-into the catalogs; message templates are already bilingual. It is not in the five-item phone bottom bar; phones
+drawer show the Hindi label. The page body (headings, tabs, buttons, dialogs, empty states, toasts) reads from the
+`retention` block of both catalogs; message templates are separately bilingual. The "why is this person listed" line
+is built from `DueItem.reasonCode` and `reasonDays` in the interface language (`reason` stays English for logs and
+tests). The Hindi in the `retention` block has **not been reviewed by a native speaker** (see `HI_NEEDS_NATIVE_REVIEW`). It is not in the five-item phone bottom bar; phones
 reach it from the menu drawer.

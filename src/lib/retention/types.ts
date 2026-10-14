@@ -69,14 +69,20 @@ export interface OutreachCreate {
   message: string;
 }
 
+export type DueReasonCode = "appointmentToday" | "appointmentTomorrow" | "followupToday" | "followupOverdue" | "recallSince";
+
 /** One line of the daily list: a contact, why they are due, and the message prepared for them. */
 export interface DueItem {
   contact: RetentionContact;
   kind: OutreachKind;
   /** Days overdue (0 = due today); for appointments, hours until the visit are not shown. */
   overdueDays: number;
-  /** Plain-English reason shown to the owner. */
+  /** Plain-English reason (used in tests and logs); the interface renders `reasonCode` in the owner's language. */
   reason: string;
+  /** Which reason applies, so the interface can word it in its own language. */
+  reasonCode: DueReasonCode;
+  /** The number the reason mentions: days overdue, days since the last visit (0 when it has none). */
+  reasonDays: number;
   message: string;
   whatsappUrl: string;
 }

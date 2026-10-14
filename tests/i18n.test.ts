@@ -3,9 +3,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { CATALOGS, createT, interpolate, resolveLocale } from "../src/lib/i18n";
 import { en } from "../src/lib/i18n/messages/en";
-import { hi } from "../src/lib/i18n/messages/hi";
+import { hi, HI_NEEDS_NATIVE_REVIEW } from "../src/lib/i18n/messages/hi";
 import { navMessageKeys, type NavKey } from "../src/lib/nav-keys";
-import { INDUSTRIES } from "../src/lib/types";
+import { buildDueList } from "../src/lib/retention/queue";
+import type { DueReasonCode, RetentionContact } from "../src/lib/retention/types";
+import { stageLabels } from "../src/components/generator/post/model";
+import { ASSET_TYPES, CONTENT_CATEGORIES, CONTENT_FORMATS, GENERATION_STAGES, INDUSTRIES } from "../src/lib/types";
+import { UPLOADABLE_ASSET_TYPES } from "../src/lib/assets/upload";
 import { devanagariShare } from "../src/lib/workspace/language";
 
 function flatten(node: unknown, prefix = ""): Record<string, string> {
@@ -27,7 +31,7 @@ describe("Catalogs", () => {
   });
 
   it("has no empty strings, and Hindi strings are really Hindi (apart from names kept in English)", () => {
-    const keepEnglish = new Set(["common.english", "language.switchTo", "onboarding.language.hindiHint", "onboarding.language.english", "onboarding.contact.phonePlaceholder"]);
+    const keepEnglish = new Set(["common.english", "language.switchTo", "onboarding.language.hindiHint", "onboarding.language.english", "onboarding.contact.phonePlaceholder", "ideas.badgeAi"]);
     for (const [key, text] of Object.entries(H)) {
       assert.ok(text.trim().length > 0, `${key} is empty`);
       assert.ok(E[key].trim().length > 0, `${key} is empty in English`);
@@ -53,6 +57,37 @@ describe("Catalogs", () => {
     }
   });
 
+  it("covers every key the retention, post, ideas, assets and landing screens look up by value", () => {
+    const need = (key: string) => {
+      assert.ok(E[key], `en ${key}`);
+      assert.ok(H[key], `hi ${key}`);
+    };
+    for (const stage of GENERATION_STAGES) {
+      for (const part of ["doing", "done"]) for (const group of ["stages", "videoStages"]) need(`post.${group}.${stage}.${part}`);
+    }
+    for (const group of ["stages", "videoStages"]) need(`post.${group}.image_generation.skipped`);
+    for (const f of CONTENT_FORMATS) need(`ideas.formats.${f}`);
+    for (const c of CONTENT_CATEGORIES) need(`ideas.categories.${c}`);
+    for (const l of ["Exploding", "Early Opportunity", "Growing", "Rising"]) need(`ideas.trendLabels.${l}`);
+    for (const t of ASSET_TYPES) need(`assets.types.${t}`);
+    need("assets.types.all");
+    for (const t of UPLOADABLE_ASSET_TYPES) need(`assets.hints.${t}`);
+    for (const code of ["appointmentToday", "appointmentTomorrow", "followupToday", "followupOverdue", "recallSince"] satisfies DueReasonCode[]) {
+      need(`retention.reason${code.charAt(0).toUpperCase()}${code.slice(1)}`);
+    }
+    for (const part of ["Post", "Video"]) {
+      for (const key of ["wordsHint", "photoTitle", "photoHint", "designTitle", "designHint", "designPlaceholder", "rewriteHint"]) need(`post.change.${key}${part}`);
+    }
+  });
+
+  it("marks the unreviewed Hindi sections, and only sections that exist", () => {
+    assert.ok(HI_NEEDS_NATIVE_REVIEW.length > 0);
+    for (const section of HI_NEEDS_NATIVE_REVIEW) {
+      assert.ok(Object.keys(H).some((k) => k.startsWith(`${section}.`)), `${section} is not a catalog section`);
+    }
+    for (const section of ["retention", "post", "ideas", "assets", "landing"]) assert.ok(HI_NEEDS_NATIVE_REVIEW.includes(section as never), `${section} should await review`);
+  });
+
   it("exposes both catalogs", () => {
     assert.equal(CATALOGS.en, en);
     assert.equal(CATALOGS.hi, hi);
@@ -74,6 +109,51 @@ describe("Translating", () => {
 
   it("falls back to the key itself for an unknown key rather than throwing", () => {
     assert.equal(createT("hi")("does.not.exist" as never), "does.not.exist");
+  });
+});
+
+describe("Screens built from the catalog", () => {
+  it("words each retention reason in both languages", () => {
+    const now = new Date("2026-10-14T06:00:00Z");
+    const base: RetentionContact = {
+      id: "c1",
+      workspaceId: "w1",
+      name: "Asha Rao",
+      phone: "919876543210",
+      language: "en",
+      treatment: "",
+      lastVisitOn: null,
+      recallAfterDays: null,
+      followUpOn: null,
+      appointmentAt: null,
+      consent: "confirmed",
+      optedOutAt: null,
+      notes: "",
+      createdAt: now.toISOString(),
+      updatedAt: now.toISOString(),
+    };
+    const contacts: RetentionContact[] = [
+      { ...base, id: "a", appointmentAt: "2026-10-14T10:00:00Z" },
+      { ...base, id: "b", followUpOn: "2026-10-11" },
+      { ...base, id: "c", lastVisitOn: "2026-07-01", recallAfterDays: 30 },
+    ];
+    const items = buildDueList(contacts, [], { now, timeZone: "Asia/Kolkata", clinic: "Test Clinic" });
+    assert.deepEqual(new Set(items.map((i) => i.reasonCode)), new Set(["appointmentToday", "followupOverdue", "recallSince"]));
+    const overdue = items.find((i) => i.reasonCode === "followupOverdue")!;
+    assert.equal(overdue.reasonDays, 3);
+    assert.equal(createT("en")("retention.reasonFollowupOverdue", { n: overdue.reasonDays }), "Follow-up 3 days overdue");
+    assert.match(createT("hi")("retention.reasonFollowupOverdue", { n: overdue.reasonDays }), /3/);
+    assert.equal(overdue.reason, "Follow-up 3 days overdue", "the English reason is kept for logs and tests");
+  });
+
+  it("builds stage labels in the chosen language", () => {
+    const en = stageLabels("image_post", createT("en"));
+    const hindi = stageLabels("video", createT("hi"));
+    assert.equal(en.script.doing, "Writing the words");
+    assert.equal(en.image_generation.skipped, "Using your own photo");
+    assert.notEqual(hindi.script.doing, en.script.doing);
+    assert.ok(devanagariShare(hindi.composition.doing) > 0.5);
+    for (const stage of GENERATION_STAGES) assert.ok(hindi[stage].done.trim() && en[stage].done.trim());
   });
 });
 

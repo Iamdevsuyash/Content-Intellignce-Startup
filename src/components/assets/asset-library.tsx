@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ACCEPTED_IMAGE_TYPES, MAX_UPLOAD_BYTES, UPLOADABLE_ASSET_TYPES } from "@/lib/assets/upload";
 import { uploadVideoClip } from "@/lib/assets/video-client";
 import { ACCEPTED_VIDEO_TYPES, MAX_VIDEO_UPLOAD_BYTES, isVideoMime } from "@/lib/assets/video-upload";
+import { useT } from "@/lib/i18n/client";
 import type { Asset, AssetType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { AssetThumb } from "./asset-thumb";
@@ -22,13 +23,9 @@ import { AssetThumb } from "./asset-thumb";
 const SELECT_CLASS =
   "flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm capitalize shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60";
 
-const TYPE_HINTS: Record<(typeof UPLOADABLE_ASSET_TYPES)[number], string> = {
-  logo: "Your logo, ideally a PNG with a transparent background",
-  photo: "Shop, location or atmosphere photos",
-  product: "Products, dishes or services in action",
-  team: "People behind the business",
-  marketing: "Existing posters, flyers or ads",
-};
+const IMAGE_MB = MAX_UPLOAD_BYTES / 1024 / 1024;
+const VIDEO_MB = MAX_VIDEO_UPLOAD_BYTES / 1024 / 1024;
+type UploadableType = (typeof UPLOADABLE_ASSET_TYPES)[number];
 
 interface AssetLibraryProps {
   initialAssets: Asset[];
@@ -37,6 +34,7 @@ interface AssetLibraryProps {
 }
 
 export function AssetLibrary({ initialAssets, lockedReason }: AssetLibraryProps) {
+  const t = useT();
   const router = useRouter();
   const [assets, setAssets] = useState(initialAssets);
   const [filter, setFilter] = useState<AssetType | "all">("all");
@@ -46,7 +44,7 @@ export function AssetLibrary({ initialAssets, lockedReason }: AssetLibraryProps)
 
   const counts = assets.reduce<Partial<Record<AssetType, number>>>((acc, a) => ({ ...acc, [a.type]: (acc[a.type] ?? 0) + 1 }), {});
   const visible = filter === "all" ? assets : assets.filter((a) => a.type === filter);
-  const filters = (["all", ...UPLOADABLE_ASSET_TYPES, "generated"] as const).filter((t) => t === "all" || counts[t]);
+  const filters = (["all", ...UPLOADABLE_ASSET_TYPES, "generated"] as const).filter((f) => f === "all" || counts[f]);
 
   const onUploaded = (created: Asset[]) => {
     setAssets((list) => [...created, ...list]);
@@ -60,12 +58,12 @@ export function AssetLibrary({ initialAssets, lockedReason }: AssetLibraryProps)
     setAssets((list) => list.filter((a) => a.id !== target.id));
     try {
       const res = await fetch(`/api/assets/${target.id}`, { method: "DELETE" });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? "Failed to delete");
-      toast.success("Asset deleted");
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? t("assets.deleteFailed"));
+      toast.success(t("assets.deleted"));
       router.refresh();
     } catch (err) {
       setAssets((list) => [target, ...list]);
-      toast.error(err instanceof Error ? err.message : "Failed to delete asset");
+      toast.error(err instanceof Error ? err.message : t("assets.deleteFailed"));
     }
   };
 
@@ -80,30 +78,30 @@ export function AssetLibrary({ initialAssets, lockedReason }: AssetLibraryProps)
       )}
 
       <SectionCard
-        title="Library"
-        description={`${assets.length} asset${assets.length === 1 ? "" : "s"}. Generated posts prefer these over AI imagery when they fit the topic.`}
+        title={t("assets.libraryTitle")}
+        description={assets.length === 1 ? t("assets.countOne") : t("assets.countMany", { n: assets.length })}
       >
         {assets.length === 0 ? (
           <EmptyState
             icon={Images}
-            title="No assets yet"
-            description="Upload your logo and a few real photos of your business, products and team. Authentic photos make generated posts look like yours."
+            title={t("assets.emptyTitle")}
+            description={t("assets.emptyBody")}
           />
         ) : (
           <div className="space-y-4">
             {filters.length > 2 && (
               <div className="flex flex-wrap gap-1.5">
-                {filters.map((t) => (
+                {filters.map((f) => (
                   <button
-                    key={t}
+                    key={f}
                     type="button"
-                    onClick={() => setFilter(t)}
+                    onClick={() => setFilter(f)}
                     className={cn(
                       "rounded-full border px-2.5 py-1 text-xs capitalize transition-colors",
-                      filter === t ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground",
+                      filter === f ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground",
                     )}
                   >
-                    {t} <span className="opacity-60">{t === "all" ? assets.length : counts[t]}</span>
+                    {t(`assets.types.${f}`)} <span className="opacity-60">{f === "all" ? assets.length : counts[f]}</span>
                   </button>
                 ))}
               </div>
@@ -136,17 +134,18 @@ export function AssetLibrary({ initialAssets, lockedReason }: AssetLibraryProps)
       <Dialog open={Boolean(deleting)} onOpenChange={(open) => !open && setDeleting(null)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Delete this asset?</DialogTitle>
+            <DialogTitle>{t("assets.deleteTitle")}</DialogTitle>
             <DialogDescription>
-              The file is removed permanently.{deleting?.type === "logo" ? " If it is your brand logo, the logo is cleared too." : ""}
+              {t("assets.deleteBody")}
+              {deleting?.type === "logo" ? t("assets.deleteBodyLogo") : ""}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleting(null)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button variant="destructive" onClick={confirmDelete}>
-              Delete
+              {t("common.delete")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -156,6 +155,7 @@ export function AssetLibrary({ initialAssets, lockedReason }: AssetLibraryProps)
 }
 
 function UploadPanel({ onUploaded }: { onUploaded: (assets: Asset[]) => void }) {
+  const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [type, setType] = useState<AssetType>("photo");
@@ -169,7 +169,7 @@ function UploadPanel({ onUploaded }: { onUploaded: (assets: Asset[]) => void }) 
     const chosen = Array.from(list ?? []);
     const fits = (f: File) => (isVideoMime(f.type) ? f.size <= MAX_VIDEO_UPLOAD_BYTES : ACCEPTED_IMAGE_TYPES.includes(f.type as never) && f.size <= MAX_UPLOAD_BYTES);
     const rejected = chosen.filter((f) => !fits(f));
-    if (rejected.length) toast.error(`Skipped ${rejected.map((f) => f.name).join(", ")}: PNG, JPEG or WebP up to ${MAX_UPLOAD_BYTES / 1024 / 1024} MB, or MP4, MOV or WebM video up to ${MAX_VIDEO_UPLOAD_BYTES / 1024 / 1024} MB.`);
+    if (rejected.length) toast.error(t("assets.skipped", { names: rejected.map((f) => f.name).join(", "), imageMb: IMAGE_MB, videoMb: VIDEO_MB }));
     setFiles(chosen.filter((f) => !rejected.includes(f)));
   };
 
@@ -183,11 +183,11 @@ function UploadPanel({ onUploaded }: { onUploaded: (assets: Asset[]) => void }) 
       if (isVideoMime(file.type)) {
         // Videos go straight to storage, then the app reads and registers them.
         try {
-          setStatus(`Uploading ${file.name}…`);
-          const tagList = tags.split(/[\n,]/).map((t) => t.trim()).filter(Boolean);
-          created.push(await uploadVideoClip(file, { description, tags: tagList }, (f) => setStatus(`Uploading ${file.name}… ${Math.round(f * 100)}%`)));
+          setStatus(t("assets.uploadingFile", { name: file.name }));
+          const tagList = tags.split(/[\n,]/).map((tag) => tag.trim()).filter(Boolean);
+          created.push(await uploadVideoClip(file, { description, tags: tagList }, (f) => setStatus(t("assets.uploadingProgress", { name: file.name, pct: Math.round(f * 100) }))));
         } catch (err) {
-          failed.push(`${file.name}: ${err instanceof Error ? err.message : "Upload failed"}`);
+          failed.push(`${file.name}: ${err instanceof Error ? err.message : t("assets.uploadFailed")}`);
         }
         continue;
       }
@@ -199,17 +199,17 @@ function UploadPanel({ onUploaded }: { onUploaded: (assets: Asset[]) => void }) 
       try {
         const res = await fetch("/api/assets", { method: "POST", body });
         const json = (await res.json().catch(() => ({}))) as { data?: Asset; error?: string };
-        if (!res.ok || !json.data) throw new Error(json.error ?? "Upload failed");
+        if (!res.ok || !json.data) throw new Error(json.error ?? t("assets.uploadFailed"));
         created.push(json.data);
       } catch (err) {
-        failed.push(`${file.name}: ${err instanceof Error ? err.message : "Upload failed"}`);
+        failed.push(`${file.name}: ${err instanceof Error ? err.message : t("assets.uploadFailed")}`);
       }
     }
     setBusy(false);
     setStatus("");
     if (created.length) {
       onUploaded(created);
-      toast.success(`Uploaded ${created.length} asset${created.length === 1 ? "" : "s"}`);
+      toast.success(created.length === 1 ? t("assets.uploadedOne") : t("assets.uploadedMany", { n: created.length }));
       setFiles([]);
       setDescription("");
       setTags("");
@@ -219,7 +219,7 @@ function UploadPanel({ onUploaded }: { onUploaded: (assets: Asset[]) => void }) 
   };
 
   return (
-    <SectionCard title="Upload" description="PNG, JPEG or WebP images up to 8 MB, or MP4, MOV or WebM clips up to 100 MB and 60 s (used as video scenes). Describe and tag them so the generator can pick the right one.">
+    <SectionCard title={t("assets.uploadTitle")} description={t("assets.uploadDescription", { imageMb: IMAGE_MB, videoMb: VIDEO_MB })}>
       <form onSubmit={upload} className="grid gap-4 md:grid-cols-[1fr_1fr]">
         <label
           onDragOver={(e) => {
@@ -240,10 +240,10 @@ function UploadPanel({ onUploaded }: { onUploaded: (assets: Asset[]) => void }) 
           <ImagePlus className="size-6 text-primary" />
           {files.length ? (
             <span className="text-foreground">
-              {files.length === 1 ? files[0].name : `${files.length} files selected`}
+              {files.length === 1 ? files[0].name : t("assets.filesSelected", { n: files.length })}
             </span>
           ) : (
-            <span>Drop images or video clips here, or click to choose</span>
+            <span>{t("assets.dropHere")}</span>
           )}
           <input
             ref={inputRef}
@@ -257,36 +257,36 @@ function UploadPanel({ onUploaded }: { onUploaded: (assets: Asset[]) => void }) 
 
         <fieldset disabled={busy} className="space-y-3">
           <div className="space-y-1.5">
-            <Label htmlFor="asset-type">Type</Label>
+            <Label htmlFor="asset-type">{t("assets.type")}</Label>
             <select id="asset-type" value={type} onChange={(e) => setType(e.target.value as AssetType)} className={SELECT_CLASS}>
-              {UPLOADABLE_ASSET_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {t}
+              {UPLOADABLE_ASSET_TYPES.map((kind) => (
+                <option key={kind} value={kind}>
+                  {t(`assets.types.${kind}`)}
                 </option>
               ))}
             </select>
-            <p className="text-[11px] text-muted-foreground">{TYPE_HINTS[type as keyof typeof TYPE_HINTS]}</p>
+            <p className="text-[11px] text-muted-foreground">{t(`assets.hints.${type as UploadableType}`)}</p>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="asset-description">Description</Label>
+            <Label htmlFor="asset-description">{t("assets.descriptionLabel")}</Label>
             <Input
               id="asset-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="e.g. Chocolate truffle cake on the counter"
+              placeholder={t("assets.descriptionPlaceholder")}
               maxLength={500}
             />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="asset-tags">
-              Tags <span className="ml-1 text-[11px] font-normal text-muted-foreground">Comma-separated</span>
+              {t("assets.tags")} <span className="ml-1 text-[11px] font-normal text-muted-foreground">{t("assets.tagsHint")}</span>
             </Label>
-            <Input id="asset-tags" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="cakes, bestseller, diwali" />
+            <Input id="asset-tags" value={tags} onChange={(e) => setTags(e.target.value)} placeholder={t("assets.tagsPlaceholder")} />
           </div>
           <div className="flex justify-end">
             <Button type="submit" size="sm" className="gap-1.5" disabled={files.length === 0}>
               {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />}
-              {busy ? status || "Uploading…" : files.length > 1 ? `Upload ${files.length} files` : "Upload"}
+              {busy ? status || t("assets.uploading") : files.length > 1 ? t("assets.uploadN", { n: files.length }) : t("assets.upload")}
             </Button>
           </div>
         </fieldset>
@@ -296,16 +296,17 @@ function UploadPanel({ onUploaded }: { onUploaded: (assets: Asset[]) => void }) 
 }
 
 function AssetCard({ asset, readOnly, onEdit, onDelete }: { asset: Asset; readOnly: boolean; onEdit: () => void; onDelete: () => void }) {
+  const t = useT();
   return (
     <div className="group overflow-hidden rounded-lg border border-border/70 bg-card">
       <div className="relative">
         <AssetThumb asset={asset} className="aspect-square" />
         {!readOnly && (
           <div className="absolute right-1.5 top-1.5 flex gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
-            <Button size="icon" variant="secondary" className="size-7" onClick={onEdit} aria-label="Edit asset">
+            <Button size="icon" variant="secondary" className="size-7" onClick={onEdit} aria-label={t("assets.editLabel")}>
               <Pencil className="size-3.5" />
             </Button>
-            <Button size="icon" variant="secondary" className="size-7 text-destructive" onClick={onDelete} aria-label="Delete asset">
+            <Button size="icon" variant="secondary" className="size-7 text-destructive" onClick={onDelete} aria-label={t("assets.deleteLabel")}>
               <Trash2 className="size-3.5" />
             </Button>
           </div>
@@ -314,13 +315,13 @@ function AssetCard({ asset, readOnly, onEdit, onDelete }: { asset: Asset; readOn
       <div className="space-y-1 p-2.5">
         <div className="flex items-center justify-between gap-2">
           <Badge variant="secondary" className="capitalize">
-            {asset.type}
+            {t(`assets.types.${asset.type}`)}
           </Badge>
           <span className="text-[11px] text-muted-foreground">
             {asset.width && asset.height ? `${asset.width}×${asset.height}` : ""} · {formatBytes(asset.bytes)}
           </span>
         </div>
-        <p className="line-clamp-2 min-h-8 text-xs text-muted-foreground">{asset.description || "No description"}</p>
+        <p className="line-clamp-2 min-h-8 text-xs text-muted-foreground">{asset.description || t("assets.noDescription")}</p>
         {asset.tags.length > 0 && <p className="truncate text-[11px] text-muted-foreground">#{asset.tags.join(" #")}</p>}
       </div>
     </div>
@@ -339,6 +340,7 @@ function EditAssetDialog({ asset, onOpenChange, onSaved }: { asset: Asset | null
 }
 
 function EditAssetForm({ asset, onCancel, onSaved }: { asset: Asset; onCancel: () => void; onSaved: (asset: Asset) => void }) {
+  const t = useT();
   const [type, setType] = useState(asset.type);
   const [description, setDescription] = useState(asset.description);
   const [tags, setTags] = useState(asset.tags.join(", "));
@@ -359,11 +361,11 @@ function EditAssetForm({ asset, onCancel, onSaved }: { asset: Asset; onCancel: (
         body: JSON.stringify(body),
       });
       const json = (await res.json().catch(() => ({}))) as { data?: Asset; error?: string };
-      if (!res.ok || !json.data) throw new Error(json.error ?? "Failed to save");
-      toast.success("Asset updated");
+      if (!res.ok || !json.data) throw new Error(json.error ?? t("assets.saveFailed"));
+      toast.success(t("assets.updated"));
       onSaved(json.data);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to save asset");
+      toast.error(err instanceof Error ? err.message : t("assets.saveFailed"));
     } finally {
       setBusy(false);
     }
@@ -372,38 +374,38 @@ function EditAssetForm({ asset, onCancel, onSaved }: { asset: Asset; onCancel: (
   return (
     <form onSubmit={save} className="space-y-4">
       <DialogHeader>
-        <DialogTitle>Edit asset</DialogTitle>
-        <DialogDescription>Good descriptions and tags help the generator choose this asset for the right topics.</DialogDescription>
+        <DialogTitle>{t("assets.editTitle")}</DialogTitle>
+        <DialogDescription>{t("assets.editBody")}</DialogDescription>
       </DialogHeader>
       <AssetThumb asset={asset} className="mx-auto aspect-square w-40 rounded-md" />
       <fieldset disabled={busy} className="grid gap-3">
         {asset.type !== "generated" && asset.type !== "video" && (
           <div className="space-y-1.5">
-            <Label htmlFor="edit-type">Type</Label>
+            <Label htmlFor="edit-type">{t("assets.type")}</Label>
             <select id="edit-type" value={type} onChange={(e) => setType(e.target.value as AssetType)} className={SELECT_CLASS}>
-              {UPLOADABLE_ASSET_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {t}
+              {UPLOADABLE_ASSET_TYPES.map((kind) => (
+                <option key={kind} value={kind}>
+                  {t(`assets.types.${kind}`)}
                 </option>
               ))}
             </select>
           </div>
         )}
         <div className="space-y-1.5">
-          <Label htmlFor="edit-description">Description</Label>
+          <Label htmlFor="edit-description">{t("assets.descriptionLabel")}</Label>
           <Textarea id="edit-description" value={description} onChange={(e) => setDescription(e.target.value)} rows={3} maxLength={500} />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="edit-tags">Tags</Label>
-          <Input id="edit-tags" value={tags} onChange={(e) => setTags(e.target.value)} placeholder="Comma-separated" />
+          <Label htmlFor="edit-tags">{t("assets.tags")}</Label>
+          <Input id="edit-tags" value={tags} onChange={(e) => setTags(e.target.value)} placeholder={t("assets.tagsHint")} />
         </div>
       </fieldset>
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onCancel} disabled={busy}>
-          Cancel
+          {t("common.cancel")}
         </Button>
         <Button type="submit" disabled={busy}>
-          {busy ? "Saving…" : "Save"}
+          {busy ? t("common.saving") : t("common.save")}
         </Button>
       </DialogFooter>
     </form>

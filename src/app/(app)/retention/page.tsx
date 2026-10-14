@@ -4,18 +4,22 @@ import { PageHeader } from "@/components/shared/page-header";
 import { RetentionBoard } from "@/components/retention/retention-board";
 import { requireWorkspace } from "@/lib/auth/session";
 import { FEATURES } from "@/lib/features";
+import { getT } from "@/lib/i18n/server";
 import { getRetentionStore } from "@/lib/retention";
 import { buildDueList, COOLDOWN_HOURS } from "@/lib/retention/queue";
 
-export const metadata: Metadata = { title: "Patient Follow-ups" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("nav.retention") };
+}
 
 export default async function RetentionPage() {
   if (!FEATURES.retention) notFound();
   const ctx = await requireWorkspace();
   const { workspace } = ctx;
   if (!workspace) throw new Error("Workspace missing");
-  const lockedReason =
-    ctx.mode === "demo" ? "Demo workspace — sign in to add your own patients" : ctx.role === "VIEWER" ? "Viewers can't change the patient list" : undefined;
+  const { t } = await getT();
+  const lockedReason = ctx.mode === "demo" ? t("retention.lockedDemo") : ctx.role === "VIEWER" ? t("retention.lockedViewer") : undefined;
 
   const store = await getRetentionStore(workspace.id, workspace.timezone);
   const now = new Date();
@@ -25,10 +29,7 @@ export default async function RetentionPage() {
 
   return (
     <>
-      <PageHeader
-        title="Patient Follow-ups"
-        description="Who to message today — appointment reminders, follow-ups and check-in nudges — with the message written for you. You send it from your own WhatsApp."
-      />
+      <PageHeader title={t("nav.retention")} description={t("retention.description")} />
       <div className="mx-auto max-w-5xl">
         <RetentionBoard
           initialContacts={contacts}

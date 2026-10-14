@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useLocale, useT } from "@/lib/i18n/client";
+import type { Locale, TFunction } from "@/lib/i18n";
 import { formatWhen } from "@/lib/retention/messages";
 import { formatPhone } from "@/lib/retention/phone";
 import type { RetentionContact } from "@/lib/retention/types";
@@ -25,14 +27,16 @@ interface PatientsTableProps {
 }
 
 /** What the clinic is waiting on for this person, in one short line. */
-function nextUp(c: RetentionContact, timeZone: string): string {
-  if (c.appointmentAt && Date.parse(c.appointmentAt) > Date.now()) return `Appointment ${formatWhen(c.appointmentAt, "en", timeZone, true)}`;
-  if (c.followUpOn) return `Follow-up ${formatWhen(new Date(`${c.followUpOn}T12:00:00Z`), "en", "UTC", false)}`;
-  if (c.lastVisitOn && c.recallAfterDays) return `Check-in after ${c.recallAfterDays} days`;
+function nextUp(c: RetentionContact, timeZone: string, locale: Locale, t: TFunction): string {
+  if (c.appointmentAt && Date.parse(c.appointmentAt) > Date.now()) return t("retention.nextAppointment", { when: formatWhen(c.appointmentAt, locale, timeZone, true) });
+  if (c.followUpOn) return t("retention.nextFollowUp", { when: formatWhen(new Date(`${c.followUpOn}T12:00:00Z`), locale, "UTC", false) });
+  if (c.lastVisitOn && c.recallAfterDays) return t("retention.nextCheckIn", { n: c.recallAfterDays });
   return "—";
 }
 
 export function PatientsTable({ contacts, settings, onChanged, onEdit, onAdd, onImport }: PatientsTableProps) {
+  const t = useT();
+  const locale = useLocale();
   const [query, setQuery] = useState("");
   const [deleting, setDeleting] = useState<RetentionContact | null>(null);
 
@@ -45,10 +49,10 @@ export function PatientsTable({ contacts, settings, onChanged, onEdit, onAdd, on
   const toggleOptOut = async (c: RetentionContact) => {
     try {
       await retentionApi("PATCH", `/contacts/${c.id}`, { optedOut: !c.optedOutAt });
-      toast.success(c.optedOutAt ? `${c.name} will be listed again` : `${c.name} opted out — they will not be listed`);
+      toast.success(c.optedOutAt ? t("retention.listedAgainToast", { name: c.name }) : t("retention.optedOutToast", { name: c.name }));
       await onChanged();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't update");
+      toast.error(err instanceof Error ? err.message : t("retention.couldNotUpdate"));
     }
   };
 
@@ -58,10 +62,10 @@ export function PatientsTable({ contacts, settings, onChanged, onEdit, onAdd, on
     setDeleting(null);
     try {
       await retentionApi("DELETE", `/contacts/${target.id}`);
-      toast.success(`${target.name} removed`);
+      toast.success(t("retention.removedToast", { name: target.name }));
       await onChanged();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Couldn't delete");
+      toast.error(err instanceof Error ? err.message : t("retention.couldNotDelete"));
     }
   };
 
@@ -70,40 +74,40 @@ export function PatientsTable({ contacts, settings, onChanged, onEdit, onAdd, on
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-48 flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, number or treatment" className="pl-8" aria-label="Search patients" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("retention.searchPlaceholder")} className="pl-8" aria-label={t("retention.searchLabel")} />
         </div>
       </div>
 
       {contacts.length === 0 ? (
         <EmptyState
           icon={Users}
-          title="No patients yet"
-          description="Add a patient, or import a spreadsheet exported as CSV. Only a name and a WhatsApp number are required."
+          title={t("retention.noPatientsTitle")}
+          description={t("retention.noPatientsBody")}
           action={
             !settings.readOnly && (
               <div className="flex gap-2">
                 <Button onClick={onAdd}>
-                  <Plus className="size-4" /> Add patient
+                  <Plus className="size-4" /> {t("retention.addPatient")}
                 </Button>
                 <Button variant="outline" onClick={onImport}>
-                  <Upload className="size-4" /> Import CSV
+                  <Upload className="size-4" /> {t("retention.importCsv")}
                 </Button>
               </div>
             )
           }
         />
       ) : visible.length === 0 ? (
-        <p className="py-6 text-center text-sm text-muted-foreground">No one matches “{query}”.</p>
+        <p className="py-6 text-center text-sm text-muted-foreground">{t("retention.noMatch", { query })}</p>
       ) : (
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>WhatsApp</TableHead>
-                <TableHead className="hidden md:table-cell">Treatment</TableHead>
-                <TableHead>Next</TableHead>
-                {!settings.readOnly && <TableHead className="text-right">Actions</TableHead>}
+                <TableHead>{t("retention.colName")}</TableHead>
+                <TableHead>{t("retention.colWhatsapp")}</TableHead>
+                <TableHead className="hidden md:table-cell">{t("retention.colTreatment")}</TableHead>
+                <TableHead>{t("retention.colNext")}</TableHead>
+                {!settings.readOnly && <TableHead className="text-right">{t("retention.colActions")}</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -112,22 +116,22 @@ export function PatientsTable({ contacts, settings, onChanged, onEdit, onAdd, on
                   <TableCell>
                     <div className="font-medium">{c.name}</div>
                     <div className="mt-0.5 flex flex-wrap gap-1">
-                      {c.optedOutAt && <Badge variant="destructive">Opted out</Badge>}
-                      {!c.optedOutAt && c.consent === "unknown" && <Badge variant="outline">Consent not recorded</Badge>}
+                      {c.optedOutAt && <Badge variant="destructive">{t("retention.optedOut")}</Badge>}
+                      {!c.optedOutAt && c.consent === "unknown" && <Badge variant="outline">{t("retention.consentUnknown")}</Badge>}
                     </div>
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-xs">{formatPhone(c.phone)}</TableCell>
                   <TableCell className="hidden text-xs md:table-cell">{c.treatment || "—"}</TableCell>
-                  <TableCell className="text-xs">{nextUp(c, settings.timeZone)}</TableCell>
+                  <TableCell className="text-xs">{nextUp(c, settings.timeZone, locale, t)}</TableCell>
                   {!settings.readOnly && (
                     <TableCell className="whitespace-nowrap text-right">
-                      <Button variant="ghost" size="icon-sm" onClick={() => onEdit(c)} aria-label={`Edit ${c.name}`}>
+                      <Button variant="ghost" size="icon-sm" onClick={() => onEdit(c)} aria-label={t("retention.editLabel", { name: c.name })}>
                         <Pencil />
                       </Button>
-                      <Button variant="ghost" size="icon-sm" onClick={() => toggleOptOut(c)} aria-label={c.optedOutAt ? `List ${c.name} again` : `Opt out ${c.name}`} title={c.optedOutAt ? "List again" : "Opt out"}>
+                      <Button variant="ghost" size="icon-sm" onClick={() => toggleOptOut(c)} aria-label={c.optedOutAt ? t("retention.listAgainLabel", { name: c.name }) : t("retention.optOutLabel", { name: c.name })} title={c.optedOutAt ? t("retention.listAgain") : t("retention.optOut")}>
                         {c.optedOutAt ? <BellRing /> : <BellOff />}
                       </Button>
-                      <Button variant="ghost" size="icon-sm" onClick={() => setDeleting(c)} aria-label={`Delete ${c.name}`}>
+                      <Button variant="ghost" size="icon-sm" onClick={() => setDeleting(c)} aria-label={t("retention.deleteLabel", { name: c.name })}>
                         <Trash2 />
                       </Button>
                     </TableCell>
@@ -142,15 +146,15 @@ export function PatientsTable({ contacts, settings, onChanged, onEdit, onAdd, on
       <Dialog open={Boolean(deleting)} onOpenChange={(open) => !open && setDeleting(null)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Remove {deleting?.name}?</DialogTitle>
-            <DialogDescription>Their details and message history are deleted. To keep them but stop messages, use Opt out instead.</DialogDescription>
+            <DialogTitle>{t("retention.removeTitle", { name: deleting?.name ?? "" })}</DialogTitle>
+            <DialogDescription>{t("retention.removeBody")}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleting(null)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button variant="destructive" onClick={confirmDelete}>
-              Remove
+              {t("common.remove")}
             </Button>
           </DialogFooter>
         </DialogContent>

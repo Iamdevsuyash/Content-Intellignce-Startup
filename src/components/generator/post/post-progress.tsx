@@ -2,19 +2,22 @@
 
 import { useEffect, useState } from "react";
 import { Check, Loader2 } from "lucide-react";
+import { useT } from "@/lib/i18n/client";
 import { GENERATION_STAGES, type ContentGeneration } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { isVideo, outputNoun, stageLabels } from "./model";
+import { isVideo, stageLabels } from "./model";
 
 /** Order-tracking style checklist of the stages, with elapsed time. */
 export function PostProgress({ generation }: { generation: ContentGeneration }) {
+  const t = useT();
+  const video = isVideo(generation);
   const elapsed = useElapsed(generation.createdAt);
   const retrying = GENERATION_STAGES.some((s) => (generation.stages[s]?.attempts ?? 0) > 1 && generation.stages[s]?.status === "running");
 
   return (
     <div className="space-y-4">
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="text-base font-semibold">{generation.status === "queued" ? "Getting started…" : `Making your ${outputNoun(generation)}…`}</h3>
+        <h3 className="text-base font-semibold">{generation.status === "queued" ? t("post.progress.starting") : t(video ? "post.progress.makingVideo" : "post.progress.makingPost")}</h3>
         <span className="tabular text-xs text-muted-foreground" suppressHydrationWarning>
           {elapsed}
         </span>
@@ -23,7 +26,7 @@ export function PostProgress({ generation }: { generation: ContentGeneration }) 
       <ol className="space-y-0">
         {GENERATION_STAGES.map((stage, i) => {
           const rec = generation.stages[stage];
-          const label = stageLabels(generation.format)[stage];
+          const label = stageLabels(generation.format, t)[stage];
           const done = rec?.status === "completed" || rec?.status === "skipped";
           const running = rec?.status === "running" || (generation.status === "queued" && i === 0);
           const text = rec?.status === "skipped" ? (label.skipped ?? label.done) : done ? label.done : label.doing;
@@ -44,7 +47,7 @@ export function PostProgress({ generation }: { generation: ContentGeneration }) 
               </span>
               <span className={cn("pt-0.5 text-sm", done ? "text-foreground" : running ? "font-medium text-foreground" : "text-muted-foreground")}>
                 {text}
-                {running && (rec?.attempts ?? 0) > 1 && <span className="font-normal text-muted-foreground"> — improving it</span>}
+                {running && (rec?.attempts ?? 0) > 1 && <span className="font-normal text-muted-foreground">{t("post.progress.improving")}</span>}
               </span>
             </li>
           );
@@ -53,8 +56,8 @@ export function PostProgress({ generation }: { generation: ContentGeneration }) 
 
       <p className="rounded-lg bg-muted/60 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
         {retrying
-          ? `Our quality check found something to fix, so Sitare is improving the ${outputNoun(generation)} before showing it to you.`
-          : `Usually ready in ${isVideo(generation) ? "about two minutes" : "under a minute"}. You can leave this page — the ${outputNoun(generation)} will be waiting in Your posts.`}
+          ? t(video ? "post.progress.retryingVideo" : "post.progress.retryingPost")
+          : t(video ? "post.progress.usuallyVideo" : "post.progress.usuallyPost")}
       </p>
     </div>
   );
