@@ -1,0 +1,146 @@
+"use client";
+
+import { useState } from "react";
+import { CheckCheck, MessageCircle, Plus, Upload, Users } from "lucide-react";
+import { toast } from "sonner";
+import { EmptyState } from "@/components/shared/empty-state";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { localDate } from "@/lib/retention/dates";
+import { buildMessage } from "@/lib/retention/messages";
+import { formatPhone, whatsappUrl } from "@/lib/retention/phone";
+import { RETENTION_LANGUAGES, type DueItem, type RetentionLanguage } from "@/lib/retention/types";
+import { cn } from "@/lib/utils";
+import { retentionApi } from "./api";
+import type { BoardSettings } from "./retention-board";
+
+const KIND_LABEL = { appointment: "Reminder", followup: "Follow-up", recall: "Check-in" } as const;
+const LANGUAGE_LABEL: Record<RetentionLanguage, string> = { en: "English", hi: "हिन्दी" };
+
+interface TodayListProps {
+  due: DueItem[];
+  settings: BoardSettings;
+  hasContacts: boolean;
+  onChanged: () => Promise<void>;
+  onAdd: () => void;
+  onImport: () => void;
+}
+
+export function TodayList({ due, settings, hasContacts, onChanged, onAdd, onImport }: TodayListProps) {
+  if (due.length === 0) {
+    return (
+      <EmptyState
+        icon={hasContacts ? CheckCheck : Users}
+        title={hasContacts ? "Nobody to message today" : "Add your patients to get started"}
+        description={
+          hasContacts
+            ? "Everyone with an appointment, follow-up or check-in due has been messaged. New ones appear here as dates come up."
+            : "Add patients with their last visit, follow-up or appointment dates. Each morning this page lists who to message and writes the message for you."
+        }
+        action={
+          !hasContacts &&
+          !settings.readOnly && (
+            <div className="flex gap-2">
+              <Button onClick={onAdd}>
+                <Plus className="size-4" /> Add patient
+              </Button>
+              <Button variant="outline" onClick={onImport}>
+                <Upload className="size-4" /> Import CSV
+              </Button>
+            </div>
+          )
+        }
+      />
+    );
+  }
+  return (
+    <div className="space-y-3">
+      {due.map((item) => (
+        <DueCard key={`${item.contact.id}:${item.kind}`} item={item} settings={settings} onChanged={onChanged} />
+      ))}
+    </div>
+  );
+}
+
+function DueCard({ item, settings, onChanged }: { item: DueItem; settings: BoardSettings; onChanged: () => Promise<void> }) {
+  const { contact, kind } = item;
+  const [language, setLanguage] = useState<RetentionLanguage>(contact.language);
+  const [message, setMessage] = useState(item.message);
+  const [busy, setBusy] = useState(false);
+
+  const changeLanguage = (next: RetentionLanguage) => {
+    setLanguage(next);
+    setMessage(buildMessage(kind, contact, next, settings.clinic, settings.timeZone));
+  };
+
+  /** Opens WhatsApp first (a popup must come straight from the tap), then records the send. */
+  const send = async () => {
+    window.open(whatsappUrl(contact.phone, message), "_blank", "noopener,noreferrer");
+    if (settings.readOnly) return;
+    setBusy(true);
+    try {
+      await retentionApi("POST", "/outreach", { contactId: contact.id, kind, language, message });
+      toast.success(`Opened for ${contact.name}. They leave this list for now.`);
+      await onChanged();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't record the message");
+      setBusy(false);
+    }
+  };
+
+  const markDone = async () => {
+    setBusy(true);
+    try {
+      await retentionApi("PATCH", `/contacts/${contact.id}`, { followUpOn: null, lastVisitOn: localDate(new Date(), settings.timeZone) });
+      toast.success(`${contact.name}'s follow-up is marked done`);
+      await onChanged();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Couldn't update the follow-up");
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="rounded-lg border border-border p-3 sm:p-4">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="text-sm font-medium">{contact.name}</span>
+        <span className="text-xs text-muted-foreground">{formatPhone(contact.phone)}</span>
+        <Badge variant={kind === "followup" && item.overdueDays > 0 ? "destructive" : "secondary"}>{KIND_LABEL[kind]}</Badge>
+        {contact.consent === "unknown" && <Badge variant="outline">Consent not recorded</Badge>}
+        <span className="text-xs text-muted-foreground sm:ml-auto">
+          {item.reason}
+          {contact.treatment ? ` · ${contact.treatment}` : ""}
+        </span>
+      </div>
+
+      <div className="mt-3 flex gap-1.5">
+        {RETENTION_LANGUAGES.map((l) => (
+          <button
+            key={l}
+            type="button"
+            onClick={() => changeLanguage(l)}
+            className={cn(
+              "rounded-full border px-2.5 py-0.5 text-xs transition-colors",
+              language === l ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {LANGUAGE_LABEL[l]}
+          </button>
+        ))}
+      </div>
+      <Textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={4} className="mt-2 text-sm" aria-label={`Message to ${contact.name}`} />
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button size="sm" onClick={send} disabled={busy || !message.trim()}>
+          <MessageCircle className="size-4" /> Open in WhatsApp
+        </Button>
+        {kind === "followup" && !settings.readOnly && (
+          <Button size="sm" variant="outline" onClick={markDone} disabled={busy}>
+            <CheckCheck className="size-4" /> Visited — mark done
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}

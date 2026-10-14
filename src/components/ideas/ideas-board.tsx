@@ -82,7 +82,7 @@ async function addToCalendar(idea: IdeaCard) {
   }
 }
 
-export function IdeasBoard({ ideas, trends, videoAvailable = false }: { ideas: IdeaCard[]; trends: TrendSummary[]; videoAvailable?: boolean }) {
+export function IdeasBoard({ ideas, trends, videoAvailable = false, seasonal }: { ideas: IdeaCard[]; trends: TrendSummary[]; videoAvailable?: boolean; seasonal?: { title: string; topics: string[] } }) {
   const [search, setSearch] = useState("");
   const [format, setFormat] = useState<ContentFormat | "all">("all");
   const [added, setAdded] = useState<Set<string>>(new Set());
@@ -174,6 +174,19 @@ export function IdeasBoard({ ideas, trends, videoAvailable = false }: { ideas: I
           </Button>
         }
       />
+
+      {seasonal && seasonal.topics.length > 0 && (
+        <section className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3">
+          <h3 className="text-sm font-semibold">{seasonal.title}</h3>
+          <div className="flex flex-wrap gap-2">
+            {seasonal.topics.map((topic) => (
+              <Link key={topic} href={`/generator?topic=${encodeURIComponent(topic)}`} className="rounded-full border border-primary/30 bg-background px-3 py-1.5 text-xs font-medium transition-colors hover:border-primary hover:text-primary">
+                {topic}
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 md:flex-row md:items-center">
         <div className="relative flex-1">

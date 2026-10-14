@@ -4,6 +4,7 @@ import { Clapperboard, ImageIcon } from "lucide-react";
 import { GeneratorWorkbench } from "@/components/generator/generator-workbench";
 import { topicSuggestions } from "@/components/generator/post/model";
 import { PostStudio } from "@/components/generator/post/post-studio";
+import { WorkspaceWelcome } from "@/components/layout/workspace-welcome";
 import { PageHeader } from "@/components/shared/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { requireWorkspace } from "@/lib/auth/session";
@@ -12,6 +13,9 @@ import { failIfStale } from "@/lib/pipeline";
 import { SCENE_ASSET_TYPES } from "@/lib/pipeline/schemas";
 import { isSceneClip } from "@/lib/pipeline/stages/asset-selection";
 import { describeSpeechConfig } from "@/lib/ai/speech";
+import { getT } from "@/lib/i18n/server";
+import { getVertical, seasonalTopics } from "@/lib/verticals";
+import { contentLanguageOf } from "@/lib/workspace/language";
 import { describeVideoRenderer } from "@/lib/video";
 import GeneratorLoading from "./loading";
 
@@ -27,6 +31,8 @@ export default async function GeneratorPage({ searchParams }: { searchParams: Pr
   const { workspace } = ctx;
   if (!workspace) throw new Error("Workspace missing");
   const params = await searchParams;
+  const { t, locale } = await getT();
+  const pack = getVertical(workspace.industry);
   const lockedReason =
     ctx.mode === "demo" ? "This is a demo — sign in to create your own posts" : ctx.role === "VIEWER" ? "Viewers can look at posts but not create them" : undefined;
 
@@ -45,16 +51,17 @@ export default async function GeneratorPage({ searchParams }: { searchParams: Pr
 
   return (
     <Tabs defaultValue={tab} className="gap-0">
+      <WorkspaceWelcome workspace={workspace} canEdit={ctx.mode === "authenticated" && ctx.role !== "VIEWER"} />
       <PageHeader
-        title="Create a post"
-        description="Tell Sitare what to post about. It writes the words, designs the image or short video in your brand and checks it before you share."
+        title={t("generator.title")}
+        description={t("generator.description")}
         actions={
           <TabsList>
             <TabsTrigger value="post" className="gap-1.5 px-3">
-              <ImageIcon className="size-3.5" /> Post or video
+              <ImageIcon className="size-3.5" /> {t("generator.tabPost")}
             </TabsTrigger>
             <TabsTrigger value="script" className="gap-1.5 px-3">
-              <Clapperboard className="size-3.5" /> Reel script
+              <Clapperboard className="size-3.5" /> {t("generator.tabScript")}
             </TabsTrigger>
           </TabsList>
         }
@@ -69,6 +76,10 @@ export default async function GeneratorPage({ searchParams }: { searchParams: Pr
           suggestions={topicSuggestions(workspace.brand, recentTopics)}
           video={{ available: videoRenderer.available, voiceover: describeSpeechConfig().enabled, ...(videoRenderer.available ? {} : { reason: videoRenderer.reason }) }}
           defaultFormat={makeVideo ? "video" : "image_post"}
+          postTypes={pack.postTypes.map((p) => ({ id: p.id, label: p.label[locale], starter: p.starter[locale], hint: p.hint[locale] }))}
+          seasonal={seasonalTopics(workspace.industry, new Date(), 4).map((s) => s.topic[locale])}
+          contentLanguage={contentLanguageOf(workspace.brand.language)}
+          regulated={workspace.details.compliance.ruleset !== "none"}
           lockedReason={lockedReason}
         />
       </TabsContent>

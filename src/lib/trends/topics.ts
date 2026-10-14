@@ -7,6 +7,8 @@ import type { Industry, Workspace } from "@/lib/types";
 export const INDUSTRY_TERMS: Record<Industry, string[]> = {
   "healthcare-dental": ["dental", "dentist", "teeth", "oral health"],
   "healthcare-clinic": ["clinic", "doctor", "health", "hospital"],
+  "healthcare-skin": ["skin", "dermatologist", "hair fall", "acne", "skincare"],
+  "healthcare-physician": ["fever", "flu", "diabetes", "blood pressure", "health check"],
   fitness: ["fitness", "gym", "workout", "yoga"],
   beauty: ["skincare", "beauty", "salon", "cosmetics"],
   "real-estate": ["real estate", "property", "housing", "home loan"],

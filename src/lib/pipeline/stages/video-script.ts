@@ -3,6 +3,8 @@
  * (`beats`), the closing card's line and CTA, plus caption, hashtags and alt text. Most people
  * watch without sound, so the on-screen lines carry the whole message.
  */
+import { compliancePromptLines } from "@/lib/compliance";
+import { languageInstruction } from "@/lib/workspace/language";
 import { runAITask, type AITaskResult } from "@/lib/ai/client";
 import { SYSTEM_PERSONA, summarizeContext, type WorkspaceContext } from "@/lib/ai/context";
 import type { GenerationInput, Tone, Workspace } from "@/lib/types";
@@ -28,7 +30,7 @@ export async function runVideoScriptStage(ctx: WorkspaceContext, input: Generati
           `Write the words for ONE short vertical ${input.platform} video (${VIDEO_DURATION.min}–${VIDEO_DURATION.max} seconds, 9:16) made of 3–5 scenes. Each scene shows one picture with slow camera motion and ONE line of big on-screen text, typeset by a designer; a closing card then shows the business name, a closing line and the call to action. Most people watch without sound, so the on-screen lines must tell the whole story on their own.`,
           `TOPIC: ${input.topic}`,
           input.notes ? `EXTRA DIRECTION FROM THE BUSINESS: ${input.notes}` : "",
-          `TONE: ${tone}. LANGUAGE: ${workspace.brand.language} (all fields, including hashtags where natural).`,
+          `TONE: ${tone}. ${languageInstruction(workspace.brand.language)}`,
           "",
           "Rules:",
           `- headline: the hook on the first scene, at most ${COPY_TARGETS.headline} characters (about 3–7 words). It must stop the scroll: a question, a surprising point from the context, or a clear promise. No hashtags, no emoji, no trailing full stop; a question keeps its question mark.`,
@@ -40,6 +42,7 @@ export async function runVideoScriptStage(ctx: WorkspaceContext, input: Generati
           "- hashtags: 6–12, without #, mixing topic, industry and local tags. No spaces inside a tag.",
           "- altText: one sentence describing the finished video for screen readers.",
           "- Follow the brand guidelines. Never invent prices, offers, statistics or guarantees that are not in the context or direction.",
+          ...compliancePromptLines(workspace.details.compliance.ruleset),
           opts.feedback ? `\nA previous version was rejected. Fix this: ${opts.feedback}` : "",
           "",
           'Return JSON only: {"headline":"","beats":["",""],"supportingLine":"","cta":"","voiceover":["","","",""],"caption":"","hashtags":[],"altText":""}',

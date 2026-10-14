@@ -59,11 +59,14 @@ export function summarizeContext(ctx: WorkspaceContext): string {
 
 /** Business identity and brand voice only — for generation prompts that don't need analytics. */
 export function summarizeBusiness(w: Workspace): string {
-  return [`BRAND: ${w.name} (${w.handle}) — ${w.industry}, ${w.location}. ${w.description}`, summarizeBrand(w.brand)].join("\n");
+  return [`BRAND: ${w.name}${w.handle ? ` (${w.handle})` : ""} — ${w.industry}, ${w.location}. ${w.description}`, summarizeBrand(w.brand, w.details)].join("\n");
 }
 
-function summarizeBrand(b: Workspace["brand"]): string {
+function summarizeBrand(b: Workspace["brand"], d?: Workspace["details"]): string {
   return [
+    d?.specialties.length ? `SPECIALTIES: ${d.specialties.join(", ")}.` : "",
+    d?.team.some((t) => t.showOnPosts) ? `PRACTITIONERS: ${d.team.filter((t) => t.showOnPosts).map((t) => [t.name, t.qualification && `(${t.qualification})`].filter(Boolean).join(" ")).join("; ")}.` : "",
+    d?.customerLanguages.length ? `CUSTOMERS SPEAK: ${d.customerLanguages.join(", ")}.` : "",
     b.services.length ? `SERVICES: ${b.services.join(", ")}.` : "",
     b.targetAudience ? `AUDIENCE: ${b.targetAudience}.` : "",
     b.usp ? `USP: ${b.usp}.` : "",

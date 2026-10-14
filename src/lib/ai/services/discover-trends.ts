@@ -1,3 +1,4 @@
+import { compliancePromptLines } from "@/lib/compliance";
 import type { AIRequestOverrides } from "../config";
 import { runAITask } from "../client";
 import { SYSTEM_PERSONA, summarizeContext, type WorkspaceContext } from "../context";
@@ -16,7 +17,7 @@ export async function discoverTrends(ctx: WorkspaceContext, trendIds?: string[],
       { role: "system", content: SYSTEM_PERSONA },
       {
         role: "user",
-        content: `For each trend below, propose 3 content ideas tailored to this brand. Return JSON {headline, recommendations:[{trendId, ideas:[{title, hook, format:"reel|carousel|image|story|video|text", whyNow}]}]}.\n\nTRENDS:\n${selected.map((t) => `- ${t.id}: ${t.name} (${t.type}, ${t.label}, opportunity ${t.opportunityScore}, growth ${t.growthRate}%, competition ${t.competition}). ${t.description}`).join("\n")}\n\nACCOUNT CONTEXT:\n${summarizeContext(ctx)}`,
+        content: `For each trend below, propose 3 content ideas tailored to this brand. Return JSON {headline, recommendations:[{trendId, ideas:[{title, hook, format:"reel|carousel|image|story|video|text", whyNow}]}]}.\n\nTRENDS:\n${selected.map((t) => `- ${t.id}: ${t.name} (${t.type}, ${t.label}, opportunity ${t.opportunityScore}, growth ${t.growthRate}%, competition ${t.competition}). ${t.description}`).join("\n")}\n\nACCOUNT CONTEXT:\n${summarizeContext(ctx)}${ideaRules(ctx)}`,
       },
     ],
     mock: () => ({
@@ -24,6 +25,12 @@ export async function discoverTrends(ctx: WorkspaceContext, trendIds?: string[],
       recommendations: selected.map((t) => ({ trendId: t.id, ideas: mockIdeasFor(t, ctx) })),
     }),
   });
+}
+
+/** Advertising-rule lines for idea prompts of regulated businesses (clinics); empty otherwise. */
+export function ideaRules(ctx: WorkspaceContext): string {
+  const lines = compliancePromptLines(ctx.workspace.details.compliance.ruleset);
+  return lines.length ? `\n\n${lines.join("\n")}\nPropose only educational or factual ideas.` : "";
 }
 
 export function mockIdeasFor(t: Trend, ctx: WorkspaceContext) {

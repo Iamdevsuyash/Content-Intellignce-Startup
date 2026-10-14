@@ -7,6 +7,7 @@ import type { AIRequestOverrides } from "@/lib/ai/config";
 import { getStorage } from "@/lib/storage";
 import type { Workspace } from "@/lib/types";
 import { composeScene } from "../compose";
+import { buildFooter } from "../compose/footer";
 import { compositionSchema, type AssetSelection, type CompositionOutput, type ImageGenerationOutput, type PostScript, type Storyboard } from "../schemas";
 import { reviewComposedFrames } from "./frame-review";
 import { generationFolder } from "./image-generation";
@@ -36,6 +37,7 @@ export async function runCompositionStage({ workspace, generationId, script, sto
     brand: workspace.brand,
     image: imageBytes,
     logo: logoBytes,
+    footer: buildFooter(workspace),
   });
 
   // A vision model checks the finished design for text over faces, bad crops and hard-to-read text.

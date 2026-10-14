@@ -2,6 +2,8 @@
  * `script` stage — the words of the post: on-image headline, supporting line and CTA, plus the
  * caption, hashtags and alt text. Visual decisions belong to the storyboard stage.
  */
+import { compliancePromptLines } from "@/lib/compliance";
+import { languageInstruction } from "@/lib/workspace/language";
 import { runAITask, type AITaskResult } from "@/lib/ai/client";
 import { SYSTEM_PERSONA, summarizeContext, type WorkspaceContext } from "@/lib/ai/context";
 import type { GenerationInput, Tone, Workspace } from "@/lib/types";
@@ -30,7 +32,7 @@ export async function runScriptStage(
           `Write the copy for ONE branded single-image ${input.platform} post (1080×1350). The image model never renders text; your headline, supporting line and CTA are typeset on the image by a designer, so they must read well on their own.`,
           `TOPIC: ${input.topic}`,
           input.notes ? `EXTRA DIRECTION FROM THE BUSINESS: ${input.notes}` : "",
-          `TONE: ${tone}. LANGUAGE: ${workspace.brand.language} (all fields, including hashtags where natural).`,
+          `TONE: ${tone}. ${languageInstruction(workspace.brand.language)}`,
           "",
           "Rules:",
           `- headline: at most ${COPY_TARGETS.headline} characters (about 3–7 words). Specific to the topic, a hook rather than a label. No hashtags, no emoji, no trailing full stop; a question keeps its question mark.`,
@@ -40,6 +42,7 @@ export async function runScriptStage(
           "- hashtags: 6–12, without #, mixing topic, industry and local tags. No spaces inside a tag.",
           "- altText: one sentence describing the finished post for screen readers.",
           "- Follow the brand guidelines. Never invent prices, offers, statistics or guarantees that are not in the context or direction.",
+          ...compliancePromptLines(workspace.details.compliance.ruleset),
           opts.feedback ? `\nA previous version was rejected. Fix this: ${opts.feedback}` : "",
           "",
           'Return JSON only: {"headline":"","supportingLine":"","cta":"","caption":"","hashtags":[],"altText":""}',
@@ -87,7 +90,7 @@ export function mockScript(workspace: Workspace, input: GenerationInput, tone: T
       `The details depend on your situation, which is why we always start by listening.` +
       (input.notes ? ` ${input.notes.trim()}` : ""),
     usp ? `Why ${workspace.name}? ${usp}.` : "",
-    `${cta} — ${workspace.handle}`,
+    workspace.handle ? `${cta} — ${workspace.handle}` : cta,
   ]
     .filter(Boolean)
     .join("\n\n");

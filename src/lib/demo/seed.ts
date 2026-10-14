@@ -1,5 +1,6 @@
 import { trendLabel, trendOpportunity } from "@/lib/scoring/trend-metrics";
 import { createRng } from "./rng";
+import { DEFAULT_DETAILS, type BusinessDetails } from "@/lib/types";
 import type {
   CalendarItem,
   Competitor,
@@ -43,6 +44,7 @@ export const demoWorkspace: Workspace = {
     guidelines: "Never promise guaranteed results or show graphic procedures. Prefer real clinic and team photos.",
     logoAssetId: null,
   },
+  details: structuredClone<BusinessDetails>(DEFAULT_DETAILS),
 };
 
 /* ---------------------------------------------------------------------------------------------- */

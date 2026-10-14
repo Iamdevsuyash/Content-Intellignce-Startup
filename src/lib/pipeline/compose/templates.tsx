@@ -9,6 +9,9 @@ import type { PostPalette } from "./colors";
 import type { PreparedImage } from "./images";
 import { ACCENT_BAR, CTA_PADDING, splitFramed, type ScenePlan, type TextStyle } from "./layout";
 
+/** Text zones typeset as pictures (scripts Satori cannot shape), by role. */
+export type ShapedPictures = Partial<Record<TextStyle["role"], PreparedImage>>;
+
 export interface TemplateProps {
   plan: ScenePlan;
   palette: PostPalette;
@@ -19,6 +22,8 @@ export interface TemplateProps {
   image: PreparedImage | null;
   logo: PreparedImage | null;
   fonts: { heading: string; body: string };
+  /** Zones drawn as pictures instead of Satori text. */
+  shaped?: ShapedPictures;
   /** No background: a video overlay drawn over a moving picture. */
   transparent?: boolean;
 }
@@ -74,7 +79,7 @@ export function PostTemplate(props: TemplateProps): ReactElement {
 }
 
 /** One stacked text block. Text on solid colour (split, end card) gets an accent bar above it. */
-function BlockText({ plan, palette, overlayText, fonts }: TemplateProps) {
+function BlockText({ plan, palette, overlayText, fonts, shaped }: TemplateProps) {
   const onImage = plan.template === "full-bleed" || plan.template === "reel";
   const color = onImage ? overlayText : palette.text;
   return (
@@ -91,20 +96,20 @@ function BlockText({ plan, palette, overlayText, fonts }: TemplateProps) {
     >
       {!onImage && <div style={{ display: "flex", width: ACCENT_BAR.width, height: ACCENT_BAR.height, borderRadius: 4, background: palette.accent, marginBottom: ACCENT_BAR.gap }} />}
       {plan.text.map((t, i) => (
-        <TextRole key={t.role} t={t} gap={plan.gaps[i]} color={color} palette={palette} fonts={fonts} align={plan.align} shadow={onImage && color === "#ffffff"} />
+        <TextRole key={t.role} t={t} gap={plan.gaps[i]} color={color} palette={palette} fonts={fonts} align={plan.align} shadow={onImage && color === "#ffffff"} picture={shaped?.[t.role]} />
       ))}
     </div>
   );
 }
 
 /** Framed: headline (and supporting when text sits at the top) above the card, the rest below. */
-function FramedText({ plan, palette, fonts }: TemplateProps) {
+function FramedText({ plan, palette, fonts, shaped }: TemplateProps) {
   const above = splitFramed(plan, plan.text);
   const below = plan.text.map((_, i) => i).filter((i) => !above.includes(i));
   const group = (indices: number[], top: number, key: string) => (
     <div key={key} style={{ position: "absolute", left: plan.textBlock.left, top, width: plan.textBlock.width, display: "flex", flexDirection: "column", alignItems: "center" }}>
       {indices.map((i, n) => (
-        <TextRole key={plan.text[i].role} t={plan.text[i]} gap={n === 0 ? 0 : plan.gaps[i]} color={palette.text} palette={palette} fonts={fonts} align="center" shadow={false} />
+        <TextRole key={plan.text[i].role} t={plan.text[i]} gap={n === 0 ? 0 : plan.gaps[i]} color={palette.text} palette={palette} fonts={fonts} align="center" shadow={false} picture={shaped?.[plan.text[i].role]} />
       ))}
     </div>
   );
@@ -124,6 +129,7 @@ function TextRole({
   fonts,
   align,
   shadow,
+  picture,
 }: {
   t: TextStyle;
   gap: number;
@@ -132,6 +138,8 @@ function TextRole({
   fonts: { heading: string; body: string };
   align: "left" | "center";
   shadow: boolean;
+  /** The zone typeset by the shaping engine; drawn instead of `t.text`. */
+  picture?: PreparedImage;
 }) {
   const base: CSSProperties = {
     display: "flex",
@@ -141,6 +149,19 @@ function TextRole({
     textAlign: align,
     ...(shadow ? { textShadow: "0 2px 14px rgba(0,0,0,0.35)" } : {}),
   };
+  if (picture) {
+    // Shaped text is a transparent picture already sized to the text; colour, wrap and opacity are baked in.
+    const img = (
+      // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text -- Satori markup, not a web page
+      <img src={picture.src} width={picture.width} height={picture.height} />
+    );
+    if (t.role === "cta") {
+      return (
+        <div style={{ display: "flex", marginTop: gap, padding: `${CTA_PADDING.y}px ${CTA_PADDING.x}px`, background: palette.accent, borderRadius: 999 }}>{img}</div>
+      );
+    }
+    return <div style={{ display: "flex", marginTop: gap }}>{img}</div>;
+  }
   if (t.role === "cta") {
     delete base.textShadow;
     return (

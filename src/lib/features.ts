@@ -26,9 +26,11 @@ export const FEATURES: Record<FeatureKey, boolean> = {
   publishing: true,
   /** Sync post performance back into recommendations (cron, ideas) — branch feature/publishing */
   performance: true,
+  /** Patient/customer retention: assisted WhatsApp follow-ups (/retention) — see docs/RETENTION.md */
+  retention: true,
 };
 
-export type FeatureKey = "dashboard" | "analytics" | "trends" | "predict" | "competitors" | "calendar" | "strategist" | "publishing" | "performance";
+export type FeatureKey = "dashboard" | "analytics" | "trends" | "predict" | "competitors" | "calendar" | "strategist" | "publishing" | "performance" | "retention";
 
 /** Where sign-in, onboarding and the demo entry land. */
 export const HOME_PATH = FEATURES.dashboard ? "/dashboard" : "/generator";

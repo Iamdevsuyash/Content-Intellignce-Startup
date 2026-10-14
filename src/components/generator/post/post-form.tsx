@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Check, ChevronDown, Clapperboard, ImageIcon, Loader2, Lock, Plus, Sparkles, Wand2 } from "lucide-react";
 import { AssetThumb } from "@/components/assets/asset-thumb";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,8 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { PLATFORM_META, TONES, type Asset, type GenerationFormat, type Platform, type Tone } from "@/lib/types";
+import { useT } from "@/lib/i18n/client";
+import { CONTENT_LANGUAGES, PLATFORM_META, TONES, type Asset, type ContentLanguage, type GenerationFormat, type Platform, type Tone } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import type { CreatePostBody } from "./api";
 
@@ -23,19 +24,28 @@ interface Props {
   /** Whether this server can render videos, and why not. */
   video: { available: boolean; reason?: string; voiceover?: boolean };
   defaultFormat?: GenerationFormat;
+  /** One-tap kinds of post for this business (already in the interface language). */
+  postTypes?: { id: string; label: string; starter: string; hint: string }[];
+  /** Topics in season right now, in the interface language. */
+  seasonal?: string[];
+  /** The business's usual content language; chips offer the other one for a single post. */
+  contentLanguage?: ContentLanguage | null;
+  /** The business is under advertising rules (clinics): no "offer or price" prompts. */
+  regulated?: boolean;
   submitting: boolean;
   lockedReason?: string;
   onSubmit: (body: CreatePostBody) => void;
 }
 
 const MAX_PHOTOS = 11;
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /**
  * Post or video, then one question ("what do you want to post about?"), an optional photo, and
  * everything else folded under "More options" with sensible defaults (brand tone, first platform).
  */
-export function PostForm({ photos, platforms, defaultTopic, suggestions, hasLogo, video, defaultFormat = "image_post", submitting, lockedReason, onSubmit }: Props) {
+export function PostForm({ photos, platforms, defaultTopic, suggestions, hasLogo, video, defaultFormat = "image_post", postTypes = [], seasonal = [], contentLanguage = null, regulated = false, submitting, lockedReason, onSubmit }: Props) {
+  const t = useT();
+  const topicBox = useRef<HTMLTextAreaElement>(null);
   const choices = platforms.length ? platforms : (["instagram"] as Platform[]);
   const [format, setFormat] = useState<GenerationFormat>(video.available ? defaultFormat : "image_post");
   const isVideo = format === "video";
@@ -44,6 +54,7 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, hasLogo
   const [topic, setTopic] = useState(defaultTopic);
   const [platform, setPlatform] = useState<Platform>(choices[0]);
   const [tone, setTone] = useState<Tone | null>(null);
+  const [language, setLanguage] = useState<ContentLanguage | null>(null);
   const [notes, setNotes] = useState("");
   const [photoId, setPhotoId] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -57,6 +68,7 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, hasLogo
       topic: topic.trim(),
       platform,
       ...(tone ? { tone } : {}),
+      ...(language && language !== contentLanguage ? { language } : {}),
       ...(notes.trim() ? { notes: notes.trim() } : {}),
       ...(photoId ? { assetIds: [photoId] } : {}),
     });
@@ -71,31 +83,54 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, hasLogo
           submit();
         }}
       >
-        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="What to make">
-          <FormatOption active={!isVideo} icon={ImageIcon} title="Image post" hint="4:5 for the feed" onClick={() => setFormat("image_post")} />
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t("generator.form.whatToMake")}>
+          <FormatOption active={!isVideo} icon={ImageIcon} title={t("generator.form.imagePost")} hint={t("generator.form.imageHint")} onClick={() => setFormat("image_post")} />
           <FormatOption
             active={isVideo}
             icon={Clapperboard}
-            title="Short video"
-            hint={video.available ? (video.voiceover ? "15–30 s, with voiceover" : "15–30 s for Reels") : "Not set up yet"}
+            title={t("generator.form.video")}
+            hint={video.available ? (video.voiceover ? t("generator.form.videoHintVoice") : t("generator.form.videoHint")) : t("generator.form.videoOff")}
             disabled={!video.available}
             tooltip={video.available ? undefined : video.reason}
             onClick={() => setFormat("video")}
           />
         </div>
 
+        {postTypes.length > 0 && (
+          <div className="space-y-2">
+            <Label className="text-sm font-semibold">{t("generator.typeTitle")}</Label>
+            <div className="flex flex-wrap gap-1.5">
+              {postTypes.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  title={p.hint}
+                  onClick={() => {
+                    setTopic(p.starter);
+                    topicBox.current?.focus();
+                  }}
+                  className="rounded-full border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-primary hover:text-primary"
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="space-y-2">
           <Label htmlFor="post-topic" className="text-base font-semibold">
-            What do you want to post about?
+            {t("generator.topicLabel")}
           </Label>
           <Textarea
+            ref={topicBox}
             id="post-topic"
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
             }}
-            placeholder="e.g. Free dental check-up camp this Sunday"
+            placeholder={regulated ? t("generator.form.topicPlaceholderClinic") : t("generator.form.topicPlaceholder")}
             rows={3}
             maxLength={300}
             className="min-h-20 text-base md:text-[15px]"
@@ -117,20 +152,40 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, hasLogo
               ))}
             </div>
           )}
+          {seasonal.length > 0 && (
+            <div className="space-y-1.5 pt-1">
+              <div className="text-xs font-medium text-muted-foreground">{t("generator.seasonTitle")}</div>
+              <div className="flex flex-wrap gap-1.5">
+                {seasonal.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setTopic(s)}
+                    className={cn(
+                      "rounded-full border px-3 py-1 text-xs transition-colors",
+                      topic === s ? "border-primary/50 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:border-foreground/20 hover:text-foreground",
+                    )}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="space-y-2">
           <div className="flex items-baseline justify-between gap-2">
-            <Label className="text-sm font-semibold">{isVideo ? "Photos and clips" : "Photo"}</Label>
+            <Label className="text-sm font-semibold">{isVideo ? t("generator.form.photosVideo") : t("generator.form.photos")}</Label>
             <span className="text-xs text-muted-foreground">
-              {photoId ? (isVideo ? "The video opens with your choice" : "Your photo will be used") : isVideo ? "Sitare picks the best ones" : "Sitare picks the best one"}
+              {photoId ? (isVideo ? t("generator.form.photoChosenVideo") : t("generator.form.photoChosen")) : isVideo ? t("generator.form.photoAutoVideo") : t("generator.form.photoAuto")}
             </span>
           </div>
           <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 scrollbar-thin">
-            <PhotoTile selected={!photoId} onClick={() => setPhotoId(null)} label="Let Sitare choose">
+            <PhotoTile selected={!photoId} onClick={() => setPhotoId(null)} label={t("generator.form.letSitare")}>
               <span className="flex size-full flex-col items-center justify-center gap-1 bg-primary/10 text-primary">
                 <Wand2 className="size-5" />
-                <span className="text-[10px] font-medium leading-none">Auto</span>
+                <span className="text-[10px] font-medium leading-none">{t("generator.form.auto")}</span>
               </span>
             </PhotoTile>
             {shownPhotos.slice(0, MAX_PHOTOS).map((p) => (
@@ -143,10 +198,10 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, hasLogo
               className="flex size-16 shrink-0 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
             >
               <Plus className="size-4" />
-              <span className="text-[10px] font-medium leading-none">Add photos</span>
+              <span className="text-[10px] font-medium leading-none">{t("generator.form.addPhotos")}</span>
             </Link>
           </div>
-          {shownPhotos.length === 0 && <p className="text-xs text-muted-foreground">Posts look more trustworthy with real photos of your place, team or products.</p>}
+          {shownPhotos.length === 0 && <p className="text-xs text-muted-foreground">{t("generator.form.photoTip")}</p>}
         </div>
 
         <div className="rounded-lg border border-border">
@@ -157,23 +212,37 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, hasLogo
             className="flex w-full items-center justify-between px-3 py-2.5 text-sm font-medium"
           >
             <span>
-              More options <span className="font-normal text-muted-foreground">— offer, tone{choices.length > 1 ? ", platform" : ""}</span>
+              {t("generator.form.moreOptions")} <span className="font-normal text-muted-foreground">— {t("generator.form.moreOptionsDetail")}{choices.length > 1 ? t("generator.form.moreOptionsPlatform") : ""}</span>
             </span>
             <ChevronDown className={cn("size-4 text-muted-foreground transition-transform", moreOpen && "rotate-180")} />
           </button>
           {moreOpen && (
             <div className="space-y-4 border-t border-border px-3 pb-3 pt-3">
               <div className="space-y-1.5">
-                <Label htmlFor="post-notes">Offer, price or date to mention</Label>
-                <Input id="post-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. 20% off till 15 Oct, call 98xxxxxx10" maxLength={500} />
+                <Label htmlFor="post-notes">{regulated ? t("generator.notesLabel") : t("generator.notesLabelOffer")}</Label>
+                <Input id="post-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={regulated ? t("generator.form.notesPlaceholderClinic") : t("generator.form.notesPlaceholder")} maxLength={500} />
               </div>
 
               <div className="space-y-1.5">
-                <Label>Tone</Label>
+                <Label>{t("generator.languageLabel")}</Label>
                 <div className="flex flex-wrap gap-1.5">
-                  {[null, ...TONES].map((t) => (
-                    <Chip key={t ?? "brand"} active={tone === t} onClick={() => setTone(t)}>
-                      {t ? capitalize(t) : "My usual tone"}
+                  <Chip active={language === null} onClick={() => setLanguage(null)}>
+                    {t("generator.form.usualLanguage")}
+                  </Chip>
+                  {CONTENT_LANGUAGES.map((l) => (
+                    <Chip key={l.code} active={language === l.code} onClick={() => setLanguage(l.code)}>
+                      {l.nativeLabel}
+                    </Chip>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>{t("tones.title")}</Label>
+                <div className="flex flex-wrap gap-1.5">
+                  {[null, ...TONES].map((tn) => (
+                    <Chip key={tn ?? "brand"} active={tone === tn} onClick={() => setTone(tn)}>
+                      {tn ? t(`tones.${tn}`) : t("generator.form.usualTone")}
                     </Chip>
                   ))}
                 </div>
@@ -181,7 +250,7 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, hasLogo
 
               {choices.length > 1 && (
                 <div className="space-y-1.5">
-                  <Label>Post for</Label>
+                  <Label>{t("generator.form.postFor")}</Label>
                   <div className="flex flex-wrap gap-1.5">
                     {choices.map((p) => (
                       <Chip key={p} active={platform === p} onClick={() => setPlatform(p)}>
@@ -203,17 +272,15 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, hasLogo
           <div className="space-y-2">
             <Button type="submit" className="h-11 w-full gap-2 text-[15px]" disabled={disabled}>
               {submitting ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
-              {submitting ? "Starting…" : isVideo ? "Create my video" : "Create my post"}
+              {submitting ? t("generator.starting") : isVideo ? t("generator.createVideo") : t("generator.createPost")}
             </Button>
             <p className="text-center text-xs text-muted-foreground">
-              {isVideo
-                ? `Ready in about two minutes · 9:16 for Reels, Shorts and TikTok${video.voiceover ? " · with voiceover and subtitles" : ""}`
-                : "Ready in about a minute · sized for the feed (4:5)"}
+              {isVideo ? `${t("generator.form.readyVideo")}${video.voiceover ? t("generator.form.readyVideoVoice") : ""}` : t("generator.form.readyPost")}
               {!hasLogo && (
                 <>
                   {" · "}
                   <Link href="/settings" className="text-primary hover:underline">
-                    add your logo
+                    {t("generator.form.addLogo")}
                   </Link>
                 </>
               )}

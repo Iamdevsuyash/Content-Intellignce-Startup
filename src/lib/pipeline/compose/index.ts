@@ -13,17 +13,23 @@
  */
 import "server-only";
 import { ImageResponse } from "next/og";
+import sharp from "sharp";
 import type { BrandProfile } from "@/lib/types";
 import type { LayoutId, Scene } from "../schemas";
 import { INK, PAPER, blend, contrastRatio, parseHex, scenePalette, type PostPalette, type RGB } from "./colors";
+import type { FooterContent } from "./footer";
+import { renderFooter } from "./footer-render";
 import { loadPostFonts } from "./fonts";
 import { encodePost, prepareLogo, prepareSceneImage, regionColors, type PreparedImage } from "./images";
-import { LOGO_CHIP_PAD, planScene, type LayoutScene, type ScenePlan } from "./layout";
-import { PostTemplate } from "./templates";
+import { CTA_PADDING, LOGO_CHIP_PAD, planScene, type LayoutScene, type ScenePlan } from "./layout";
+import { ShapedMeter } from "./shaped-text";
+import { PostTemplate, type ShapedPictures } from "./templates";
 
 /** WCAG AA for normal text; the headline is large text (3:1) but supporting copy is not. */
 export const MIN_TEXT_CONTRAST = 4.5;
 const SCRIM_TARGET = 4.8; // a little headroom over AA for anti-aliased edges
+/** Planning passes spent measuring shaped text before the estimates are accepted. */
+const MAX_MEASURE_PASSES = 16;
 
 export interface ComposeArgs {
   scene: LayoutScene & Pick<Scene, "colorScheme">;
@@ -34,6 +40,8 @@ export interface ComposeArgs {
   logo: Uint8Array | null;
   /** `post` (default): the finished JPEG. `overlay`: a transparent PNG without the picture. */
   mode?: "post" | "overlay";
+  /** Facts strip (doctor identity, contact, AI mark) drawn under the post; the layout is planned above it. Posts only. */
+  footer?: FooterContent | null;
 }
 
 export interface CompositionReport {
@@ -50,6 +58,10 @@ export interface CompositionReport {
   /** Estimated wrapped lines and chosen font size per text role. */
   text: { role: string; fontSize: number; lines: number }[];
   logoPlaced: boolean;
+  /** What the facts strip carries (all false when there was none) and its height in px. */
+  footer: { doctor: boolean; contact: boolean; aiMark: boolean; registration: boolean; heightPx: number };
+  /** Text roles typeset with the shaping engine (Indic and Arabic scripts) instead of Satori. */
+  shapedRoles: string[];
   /** Brand/script font families that could not be loaded (fallback font used). */
   fontsMissing: string[];
   renderMs: number;
@@ -69,9 +81,26 @@ export async function composeScene(args: ComposeArgs): Promise<ComposedPost> {
   const overlay = args.mode === "overlay";
   const allText = scene.textZones.map((z) => z.text).join(" ");
 
-  const fontSet = await loadPostFonts(brand.headingFont, brand.bodyFont, allText);
-  const plan = planScene(scene, canvas, { heading: brand.headingFont, body: brand.bodyFont }, Boolean(args.logo));
+  // Scripts Satori cannot shape (Devanagari …) are typeset by sharp/Pango; the zone is then drawn
+  // as a picture. Without the font file (offline) it stays with Satori, as before.
+  const shaper = await ShapedMeter.create(scene.textZones.map((z) => z.text));
+  const satoriText = scene.textZones
+    .filter((z) => !shaper?.familyFor(z.text))
+    .map((z) => z.text)
+    .join(" ");
+  const fontSet = await loadPostFonts(brand.headingFont, brand.bodyFont, shaper ? satoriText : allText);
+  const fonts = { heading: brand.headingFont, body: brand.bodyFont };
   const palette = scenePalette(brand.colors, scene.colorScheme);
+  // The facts strip takes the foot of the canvas; the design is planned in what is left above it.
+  const footer = !overlay && args.footer ? await renderFooter(args.footer, { width: canvas.width, palette, bodyFont: brand.bodyFont }) : null;
+  const layoutCanvas = footer ? { width: canvas.width, height: canvas.height - footer.height } : canvas;
+  let plan = planScene(scene, layoutCanvas, fonts, Boolean(args.logo), shaper?.meter);
+  // Planning asks for sizes the meter has not measured yet; measure them and plan again.
+  for (let pass = 0; shaper?.hasPending && pass < MAX_MEASURE_PASSES; pass++) {
+    await shaper.fill();
+    plan = planScene(scene, layoutCanvas, fonts, Boolean(args.logo), shaper.meter);
+  }
+  if (shaper?.hasPending) console.warn("[sitare/compose] text measurement did not settle; layout uses estimates for part of the text");
 
   const [image, logo] = await Promise.all([
     args.image ? prepareSceneImage(args.image, plan.image.width, plan.image.height) : null,
@@ -89,6 +118,7 @@ export async function composeScene(args: ComposeArgs): Promise<ComposedPost> {
     ({ overlayText, scrim, scrimOpacity, textContrast } = tuned);
   }
 
+  const shaped = shaper ? await renderShapedZones(shaper, plan, { palette, overlayText }) : {};
   const scriptFamilies = fontSet.fonts.map((f) => f.name).filter((n) => n.startsWith("Noto Sans ") && n !== "Noto Sans");
   const family = (primary: string) => [primary, ...scriptFamilies].join(", ");
 
@@ -101,11 +131,22 @@ export async function composeScene(args: ComposeArgs): Promise<ComposedPost> {
       image: image && !overlay ? { src: image.src, width: image.width, height: image.height } : null,
       logo: logo as PreparedImage | null,
       fonts: { heading: family(brand.headingFont), body: family(brand.bodyFont) },
+      shaped,
       transparent: overlay,
     }),
-    { width: canvas.width, height: canvas.height, ...(fontSet.fonts.length ? { fonts: fontSet.fonts } : {}) },
+    { width: layoutCanvas.width, height: layoutCanvas.height, ...(fontSet.fonts.length ? { fonts: fontSet.fonts } : {}) },
   );
-  const png = new Uint8Array(await response.arrayBuffer());
+  let png = new Uint8Array(await response.arrayBuffer());
+  if (footer) {
+    const base = await sharp({ create: { width: canvas.width, height: canvas.height, channels: 4, background: palette.background } })
+      .composite([
+        { input: Buffer.from(png), left: 0, top: 0 },
+        { input: footer.png, left: 0, top: canvas.height - footer.height },
+      ])
+      .png()
+      .toBuffer();
+    png = new Uint8Array(base);
+  }
   const encoded = overlay ? { bytes: png, width: canvas.width, height: canvas.height } : await encodePost(png);
 
   return {
@@ -122,10 +163,34 @@ export async function composeScene(args: ComposeArgs): Promise<ComposedPost> {
       scrimOpacity,
       text: plan.text.map((t) => ({ role: t.role, fontSize: t.fontSize, lines: t.lines })),
       logoPlaced: Boolean(logo && plan.logo),
+      footer: { ...(footer && args.footer ? args.footer.has : { doctor: false, contact: false, aiMark: false, registration: false }), heightPx: footer?.height ?? 0 },
+      shapedRoles: Object.keys(shaped),
       fontsMissing: fontSet.missing,
       renderMs: Date.now() - started,
     },
   };
+}
+
+/** Draws every shaped zone of the plan in the colour and alignment its Satori counterpart would use. */
+async function renderShapedZones(shaper: ShapedMeter, plan: ScenePlan, colors: { palette: PostPalette; overlayText: string }): Promise<ShapedPictures> {
+  const onImage = plan.template === "full-bleed" || plan.template === "reel";
+  const text = onImage ? colors.overlayText : colors.palette.text;
+  const align = plan.template === "framed" ? "center" : plan.align;
+  const out: ShapedPictures = {};
+  await Promise.all(
+    plan.text.map(async (t) => {
+      if (!t.shaped) return;
+      const cta = t.role === "cta";
+      const width = cta ? plan.textBlock.width - 2 * CTA_PADDING.x : plan.textBlock.width;
+      const img = await shaper.render(t, t.fontSize, width, t.lineHeight, {
+        align: cta ? "center" : align,
+        color: cta ? colors.palette.accentText : text,
+        opacity: t.role === "supporting" ? 0.92 : undefined,
+      });
+      if (img) out[t.role] = { src: `data:image/png;base64,${img.png.toString("base64")}`, width: img.width, height: img.height };
+    }),
+  );
+  return out;
 }
 
 /**

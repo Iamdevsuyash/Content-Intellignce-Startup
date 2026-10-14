@@ -8,7 +8,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { FEATURES } from "@/lib/features";
-import { NAV_ITEMS } from "@/lib/navigation";
+import { LanguageSwitcher } from "@/components/shared/language-switcher";
+import { BusinessMark } from "@/components/theme/business-mark";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
+import { useT } from "@/lib/i18n/client";
+import { NAV_ITEMS, navMessageKeys } from "@/lib/navigation";
+import { useIdentity, useNavLabel } from "./identity-context";
 import type { User, Workspace, WorkspaceRole } from "@/lib/types";
 import { signOutAction, switchWorkspaceAction } from "@/lib/auth/actions";
 import { CommandPalette } from "./command-palette";
@@ -24,6 +29,9 @@ interface TopbarProps {
 }
 
 export function Topbar({ workspace, mode, user, role, memberships = [], onOpenMobileNav }: TopbarProps) {
+  const t = useT();
+  const identity = useIdentity();
+  const navLabel = useNavLabel();
   const pathname = usePathname();
   const current = NAV_ITEMS.find((i) => pathname === i.href || pathname.startsWith(i.href + "/"));
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -37,24 +45,26 @@ export function Topbar({ workspace, mode, user, role, memberships = [], onOpenMo
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-background/80 px-4 backdrop-blur-md md:px-6">
-      <Button variant="ghost" size="icon" className="lg:hidden" onClick={onOpenMobileNav} aria-label="Open navigation">
+      <Button variant="ghost" size="icon" className="lg:hidden" onClick={onOpenMobileNav} aria-label={t("workspace.openMenu")}>
         <Menu className="size-5" />
       </Button>
+      <BusinessMark name={identity.name} initials={identity.initials} logoAssetId={identity.logoAssetId} size={32} className="lg:hidden" />
 
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <h1 className="truncate text-[15px] font-semibold tracking-tight">{current?.label ?? "Sitare"}</h1>
+          <h1 className="truncate text-[15px] font-semibold tracking-tight">{current ? navLabel(current.key) : identity.name}</h1>
           {mode === "demo" ? (
             <Badge variant="outline" className="border-amber-500/40 bg-amber-500/10 text-[10.5px] font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">
-              Demo mode (read-only)
+              <span className="sm:hidden">Demo</span>
+              <span className="hidden sm:inline">Demo mode (read-only)</span>
             </Badge>
           ) : role ? (
-            <Badge variant="outline" className="border-primary/40 bg-primary/10 text-[10.5px] font-semibold uppercase tracking-wide text-primary">
+            <Badge variant="outline" className="hidden border-primary/40 bg-primary/10 text-[10.5px] sm:inline-flex font-semibold uppercase tracking-wide text-primary">
               {role}
             </Badge>
           ) : null}
         </div>
-        <p className="hidden truncate text-xs text-muted-foreground md:block">{current?.description}</p>
+        <p className="hidden truncate text-xs text-muted-foreground md:block">{current ? t(navMessageKeys(current.key).description) : null}</p>
       </div>
 
       <button
@@ -85,6 +95,9 @@ export function Topbar({ workspace, mode, user, role, memberships = [], onOpenMo
           </Link>
         </Button>
       ) : null}
+
+      <LanguageSwitcher className="hidden sm:inline-flex" />
+      <ThemeToggle />
 
       <Button variant="ghost" size="icon" aria-label="Notifications" className="relative">
         <Bell className="size-5" />

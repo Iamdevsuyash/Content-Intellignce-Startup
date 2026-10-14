@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Download, ImagePlus, PenLine, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
-import type { Asset, ContentGeneration, GenerationFormat, Platform } from "@/lib/types";
+import type { Asset, ContentGeneration, ContentLanguage, GenerationFormat, Platform } from "@/lib/types";
 import { createPost, getGeneration, isActive, regeneratePost, type CreatePostBody, type RegenerateBody } from "./api";
 import { groupVersions, outputNoun } from "./model";
 import { PostForm } from "./post-form";
@@ -25,6 +25,11 @@ export interface PostStudioProps {
   /** Whether this server can render short videos (and why not). */
   video: { available: boolean; reason?: string; voiceover?: boolean };
   defaultFormat?: GenerationFormat;
+  /** One-tap kinds of post, topics in season, the usual content language, and whether advertising rules apply. */
+  postTypes?: { id: string; label: string; starter: string; hint: string }[];
+  seasonal?: string[];
+  contentLanguage?: ContentLanguage | null;
+  regulated?: boolean;
   /** When set, generating is disabled and this explains why (demo, viewer). */
   lockedReason?: string;
 }
@@ -34,7 +39,7 @@ export interface PostStudioProps {
  * preview, quality verdict, download/share → change words, picture or design. Every change is a
  * new version; "Your posts" keeps them all.
  */
-export function PostStudio({ initialGenerations, business, photos, platforms, defaultTopic, suggestions, video, defaultFormat, lockedReason }: PostStudioProps) {
+export function PostStudio({ initialGenerations, business, photos, platforms, defaultTopic, suggestions, video, defaultFormat, postTypes, seasonal, contentLanguage, regulated, lockedReason }: PostStudioProps) {
   const [generations, setGenerations] = useState(initialGenerations);
   const [activeId, setActiveId] = useState<string | null>(initialGenerations[0]?.id ?? null);
   const [submitting, setSubmitting] = useState(false);
@@ -115,6 +120,10 @@ export function PostStudio({ initialGenerations, business, photos, platforms, de
             hasLogo={Boolean(business.logoAssetId)}
             video={video}
             defaultFormat={defaultFormat}
+            postTypes={postTypes}
+            seasonal={seasonal}
+            contentLanguage={contentLanguage}
+            regulated={regulated}
             submitting={submitting}
             lockedReason={lockedReason}
             onSubmit={onCreate}

@@ -1,8 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { complianceAfterIndustryChange } from "@/lib/compliance";
 import { getRepository } from "@/lib/data";
 import { resolveActiveWorkspace } from "@/lib/auth/session";
+import type { MessageKey } from "@/lib/i18n";
+import { applyDetails } from "@/lib/onboarding/apply";
+import { parseContact, parseDoctorRows } from "@/lib/onboarding/steps";
 import { parseWorkspaceProfileForm, profileToWorkspaceUpdate } from "./profile";
 
 export interface ProfileActionResult {
@@ -28,11 +32,40 @@ export async function updateWorkspaceProfileAction(_prev: unknown, formData: For
       const logo = await repo.getAsset(ctx.workspace.id, logoAssetId);
       if (!logo || logo.type === "video") return { error: "The selected logo is not an image in this workspace." };
     }
-    await repo.updateWorkspace(ctx.workspace.id, profileToWorkspaceUpdate(parsed.data));
+    const update = profileToWorkspaceUpdate(parsed.data);
+    // Moving into or out of a regulated kind of business changes which advertising rules apply.
+    const rules = complianceAfterIndustryChange(ctx.workspace.details.compliance, ctx.workspace.industry, parsed.data.industry);
+    if (rules) update.details = { compliance: rules };
+    await repo.updateWorkspace(ctx.workspace.id, update);
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to save workspace" };
   }
 
+  revalidatePath("/", "layout");
+  return { success: true };
+}
+
+export interface DetailsActionResult {
+  success?: boolean;
+  /** Message key, shown in the owner's language. */
+  errorKey?: MessageKey;
+  error?: string;
+}
+
+/** Saves contact, opening hours, doctors and the advertising-rule switches. Owners only. */
+export async function updateBusinessDetailsAction(_prev: unknown, formData: FormData): Promise<DetailsActionResult> {
+  const ctx = await resolveActiveWorkspace();
+  if (ctx.mode !== "authenticated") return { error: "Sign in to edit your workspace." };
+  if (ctx.role !== "OWNER") return { error: "Only workspace owners can edit these details." };
+
+  const contact = parseContact(formData, { requireReach: false });
+  if (!contact.ok) return { errorKey: contact.error };
+  try {
+    const repo = await getRepository();
+    await applyDetails(repo, ctx.workspace, { contact: contact.value, doctors: parseDoctorRows(formData), aiMark: formData.has("aiMark"), doctorFooter: formData.has("doctorFooter") });
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to save" };
+  }
   revalidatePath("/", "layout");
   return { success: true };
 }

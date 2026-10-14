@@ -18,6 +18,7 @@
 import "server-only";
 import type { AIRequestOverrides } from "@/lib/ai/config";
 import { loadWorkspaceContext } from "@/lib/ai/context";
+import { languageName } from "@/lib/workspace/language";
 import { deleteAssetAndFile } from "@/lib/assets/service";
 import { getRepository } from "@/lib/data";
 import { retryOnNetworkError } from "@/lib/errors";
@@ -89,7 +90,9 @@ export async function runGeneration(workspaceId: string, generationId: string, o
 
   try {
     await persist({ status: "running", error: null });
-    const ctx = await loadWorkspaceContext(workspaceId);
+    const loaded = await loadWorkspaceContext(workspaceId);
+    // A post written in another language than the business default: every stage sees that language.
+    const ctx = gen.input.language ? { ...loaded, workspace: { ...loaded.workspace, brand: { ...loaded.workspace.brand, language: languageName(gen.input.language) } } } : loaded;
     const assets = await repo.listAssets(workspaceId);
     const excluded = new Set(gen.input.excludeAssetIds ?? []);
 

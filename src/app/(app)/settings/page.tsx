@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { AIProviderSettings } from "@/components/settings/ai-provider-settings";
 import { AppearanceSettings } from "@/components/settings/appearance-settings";
 import { DataSettings } from "@/components/settings/data-settings";
+import { DetailsSettings } from "@/components/settings/details-settings";
 import { ConnectionsSettings } from "@/components/settings/connections-settings";
 import { WorkspaceSettings } from "@/components/settings/workspace-settings";
 import { PageHeader } from "@/components/shared/page-header";
@@ -34,6 +35,7 @@ export default async function SettingsPage() {
       <PageHeader title="Settings" description="Workspace details, AI provider configuration, data and appearance." />
       <div className="mx-auto max-w-3xl space-y-6">
         <WorkspaceSettings workspace={workspace} logos={logos} lockedReason={lockedReason} />
+        <DetailsSettings workspace={workspace} lockedReason={lockedReason} />
         {FEATURES.publishing && <ConnectionsSettings lockedReason={lockedReason} />}
         <AIProviderSettings />
         <DataSettings

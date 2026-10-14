@@ -4,6 +4,8 @@ import { accountSignals } from "@/lib/analytics/aggregate";
 import { learnedFromPosts } from "@/lib/analytics/learned";
 import { getRepository } from "@/lib/data";
 import { requireWorkspace } from "@/lib/auth/session";
+import { getT } from "@/lib/i18n/server";
+import { getVertical, seasonalTopics } from "@/lib/verticals";
 import { computePerformanceScore, inferCategory } from "@/lib/scoring/performance-score";
 import type { ContentFormat } from "@/lib/types";
 import { describeVideoRenderer } from "@/lib/video";
@@ -20,6 +22,9 @@ export default async function IdeasPage() {
   ]);
   const signals = accountSignals(posts);
   const industry = workspace?.industry ?? "healthcare-dental";
+  const { t, locale } = await getT();
+  // Clinics are not offered promotional, testimonial or before-after ideas (advertising rules).
+  const hidden = new Set(getVertical(industry).hiddenCategories);
 
   const ideas: IdeaCard[] = [...trends]
     .sort((a, b) => b.opportunityScore - a.opportunityScore)
@@ -62,6 +67,7 @@ export default async function IdeasPage() {
         };
       }),
     )
+    .filter((idea) => !hidden.has(idea.category))
     .sort((a, b) => b.score - a.score);
 
   return (
@@ -69,6 +75,7 @@ export default async function IdeasPage() {
       ideas={ideas}
       trends={trends.map((t) => ({ id: t.id, name: t.name, label: t.label, opportunityScore: t.opportunityScore, platforms: t.platforms }))}
       videoAvailable={videoRenderer.available}
+      seasonal={{ title: t("generator.seasonTitle"), topics: seasonalTopics(industry, new Date(), 4).map((s) => s.topic[locale]) }}
     />
   );
 }

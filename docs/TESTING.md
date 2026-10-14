@@ -28,6 +28,14 @@ Verification is offline: static analysis plus unit and end-to-end tests that exe
 - A strong educational reel at 7 PM outranks a promotional image at 3 AM and the weak idea receives concrete improvements.
 - Hook pattern scoring, trend matching and category inference behave as designed.
 
+### `tests/retention.test.ts` (36 tests)
+- Phone numbers: the formats people type normalise to one form; landlines and short numbers are rejected; `wa.me` links encode the message.
+- Dates: workspace-timezone "today", day-first spreadsheet dates, appointment times converted correctly across timezones and daylight saving.
+- CSV import: quotes, CRLF, flexible headers, bad rows reported by line while good rows import, duplicates, missing columns.
+- Messages: three kinds in English and Hindi, details filled in, no promotional wording.
+- Daily list: appointments today and tomorrow only, overdue follow-ups, check-ins, one nudge per person, booked-for-later people skipped, opt-outs excluded, cooldowns, the workspace calendar decides "today".
+- Store: workspace isolation, duplicate phones, default language, opt-out and back in, import keeps stored values and opt-outs, deleting removes history, the demo seed fills every group.
+
 ### `tests/ai-layer.test.ts`
 - No configuration → mock provider; keys auto-detect the provider; per-request overrides win.
 - Comma-separated key pools round-robin and a 429 puts the failing key into cooldown.

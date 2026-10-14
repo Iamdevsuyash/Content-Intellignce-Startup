@@ -31,6 +31,7 @@ already migrated, so dropping tables would need a destructive migration.
 | `feature/competitors` | `/competitors`, `/api/competitors`, `/api/ai/competitors` | `competitors` |
 | `feature/calendar` | `/calendar`, `/api/calendar`, `/api/ai/strategy`; Add-to-calendar buttons | `calendar` |
 | `feature/strategist` | `/strategist`, `/api/ai/chat`; "Ask Strategist" button | `strategist` |
+| `feature/onboarding` (with the onboarding UI) | `/retention` Patient Follow-ups (assisted WhatsApp reminders and recalls), `/api/retention/*`; see docs/RETENTION.md | `retention` |
 | `feature/publishing` | `/api/publish`, `/api/social/connection`, the Publish panel in the generator and the Connections card in Settings; the insights cron (`performance`) | `publishing`, `performance` |
 
 The code as it was before the split is tagged `archive/pre-mvp-main`.

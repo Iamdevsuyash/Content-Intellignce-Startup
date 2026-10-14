@@ -8,7 +8,8 @@
  * font bundled with `next/og`; quality check surfaces that as a warning.
  */
 import "server-only";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import type { BrandFont } from "@/lib/types";
 
@@ -48,6 +49,44 @@ function cacheDir() {
   return path.resolve(/*turbopackIgnore: true*/ process.env.FONT_CACHE_DIR || ".data/fonts");
 }
 
+function cacheFile(dir: string, family: string, weight: FontWeight) {
+  return path.join(dir, `${family.replace(/[^A-Za-z0-9]+/g, "-")}-${weight}.ttf`);
+}
+
+/**
+ * The Noto family to typeset `text` with when it contains a script Satori cannot shape
+ * (Devanagari conjuncts and vowel signs, Bengali, Tamil, Arabic … need a shaping engine), or null
+ * for text Satori handles. Only the first script found counts: a zone mixes one script with Latin.
+ */
+export function complexScriptFamily(text: string): string | null {
+  return SCRIPT_FONTS.find((s) => s.test.test(text))?.family ?? null;
+}
+
+/**
+ * A font as a file on disk, for engines that load fonts by path (sharp/Pango). Fetches and caches
+ * it like `loadFont`; when the cache directory is read-only the bytes go to the OS temp dir.
+ * Null when the font cannot be fetched. Never throws.
+ */
+export async function loadFontFile(family: string, weight: FontWeight): Promise<string | null> {
+  const data = await loadFont(family, weight);
+  if (!data) return null;
+  const cached = cacheFile(cacheDir(), family, weight);
+  if (await stat(cached).then((s) => s.size > 0, () => false)) return cached;
+  const fallback = cacheFile(path.join(tmpdir(), "sitare-fonts"), family, weight);
+  try {
+    // Written once: later calls (and concurrent posts) find the finished file instead of rewriting it.
+    if (await stat(fallback).then((s) => s.size === data.byteLength, () => false)) return fallback;
+    await mkdir(path.dirname(fallback), { recursive: true });
+    // Written under a unique name and renamed, so a reader never sees a half-written font.
+    const partial = `${fallback}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
+    await writeFile(partial, new Uint8Array(data));
+    await rename(partial, fallback);
+    return fallback;
+  } catch {
+    return null;
+  }
+}
+
 /** Fonts for a post: heading family at 700, body family at 400 and 700, plus script fallbacks for `text`. */
 export async function loadPostFonts(heading: BrandFont, body: BrandFont, text: string): Promise<FontSet> {
   const wanted: { family: string; weight: FontWeight }[] = [
@@ -83,7 +122,7 @@ export function loadFont(family: string, weight: FontWeight): Promise<ArrayBuffe
 }
 
 async function fetchCached(family: string, weight: FontWeight): Promise<ArrayBuffer> {
-  const file = path.join(cacheDir(), `${family.replace(/[^A-Za-z0-9]+/g, "-")}-${weight}.ttf`);
+  const file = cacheFile(cacheDir(), family, weight);
   try {
     const bytes = await readFile(file);
     return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;

@@ -39,6 +39,9 @@ model Workspace {
   brandGuidelines String   @default("")
   logoAssetId     String?
 
+  // Contact, hours, team, compliance and onboarding progress (see BusinessDetails in src/lib/types.ts)
+  details Json @default("{}")
+
   posts        Post[]
   metrics      DailyMetric[]
   trends       Trend[]
@@ -50,6 +53,8 @@ model Workspace {
   generations  ContentGeneration[]
   connections  SocialConnection[]
   publications Publication[]
+
+  retentionContacts RetentionContact[]
 }
 
 enum WorkspaceRole {
@@ -354,4 +359,55 @@ model ContentGeneration {
 
   @@index([workspaceId, createdAt])
   @@index([status, updatedAt])
+}
+
+/// A patient or customer a business wants to stay in touch with (retention, phase 0:
+/// assisted WhatsApp sending). Dates are calendar dates as "YYYY-MM-DD" in the workspace's timezone.
+model RetentionContact {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name            String
+  /// Digits only with country code, e.g. 919876543210.
+  phone           String
+  /// Message language: "en" | "hi".
+  language        String    @default("en")
+  /// What they came for, shown in messages ("laser hair removal").
+  treatment       String    @default("")
+  lastVisitOn     String?
+  /// Days after the last visit to nudge a return visit.
+  recallAfterDays Int?
+  /// A follow-up the clinic asked for, e.g. the next session in a course.
+  followUpOn      String?
+  appointmentAt   DateTime?
+  /// "confirmed" (they agreed to hear from the business) | "unknown".
+  consent         String    @default("unknown")
+  optedOutAt      DateTime?
+  notes           String    @default("")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  outreach RetentionOutreach[]
+
+  @@unique([workspaceId, phone])
+  @@index([workspaceId, followUpOn])
+  @@index([workspaceId, appointmentAt])
+}
+
+/// One message the owner opened in WhatsApp from the daily list. The history behind the cooldown
+/// between nudges, and later the log of automated sends.
+model RetentionOutreach {
+  id          String           @id @default(cuid())
+  workspaceId String
+  contactId   String
+  contact     RetentionContact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  /// "appointment" | "followup" | "recall"
+  kind        String
+  channel     String           @default("whatsapp-link")
+  language    String           @default("en")
+  message     String           @default("")
+  createdAt   DateTime         @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([contactId, kind, createdAt])
 }

@@ -165,6 +165,14 @@ Returns `202` with the new version. `409` while the source is still running or w
 
 ---
 
+### Retention (flag `retention`; returns 404 when off)
+All routes are scoped to the workspace; writes need a signed-in member or owner (the demo workspace is read-only).
+- `GET /api/retention/contacts` · `POST /api/retention/contacts` `{name, phone, language?, treatment?, lastVisitOn?, followUpOn?, appointmentAt?, recallAfterDays?, consent?, notes?}` → 201; `409` when the number already exists, `400` for an invalid number or date.
+- `PATCH /api/retention/contacts/{id}`: only the fields sent change; `null` clears a date; `optedOut: true|false` sets or clears the opt-out. `DELETE` removes the contact and its history.
+- `POST /api/retention/import` `{csv, dryRun?}`: parses a patient list. `dryRun` validates only. Returns `{ready, created, updated, errors:[{line, message}]}`; bad rows are skipped, new numbers added, known numbers updated, opt-outs kept. At most 2,000 rows.
+- `GET /api/retention/due`: today's list, each `{contact, kind, overdueDays, reason, message, whatsappUrl}`.
+- `POST /api/retention/outreach` `{contactId, kind, language, message}`: records that a message was opened in WhatsApp (the person leaves the list for the kind's cooldown). `409` when the contact has opted out.
+
 ## Other routes
 
 | Route | Behaviour |

@@ -22,6 +22,11 @@ Sign-up and sign-in use Supabase Auth (email + password). Signing in, onboarding
 | `NEXT_PUBLIC_SUPABASE_URL` | unset | The Supabase project URL. |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | unset | The project's public anon key, used by the browser and server session clients. |
 | `SUPABASE_SERVICE_ROLE_KEY` | unset | Server-only key for Supabase Storage (asset files). Never expose it to the browser. |
+| `NEXT_PUBLIC_GOOGLE_AUTH` | unset | Set to `true` to show "Continue with Google" on the sign-in page. Enable the Google provider in the Supabase project first and add `<site>/auth/callback` to its redirect URLs. |
+
+The sign-in page also offers an emailed one-tap link (Supabase magic link; it needs the project's email sending set up and `<site>/auth/callback` in the redirect URLs). Phone OTP is not offered: SMS costs money and India requires DLT registration.
+
+The interface language (English or Hindi) is a cookie (`sitare-locale`) set from the first onboarding screen or the language switcher; without it the browser's `Accept-Language` decides.
 
 ### Asset storage
 

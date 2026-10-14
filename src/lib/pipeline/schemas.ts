@@ -321,6 +321,10 @@ export const compositionReportSchema = z.object({
   scrimOpacity: z.number().nullable(),
   text: z.array(z.object({ role: z.string(), fontSize: z.number(), lines: z.number() })),
   logoPlaced: z.boolean(),
+  /** What the facts strip under the post carried; absent on posts made before it existed. */
+  footer: z.object({ doctor: z.boolean(), contact: z.boolean(), aiMark: z.boolean(), registration: z.boolean().default(false), heightPx: z.number() }).default({ doctor: false, contact: false, aiMark: false, registration: false, heightPx: 0 }),
+  /** Text roles typeset by the shaping engine instead of Satori (Hindi and other Indic scripts). */
+  shapedRoles: z.array(z.string()).default([]),
   fontsMissing: z.array(z.string()),
   renderMs: z.number(),
 });

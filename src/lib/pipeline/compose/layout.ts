@@ -47,11 +47,26 @@ export interface TextStyle {
   text: string;
   fontSize: number;
   lineHeight: number;
-  /** Estimated wrapped line count at this size. */
+  /** Wrapped line count at this size: estimated, or measured for shaped text. */
   lines: number;
-  /** Estimated block height in px (for the CTA, the pill's height). */
+  /** Block height in px (for the CTA, the pill's height): estimated, or measured for shaped text. */
+  height: number;
+  /** Typeset by a shaping engine (Indic and Arabic scripts) and drawn as a picture, not as Satori text. */
+  shaped?: boolean;
+}
+
+/** Wrapped size of a text zone as the shaping engine lays it out. */
+export interface TextMeasure {
+  lines: number;
+  /** Height of the typeset text image in px. */
   height: number;
 }
+
+/**
+ * Measures zones that need a shaping engine; returns null for zones Satori typesets itself.
+ * Synchronous so `planScene` stays pure: the composer fills the meter's cache between passes.
+ */
+export type TextMeter = (zone: { role: TextRole; text: string }, fontSize: number, width: number, lineHeight: number) => TextMeasure | null;
 
 export interface Rect {
   left: number;
@@ -147,6 +162,19 @@ export const TEXT_RULES: Record<LayoutId, Record<TextRole, RoleRule>> = {
   },
 };
 
+/** Like `fitFontSize`, with the shaping engine's own measurements; null when the zone is not shaped. */
+function fitShaped(zone: { role: TextRole; text: string }, width: number, rule: RoleRule, lineHeight: number, meter?: TextMeter): { fontSize: number; lines: number; height: number } | null {
+  if (!meter) return null;
+  let last: { fontSize: number; lines: number; height: number } | null = null;
+  for (let size = rule.max; size >= rule.min; size -= 2) {
+    const m = meter(zone, size, width, lineHeight);
+    if (!m) return null;
+    last = { fontSize: size, ...m };
+    if (m.lines <= rule.maxLines) return last;
+  }
+  return last;
+}
+
 const CTA_PAD = { x: 40, y: 20 };
 const GAP_BEFORE: Record<TextRole, number> = { headline: 0, supporting: 22, cta: 36 };
 
@@ -154,7 +182,7 @@ const GAP_BEFORE: Record<TextRole, number> = { headline: 0, supporting: 22, cta:
  * Size each text role so the whole block fits `available` height: try the template's sizes,
  * then scale every role down together until it fits (or the minimum sizes are reached).
  */
-function fitBlock(scene: LayoutScene, template: LayoutId, boxWidth: number, available: number, fonts: { heading: BrandFont; body: BrandFont }) {
+function fitBlock(scene: LayoutScene, template: LayoutId, boxWidth: number, available: number, fonts: { heading: BrandFont; body: BrandFont }, meter?: TextMeter) {
   const rules = TEXT_RULES[template];
   let best: { text: TextStyle[]; gaps: number[]; height: number } | null = null;
   for (let scale = 1; scale >= 0.6; scale -= 0.05) {
@@ -163,6 +191,11 @@ function fitBlock(scene: LayoutScene, template: LayoutId, boxWidth: number, avai
       const scaled = { ...rule, max: Math.max(rule.min, Math.round(rule.max * scale)) };
       const em = CHAR_WIDTH_EM[z.role === "headline" ? fonts.heading : fonts.body];
       const innerWidth = z.role === "cta" ? boxWidth - 2 * CTA_PAD.x : boxWidth;
+      const shaped = fitShaped(z, innerWidth, scaled, rule.lineHeight, meter);
+      if (shaped) {
+        const height = z.role === "cta" ? shaped.height + 2 * CTA_PAD.y : shaped.height;
+        return { role: z.role, text: z.text, fontSize: shaped.fontSize, lineHeight: rule.lineHeight, lines: shaped.lines, height, shaped: true };
+      }
       const { fontSize, lines } = fitFontSize(z.text, innerWidth, scaled, em);
       const height = z.role === "cta" ? Math.round(fontSize * rule.lineHeight + 2 * CTA_PAD.y) : Math.round(lines * fontSize * rule.lineHeight);
       return { role: z.role, text: z.text, fontSize, lineHeight: rule.lineHeight, lines, height };
@@ -179,7 +212,7 @@ export const CTA_PADDING = CTA_PAD;
 /** Accent bar above the headline on solid panels. */
 export const ACCENT_BAR = { width: 96, height: 8, gap: 28 };
 
-export function planScene(scene: LayoutScene, canvas: { width: number; height: number }, fonts: { heading: BrandFont; body: BrandFont }, hasLogo: boolean): ScenePlan {
+export function planScene(scene: LayoutScene, canvas: { width: number; height: number }, fonts: { heading: BrandFont; body: BrandFont }, hasLogo: boolean, meter?: TextMeter): ScenePlan {
   const { width: W, height: H } = canvas;
   const corner = hasLogo && scene.logoPlacement !== "none" ? scene.logoPlacement : null;
   const boxWidth = W - 2 * CANVAS_PAD;
@@ -198,7 +231,7 @@ export function planScene(scene: LayoutScene, canvas: { width: number; height: n
       const reserveTop = corner?.startsWith("top") ? LOGO_RESERVE : 0;
       const reserveBottom = corner?.startsWith("bottom") ? LOGO_RESERVE : 0;
       const available = H - 2 * CANVAS_PAD - reserveTop - reserveBottom;
-      const block = fitBlock(scene, "full-bleed", boxWidth, Math.min(available, H * 0.55), fonts);
+      const block = fitBlock(scene, "full-bleed", boxWidth, Math.min(available, H * 0.55), fonts, meter);
       const top =
         scene.textPosition === "top"
           ? CANVAS_PAD + reserveTop
@@ -224,7 +257,7 @@ export function planScene(scene: LayoutScene, canvas: { width: number; height: n
       const panel = { left: 0, top: slot.height, width: W, height: H - slot.height };
       const padY = 56;
       const available = panel.height - 2 * padY - ACCENT_BAR.height - ACCENT_BAR.gap;
-      const block = fitBlock(scene, "split", boxWidth, available, fonts);
+      const block = fitBlock(scene, "split", boxWidth, available, fonts, meter);
       const blockHeight = block.height + ACCENT_BAR.height + ACCENT_BAR.gap;
       // The panel holds the text, so the logo always sits on the image, on the requested side.
       const logoCorner = corner ? (corner.endsWith("left") ? "top-left" : "top-right") : null;
@@ -248,7 +281,7 @@ export function planScene(scene: LayoutScene, canvas: { width: number; height: n
       const reserveTop = corner?.startsWith("top") ? LOGO_RESERVE - 8 : 0;
       const reserveBottom = corner?.startsWith("bottom") ? LOGO_RESERVE - 8 : 0;
       const available = H - slot.height - 2 * padY - 2 * imageGap - reserveTop - reserveBottom;
-      const block = fitBlock(scene, "framed", boxWidth, available, fonts);
+      const block = fitBlock(scene, "framed", boxWidth, available, fonts, meter);
       // Headline (and supporting, when text sits at the top) above the card; the rest below.
       const above = splitFramed(scene, block.text);
       const aboveHeight = above.reduce((s, i) => s + block.text[i].height + block.gaps[i], 0);
@@ -277,7 +310,7 @@ export function planScene(scene: LayoutScene, canvas: { width: number; height: n
       const safeHeight = H - safe.top - safe.bottom;
       const reserveTop = corner?.startsWith("top") ? LOGO_RESERVE : 0;
       const reserveBottom = corner?.startsWith("bottom") ? LOGO_RESERVE : 0;
-      const block = fitBlock(scene, "reel", box, Math.round((safeHeight - reserveTop - reserveBottom) * 0.7), fonts);
+      const block = fitBlock(scene, "reel", box, Math.round((safeHeight - reserveTop - reserveBottom) * 0.7), fonts, meter);
       const top =
         scene.textPosition === "top"
           ? safe.top + reserveTop
@@ -305,7 +338,7 @@ export function planScene(scene: LayoutScene, canvas: { width: number; height: n
       const safeHeight = H - safe.top - safe.bottom;
       const logoChip = hasLogo && scene.logoPlacement !== "none" ? { width: END_CARD_LOGO_BOX.width + 2 * LOGO_CHIP_PAD, height: END_CARD_LOGO_BOX.height + 2 * LOGO_CHIP_PAD } : null;
       const logoSpace = logoChip ? logoChip.height + 64 : 0;
-      const block = fitBlock(scene, "end-card", box, safeHeight - logoSpace - ACCENT_BAR.height - ACCENT_BAR.gap, fonts);
+      const block = fitBlock(scene, "end-card", box, safeHeight - logoSpace - ACCENT_BAR.height - ACCENT_BAR.gap, fonts, meter);
       const blockHeight = block.height + ACCENT_BAR.height + ACCENT_BAR.gap;
       const top = safe.top + Math.max(0, Math.round((safeHeight - logoSpace - blockHeight) / 2));
       return {

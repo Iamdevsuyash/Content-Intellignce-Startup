@@ -32,7 +32,7 @@ import { mockVideoScript } from "../src/lib/pipeline/stages/video-script";
 import { END_CARD_SEC, applyScriptToVideoStoryboard, buildVideoStoryboard, planVideoTiming } from "../src/lib/pipeline/stages/video-storyboard";
 import { parseRange } from "../src/lib/http-range";
 import { getStorage } from "../src/lib/storage";
-import type { Workspace } from "../src/lib/types";
+import { DEFAULT_DETAILS, type Workspace } from "../src/lib/types";
 import { buildFfmpegArgs, buildShotstackEdit, createShotstackRenderer, describeVideoRenderer, findFfmpeg, sceneStarts, timelineDuration, type VideoTimeline } from "../src/lib/video";
 
 const tmp = mkdtempSync(path.join(tmpdir(), "sitare-video-"));
@@ -77,6 +77,7 @@ const ws = {
   location: "Varanasi, Uttar Pradesh",
   handle: "@smilecare",
   brand: { colors: ["#0f766e"], logoAssetId: "logo_1", services: ["Root canal treatment", "Teeth cleaning"], usp: "Painless dentistry", goals: ["More bookings"], tone: "friendly", language: "English" },
+  details: DEFAULT_DETAILS,
 } as unknown as Workspace;
 
 const script: VideoScript = videoScriptSchema.parse({

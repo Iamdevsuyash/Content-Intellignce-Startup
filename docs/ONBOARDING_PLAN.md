@@ -1,6 +1,6 @@
 # Onboarding and local-business focus — plan
 
-Status: **proposal, not started** (2026-10-12). Written for the team; nothing here is implemented.
+Status: **Phases 0–3 largely built on `feature/onboarding`** (2026-10-12); see "Build status" at the end. Written for the team.
 
 Goal: make Sitare feel natural to **owners of small and medium clinics and other local businesses in India**,
 who mostly work on a phone, think and talk in Hindi or Hinglish, and are not marketers. Onboarding should
@@ -23,37 +23,41 @@ Generator; see [MVP_SCOPE.md](MVP_SCOPE.md)). Related: [GENERATION_PIPELINE_PLAN
 | Assets | Type, description, tags, usage | No "contains a person / consent on file", no vertical checklist ("clinic front, doctor, equipment"), no phone-camera or WhatsApp-share path |
 | UI | English only, email + password sign-up, dark theme | No Hindi UI (already on the roadmap: "UI translation, Hindi first") |
 
-## 2. Regulatory finding that shapes the product (verify before building)
+## 2. Regulatory finding that shapes the product
 
-Clinics are the first target segment, and Indian medical advertising is tightly regulated. Secondary sources
-report that the **NMC issued new ethical-advertising guidelines on 6 Oct 2026**, applying to registered doctors and
-clinical establishments, covering social media and AI-generated promotion. As summarised by news and compliance
-sites (not the primary text; get the NMC notice and have a medical-law advisor review it):
+Clinics are the first target segment. The **NMC public notice No. R-13014/01/2024-Ethics, dated 06/10/2026**
+("Guidelines on Ethical Advertising and Public Communication by Hospitals/Medical Institutions and Registered
+Medical Practitioners") is in force with immediate effect. We read the primary text on 2026-10-12 (clause numbers
+below are from it). It applies to registered medical practitioners (RMPs) and clinical establishments, and
+explicitly covers social media, messaging apps and **AI-generated promotion** (cl. 3.2, 3.5). Responsibility stays
+with the doctor even when an agency or tool produced the content (cl. 4.4). Penalties run from warning and ethics
+training to suspension and removal from the register (cl. 10.1). This is not legal advice; a medical-law adviser
+must review our ruleset before launch. AYUSH councils may have their own rules (not covered here).
 
-- no soliciting patients or promoting procedures/profit-based services on social media;
-- no patient testimonials, and no fake or paid reviews;
-- no superlatives ("best doctor"), unverified patient counts or accolades, or guaranteed/"painless" claims without proof;
-- AI-generated promotional content restricted, and permitted AI content must be labelled as AI-generated;
-- doctors stay responsible for content an agency or tool publishes for them.
+What matters for Sitare:
 
-Sources: [South First](https://thesouthfirst.com/health/doctors-on-instagram-nmc-says-no-to-patient-testimonials-paid-ads-ai-promotions-and-guaranteed-claims/),
-[Medical Dialogues](https://medicaldialogues.in/amp/health-news/nmc/nmc-issues-ethical-advertising-public-communication-guidelines-for-doctors-hospitals-details-180731),
-[Omnicuris](https://www.omnicuris.com/medshots/daily_updates/nmc-ethical-advertising-guidelines-ai-testimonials-rules_08-Oct-26_08-15).
-ASCI's healthcare rules (claims must be substantiated; qualified-expert disclosure) apply in parallel.
+| Clause | Rule | Product consequence |
+|---|---|---|
+| 7.2 | "AI Generated promotional campaign for furtherance of commercial interest is prohibited." Permitted AI-generated content "shall compulsorily carry the source mark, explicitly stating that the origin of the content is AI" | For clinics Sitare produces **health-education and factual-information content**, not promotion, and every output carries a visible **"AI-generated" mark** (composer element, default on) |
+| 3.2 Expl. I, 5.1 | Information given in the normal course, not promotional and without commercial intent, is exempt; health-awareness/educational content is allowed if it doesn't promote the practice or solicit patients | Default clinic content mix: educational, myth vs fact, seasonal health advice, FAQs |
+| 3.2 Expl. III–IV | Electronic posts must disclose the doctor's **name, qualifications, registration status and SMR/NMR number** | Mandatory **doctor identity footer** rendered deterministically from structured data (collected in onboarding) |
+| 8.1(iii), (ix) | No "best", "No.1", "leading", "most trusted", "guaranteed cure", "100% success", "painless", "miracle", patient-count boasts | Compliance warning on these terms (English and Hindi lists) |
+| 8.1(v), 6.1–6.2, 7.4 | No before/after photos, surgical results, success stories, celebrity patients; patient identifiable data not to be shared; patient consent does not legalise testimonials or before/after | "Testimonial" and "before-after" categories hidden for clinics; assets with people need consent flag and are never auto-selected |
+| 8.1(i), (vi) | No fear-based marketing, unrealistic expectations, unproven therapies | Compliance warning; script prompt rule |
+| 8.1(x) | No discounts, limited-period offers, contests, free procedures that encourage unnecessary consultation | **"Free consultation / % off" is not a default post type**; warn |
+| 9.2, 8.1(ii) | No RMP photo/name/image used for self-advertisement; no soliciting | "Meet the doctor" with a photo is **not** a default; show name and qualification line only |
+| 8.2 (ii), (v), 9.3 | Allowed: formal announcements (start of practice, change of type or address, temporary absence, resumption, public declaration of fees), national-day and profession-related greetings without promotion | New permitted post types: **Clinic notice** (closed/hours/address change), **Greeting**, **Fee declaration** |
+| 8.3, 9.1 (clinical establishments) | May share factual, verifiable information: name, location, contact, facilities, equipment, services, charges | Clinic-info posts allowed if factual |
+| 7.2(b) | AI must not create or manipulate a patient's image, testimonial, voice or outcome, or a synthetic endorsement | The generator must never produce patient or "doctor" likenesses; stock/AI people are not shown as the clinic's doctor |
+| 7.6, 6.3 | DPDP Act 2023 and IT Act apply to personal data in ads | Keep consent records for any person in an asset |
 
-Consequences:
-
-1. For clinics the product is **patient education and health awareness, authored by the doctor**, not promotion.
-   Default clinic content mix shifts to educational, myth-busting, FAQ, seasonal health tips and "clinic info"
-   (timings, address). "Testimonial", "before-after" and offer/discount categories are **off by default** for
-   clinic verticals.
-2. A **compliance rule set** per vertical lives as data (not hard-coded), is applied in script generation and
-   again as a QC check, and can block or warn.
-3. AI-generated imagery may need an on-image label; make it a vertical rule rather than assuming.
-4. This is a product-risk decision for the owner of Sitare, not just engineering. See open decisions.
+Decision recorded (2026-10-12): the compliance check **warns, it does not block**. Two items are nonetheless
+proposed as **defaults that are on unless the doctor switches them off** (they are mandatory under the notice, so
+making the safe state the default is cheaper than a warning nobody reads): the "AI-generated" mark and the doctor
+identity footer. Awaiting confirmation.
 
 Non-clinic verticals (salon, gym, coaching, restaurant, retail) have ordinary ASCI/consumer-law rules and can be
-more promotional.
+more promotional. ASCI's healthcare rules (substantiated claims, qualified-expert disclosure) also apply.
 
 ## 3. Design principles
 
@@ -101,7 +105,7 @@ details), so closing the browser or switching phones loses nothing.
 | 3 | **Confirm and fix** | Editable cards, one thing each: **Services** (suggested chips per specialty, tap to select, add own), **Doctors/team** (name, qualification, registration no., photo; clinics only), **Timings** (weekly grid with presets "Mon–Sat 10–7, Sun closed", lunch break), **Contact** (call number, **WhatsApp number**, address, Google Maps link), **Who visits you** (age/gender/area chips), **What do you want** (more appointments / regular check-ups / reputation / festival greetings / new service launch) | `services`, `team`, `hours`, `contact`, `audience`, `goals` |
 | 4 | **Look and feel** | Logo upload (or "use my name as logo"); colours auto-picked from the logo/board and shown as 3 palettes to tap; **tone chosen by sample, not label** (show the same caption written three ways in the owner's language; they tap the one that sounds like them); narrator voice preview in Hindi | `logo`, `colors`, `tone`, `voice` |
 | 5 | **Your photos** | Camera/gallery upload with a checklist tailored to the vertical ("Clinic front, Reception, Doctor, Equipment, Team"); auto-tagging by a vision model (existing asset description/tags); a flag for "patient visible – consent?" | `Asset` rows |
-| 6 | **Rules for your posts** | Clinics: confirm doctor name and registration number to show, understand "no testimonials / no guarantee claims" mode, acknowledge AI-label rule. Others: "anything we must never say?" (free text + chips) | `compliance` |
+| 6 | **Rules for your posts** | Clinics: enter doctor name, qualifications and **SMR/NMR registration number** (shown on every post), see in plain Hindi/English what the NMC notice allows (education, notices, greetings) and what we warn about, accept the AI-generated mark. Others: "anything we must never say?" (free text + chips) | `compliance` |
 | 7 | **First post** | Offer 3 suggested topics (seasonal + specialty) → generate immediately → preview → "share on WhatsApp / download" | first `ContentGeneration` |
 
 Required to finish: language, business type, name, city, one contact number, at least 2 services. Everything else
@@ -147,8 +151,8 @@ compliance ruleset id, sample topics. Industry-level, not business-specific, so 
 business-specific data". The 10-value `Industry` union becomes `vertical` + `specialty`, with a mapping so the 12
 files that use `Industry` keep working during migration.
 
-Priority order: **clinics first** (dental, skin/hair, general physician, physio, eye, child, women's health, AYUSH,
-lab/pharmacy), then salon/parlour, gym/yoga, coaching, restaurant/sweets, retail.
+Priority order: **clinics first** (skin & hair and general physician for the pilot; then dental, physio, eye, child,
+women's health, AYUSH, lab/pharmacy), then salon/parlour, gym/yoga, coaching, restaurant/sweets, retail.
 
 ## 7. Changes to existing features
 
@@ -173,8 +177,10 @@ lab/pharmacy), then salon/parlour, gym/yoga, coaching, restaurant/sweets, retail
 ### AI Generator
 - Form collapses to **topic only** (typed or spoken, any of the three languages); industry, audience, tone and
   platform come from the profile under an "Advanced" toggle.
-- **Post type shortcuts** per vertical: Health tip, Myth vs fact, FAQ, Festival wishes, Clinic timings/closed
-  notice, Meet the doctor, New service, Health camp/event, Seasonal advice.
+- **Post type shortcuts** per vertical. Clinics: Health tip, Myth vs fact, FAQ, Seasonal health advice,
+  Greeting, Clinic notice (timings, closed, address change), Fee declaration. Offers, "free consultation",
+  testimonial, before/after and photo-led "meet the doctor" are not shown for clinics (section 2). Non-clinic
+  verticals add Offer, New service, Event.
 - Per-generation language choice (Hindi / Hinglish / English / bilingual).
 - Output actions: **Share to WhatsApp / Status** via the Web Share API with the file attached, download, copy
   caption (publishing APIs stay on the roadmap).
@@ -184,14 +190,16 @@ lab/pharmacy), then salon/parlour, gym/yoga, coaching, restaurant/sweets, retail
   rules, numerals, no stiff Sanskritised words, honorifics for doctors ("Dr.").
 - **Contact footer and doctor line are rendered by the composer** from structured data (phone/WhatsApp/address/
   hours), never from LLM text. Layout slot added to the templates.
-- Composer: Devanagari-aware width estimation and line breaking (current `CHAR_WIDTH_EM` is Latin-only); add
+- Composer: **Devanagari text is typeset with sharp/Pango (HarfBuzz) instead of Satori**, which cannot shape it
+  (section 9a). Zones containing Devanagari are rendered to a transparent PNG at the exact wrapped width, and
+  Satori places that image; the measured height also replaces the Latin-only `CHAR_WIDTH_EM` estimate. Add
   Devanagari-capable brand fonts (Poppins and Noto Sans Devanagari already cover it; add Hind, Mukta, Baloo 2,
   Noto Serif Devanagari, Tiro Devanagari Hindi; all OFL on Google Fonts).
 - Video: Hindi subtitles (libass uses HarfBuzz so shaping is fine in the ffmpeg path; check Shotstack),
   Hindi-capable narrator list, pronunciation of numbers and English words inside Hindi sentences.
 - **Quality check additions**: (a) script-mix check (Devanagari/Latin ratio matches the chosen content language),
   (b) Hindi/Hinglish spelling and grammar review in the existing LLM copy review, (c) **compliance review** from the
-  vertical ruleset (blocks guarantees, superlatives, testimonials, price lures where the ruleset forbids them),
+  vertical ruleset (warns on guarantees, superlatives, testimonials, price lures where the ruleset forbids them),
   (d) contact details on the image must equal the profile values, (e) AI-label present when the ruleset requires it.
 
 ### Brand Assets
@@ -266,22 +274,50 @@ Small, testable steps; each ends with `npm run check`. Do the work on a branch c
 15. Pilot with 5–10 clinics; watch onboarding drop-off per step, time to first post, and edits owners make to
     AI-filled cards; adjust vertical packs and Hindi copy.
 
+## 9a. Phase 0 results (2026-10-12)
+
+| Spike | Result | Decision |
+|---|---|---|
+| Hindi through the composer (Satori) | **Fails.** Rendered `क्षमा` with a visible halant instead of the conjunct, `स्किन` as `सकिन` (short-i matra not reordered), `विशेषज्ञ` as `वशिेषज्ञ`, `स्वस्थ`/`त्वचा` with stray virama marks. Headline line-height also clips matras. Happens with the Noto Sans Devanagari fallback, so it is the renderer, not the font | Do not use Satori for Devanagari |
+| sharp/Pango (already a dependency; libvips reports HarfBuzz 14.5, Pango 1.58, FriBidi) | **Works.** Same four strings, including mixed `Dr. Sharma के साथ ... 10–7`, shaped correctly with word wrap and measured size | Composer renders Devanagari zones via sharp text and hands Satori an image. Still to test: brand fonts that cover Devanagari (Poppins, Hind) through Pango, and CTA pills |
+| Video text and subtitles | On-screen text comes from the composer's overlay PNGs (so it inherits the fix). Subtitles ship as a WebVTT sidecar, not burned in. Local ffmpeg 8.0.1 has libass, HarfBuzz, FriBidi if we ever burn them in | No separate video change needed now |
+| UI i18n library | `next-intl` 4.14.9 (MIT) declares `next ^16` peer support; not yet run in this repo. Next 16 docs recommend Proxy for locale routing; we use cookie-based locale without URL prefixes | Try next-intl at the start of Phase 1; fall back to an in-house typed `t()` if it fights the app |
+| NMC rules | Primary notice read (section 2) | Ruleset drafted from it; legal review still required |
+| Web Speech vs Whisper, Hindi/English golden sets | **Not done**: need real recordings and a configured paid key (`.env` has provider keys but we are on free-tier quotas) | Do in Phase 1 with owner-style recordings |
+
+Spike scripts live outside the repo (session scratchpad); nothing in `src/` has changed.
+
 ## 10. Risks
 
 | Risk | Mitigation |
 |---|---|
 | Hindi rendering broken in the composer (shaping, line breaks) | Phase 0 spike before any Hindi UI promise; visual checks on a fixed test string set |
 | Hindi LLM/STT quality uneven | Golden-set evaluation; show transcripts and extracted cards for confirmation; per-language model routing |
-| Regulatory exposure for clinics | Ruleset as reviewed data, QC blocking, doctor-authored framing, clear disclaimer that Sitare is not legal advice; legal review before launch |
+| Regulatory exposure for clinics | Ruleset as reviewed data, QC warnings, doctor-authored framing, clear disclaimer that Sitare is not legal advice; legal review before launch |
 | Free-tier limits (Gemini ~20/day, Cloudflare allocations) | Prefill features degrade to manual cards; paid key for pilots; budget per onboarding recorded in generation cost tracking |
 | Too many questions, drop-off | ≤8 required answers; everything else progressive; measure per-step completion |
 | Scope creep into feature branches | Plan stays within the four `main` modules; publishing/analytics remain on the roadmap |
 
-## 11. Open decisions
+## 11. Decisions (2026-10-12)
 
-1. **Clinic compliance posture**: block risky content, or warn and let the doctor decide? (Recommended: block
-   testimonial/guarantee/superlative content by default for clinics, with a documented override.)
-2. **First clinic specialties** to build packs for (recommended: dental, skin/hair, general physician, physio).
-3. **Languages for launch**: Hindi + Hinglish + English (recommended), regional languages after the pilot.
-4. **Sign-in**: Google + magic link now, phone OTP later (recommended), or budget for SMS OTP now.
-5. **Paid AI key** for the pilot, since onboarding prefill and Hindi quality depend on it.
+1. **Compliance posture: warn only.** The compliance check flags risky wording (guarantees, superlatives,
+   testimonials, before/after, price lures) and shows why, but never blocks. The doctor decides. The default
+   clinic content mix still leans to education. Sections 2, 7 and 10 read "block" as "warn".
+2. **First packs: Skin & Hair and General Physician.** Dental, physio and the other clinic types, then non-clinic
+   verticals, follow after the pilot. (Interpreted from "Skin and Hair, skin and physican"; confirm.)
+3. **Launch languages: English and Hindi.** Owners may still *type or speak* Hinglish anywhere; it is understood
+   and transliterated to Devanagari or kept as the owner's own words. Hinglish and regional languages as an
+   *output* option come after the pilot (the language model already supports them).
+4. **Sign-in: Google + email magic link now; phone OTP later.**
+5. **Pilot** = the first trial with 5–10 real clinics (Phase 4). It needs a paid AI key (Gemini free tier is about
+   20 requests/model/day, too little for onboarding prefill), required from Phase 2 testing onward, not before.
+
+## 12. Build status (2026-10-12, branch `feature/onboarding`)
+
+**Done and tested** (`npm run check` green): Devanagari typesetting in the composer (sharp/Pango); language model and per-post language; `Workspace.details` (JSON column, migration file written, **not applied**); vertical packs for Skin & Hair and General Physician with seasonal topics; compliance ruleset, prompt rules and quality-check warnings; the facts strip (doctor identity, contact, AI mark) on image posts; Hindi/English interface (`src/lib/i18n`) for onboarding, sign-in, navigation, the Create-a-post form and Settings → Contact, hours & doctors; the five-step onboarding flow; a per-business look and feel (brand colours drive the whole interface in light and dark, the business's logo or initials and name replace Sitare's in the shell, clinic wording in navigation, a welcome header with the owner's title, phone bottom navigation, live palette preview in onboarding; see ARCHITECTURE.md); Google and email-link sign-in; clinic-aware Ideas (rules in the idea prompts, restricted categories hidden, "in season" strip).
+
+**Deviations from the plan:** details are one JSON column on `Workspace`, not separate `BusinessDetails`/`TeamMember` tables (nothing queries inside them yet); i18n is a small typed catalog, not next-intl (no dependency, no routing change, Hindi keys checked at compile time); the Hinglish output language is deferred as decided.
+
+**Not built yet:** voice-note, visiting-card and website prefill (they need a paid AI key and real recordings to evaluate); Hindi for the post result/history screens, Ideas cards, Assets, the rest of Settings and the landing page; the doctor/AI footer on videos; camera-first asset upload, PWA install and WhatsApp share; vision auto-tagging and consent flags on assets; Web Speech / Whisper voice input; weather and air-quality topics; golden-set evaluation of Hindi copy quality.
+
+**Before this reaches a database:** run `npm run db:deploy` to apply `20261012150000_add_workspace_details`. The code reads `Workspace.details`, so deploying it against a database without the column fails every workspace query.

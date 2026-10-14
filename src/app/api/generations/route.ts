@@ -4,7 +4,7 @@ import { overridesFromHeaders } from "@/lib/ai/config";
 import { ApiError, fail, ok, parseBody, resolveWorkspaceFromRequest } from "@/lib/api";
 import { getRepository } from "@/lib/data";
 import { MAX_ACTIVE_PER_WORKSPACE, countActiveGenerations, failIfStale, runGeneration } from "@/lib/pipeline";
-import { GENERATION_FORMATS, PLATFORMS, TONES } from "@/lib/types";
+import { CONTENT_LANGUAGE_CODES, GENERATION_FORMATS, PLATFORMS, TONES, type ContentLanguage } from "@/lib/types";
 import { describeVideoRenderer } from "@/lib/video";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +18,8 @@ const createSchema = z.object({
   platform: z.enum(PLATFORMS).default("instagram"),
   tone: z.enum(TONES).optional(),
   notes: z.string().trim().max(500).optional(),
+  /** Write this post in a language other than the business default. */
+  language: z.enum(CONTENT_LANGUAGE_CODES as [ContentLanguage, ...ContentLanguage[]]).optional(),
   assetIds: z.array(z.string().min(1)).max(5).optional(),
 });
 

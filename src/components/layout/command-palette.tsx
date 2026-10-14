@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, CornerDownLeft } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { FEATURES, type FeatureKey } from "@/lib/features";
-import { NAV_ITEMS } from "@/lib/navigation";
+import { useT } from "@/lib/i18n/client";
+import { NAV_ITEMS, navMessageKeys } from "@/lib/navigation";
+import { useNavLabel } from "./identity-context";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -25,6 +27,8 @@ const QUICK_ACTIONS = ALL_QUICK_ACTIONS.filter((a) => !a.feature || FEATURES[a.f
 
 export function CommandPalette({ open, onOpenChange }: Props) {
   const router = useRouter();
+  const t = useT();
+  const navLabel = useNavLabel();
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
 
@@ -41,10 +45,10 @@ export function CommandPalette({ open, onOpenChange }: Props) {
 
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const pages = NAV_ITEMS.map((n) => ({ label: n.label, href: n.href, hint: n.description }));
+    const pages = NAV_ITEMS.map((n) => ({ label: navLabel(n.key), href: n.href, hint: t(navMessageKeys(n.key).description) }));
     const all = [...QUICK_ACTIONS, ...pages];
     return q ? all.filter((i) => i.label.toLowerCase().includes(q) || i.hint.toLowerCase().includes(q)) : all;
-  }, [query]);
+  }, [query, t, navLabel]);
 
   const close = () => {
     setQuery("");

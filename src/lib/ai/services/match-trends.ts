@@ -1,3 +1,4 @@
+import { ideaRules } from "./discover-trends";
 import type { AIRequestOverrides } from "../config";
 import { runAITask } from "../client";
 import { SYSTEM_PERSONA, summarizeContext, type WorkspaceContext } from "../context";
@@ -50,7 +51,7 @@ ${candidates.map((c) => `- ${c.id}: ${c.title} (${c.kind}; ${c.detail})${c.headl
 
 BUSINESS:
 ${summarizeContext(ctx)}
-Services: ${ctx.workspace.brand.services.join(", ") || "n/a"}. Audience: ${ctx.workspace.brand.targetAudience || "n/a"}. Location: ${ctx.workspace.location}.`,
+Services: ${ctx.workspace.brand.services.join(", ") || "n/a"}. Audience: ${ctx.workspace.brand.targetAudience || "n/a"}. Location: ${ctx.workspace.location}.${ideaRules(ctx)}`,
       },
     ],
     mock: () => ({ matches: candidates.map((c) => mockMatch(c, ctx)) }),

@@ -1,6 +1,8 @@
 import { DEMO_WORKSPACE_ID, getDemoDataset } from "@/lib/demo/seed";
+import { mergeDetails } from "@/lib/workspace/details";
 import {
   DEFAULT_BRAND,
+  DEFAULT_DETAILS,
   type Asset,
   type AssetInput,
   type AssetType,
@@ -125,7 +127,7 @@ export class StaticRepository implements Repository {
 
   async createWorkspace(userId: string, data: WorkspaceInput): Promise<Workspace> {
     const id = `ws_${Date.now()}_${++this.idCounter}`;
-    const ws: Workspace = { id, ...data, brand: { ...DEFAULT_BRAND, ...data.brand } };
+    const ws: Workspace = { id, ...data, brand: { ...DEFAULT_BRAND, ...data.brand }, details: mergeDetails(structuredClone(DEFAULT_DETAILS), data.details) };
     this.workspaceStore.set(id, ws);
     const list = this.userWorkspaces.get(userId) ?? [];
     list.push({ role: "OWNER", workspace: ws });
@@ -136,13 +138,14 @@ export class StaticRepository implements Repository {
   async updateWorkspace(workspaceId: string, data: WorkspaceUpdate): Promise<Workspace> {
     const existing = await this.getWorkspace(workspaceId);
     if (!existing) throw new Error(`Workspace ${workspaceId} not found`);
-    const updated: Workspace = { ...existing, ...data, brand: { ...existing.brand, ...data.brand } };
+    const updated: Workspace = { ...existing, ...data, brand: { ...existing.brand, ...data.brand }, details: mergeDetails(existing.details, data.details) };
     this.workspaceStore.set(workspaceId, updated);
     return updated;
   }
 
   async getUserWorkspaces(userId: string): Promise<Array<{ role: WorkspaceRole; workspace: Workspace }>> {
-    return this.userWorkspaces.get(userId) ?? [];
+    // Read each workspace afresh: the list holds the object from creation, which updates replace.
+    return (this.userWorkspaces.get(userId) ?? []).map((m) => ({ role: m.role, workspace: this.workspaceStore.get(m.workspace.id) ?? m.workspace }));
   }
 
   async getUserMembership(userId: string, workspaceId: string): Promise<WorkspaceRole | null> {

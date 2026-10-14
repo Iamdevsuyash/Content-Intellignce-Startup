@@ -13,6 +13,8 @@
  * card; the copy review reads the lines in order.
  */
 import { runAITask, type AITaskResult } from "@/lib/ai/client";
+import { checkCompliance } from "@/lib/compliance";
+import { contentLanguageOf, devanagariShare } from "@/lib/workspace/language";
 import { SYSTEM_PERSONA, summarizeBusiness } from "@/lib/ai/context";
 import type { GenerationInput, Workspace } from "@/lib/types";
 import { TEXT_RULES } from "../compose/layout";
@@ -47,6 +49,10 @@ const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 const DURATION_SLACK_SEC = 0.25;
 const MIN_TEXT_CONTRAST = 4.5;
 const MIN_LARGE_TEXT_CONTRAST = 3;
+/** Hindi copy: at least this share of letters must be Devanagari (names and loan words stay in Latin). */
+const MIN_DEVANAGARI_SHARE = 0.6;
+/** English copy: more Devanagari than this is a language mix-up. */
+const MAX_DEVANAGARI_IN_ENGLISH = 0.2;
 
 export interface QualityCheckStageInput {
   workspace: Workspace;
@@ -150,6 +156,8 @@ function postRuleChecks({ workspace, script, storyboard, selection, images, comp
   add("file_size", "File size", composition.bytes <= MAX_POST_BYTES ? "pass" : "fail", `${mb.toFixed(2)} MB (limit 8 MB).`, "composition");
 
   checkCaption(add, script);
+  checkLanguageAndCompliance(add, workspace, [script.headline, script.supportingLine, script.cta, script.caption, ...script.hashtags]);
+  checkFooter(add, workspace, composition.report.footer);
 
   if (workspace.brand.logoAssetId) {
     if (composition.report.logoPlaced) add("logo", "Logo", "pass", "Brand logo placed.", "composition");
@@ -167,7 +175,8 @@ function postRuleChecks({ workspace, script, storyboard, selection, images, comp
 
 function videoRuleChecks({ workspace, script, storyboard, selection, images, composition }: QualityCheckStageInput): QualityCheckItem[] {
   const { out, add } = collector();
-  const beats = videoScriptSchema.safeParse(script).data?.beats ?? [];
+  const parsedVideo = videoScriptSchema.safeParse(script).data;
+  const beats = parsedVideo?.beats ?? [];
   const video = composition.video;
   if (!video) {
     add("render", "Video", "fail", "The video was not rendered; compose it again.", "composition");
@@ -262,6 +271,9 @@ function videoRuleChecks({ workspace, script, storyboard, selection, images, com
   add("file_size", "File size", composition.bytes <= MAX_VIDEO_BYTES ? "pass" : "fail", `${mb.toFixed(1)} MB (MP4, rendered with ${video.renderer}).`, "composition");
 
   checkCaption(add, script);
+  checkLanguageAndCompliance(add, workspace, [script.headline, ...beats, script.supportingLine, script.cta, ...(parsedVideo?.voiceover ?? []), script.caption, ...script.hashtags]);
+  if (workspace.details.compliance.ruleset === "nmc-india")
+    add("footer_video", "Doctor identity and AI mark on the video", "warn", "Videos do not carry the registration footer or the AI-generated mark yet. Add them in the caption or the platform's AI label before publishing (NMC 2026 cl. 3.2, 7.2).", "composition");
 
   if (workspace.brand.logoAssetId) {
     if (video.endCard?.report.logoPlaced) add("logo", "Logo", "pass", "Brand logo on the closing card.", "composition");
@@ -273,6 +285,60 @@ function videoRuleChecks({ workspace, script, storyboard, selection, images, com
 
   checkFonts(add, workspace, [...new Set(reports.flatMap((r) => r.report.fontsMissing))]);
   checkImages(add, images, selection);
+  return out;
+}
+
+/**
+ * Language and advertising-rule checks on every piece of copy. Both only warn: Hindi detection is a
+ * letter-share heuristic, and the compliance rules are patterns over wording (see `@/lib/compliance`).
+ */
+function checkLanguageAndCompliance(add: Add, workspace: Workspace, texts: string[]) {
+  const code = contentLanguageOf(workspace.brand.language);
+  const prose = texts.join(" ");
+  if (code === "hi") {
+    const share = devanagariShare(prose);
+    if (share >= MIN_DEVANAGARI_SHARE) add("script_mix", "Hindi in Devanagari", "pass", `${Math.round(share * 100)}% of the letters are Devanagari.`, "script");
+    else add("script_mix", "Hindi in Devanagari", "warn", `The copy is set to Hindi but only ${Math.round(share * 100)}% of its letters are Devanagari; write it in Devanagari script.`, "script");
+  } else if (code === "en" && devanagariShare(prose) > MAX_DEVANAGARI_IN_ENGLISH) {
+    add("script_mix", "English copy", "warn", "The copy is set to English but contains Hindi text; write it in English or change the language in Settings.", "script");
+  }
+
+  const ruleset = workspace.details.compliance.ruleset;
+  if (ruleset === "none") return;
+  const findings = checkCompliance(texts, ruleset);
+  if (!findings.length) add("compliance", "Advertising rules", "pass", "No risky wording found (a heuristic check, not legal advice).", "script");
+  for (const f of findings) add(`compliance_${f.ruleId}`, `Advertising rules: ${f.title.en}`, "warn", `"${f.matched}". ${f.advice.en} (${f.clause})`, "script");
+}
+
+/**
+ * The facts strip under a post. With a ruleset that requires the practitioner's identity and an
+ * AI mark, say whether they are there (or why not). Warnings only, like the other advertising checks.
+ */
+function checkFooter(add: Add, workspace: Workspace, footer: CompositionOutput["report"]["footer"]) {
+  const { ruleset, doctorFooter, aiMark } = workspace.details.compliance;
+  if (ruleset !== "nmc-india") return;
+  const clause = "NMC 2026 cl.";
+  if (!doctorFooter) add("footer_doctor", "Doctor identity on the post", "warn", `The doctor footer is switched off. Posts by registered doctors must show name, qualification and registration number (${clause} 3.2).`, "composition");
+  else if (!footer.doctor) add("footer_doctor", "Doctor identity on the post", "warn", `No doctor is set to show on posts. Add one with a registration number in Settings → Business & brand (${clause} 3.2).`, "composition");
+  else if (!footer.registration) add("footer_doctor", "Doctor identity on the post", "warn", `A doctor shown on posts has no registration number. Add it in Settings → Contact, hours & doctors (${clause} 3.2).`, "composition");
+  else add("footer_doctor", "Doctor identity on the post", "pass", "Name, qualification and registration number are on the post.", "composition");
+
+  if (!aiMark) add("footer_ai_mark", "AI-generated mark", "warn", `The AI-generated mark is switched off. AI-generated content must carry a source mark (${clause} 7.2).`, "composition");
+  else if (!footer.aiMark) add("footer_ai_mark", "AI-generated mark", "warn", "The AI-generated mark could not be added to this post.", "composition");
+  else add("footer_ai_mark", "AI-generated mark", "pass", "The post is marked as AI-generated.", "composition");
+}
+
+/** The facts-strip checks on their own (for tests). */
+export function footerChecks(workspace: Workspace, footer: CompositionOutput["report"]["footer"]): QualityCheckItem[] {
+  const { out, add } = collector();
+  checkFooter(add, workspace, footer);
+  return out;
+}
+
+/** The language and advertising-rule checks on their own (for tests and for callers that only have copy). */
+export function languageComplianceChecks(workspace: Workspace, texts: string[]): QualityCheckItem[] {
+  const { out, add } = collector();
+  checkLanguageAndCompliance(add, workspace, texts);
   return out;
 }
 

@@ -35,6 +35,8 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 export type Industry =
   | "healthcare-dental"
   | "healthcare-clinic"
+  | "healthcare-skin"
+  | "healthcare-physician"
   | "fitness"
   | "beauty"
   | "real-estate"
@@ -47,6 +49,8 @@ export type Industry =
 export const INDUSTRIES: { value: Industry; label: string }[] = [
   { value: "healthcare-dental", label: "Healthcare / Dental" },
   { value: "healthcare-clinic", label: "Healthcare / Clinic" },
+  { value: "healthcare-skin", label: "Healthcare / Skin & Hair" },
+  { value: "healthcare-physician", label: "Healthcare / General Physician" },
   { value: "fitness", label: "Fitness & Wellness" },
   { value: "beauty", label: "Beauty & Skincare" },
   { value: "real-estate", label: "Real Estate" },
@@ -56,6 +60,21 @@ export const INDUSTRIES: { value: Industry; label: string }[] = [
   { value: "ecommerce", label: "E-commerce / D2C" },
   { value: "finance", label: "Finance & Advisory" },
 ];
+
+/**
+ * Languages posts can be written in. The code is what logic keys on (script, fonts, voice, checks);
+ * `promptName` is how the language is named to an LLM. Hinglish (Hindi in Roman script) is accepted
+ * as input everywhere but is not an output language yet.
+ */
+export const CONTENT_LANGUAGES = [
+  { code: "en", label: "English", nativeLabel: "English", promptName: "English", script: "latin" },
+  { code: "hi", label: "Hindi", nativeLabel: "हिन्दी", promptName: "Hindi (Devanagari script)", script: "devanagari" },
+] as const;
+export type ContentLanguage = (typeof CONTENT_LANGUAGES)[number]["code"];
+export const CONTENT_LANGUAGE_CODES: ContentLanguage[] = CONTENT_LANGUAGES.map((l) => l.code);
+
+/** Interface languages (per user, cookie). */
+export type UiLanguage = ContentLanguage;
 
 export type Tone = "professional" | "friendly" | "educational" | "witty" | "inspiring" | "urgent";
 export const TONES: Tone[] = ["professional", "friendly", "educational", "witty", "inspiring", "urgent"];
@@ -116,6 +135,70 @@ export const DEFAULT_BRAND: BrandProfile = {
   logoAssetId: null,
 };
 
+/* ---------------------------------------------------------------------------------------------- */
+/* Business details (contact, hours, team, rules)                                                  */
+/* ---------------------------------------------------------------------------------------------- */
+
+export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
+
+/** One opening window; `days` share the same hours. Times are 24-hour "HH:MM". */
+export interface OpeningHours {
+  days: Weekday[];
+  open: string;
+  close: string;
+}
+
+/** A doctor or other practitioner whose name may appear on posts. */
+export interface TeamMember {
+  id: string;
+  name: string;
+  /** e.g. "Dermatologist". */
+  role: string;
+  /** e.g. "MD (Dermatology), MBBS". */
+  qualification: string;
+  /** State/National Medical Register number, shown on clinic posts (NMC guidelines 2026, cl. 3.2). */
+  registrationNo: string;
+  /** Whether this person's identity footer goes on posts. */
+  showOnPosts: boolean;
+}
+
+/** Which rule set the compliance check applies. `nmc-india`: registered medical practitioners in India. */
+export type ComplianceRuleset = "none" | "nmc-india";
+
+export interface ComplianceSettings {
+  ruleset: ComplianceRuleset;
+  /** Mark posts as AI-generated (a visible label). On by default for `nmc-india` (cl. 7.2). */
+  aiMark: boolean;
+  /** Show the practitioner's name, qualification and registration number on posts (cl. 3.2). */
+  doctorFooter: boolean;
+}
+
+export interface BusinessDetails {
+  /** Sub-specialties or business kinds, free text chosen from the vertical's suggestions. */
+  specialties: string[];
+  contact: { phone: string; whatsapp: string; email: string; website: string; mapsUrl: string };
+  address: { line: string; locality: string; city: string; state: string; pincode: string };
+  hours: OpeningHours[];
+  /** Languages the owner's customers speak; the first is the suggested content language. */
+  customerLanguages: ContentLanguage[];
+  team: TeamMember[];
+  compliance: ComplianceSettings;
+  onboarding: { step: number; completedAt: string | null };
+}
+
+export const DEFAULT_DETAILS: BusinessDetails = {
+  specialties: [],
+  contact: { phone: "", whatsapp: "", email: "", website: "", mapsUrl: "" },
+  address: { line: "", locality: "", city: "", state: "", pincode: "" },
+  hours: [],
+  customerLanguages: [],
+  team: [],
+  compliance: { ruleset: "none", aiMark: false, doctorFooter: false },
+  // Rows from before onboarding existed have no record; they count as complete (see `isOnboarded`).
+  onboarding: { step: 0, completedAt: null },
+};
+
 export interface Workspace {
   id: string;
   name: string;
@@ -127,11 +210,12 @@ export interface Workspace {
   platforms: Platform[];
   timezone: string;
   brand: BrandProfile;
+  details: BusinessDetails;
 }
 
-/** Fields accepted when creating a workspace; brand fields fall back to DEFAULT_BRAND. */
-export type WorkspaceInput = Omit<Workspace, "id" | "brand"> & { brand?: Partial<BrandProfile> };
-export type WorkspaceUpdate = Partial<Omit<Workspace, "id" | "brand">> & { brand?: Partial<BrandProfile> };
+/** Fields accepted when creating a workspace; brand and details fall back to their defaults. */
+export type WorkspaceInput = Omit<Workspace, "id" | "brand" | "details"> & { brand?: Partial<BrandProfile>; details?: Partial<BusinessDetails> };
+export type WorkspaceUpdate = Partial<Omit<Workspace, "id" | "brand" | "details">> & { brand?: Partial<BrandProfile>; details?: Partial<BusinessDetails> };
 
 /* ---------------------------------------------------------------------------------------------- */
 /* Assets                                                                                          */
@@ -211,6 +295,8 @@ export interface GenerationInput {
   tone?: Tone;
   /** Extra direction from the user (offer, event, date). */
   notes?: string;
+  /** Language for this post when it differs from the business's content language. */
+  language?: ContentLanguage;
   /** Assets the user wants used; the asset-selection stage may add more. */
   assetIds?: string[];
   /** Assets not to use (set when the business asks for a different photo on regeneration). */

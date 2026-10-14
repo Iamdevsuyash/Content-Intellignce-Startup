@@ -46,6 +46,8 @@ import type {
   WorkspaceRole,
   WorkspaceUpdate,
 } from "@/lib/types";
+import { DEFAULT_DETAILS } from "@/lib/types";
+import { mergeDetails, normalizeDetails } from "@/lib/workspace/details";
 import type { Repository } from "./repository";
 
 /**
@@ -314,6 +316,7 @@ export class PrismaRepository implements Repository {
           platforms: data.platforms ?? ["instagram"],
           timezone: data.timezone ?? "Asia/Kolkata",
           ...brandToColumns(data.brand ?? {}),
+          details: mergeDetails(structuredClone(DEFAULT_DETAILS), data.details) as unknown as Prisma.InputJsonValue,
         },
       });
       await tx.workspaceMembership.create({
@@ -330,6 +333,10 @@ export class PrismaRepository implements Repository {
   }
 
   async updateWorkspace(workspaceId: string, data: WorkspaceUpdate): Promise<Workspace> {
+    // Details are one JSON column updated as a partial: merge into what is stored.
+    const details = data.details
+      ? mergeDetails(normalizeDetails((await this.prisma.workspace.findUnique({ where: { id: workspaceId }, select: { details: true } }))?.details), data.details)
+      : null;
     const updated = await this.prisma.workspace.update({
       where: { id: workspaceId },
       data: {
@@ -342,6 +349,7 @@ export class PrismaRepository implements Repository {
         ...(data.platforms ? { platforms: data.platforms } : {}),
         ...(data.timezone ? { timezone: data.timezone } : {}),
         ...(data.brand ? brandToColumns(data.brand) : {}),
+        ...(details ? { details: details as unknown as Prisma.InputJsonValue } : {}),
       },
     });
     return toWorkspace(updated);
@@ -675,6 +683,7 @@ function toWorkspace(w: WorkspaceRow): Workspace {
       guidelines: w.brandGuidelines,
       logoAssetId: w.logoAssetId,
     },
+    details: normalizeDetails(w.details),
   };
 }
 

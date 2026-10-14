@@ -1,13 +1,12 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getRepository } from "@/lib/data";
 import { DEMO_COOKIE } from "@/lib/demo/mode";
 import { HOME_PATH } from "@/lib/features";
 import { getCurrentUser, WORKSPACE_COOKIE } from "@/lib/auth/session";
-import type { Industry, Platform } from "@/lib/types";
 
 export interface AuthActionResult {
   success?: boolean;
@@ -79,6 +78,32 @@ export async function signUpAction(prevState: unknown, formData: FormData): Prom
   redirect("/onboarding");
 }
 
+/** The public origin of this request, for links the auth provider sends the user back to. */
+async function siteOrigin(): Promise<string> {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  return `${proto}://${host}`;
+}
+
+/** Starts Google sign-in. Needs the Google provider enabled in the Supabase project (see docs/CONFIGURATION.md). */
+export async function signInWithGoogleAction(): Promise<void> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${await siteOrigin()}/auth/callback` } });
+  if (error || !data.url) redirect("/login?error=google_unavailable");
+  redirect(data.url);
+}
+
+/** Emails a one-tap sign-in link: no password to remember. Creates the account the first time. */
+export async function sendMagicLinkAction(_prev: unknown, formData: FormData): Promise<AuthActionResult> {
+  const email = String(formData.get("email") ?? "").trim();
+  if (!email) return { error: "Email is required" };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: `${await siteOrigin()}/auth/callback`, shouldCreateUser: true } });
+  if (error) return { error: error.message };
+  return { success: true };
+}
+
 export async function signOutAction() {
   const supabase = await createClient();
   await supabase.auth.signOut();
@@ -108,51 +133,6 @@ export async function switchWorkspaceAction(workspaceId: string) {
     sameSite: "lax",
     maxAge: 60 * 60 * 24 * 365,
   });
-
-  redirect(HOME_PATH);
-}
-
-export async function createWorkspaceAction(prevState: unknown, formData: FormData): Promise<AuthActionResult> {
-  const user = await getCurrentUser();
-  if (!user) {
-    redirect("/login");
-  }
-
-  const name = (formData.get("name") as string)?.trim();
-  const industry = (formData.get("industry") as Industry) ?? "healthcare-clinic";
-  const location = (formData.get("location") as string)?.trim() ?? "India";
-  const description = (formData.get("description") as string)?.trim() ?? "";
-  const handle = (formData.get("handle") as string)?.trim() ?? `@${name.toLowerCase().replace(/\s+/g, "")}`;
-  const platformsSelected = formData.getAll("platforms") as Platform[];
-  const platforms = platformsSelected.length > 0 ? platformsSelected : ["instagram" as Platform];
-
-  if (!name) {
-    return { error: "Business name is required" };
-  }
-
-  try {
-    const repo = await getRepository();
-    const ws = await repo.createWorkspace(user.id, {
-      name,
-      industry,
-      location,
-      description: description || `${name} - ${industry}`,
-      handle: handle.startsWith("@") ? handle : `@${handle}`,
-      followers: 0,
-      platforms,
-      timezone: "Asia/Kolkata",
-    });
-
-    const cookieStore = await cookies();
-    cookieStore.set(WORKSPACE_COOKIE, ws.id, {
-      path: "/",
-      sameSite: "lax",
-      maxAge: 60 * 60 * 24 * 365,
-    });
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : "Failed to create workspace";
-    return { error: message };
-  }
 
   redirect(HOME_PATH);
 }

@@ -2,7 +2,7 @@
 
 /** Browser calls to the generation job API. AI settings from Settings travel as headers. */
 import { aiHeaders } from "@/lib/ai/browser";
-import type { ContentGeneration, GenerationFormat, GenerationStage, Platform, Tone } from "@/lib/types";
+import type { ContentGeneration, ContentLanguage, GenerationFormat, GenerationStage, Platform, Tone } from "@/lib/types";
 import type { VideoScript } from "@/lib/pipeline/schemas";
 
 export interface CreatePostBody {
@@ -11,6 +11,7 @@ export interface CreatePostBody {
   platform: Platform;
   tone?: Tone;
   notes?: string;
+  language?: ContentLanguage;
   assetIds?: string[];
 }
 

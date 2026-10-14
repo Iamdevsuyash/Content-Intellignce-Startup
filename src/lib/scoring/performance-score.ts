@@ -87,6 +87,8 @@ const CATEGORY_AUDIENCE: Record<ContentCategory, number> = {
 const INDUSTRY_KEYWORDS: Record<Industry, string[]> = {
   "healthcare-dental": ["tooth", "teeth", "dental", "dentist", "gum", "braces", "aligner", "implant", "cavity", "whitening", "root canal", "smile", "floss", "brush", "oral", "veneer", "enamel", "mouth", "crown", "filling"],
   "healthcare-clinic": ["doctor", "clinic", "health", "symptom", "patient", "treatment", "checkup", "medicine", "care"],
+  "healthcare-skin": ["skin", "hair", "acne", "pimple", "dandruff", "hair fall", "sunscreen", "pigmentation", "rash", "dermatologist", "त्वचा", "बाल", "मुंहासे", "डैंड्रफ़"],
+  "healthcare-physician": ["fever", "cold", "cough", "flu", "diabetes", "sugar", "blood pressure", "bp", "infection", "checkup", "symptom", "बुखार", "खांसी", "शुगर", "जांच"],
   fitness: ["workout", "gym", "fitness", "protein", "muscle", "weight", "cardio", "exercise", "diet"],
   beauty: ["skin", "skincare", "glow", "hair", "makeup", "acne", "serum", "beauty"],
   "real-estate": ["home", "property", "flat", "apartment", "buy", "rent", "investment", "plot"],
