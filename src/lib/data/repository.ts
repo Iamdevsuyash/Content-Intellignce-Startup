@@ -40,6 +40,8 @@ export interface Repository {
   listPosts(workspaceId: string): Promise<Post[]>;
   getPost(workspaceId: string, postId: string): Promise<Post | null>;
   listMetrics(workspaceId: string): Promise<DailyMetric[]>;
+  /** Creates or replaces the workspace's metric row for each date (idempotent: the same rows twice change nothing). Returns how many were written. */
+  upsertDailyMetrics(workspaceId: string, rows: DailyMetric[]): Promise<number>;
   /** Seeded/global trends plus the workspace's unexpired live trends. */
   listTrends(workspaceId: string): Promise<Trend[]>;
   listCompetitors(workspaceId: string): Promise<Competitor[]>;

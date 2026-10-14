@@ -87,7 +87,11 @@ export async function startPublication(workspaceId: string, input: StartPublicat
   });
 }
 
-/** The performance score Sitare predicts for this post, from the account's own history. */
+/**
+ * The performance score Sitare predicts for this post, from the account's own history. This is the
+ * raw heuristic score on purpose (no calibration passed, `rawScore` stored): calibration is fitted
+ * from these stored predictions, so storing a calibrated one would make it learn from its own output.
+ */
 async function predictScore(workspaceId: string, caption: string, platform: Platform, isVideo: boolean, scheduledFor?: string): Promise<number | null> {
   const repo = await getRepository();
   const [workspace, posts, trends] = await Promise.all([repo.getWorkspace(workspaceId), repo.listPosts(workspaceId), repo.listTrends(workspaceId)]);
@@ -101,7 +105,7 @@ async function predictScore(workspaceId: string, caption: string, platform: Plat
     postingHour: hourIn(workspace.timezone, scheduledFor ? new Date(scheduledFor) : new Date()),
     trends,
     accountSignals: accountSignals(posts),
-  }).score;
+  }).rawScore;
 }
 
 /** The text that is posted: the caption, then the hashtags. */

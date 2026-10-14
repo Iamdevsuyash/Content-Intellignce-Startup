@@ -47,7 +47,7 @@ A published piece of content. Posts Sitare published also carry `generationId` (
 | `thumbnailColor`, `thumbnailEmoji` | | Generated thumbnails (no media is fetched in the MVP) |
 
 ### DailyMetric
-One row per workspace per day: `date`, `reach`, `impressions`, `engagement`, `followers`, `followerDelta`, `posts`, `profileVisits`. Unique on `(workspaceId, date)`.
+One row per workspace per day: `date`, `reach`, `impressions`, `engagement`, `followers`, `followerDelta`, `posts`, `profileVisits`. Unique on `(workspaceId, date)`. Written daily by the insights cron (`src/lib/publish/snapshots.ts`) as an idempotent upsert: one row per UTC day holding the total across the workspace's connected platforms (there is no platform column), with `followerDelta` worked out against the previous day's row.
 
 ### Trend
 `name`, `type` (topic · hashtag · format · industry · seasonal), `description`, `trendScore`, `growthRate` (% week over week), `competition`, `industryRelevance`, `opportunityScore`, `label` (Rising · Growing · Exploding · Early Opportunity), `volume`, `history[12]`, `platforms[]`, `peakWindow?`, `contentIdeas[]`, `relatedHashtags[]`. Trends may be global (`workspaceId = null`) or workspace-specific. `origin` is `seed` for seeded/demo trends and `live` for trends the background fetcher matched to the workspace (`signalId` points at the TrendSignal, `expiresAt` hides it once stale; `listTrends` filters expired rows).

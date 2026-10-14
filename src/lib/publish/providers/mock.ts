@@ -4,9 +4,12 @@
  * provider; it is never picked unless `PUBLISH_PROVIDER=mock`.
  */
 import { createHash } from "node:crypto";
-import type { PostInsights, PublishProvider, PublishRequest, PublishResult } from "../types";
+import type { AccountDay, AccountInsightsOptions, PostInsights, PublishAccount, PublishProvider, PublishRequest, PublishResult } from "../types";
 
 const seed = (text: string) => createHash("sha256").update(text).digest().readUInt32BE(0);
+/** Like a real platform, the mock only has so much account history. */
+export const MOCK_ACCOUNT_HISTORY_DAYS = 60;
+const DAY_MS = 24 * 3600_000;
 
 export const mockPublishProvider: PublishProvider = {
   name: "mock",
@@ -28,5 +31,26 @@ export const mockPublishProvider: PublishProvider = {
       avgWatchSec: 4 + ((n >> 20) % 12),
       updatedAt: new Date().toISOString(),
     };
+  },
+  /** Deterministic per account, platform and date: asking twice gives the same numbers, so a re-run is idempotent. */
+  async fetchAccountInsights(platform: string, _cfg: unknown, account: PublishAccount, opts: AccountInsightsOptions): Promise<AccountDay[]> {
+    const base = 4000 + (seed(`${platform}:${account.profileKey ?? ""}`) % 2000);
+    const end = Date.parse(`${opts.today}T00:00:00Z`);
+    const days: AccountDay[] = [];
+    for (let back = Math.min(opts.days, MOCK_ACCOUNT_HISTORY_DAYS) - 1; back >= 0; back--) {
+      const t = end - back * DAY_MS;
+      const date = new Date(t).toISOString().slice(0, 10);
+      const n = seed(`${platform}:${account.profileKey ?? ""}:${date}`);
+      const reach = 300 + (n % 900);
+      days.push({
+        date,
+        reach,
+        impressions: Math.round(reach * (1.2 + ((n >> 8) % 30) / 100)),
+        engagement: Math.round(reach * (0.04 + ((n >> 4) % 5) / 100)),
+        followers: base + Math.round(t / DAY_MS - 20_000) * 2,
+        profileVisits: 20 + ((n >> 12) % 60),
+      });
+    }
+    return days;
   },
 };

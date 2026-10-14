@@ -88,6 +88,18 @@ export class PrismaRepository implements Repository {
     }));
   }
 
+  async upsertDailyMetrics(workspaceId: string, rows: DailyMetric[]): Promise<number> {
+    if (!rows.length) return 0;
+    await this.prisma.$transaction(
+      rows.map((m) => {
+        const data = { reach: m.reach, impressions: m.impressions, engagement: m.engagement, followers: m.followers, followerDelta: m.followerDelta, posts: m.posts, profileVisits: m.profileVisits };
+        const date = new Date(`${m.date}T00:00:00.000Z`);
+        return this.prisma.dailyMetric.upsert({ where: { workspaceId_date: { workspaceId, date } }, create: { workspaceId, date, ...data }, update: data });
+      }),
+    );
+    return rows.length;
+  }
+
   async listTrends(workspaceId: string): Promise<Trend[]> {
     const rows = await this.prisma.trend.findMany({
       where: { OR: [{ workspaceId }, { workspaceId: null }], AND: [{ OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }] },
