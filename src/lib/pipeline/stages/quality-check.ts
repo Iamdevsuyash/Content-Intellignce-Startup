@@ -47,6 +47,8 @@ const MAX_POST_BYTES = 8 * 1024 * 1024;
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 /** Rounding slack on the 15–30 s window, seconds. */
 const DURATION_SLACK_SEC = 0.25;
+/** The doctor line needs at least this long on screen to be read. */
+const MIN_IDENTITY_SEC = 2;
 const MIN_TEXT_CONTRAST = 4.5;
 const MIN_LARGE_TEXT_CONTRAST = 3;
 /** Hindi copy: at least this share of letters must be Devanagari (names and loan words stay in Latin). */
@@ -272,8 +274,12 @@ function videoRuleChecks({ workspace, script, storyboard, selection, images, com
 
   checkCaption(add, script);
   checkLanguageAndCompliance(add, workspace, [script.headline, ...beats, script.supportingLine, script.cta, ...(parsedVideo?.voiceover ?? []), script.caption, ...script.hashtags]);
-  if (workspace.details.compliance.ruleset === "nmc-india")
-    add("footer_video", "Doctor identity and AI mark on the video", "warn", "Videos do not carry the registration footer or the AI-generated mark yet. Add them in the caption or the platform's AI label before publishing (NMC 2026 cl. 3.2, 7.2).", "composition");
+  checkFooter(add, workspace, video.footer, "video");
+  // The identity strip is on the closing card, so it needs to stay long enough to read.
+  if (workspace.details.compliance.ruleset === "nmc-india" && video.footer.doctor) {
+    if (video.footer.stripSec >= MIN_IDENTITY_SEC) add("footer_duration", "Doctor identity on screen long enough", "pass", `Shown for ${video.footer.stripSec.toFixed(1)} s on the closing card.`, "composition");
+    else add("footer_duration", "Doctor identity on screen long enough", "warn", `The doctor line is on screen for ${video.footer.stripSec.toFixed(1)} s; viewers need at least ${MIN_IDENTITY_SEC} s to read it. Lengthen the closing card or shorten the script.`, "storyboard");
+  }
 
   if (workspace.brand.logoAssetId) {
     if (video.endCard?.report.logoPlaced) add("logo", "Logo", "pass", "Brand logo on the closing card.", "composition");
@@ -311,27 +317,29 @@ function checkLanguageAndCompliance(add: Add, workspace: Workspace, texts: strin
 }
 
 /**
- * The facts strip under a post. With a ruleset that requires the practitioner's identity and an
- * AI mark, say whether they are there (or why not). Warnings only, like the other advertising checks.
+ * The facts strip under a post, or over a video's closing card. With a ruleset that requires the
+ * practitioner's identity and an AI mark, say whether they are there (or why not). Warnings only,
+ * like the other advertising checks.
  */
-function checkFooter(add: Add, workspace: Workspace, footer: CompositionOutput["report"]["footer"]) {
+function checkFooter(add: Add, workspace: Workspace, footer: CompositionOutput["report"]["footer"], noun: "post" | "video" = "post") {
   const { ruleset, doctorFooter, aiMark } = workspace.details.compliance;
   if (ruleset !== "nmc-india") return;
   const clause = "NMC 2026 cl.";
-  if (!doctorFooter) add("footer_doctor", "Doctor identity on the post", "warn", `The doctor footer is switched off. Posts by registered doctors must show name, qualification and registration number (${clause} 3.2).`, "composition");
-  else if (!footer.doctor) add("footer_doctor", "Doctor identity on the post", "warn", `No doctor is set to show on posts. Add one with a registration number in Settings → Business & brand (${clause} 3.2).`, "composition");
-  else if (!footer.registration) add("footer_doctor", "Doctor identity on the post", "warn", `A doctor shown on posts has no registration number. Add it in Settings → Contact, hours & doctors (${clause} 3.2).`, "composition");
-  else add("footer_doctor", "Doctor identity on the post", "pass", "Name, qualification and registration number are on the post.", "composition");
+  const label = `Doctor identity on the ${noun}`;
+  if (!doctorFooter) add("footer_doctor", label, "warn", `The doctor footer is switched off. ${noun === "video" ? "Videos" : "Posts"} by registered doctors must show name, qualification and registration number (${clause} 3.2).`, "composition");
+  else if (!footer.doctor) add("footer_doctor", label, "warn", `No doctor is set to show on posts. Add one with a registration number in Settings → Business & brand (${clause} 3.2).`, "composition");
+  else if (!footer.registration) add("footer_doctor", label, "warn", `A doctor shown on posts has no registration number. Add it in Settings → Contact, hours & doctors (${clause} 3.2).`, "composition");
+  else add("footer_doctor", label, "pass", `Name, qualification and registration number are on the ${noun}.`, "composition");
 
   if (!aiMark) add("footer_ai_mark", "AI-generated mark", "warn", `The AI-generated mark is switched off. AI-generated content must carry a source mark (${clause} 7.2).`, "composition");
-  else if (!footer.aiMark) add("footer_ai_mark", "AI-generated mark", "warn", "The AI-generated mark could not be added to this post.", "composition");
-  else add("footer_ai_mark", "AI-generated mark", "pass", "The post is marked as AI-generated.", "composition");
+  else if (!footer.aiMark) add("footer_ai_mark", "AI-generated mark", "warn", `The AI-generated mark could not be added to this ${noun}.`, "composition");
+  else add("footer_ai_mark", "AI-generated mark", "pass", `The ${noun} is marked as AI-generated.`, "composition");
 }
 
 /** The facts-strip checks on their own (for tests). */
-export function footerChecks(workspace: Workspace, footer: CompositionOutput["report"]["footer"]): QualityCheckItem[] {
+export function footerChecks(workspace: Workspace, footer: CompositionOutput["report"]["footer"], noun: "post" | "video" = "post"): QualityCheckItem[] {
   const { out, add } = collector();
-  checkFooter(add, workspace, footer);
+  checkFooter(add, workspace, footer, noun);
   return out;
 }
 

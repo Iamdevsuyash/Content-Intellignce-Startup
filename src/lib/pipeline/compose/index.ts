@@ -42,6 +42,8 @@ export interface ComposeArgs {
   mode?: "post" | "overlay";
   /** Facts strip (doctor identity, contact, AI mark) drawn under the post; the layout is planned above it. Posts only. */
   footer?: FooterContent | null;
+  /** Overlay mode, closing card: px kept free at the foot of its safe area for the facts strip a video lays over it. */
+  reserveBottom?: number;
 }
 
 export interface CompositionReport {
@@ -94,11 +96,11 @@ export async function composeScene(args: ComposeArgs): Promise<ComposedPost> {
   // The facts strip takes the foot of the canvas; the design is planned in what is left above it.
   const footer = !overlay && args.footer ? await renderFooter(args.footer, { width: canvas.width, palette, bodyFont: brand.bodyFont }) : null;
   const layoutCanvas = footer ? { width: canvas.width, height: canvas.height - footer.height } : canvas;
-  let plan = planScene(scene, layoutCanvas, fonts, Boolean(args.logo), shaper?.meter);
+  let plan = planScene(scene, layoutCanvas, fonts, Boolean(args.logo), shaper?.meter, args.reserveBottom);
   // Planning asks for sizes the meter has not measured yet; measure them and plan again.
   for (let pass = 0; shaper?.hasPending && pass < MAX_MEASURE_PASSES; pass++) {
     await shaper.fill();
-    plan = planScene(scene, layoutCanvas, fonts, Boolean(args.logo), shaper.meter);
+    plan = planScene(scene, layoutCanvas, fonts, Boolean(args.logo), shaper.meter, args.reserveBottom);
   }
   if (shaper?.hasPending) console.warn("[sitare/compose] text measurement did not settle; layout uses estimates for part of the text");
 

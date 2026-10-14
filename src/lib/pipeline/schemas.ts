@@ -338,6 +338,14 @@ export const videoCompositionSchema = z.object({
   renderMs: z.number(),
   scenes: z.array(z.object({ sceneId: z.string(), startSec: z.number(), durationSec: z.number(), report: compositionReportSchema })).min(1),
   endCard: z.object({ startSec: z.number(), durationSec: z.number(), report: compositionReportSchema }).nullable(),
+  /**
+   * What the video's facts layers carried: the same flags as an image post's strip, plus how long the
+   * doctor/contact strip is on screen (`stripSec`, over the closing card) and the AI mark (`markSec`,
+   * the whole video). Absent on videos made before the layers existed, which carried none.
+   */
+  footer: z
+    .object({ doctor: z.boolean(), contact: z.boolean(), aiMark: z.boolean(), registration: z.boolean(), heightPx: z.number(), stripSec: z.number(), markSec: z.number() })
+    .default({ doctor: false, contact: false, aiMark: false, registration: false, heightPx: 0, stripSec: 0, markSec: 0 }),
   /** The narration, when a TTS provider spoke it: every line with its place on the timeline. */
   voiceover: z
     .object({

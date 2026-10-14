@@ -370,6 +370,7 @@ describe("Video pipeline (offline)", () => {
     assert.equal(composition.video?.endCard?.report.logoPlaced, true, "logo on the closing card");
     for (const s of composition.video!.scenes) assert.ok(s.report.textContrast >= 4.5, `${s.sceneId} contrast ${s.report.textContrast}`);
     assert.equal(done!.stages.composition?.provider, "ffmpeg");
+    assert.deepEqual(composition.video?.footer, { doctor: false, contact: false, aiMark: false, registration: false, heightPx: 0, stripSec: 0, markSec: 0 }, "no details, no facts layers (see video-facts.test.ts)");
 
     const asset = await repo.getAsset(w.id, composition.assetId);
     assert.equal(asset?.mimeType, "video/mp4");

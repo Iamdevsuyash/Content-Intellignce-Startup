@@ -14,9 +14,11 @@ import { getStorage } from "@/lib/storage";
 import { DEFAULT_MUSIC_BED, mixMusicBed } from "@/lib/audio/music-bed";
 import { durationOf, encodeWav, levelSpeech, mixAt } from "@/lib/audio/wav";
 import type { Asset, Tone, Workspace } from "@/lib/types";
-import { OVERLAY_FADE_SEC, buildWebVtt, renderVideo, sceneStarts, timelineDuration, type TimelineClip, type TimelineScene, type VideoTimeline } from "@/lib/video";
+import { OVERLAY_FADE_SEC, buildWebVtt, renderVideo, sceneStarts, timelineDuration, type TimelineClip, type TimelineLayer, type TimelineScene, type VideoTimeline } from "@/lib/video";
 import { composeScene, type CompositionReport } from "../compose";
 import { contrastRatio, parseHex, scenePalette, shade, toHex } from "../compose/colors";
+import { buildFooter } from "../compose/footer";
+import { renderVideoFacts } from "../compose/footer-layers";
 import { gradientBackdrop, prepareMotionBackground } from "../compose/images";
 import {
   VIDEO_FPS,
@@ -43,6 +45,10 @@ const NARRATION_RATE = 24_000;
 const MOTION_SUPERSAMPLE = 2;
 /** When a scene's text appears: just after the cross-fade into it settles. */
 const OVERLAY_IN_SEC = 0.35;
+/** The closing card's text appears this long after the card starts (see the card's timeline scene). */
+const CARD_OVERLAY_IN_SEC = 0.3;
+
+type VideoFooter = NonNullable<CompositionOutput["video"]>["footer"];
 
 export interface VideoCompositionStageInput {
   workspace: Workspace;
@@ -75,6 +81,11 @@ export async function runVideoCompositionStage({ workspace, generationId, script
   const musicPromise = workspace.brand.musicEnabled ? prepareMusic(tone, plannedSec) : Promise.resolve(null);
   // A deleted logo just means no logo on the closing card, not a failed video.
   const logo = selection.logoAssetId ? await readAssetBytes(workspace.id, selection.logoAssetId) : null;
+
+  // The doctor/contact strip and the AI mark are typeset from the profile, like on a post, and ride in
+  // the timeline as layers. The closing card is planned above the strip.
+  const footer = buildFooter(workspace);
+  const facts = footer ? await renderVideoFacts(footer, { canvas, brand: workspace.brand, cardScheme: storyboard.endCard?.colorScheme ?? "brand" }) : null;
 
   const timelineScenes: TimelineScene[] = [];
   const reports: CompositionReport[] = [];
@@ -114,6 +125,7 @@ export async function runVideoCompositionStage({ workspace, generationId, script
       image: null,
       logo,
       mode: "overlay",
+      reserveBottom: facts?.reserveBottom,
     });
     endCardReport = overlay.report;
     timelineScenes.push({
@@ -122,7 +134,7 @@ export async function runVideoCompositionStage({ workspace, generationId, script
       background: { bytes: await gradientBackdrop(palette.background, backdropEnd(palette.background, palette.text), canvas.width, canvas.height), mimeType: "image/jpeg", ...canvas },
       motion: "none",
       overlay: { bytes: overlay.bytes, mimeType: "image/png", width: overlay.width, height: overlay.height },
-      overlayInSec: 0.3,
+      overlayInSec: CARD_OVERLAY_IN_SEC,
       overlayFadeSec: OVERLAY_FADE_SEC,
     });
   }
@@ -138,6 +150,8 @@ export async function runVideoCompositionStage({ workspace, generationId, script
 
   const timeline: VideoTimeline = { ...canvas, fps: VIDEO_FPS, transitionSec: VIDEO_TRANSITION_SEC, scenes: timelineScenes };
   const starts = sceneStarts(timeline);
+  const layers = factsLayers(facts, timeline, starts, Boolean(storyboard.endCard));
+  if (layers.length) timeline.layers = layers;
   const placed = clips?.map((c, k) => ({ text: spoken[k], audio: c.audio, startSec: starts[k] + voiceLeadSec(k) })) ?? [];
   const music = await musicPromise;
   const bed = music && "bed" in music ? music.bed : null;
@@ -182,6 +196,7 @@ export async function runVideoCompositionStage({ workspace, generationId, script
       renderer: video.renderer,
       renderMs: video.renderMs,
       scenes: storyboard.scenes.map((s, i) => ({ sceneId: s.id, startSec: starts[i], durationSec: timelineScenes[i].durationSec, report: reports[i] })),
+      footer: footerReport(facts, layers),
       endCard: endCardReport ? { startSec: starts[storyboard.scenes.length], durationSec: timelineScenes[storyboard.scenes.length].durationSec, report: endCardReport } : null,
       voiceover: clips
         ? {
@@ -199,6 +214,29 @@ export async function runVideoCompositionStage({ workspace, generationId, script
   });
   const speechCost = clips?.reduce((s, c) => s + (c.costUsd ?? 0), 0) ?? 0;
   return { output, renderer: video.renderer, costUsd: video.costUsd + speechCost + (bed?.costUsd ?? 0) + frames.costUsd };
+}
+
+/**
+ * The facts layers on the timeline: the AI mark for the whole video, and the doctor/contact strip from
+ * when the closing card's text appears (or the last scene's, if there is no card) to the end.
+ */
+function factsLayers(facts: Awaited<ReturnType<typeof renderVideoFacts>> | null, timeline: VideoTimeline, starts: number[], hasCard: boolean): TimelineLayer[] {
+  if (!facts) return [];
+  const total = timelineDuration(timeline);
+  const layers: TimelineLayer[] = [];
+  if (facts.mark) layers.push({ id: "ai-mark", overlay: facts.mark, startSec: 0, durationSec: total, fadeSec: 0 });
+  if (facts.strip) {
+    const last = timeline.scenes.length - 1;
+    const startSec = Math.min(total, starts[last] + (hasCard ? CARD_OVERLAY_IN_SEC : OVERLAY_IN_SEC));
+    layers.push({ id: "facts-strip", overlay: facts.strip, startSec, durationSec: round2(total - startSec), fadeSec: OVERLAY_FADE_SEC });
+  }
+  return layers;
+}
+
+/** What the facts layers carried, for the composition report and quality check. */
+function footerReport(facts: Awaited<ReturnType<typeof renderVideoFacts>> | null, layers: TimelineLayer[]): VideoFooter {
+  const seconds = (id: string) => layers.find((l) => l.id === id)?.durationSec ?? 0;
+  return { ...(facts?.has ?? { doctor: false, contact: false, aiMark: false, registration: false }), heightPx: facts?.strip?.heightPx ?? 0, stripSec: seconds("facts-strip"), markSec: seconds("ai-mark") };
 }
 
 /**
