@@ -126,12 +126,18 @@ Four people editing one database is the fastest way to break each other, so:
 - Each developer uses their own provider keys; free tiers are small (see `AI_RATE_LIMITS` in [CONFIGURATION.md](CONFIGURATION.md)),
   and four people on one key will exhaust it. Offline mock mode needs no keys.
 
+## Working with an AI assistant
+
+Everyone here codes with AI. Start every task by pasting the shared prompt in
+[AI_KICKOFF_PROMPT.md](AI_KICKOFF_PROMPT.md); it makes the assistant read these rules, stay in your lane and plan
+before it edits. You are still the author of the PR: read the diff before you commit.
+
 ## Onboarding a new developer in 30 minutes
 
 1. `git clone`, `npm install`, `cp .env.example .env` (leave it empty for demo mode).
 2. `npm run dev`, click **Try Demo**.
 3. `npm run check`. It should pass before you touch anything.
-4. Read, in order: `CLAUDE.md`, this page, `docs/ARCHITECTURE.md`, the doc for your lane.
+4. Read, in order: `CLAUDE.md`, this page, `docs/ARCHITECTURE.md`, the doc for your lane. Start AI sessions with [AI_KICKOFF_PROMPT.md](AI_KICKOFF_PROMPT.md).
 5. Take a small issue labelled for your lane (`good first issue`), branch `<lane>/<topic>`, open a PR.
 
 ## When ownership is unclear

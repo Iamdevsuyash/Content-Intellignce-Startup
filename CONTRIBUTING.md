@@ -13,6 +13,7 @@ the checklist.
 
 ## Workflow
 
+0. Using an AI assistant? Start the session with the shared prompt in [docs/AI_KICKOFF_PROMPT.md](docs/AI_KICKOFF_PROMPT.md).
 1. Read [docs/DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md) for layout and conventions.
 2. Branch from an up-to-date `main`: `<lane>/<short-topic>` (`gen/scene-regeneration`, `intel/trend-dedup`,
    `biz/logo-upload`, `dist/instagram-reels`). Keep it to a day or three; rebase on `main` daily.
