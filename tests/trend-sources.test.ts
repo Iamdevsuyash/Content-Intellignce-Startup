@@ -57,9 +57,9 @@ describe("GDELT DOC 2.0", () => {
 
   describe("fetching", () => {
     const topics: TopicQuery[] = [
-      { topic: "fitness", terms: ["gym"] },
-      { topic: "restaurant", terms: ["bakery", "street food"] },
-      { topic: "beauty", terms: ["salon"] },
+      { topic: "fitness", terms: ["gym"], places: [] },
+      { topic: "restaurant", terms: ["bakery", "street food"], places: [] },
+      { topic: "beauty", terms: ["salon"], places: [] },
     ];
     const article = (title: string) => JSON.stringify({ articles: [{ url: `https://example.in/${title}`, title, domain: "example.in" }] });
     /** Answers each GDELT query with the next status/body; counts calls. */

@@ -5,3 +5,4 @@
  */
 export { runTrendFetch, type FetchReport } from "./ingest";
 export { runTrendMatch } from "./match";
+export { trendDiagnostics, type TrendDiagnostics } from "./diagnostics";

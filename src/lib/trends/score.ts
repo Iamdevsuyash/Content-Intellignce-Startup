@@ -10,13 +10,19 @@ import type { TrendSignal } from "@/lib/types";
 const HOUR = 3_600_000;
 
 /** Freshness half-life in hours. Topics decay from when they leave the Google feed; news from when it was first seen. */
-export const HALF_LIFE_HOURS = { topic: 24, news: 24 } as const;
+export const HALF_LIFE_HOURS = { topic: 24, news: 24, demand: 72 } as const;
 
 /** Seasonal content is worth planning this many days ahead of the event. */
 export const SEASONAL_LEAD_DAYS = 21;
 
 /** Share of businesses already posting on a kind of trend (no measured data yet). */
-export const DEFAULT_COMPETITION = { topic: 55, news: 40, seasonal: 65 } as const;
+export const DEFAULT_COMPETITION = { topic: 55, news: 40, seasonal: 65, demand: 50 } as const;
+
+/**
+ * Highest traffic index a source can reach. YouTube reports view counts (millions for a chart
+ * video), which are not comparable with Google's search buckets and would outrank every search trend.
+ */
+export const TRAFFIC_INDEX_CAP: Partial<Record<TrendSignal["source"], number>> = { youtube: 60 };
 
 export interface SignalScore {
   trendScore: number;
@@ -65,6 +71,18 @@ export function scoreSignal(signal: TrendSignal, now: Date): SignalScore {
   const hoursSinceSeen = (now.getTime() - Date.parse(signal.lastSeenAt)) / HOUR;
   const ageHours = (now.getTime() - Date.parse(signal.firstSeenAt)) / HOUR;
 
+  if (signal.kind === "demand") {
+    // Local search demand is evergreen: it decays slowly from when it was last seen, and repeat sightings raise it.
+    const freshness = 0.5 ** (Math.max(hoursSinceSeen, 0) / HALF_LIFE_HOURS.demand);
+    return {
+      trendScore: Math.round((45 + Math.min(signal.seenCount, 5) * 3) * freshness),
+      growthRate: 20,
+      competition: DEFAULT_COMPETITION.demand,
+      freshness,
+      history: presenceHistory(signal, now, 45),
+    };
+  }
+
   if (signal.kind === "news") {
     const freshness = 0.5 ** (Math.max(ageHours, 0) / HALF_LIFE_HOURS.news);
     return {
@@ -78,7 +96,7 @@ export function scoreSignal(signal: TrendSignal, now: Date): SignalScore {
 
   const freshness = 0.5 ** (Math.max(hoursSinceSeen, 0) / HALF_LIFE_HOURS.topic);
   return {
-    trendScore: Math.round((30 + trafficIndex(signal.traffic) * 0.7) * freshness),
+    trendScore: Math.round((30 + Math.min(trafficIndex(signal.traffic), TRAFFIC_INDEX_CAP[signal.source] ?? 100) * 0.7) * freshness),
     growthRate: velocity(signal, now, ageHours),
     competition: DEFAULT_COMPETITION.topic,
     freshness,

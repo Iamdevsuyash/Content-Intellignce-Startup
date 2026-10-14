@@ -23,12 +23,23 @@ export interface TopicQuery {
   /** Industry the query serves; stored on the signal as `topic`. */
   topic: Industry;
   terms: string[];
+  /** Cities of the workspaces in this industry (first part of their location), for local-demand queries. */
+  places: string[];
 }
 
-/** One news query per distinct industry across the given workspaces. */
-export function topicQueries(workspaces: Pick<Workspace, "industry">[]): TopicQuery[] {
+/** One query per distinct industry across the given workspaces, with the cities they operate in. */
+export function topicQueries(workspaces: Pick<Workspace, "industry" | "location">[]): TopicQuery[] {
   const industries = [...new Set(workspaces.map((w) => w.industry))];
-  return industries.map((topic) => ({ topic, terms: INDUSTRY_TERMS[topic] ?? [topic.replace(/-/g, " ")] }));
+  return industries.map((topic) => ({
+    topic,
+    terms: INDUSTRY_TERMS[topic] ?? [topic.replace(/-/g, " ")],
+    places: [...new Set(workspaces.filter((w) => w.industry === topic).map((w) => cityOf(w.location)).filter(Boolean))],
+  }));
+}
+
+/** "Lucknow, Uttar Pradesh" → "lucknow". */
+export function cityOf(location: string): string {
+  return (location.split(",")[0] ?? "").trim().toLowerCase();
 }
 
 /** Words that describe the business: industry vocabulary, services, audience and description. */

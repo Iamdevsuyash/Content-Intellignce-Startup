@@ -12,7 +12,7 @@ import type { Platform } from "@/lib/types";
 export interface TrendCandidate {
   id: string;
   title: string;
-  kind: "topic" | "news" | "seasonal";
+  kind: "topic" | "news" | "seasonal" | "demand";
   /** e.g. "10000+ searches", "festival on 2026-10-20" */
   detail: string;
   headlines: string[];
@@ -35,6 +35,8 @@ export async function matchTrends(ctx: WorkspaceContext, candidates: TrendCandid
       {
         role: "user",
         content: `These are things trending right now. Decide which ones THIS business can post about naturally, and propose content for those.
+
+Candidate kinds: "topic" = a search or video trending nationally right now (usually sports, entertainment or politics, so most are unrelated); "news" = an industry headline or a community discussion (the detail names the source); "demand" = something people nearby search for repeatedly, not a spike. Treat demand as evidence of what customers want to know and build educational or local-service posts from it; "seasonal" = a festival or holiday ahead.
 
 For every candidate return {id, relevance, safe, safetyReason?, name, angle, contentIdeas, hashtags, platforms}:
 - relevance 0-100: how naturally the business's audience would accept a post from this business about it. 80+ = direct link to its services or local community; 50-79 = credible angle (seasonal habit, audience interest, light-hearted moment); below 50 = forced. Most news about unrelated sports, celebrities or other cities is below 50.

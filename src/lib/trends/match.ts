@@ -8,9 +8,9 @@ import { regionsForWorkspace } from "./regions";
 import { isObviouslyUnsafe } from "./safety";
 import { daysUntil, scoreSignal, SEASONAL_LEAD_DAYS, type SignalScore } from "./score";
 
-/** Candidates sent to the model per workspace, and how many of them may be calendar events. */
+/** Candidates sent to the model per workspace, and how many of each kind, so national headlines cannot crowd out industry and local signals. */
 export const MAX_CANDIDATES = 40;
-export const MAX_SEASONAL_CANDIDATES = 10;
+export const MAX_PER_KIND: Record<TrendSignal["kind"], number> = { topic: 12, news: 14, demand: 10, seasonal: 10 };
 /** Matches below this relevance are dropped. */
 export const MIN_RELEVANCE = 50;
 /** Live trends kept per workspace. */
@@ -72,7 +72,7 @@ async function matchWorkspace(workspace: Workspace, pool: TrendSignal[], now: Da
     id: `s${i + 1}`,
     title: signal.title,
     kind: signal.kind,
-    detail: signal.kind === "seasonal" ? `on ${signal.eventDate}` : signal.traffic ? `${signal.traffic}+ searches` : `news, seen ${signal.seenCount}×`,
+    detail: candidateDetail(signal),
     headlines: signal.newsItems.map((n) => n.title),
   }));
   const { data, meta } = await matchTrends(ctx, prompt);
@@ -97,7 +97,7 @@ export function selectCandidates(workspace: Workspace, pool: TrendSignal[], now:
   const regions = regionsForWorkspace(workspace);
   const scored = pool
     .filter((s) => regions.includes(s.region))
-    .filter((s) => s.kind !== "news" || s.topic === workspace.industry)
+    .filter((s) => (s.kind !== "news" && s.kind !== "demand") || s.topic === workspace.industry)
     .filter((s) => s.kind !== "seasonal" || (s.eventDate != null && daysUntil(s.eventDate, now) <= SEASONAL_LEAD_DAYS + 9))
     .filter((s) => !isObviouslyUnsafe(s.title, ...s.newsItems.map((n) => n.title)))
     .map((signal) => ({ signal, score: scoreSignal(signal, now) }))
@@ -105,14 +105,23 @@ export function selectCandidates(workspace: Workspace, pool: TrendSignal[], now:
     .sort((a, b) => b.score.trendScore - a.score.trendScore);
 
   const picked: ScoredSignal[] = [];
-  let seasonal = 0;
+  const perKind: Record<string, number> = {};
   for (const c of scored) {
     if (picked.length >= MAX_CANDIDATES) break;
     if (picked.some((p) => keySimilarity(p.signal.key, c.signal.key) >= 0.6)) continue;
-    if (c.signal.kind === "seasonal" && ++seasonal > MAX_SEASONAL_CANDIDATES) continue;
+    if ((perKind[c.signal.kind] ?? 0) >= MAX_PER_KIND[c.signal.kind]) continue;
+    perKind[c.signal.kind] = (perKind[c.signal.kind] ?? 0) + 1;
     picked.push(c);
   }
   return picked;
+}
+
+/** What the model is told about a signal besides its title: where it comes from and how strong it is. */
+export function candidateDetail(signal: TrendSignal): string {
+  if (signal.kind === "seasonal") return `on ${signal.eventDate}`;
+  if (signal.kind === "demand") return `people search this locally (${signal.source}), seen ${signal.seenCount}×`;
+  if (signal.traffic) return `${signal.traffic}+ ${signal.source === "youtube" ? "views" : "searches"} (${signal.source})`;
+  return `${signal.source}, seen ${signal.seenCount}×`;
 }
 
 function toLiveTrend(
@@ -121,7 +130,7 @@ function toLiveTrend(
   m: { relevance: number; name: string; angle: string; contentIdeas: string[]; hashtags: string[]; platforms: string[] },
   now: Date,
 ): LiveTrendInput {
-  const type: TrendType = signal.kind === "seasonal" ? "seasonal" : signal.kind === "news" ? "industry" : "topic";
+  const type: TrendType = signal.kind === "seasonal" ? "seasonal" : signal.kind === "news" || signal.kind === "demand" ? "industry" : "topic";
   const platforms = (m.platforms.filter((p) => workspace.platforms.includes(p as Platform)) as Platform[]).slice(0, 3);
   const expiresAt =
     signal.kind === "seasonal" && signal.eventDate

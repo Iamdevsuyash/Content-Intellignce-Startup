@@ -1,0 +1,49 @@
+{
+  "kind": "youtube#videoListResponse",
+  "etag": "illustrative-sample",
+  "items": [
+    {
+      "kind": "youtube#video",
+      "id": "dQw4w9WgXcQ",
+      "snippet": {
+        "publishedAt": "2026-10-12T10:00:03Z",
+        "channelId": "UC0000000000000000000001",
+        "title": "India vs West Indies | Match Highlights",
+        "channelTitle": "Sports Channel India",
+        "defaultAudioLanguage": "en-IN",
+        "thumbnails": {
+          "default": { "url": "https://i.ytimg.com/vi/dQw4w9WgXcQ/default.jpg", "width": 120, "height": 90 },
+          "medium": { "url": "https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg", "width": 320, "height": 180 },
+          "high": { "url": "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg", "width": 480, "height": 360 }
+        }
+      },
+      "statistics": { "viewCount": "2450113", "likeCount": "81234", "commentCount": "4012" }
+    },
+    {
+      "kind": "youtube#video",
+      "id": "abc123XYZ_-",
+      "snippet": {
+        "title": "सर्दियों में बनाएं गाजर का हलवा",
+        "channelTitle": "Rasoi Ghar",
+        "defaultLanguage": "hi",
+        "thumbnails": {
+          "high": { "url": "https://i.ytimg.com/vi/abc123XYZ_-/hqdefault.jpg", "width": 480, "height": 360 }
+        }
+      },
+      "statistics": { "viewCount": "98765" }
+    },
+    {
+      "kind": "youtube#video",
+      "id": "hiddenStat01",
+      "snippet": { "title": "Trailer | Big Diwali Release", "channelTitle": "Studio Films" },
+      "statistics": { "likeCount": "100" }
+    },
+    {
+      "kind": "youtube#video",
+      "id": "notitle00001",
+      "snippet": { "title": "  ", "channelTitle": "Nobody" },
+      "statistics": { "viewCount": "5" }
+    }
+  ],
+  "pageInfo": { "totalResults": 4, "resultsPerPage": 25 }
+}
