@@ -77,8 +77,8 @@ The app checks the database on the first request. If it is unreachable it logs a
 ## Operational notes
 
 - **Statelessness**: the AI key pool and Demo Mode mutations live in process memory. With multiple instances, use PostgreSQL for data (already supported) and consider a shared store for key cooldowns if you rely on rotation under heavy rate limiting.
-- **Secrets**: keys entered in *Settings* are stored in the visitor's browser and forwarded per request. For a multi-user product, replace this with server-side per-workspace secrets before launch.
-- **Authentication**: Supabase Auth with workspace roles and row-level security. Set the Supabase project's Site URL to the deployment so confirmation emails link back to it. AI keys pasted in Settings are held in the browser; prefer server-side keys in production.
+- **Secrets**: set `AI_SECRETS_KEY` (`openssl rand -base64 32`) and apply the `20261014100000_add_workspace_ai_secrets` migration so Owners can store AI keys per workspace (*Settings → AI provider → Workspace keys*): encrypted at rest, never returned to the browser. Keys entered in the browser section are only for demo and development.
+- **Authentication**: Supabase Auth with workspace roles and row-level security. Set the Supabase project's Site URL to the deployment so confirmation emails link back to it. Use workspace keys (server-side) or environment variables for AI keys in production, not the browser section.
 - **Telemetry**: Next.js collects anonymous build telemetry by default; `npx next telemetry disable` to opt out.
 - **Trend fetcher**: each run logs a `[sitare/trends]` line with per-source status (`ok`, `skipped`, `rate_limited`, `error`). The Google Trends RSS feed is undocumented and can change without notice; GDELT rate-limits by IP (one request per 5 s) and shared serverless IPs can hit it — a rate-limited source is skipped for that run and retried next time. Elsewhere (Docker, VM), call the two routes from any scheduler with the bearer token.
 - **Health check**: `GET /api/ai/config` returns 200 with the active configuration and is cheap to poll.

@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { z } from "zod";
-import { overridesFromHeaders } from "@/lib/ai/config";
+import { resolveAIOverrides } from "@/lib/ai/workspace-secrets";
 import { ApiError, fail, ok, parseBody, resolveWorkspaceFromRequest } from "@/lib/api";
 import {
   MAX_ACTIVE_PER_WORKSPACE,
@@ -42,6 +42,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const { workspaceId, userId } = await resolveWorkspaceFromRequest(req, { requireWrite: true });
     const { id } = await params;
     const body = await parseBody(req, regenerateSchema);
+    // Before the new version exists: an unreadable workspace key fails the request instead of a queued job.
+    const overrides = await resolveAIOverrides(req.headers, workspaceId);
     if ((await countActiveGenerations(workspaceId)) >= MAX_ACTIVE_PER_WORKSPACE) {
       throw new ApiError(`At most ${MAX_ACTIVE_PER_WORKSPACE} posts can be generated at once; wait for one to finish.`, 429);
     }
@@ -54,7 +56,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       throw err;
     }
 
-    const overrides = overridesFromHeaders(req.headers);
     // Feedback goes to the stage the new version actually restarts from.
     const feedback = body.feedback ? { [firstPending(generation.stages)]: body.feedback } : {};
     after(() => runGeneration(workspaceId, generation.id, { overrides, feedback }));

@@ -1,13 +1,24 @@
-import { describeConfig, overridesFromHeaders } from "@/lib/ai/config";
+import { describeConfig } from "@/lib/ai/config";
 import { complete } from "@/lib/ai/client";
-import { fail, ok } from "@/lib/api";
+import { AISecretError, resolveAIOverrides } from "@/lib/ai/workspace-secrets";
+import { fail, ok, resolveWorkspaceFromRequest } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
 
-/** Describe the active AI configuration (never returns raw keys). */
+/**
+ * Describe the active AI configuration for the caller's workspace (never returns raw keys: a
+ * workspace key shows as its last 4 characters). A stored key that cannot be read is reported as
+ * `secretError` so Settings can tell the owner, instead of the page failing.
+ */
 export async function GET(req: Request) {
   try {
-    return ok(describeConfig(overridesFromHeaders(req.headers)));
+    const { workspaceId } = await resolveWorkspaceFromRequest(req);
+    try {
+      return ok({ ...describeConfig(await resolveAIOverrides(req.headers, workspaceId)), secretError: null });
+    } catch (err) {
+      if (!(err instanceof AISecretError)) throw err;
+      return ok({ ...describeConfig({ provider: "mock" }), secretError: err.message });
+    }
   } catch (err) {
     return fail(err);
   }
@@ -15,9 +26,10 @@ export async function GET(req: Request) {
 
 /** Test the configured provider with a tiny prompt. */
 export async function POST(req: Request) {
-  const overrides = overridesFromHeaders(req.headers);
   const started = Date.now();
   try {
+    const { workspaceId } = await resolveWorkspaceFromRequest(req);
+    const overrides = await resolveAIOverrides(req.headers, workspaceId);
     const res = await complete(
       { task: "ping", messages: [{ role: "user", content: "Reply with the single word: ready" }], maxTokens: 16, temperature: 0 },
       { overrides, attempts: 1, noFallback: true },

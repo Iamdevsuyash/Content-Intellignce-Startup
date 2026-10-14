@@ -19,6 +19,8 @@ import {
   type PublicationUpdate,
   type SocialConnection,
   type SocialConnectionRecord,
+  type WorkspaceAiSecret,
+  type WorkspaceAiSecretRecord,
   type Trend,
   type TrendSignal,
   type TrendSignalInput,
@@ -47,6 +49,7 @@ export class StaticRepository implements Repository {
   private generations = new Map<string, ContentGeneration[]>();
   private publications = new Map<string, Publication[]>();
   private connections = new Map<string, SocialConnectionRecord[]>();
+  private aiSecrets = new Map<string, WorkspaceAiSecretRecord[]>();
   private publishedPosts = new Map<string, Post[]>();
   private trendSignals: TrendSignal[] = [];
   private liveTrends = new Map<string, Trend[]>();
@@ -347,6 +350,20 @@ export class StaticRepository implements Repository {
   }
   async deleteSocialConnection(workspaceId: string, provider: string) {
     this.connections.set(workspaceId, (this.connections.get(workspaceId) ?? []).filter((c) => c.provider !== provider));
+  }
+  async listAiSecrets(workspaceId: string): Promise<WorkspaceAiSecret[]> {
+    return (this.aiSecrets.get(workspaceId) ?? []).map(({ workspaceId: w, provider, last4, updatedAt }) => ({ workspaceId: w, provider, last4, updatedAt }));
+  }
+  async getAiSecretRecords(workspaceId: string) {
+    return [...(this.aiSecrets.get(workspaceId) ?? [])];
+  }
+  async saveAiSecret(workspaceId: string, data: { provider: WorkspaceAiSecret["provider"]; secretEnc: string; last4: string }) {
+    const record: WorkspaceAiSecretRecord = { workspaceId, provider: data.provider, secretEnc: data.secretEnc, last4: data.last4, updatedAt: new Date().toISOString() };
+    this.aiSecrets.set(workspaceId, [...(this.aiSecrets.get(workspaceId) ?? []).filter((s) => s.provider !== data.provider), record]);
+    return { workspaceId, provider: record.provider, last4: record.last4, updatedAt: record.updatedAt };
+  }
+  async deleteAiSecret(workspaceId: string, provider: WorkspaceAiSecret["provider"]) {
+    this.aiSecrets.set(workspaceId, (this.aiSecrets.get(workspaceId) ?? []).filter((s) => s.provider !== provider));
   }
   async upsertPublishedPost(workspaceId: string, post: Omit<Post, "id" | "workspaceId"> & { externalId: string }): Promise<Post> {
     const list = this.publishedPosts.get(workspaceId) ?? [];

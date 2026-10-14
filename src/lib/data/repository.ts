@@ -16,6 +16,8 @@ import type {
   PublicationUpdate,
   SocialConnection,
   SocialConnectionRecord,
+  WorkspaceAiSecret,
+  WorkspaceAiSecretRecord,
   Trend,
   TrendSignal,
   TrendSignalInput,
@@ -98,6 +100,13 @@ export interface Repository {
   /** Creates or replaces the workspace's connection to a provider. */
   saveSocialConnection(workspaceId: string, data: { provider: string; label: string; secretEnc: string }): Promise<SocialConnection>;
   deleteSocialConnection(workspaceId: string, provider: string): Promise<void>;
+  /** The workspace's AI provider keys as the browser may see them (provider, last 4); never the key. */
+  listAiSecrets(workspaceId: string): Promise<WorkspaceAiSecret[]>;
+  /** The secrets with their encrypted keys; server use only (resolving the AI config). */
+  getAiSecretRecords(workspaceId: string): Promise<WorkspaceAiSecretRecord[]>;
+  /** Creates or replaces the workspace's key for a provider. */
+  saveAiSecret(workspaceId: string, data: { provider: WorkspaceAiSecret["provider"]; secretEnc: string; last4: string; updatedById?: string | null }): Promise<WorkspaceAiSecret>;
+  deleteAiSecret(workspaceId: string, provider: WorkspaceAiSecret["provider"]): Promise<void>;
   /** Creates or updates the Post that carries a publication's numbers, keyed by its provider id. */
   upsertPublishedPost(workspaceId: string, post: Omit<Post, "id" | "workspaceId"> & { externalId: string }): Promise<Post>;
 }

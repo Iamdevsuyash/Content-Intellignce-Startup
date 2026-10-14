@@ -8,7 +8,7 @@ Browser ── page (RSC) ──► getRepository() ──► StaticRepository |
    │
    └── client component ──► /api/ai/<service> ──► withAI()
                                │                    ├─ loadWorkspaceContext()  (repository)
-                               │                    ├─ overridesFromHeaders()  (Settings → headers)
+                               │                    ├─ resolveAIOverrides()    (headers > workspace key > env)
                                │                    └─ service(ctx, input, overrides)
                                │                          └─ runAITask()
                                │                               ├─ resolveProviderConfig()  env / headers / key pool
@@ -36,7 +36,7 @@ Browser ── page (RSC) ──► getRepository() ──► StaticRepository |
 
 ## Key design decisions
 
-- **Provider-agnostic AI.** No SDK lock-in: each provider is a ~60-line `fetch` adapter behind a common `AIProvider` interface. Model and key come from request headers, env, or a rotating key pool. Every service degrades to a deterministic mock so the product is always demoable.
+- **Provider-agnostic AI.** No SDK lock-in: each provider is a ~60-line `fetch` adapter behind a common `AIProvider` interface. Model and key come from request headers (demo/dev), the workspace's stored key, env, or a rotating key pool. Every service degrades to a deterministic mock so the product is always demoable.
 - **Explainable prediction.** The score is a weighted sum of seven named factors, each with an explanation and suggestion. LLM output only *narrates* and proposes edits; it never decides the number.
 - **Deterministic demo.** All demo data derives from fixed seeds and a fixed "today" (2026-09-03), so server and client render identical charts and screenshots are reproducible.
 - **Repository boundary.** Pages never import Prisma directly. Swapping the demo dataset for PostgreSQL (or a live ingestion pipeline) is confined to `src/lib/data`.
@@ -104,6 +104,7 @@ finished generation ──► startPublication ──► Publication (queued)
 
 - `src/lib/publish/` mirrors the AI layers: `types.ts` (contract), `providers/` (Ayrshare, mock), `index.ts` (config, retry), `service.ts` (publish flow), `insights.ts` (sync). Sitare owns what to post and when; a provider only carries it and reports numbers.
 - A `Post` exists only once it has real numbers, so a just-published item never drags averages down. A scheduled post becomes published when the sync first sees numbers for it.
+- **Workspace AI keys** (`src/lib/ai/workspace-secrets.ts`, table `WorkspaceAiSecret`): an Owner stores a provider key in Settings; it is sealed with `AI_SECRETS_KEY` (AES-256-GCM, bound to `workspace:provider` so a copied row will not decrypt) and never returned, only "set" and the last 4 characters. Routes call `resolveAIOverrides(headers, workspaceId)` once, before queuing work, which decrypts the key for the provider in use and hands the AI layer an ordinary `AIRequestOverrides` marked `source: "workspace"` (never readable from headers). The AI layer, the orchestrator and the stages are unchanged and the browser still never calls a provider. Precedence: browser headers (only where the workspace has no key for that provider, or in development) > workspace key > environment. A stored key that cannot be read fails the request with a clear message rather than falling over to the environment's key. Only Owners can set or clear keys (`assertCanManageAISecrets`); RLS is on with no policy.
 - Provider secrets (a workspace's profile key) are encrypted with `SOCIAL_TOKEN_KEY` (`src/lib/crypto/secret-box.ts`) in `SocialConnection`, which has RLS on and no policy: only the server reads it.
 
 ## Trend ingestion
