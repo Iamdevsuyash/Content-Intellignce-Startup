@@ -15,30 +15,23 @@ import {
   type QualityReport,
   type VideoScript,
 } from "@/lib/pipeline/schemas";
-import type { ContentGeneration, GenerationFormat, GenerationStage } from "@/lib/types";
+import type { MessageKey, TFunction } from "@/lib/i18n";
+import { GENERATION_STAGES, type ContentGeneration, type GenerationFormat, type GenerationStage } from "@/lib/types";
 
 type StageLabel = { doing: string; done: string; skipped?: string };
 
-/** What each stage is doing, in words a shop owner would use. */
-export const STAGE_LABELS: Record<GenerationStage, StageLabel> = {
-  script: { doing: "Writing the words", done: "Words written" },
-  storyboard: { doing: "Planning the design", done: "Design planned" },
-  asset_selection: { doing: "Choosing a photo", done: "Photo chosen" },
-  image_generation: { doing: "Creating the picture", done: "Picture created", skipped: "Using your own photo" },
-  composition: { doing: "Adding your brand colours and logo", done: "Branded" },
-  quality_check: { doing: "Checking spelling and quality", done: "Checked" },
-};
+/** What each stage is doing, in words a shop owner would use (from the catalog, so it follows the interface language). */
+export function stageLabels(format: GenerationFormat, t: TFunction): Record<GenerationStage, StageLabel> {
+  const base = format === "video" ? "post.videoStages" : "post.stages";
+  const text = (stage: GenerationStage, part: "doing" | "done" | "skipped") => t(`${base}.${stage}.${part}` as MessageKey);
+  return Object.fromEntries(
+    GENERATION_STAGES.map((stage) => [
+      stage,
+      { doing: text(stage, "doing"), done: text(stage, "done"), ...(stage === "image_generation" ? { skipped: text(stage, "skipped") } : {}) },
+    ]),
+  ) as Record<GenerationStage, StageLabel>;
+}
 
-const VIDEO_STAGE_LABELS: Record<GenerationStage, StageLabel> = {
-  script: { doing: "Writing the lines", done: "Lines written" },
-  storyboard: { doing: "Planning the scenes", done: "Scenes planned" },
-  asset_selection: { doing: "Choosing photos", done: "Photos chosen" },
-  image_generation: { doing: "Creating the pictures", done: "Pictures created", skipped: "Using your own photos" },
-  composition: { doing: "Animating the video in your brand", done: "Video made" },
-  quality_check: { doing: "Checking spelling, timing and quality", done: "Checked" },
-};
-
-export const stageLabels = (format: GenerationFormat) => (format === "video" ? VIDEO_STAGE_LABELS : STAGE_LABELS);
 export const isVideo = (g: Pick<ContentGeneration, "format">) => g.format === "video";
 /** What the output is called in the UI. */
 export const outputNoun = (g: Pick<ContentGeneration, "format">) => (isVideo(g) ? "video" : "post");
@@ -80,15 +73,15 @@ export function groupVersions(list: ContentGeneration[]): ContentGeneration[][] 
 }
 
 /** Why a placeholder background was used, in plain words; null when every picture is real. */
-export function placeholderNote(g: ContentGeneration): string | null {
+export function placeholderNote(g: ContentGeneration, t: TFunction): string | null {
   const placeholders = imagesOf(g)?.scenes.filter((s) => s.source === "generated" && s.mock) ?? [];
   if (!placeholders.length) return null;
   const what = isVideo(g)
-    ? `${placeholders.length > 1 ? "Some scenes use" : "One scene uses"} a simple placeholder background`
-    : "The background is a simple placeholder";
+    ? t(placeholders.length > 1 ? "post.result.placeholderSceneMany" : "post.result.placeholderSceneOne")
+    : t("post.result.placeholderPost");
   return placeholders.some((s) => s.fallbackReason)
-    ? `${what} because the picture service didn't answer this time. Try a different picture, or choose one of your own photos.`
-    : `${what} because AI pictures aren't switched on yet. Choose one of your own photos for a better ${outputNoun(g)}.`;
+    ? t("post.result.placeholderFallback", { what })
+    : t(isVideo(g) ? "post.result.placeholderOffVideo" : "post.result.placeholderOffPost", { what });
 }
 
 /** Download name: the topic, the version, and the extension of what was made (JPEG post, MP4 video). */

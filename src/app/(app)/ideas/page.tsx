@@ -11,7 +11,10 @@ import { computePerformanceScore, inferCategory } from "@/lib/scoring/performanc
 import type { ContentFormat } from "@/lib/types";
 import { describeVideoRenderer } from "@/lib/video";
 
-export const metadata: Metadata = { title: "Content Ideas" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("nav.ideas") };
+}
 
 export default async function IdeasPage() {
   const { workspace } = await requireWorkspace();

@@ -17,7 +17,8 @@ import { callAI, type AIMeta } from "@/lib/ai/browser";
 import type { TrendDiscovery } from "@/lib/ai/schemas";
 import { fmtNum } from "@/lib/analytics/aggregate";
 import { FEATURES } from "@/lib/features";
-import { CONTENT_FORMATS, FORMAT_META, type CalendarItem, type ContentCategory, type ContentFormat, type Platform, type TrendLabel } from "@/lib/types";
+import { useT } from "@/lib/i18n/client";
+import { CONTENT_FORMATS, type CalendarItem, type ContentCategory, type ContentFormat, type Platform, type TrendLabel } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** Formats the generator scripts for filming; the rest it turns into a finished image post. */
@@ -61,7 +62,7 @@ function tomorrow() {
   return d.toISOString().slice(0, 10);
 }
 
-async function addToCalendar(idea: IdeaCard) {
+async function addToCalendar(idea: IdeaCard, fallbackError: string) {
   const item: CalendarItem = {
     id: `cal_${Date.now()}`,
     workspaceId: "ws_smilecare",
@@ -78,11 +79,12 @@ async function addToCalendar(idea: IdeaCard) {
   const res = await fetch("/api/calendar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(item) });
   if (!res.ok) {
     const j = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new Error(j.error ?? "Could not add to calendar");
+    throw new Error(j.error ?? fallbackError);
   }
 }
 
 export function IdeasBoard({ ideas, trends, videoAvailable = false, seasonal }: { ideas: IdeaCard[]; trends: TrendSummary[]; videoAvailable?: boolean; seasonal?: { title: string; topics: string[] } }) {
+  const t = useT();
   const [search, setSearch] = useState("");
   const [format, setFormat] = useState<ContentFormat | "all">("all");
   const [added, setAdded] = useState<Set<string>>(new Set());
@@ -99,11 +101,11 @@ export function IdeasBoard({ ideas, trends, videoAvailable = false, seasonal }: 
       setDiscovery(res.data);
       setMeta(res.meta);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load recommendations");
+      setError(err instanceof Error ? err.message : t("ideas.loadFailed"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     // Deferred so the initial render (with server-derived data) paints before the AI request starts.
@@ -114,22 +116,22 @@ export function IdeasBoard({ ideas, trends, videoAvailable = false, seasonal }: 
   const aiIdeas = useMemo<IdeaCard[]>(() => {
     if (!discovery) return [];
     return discovery.recommendations.flatMap((rec) => {
-      const t = trends.find((x) => x.id === rec.trendId);
-      if (!t) return [];
+      const trend = trends.find((x) => x.id === rec.trendId);
+      if (!trend) return [];
       return rec.ideas.map((idea, i) => ({
         id: `ai_${rec.trendId}_${i}`,
         title: idea.title,
         hook: idea.hook,
-        trendId: t.id,
-        trendName: t.name,
-        trendLabel: t.label,
+        trendId: trend.id,
+        trendName: trend.name,
+        trendLabel: trend.label,
         format: idea.format as ContentFormat,
-        platform: t.platforms[0] ?? "instagram",
+        platform: trend.platforms[0] ?? "instagram",
         category: "trend" as ContentCategory,
-        score: t.opportunityScore,
+        score: trend.opportunityScore,
         expectedReach: 0,
         why: idea.whyNow,
-        opportunityScore: t.opportunityScore,
+        opportunityScore: trend.opportunityScore,
         growthRate: 0,
         source: "ai" as const,
       }));
@@ -153,23 +155,23 @@ export function IdeasBoard({ ideas, trends, videoAvailable = false, seasonal }: 
 
   const onAdd = async (idea: IdeaCard) => {
     try {
-      await addToCalendar(idea);
+      await addToCalendar(idea, t("ideas.couldNotAdd"));
       setAdded((s) => new Set(s).add(idea.id));
-      toast.success("Added to calendar", { description: `"${idea.title}" scheduled as an idea for tomorrow at 7 PM.` });
+      toast.success(t("ideas.addedToast"), { description: t("ideas.addedDescription", { title: idea.title }) });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not add to calendar");
+      toast.error(err instanceof Error ? err.message : t("ideas.couldNotAdd"));
     }
   };
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Content Ideas"
-        description="Ideas ranked by predicted performance for your account, sourced from live trends and the AI strategist."
+        title={t("nav.ideas")}
+        description={t("ideas.description")}
         actions={
           <Button asChild size="sm">
             <Link href="/generator">
-              <Wand2 className="size-3.5" /> Create a post
+              <Wand2 className="size-3.5" /> {t("generator.title")}
             </Link>
           </Button>
         }
@@ -191,15 +193,15 @@ export function IdeasBoard({ ideas, trends, videoAvailable = false, seasonal }: 
       <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 md:flex-row md:items-center">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search ideas or trends…" className="pl-8" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("ideas.searchPlaceholder")} className="pl-8" />
         </div>
         <div className="flex flex-wrap gap-1.5">
           <Chip active={format === "all"} onClick={() => setFormat("all")}>
-            All formats
+            {t("ideas.allFormats")}
           </Chip>
           {CONTENT_FORMATS.filter((f) => f !== "text" && f !== "story").map((f) => (
             <Chip key={f} active={format === f} onClick={() => setFormat(f)}>
-              {FORMAT_META[f].label}
+              {t(`ideas.formats.${f}`)}
             </Chip>
           ))}
         </div>
@@ -209,11 +211,11 @@ export function IdeasBoard({ ideas, trends, videoAvailable = false, seasonal }: 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles className="size-4 text-primary" />
-            <h3 className="text-sm font-semibold">AI recommendations</h3>
+            <h3 className="text-sm font-semibold">{t("ideas.aiTitle")}</h3>
             <AIMetaBadge meta={meta} />
           </div>
           <Button variant="ghost" size="sm" onClick={load} disabled={loading}>
-            <RefreshCw className={cn("size-3.5", loading && "animate-spin")} /> Regenerate
+            <RefreshCw className={cn("size-3.5", loading && "animate-spin")} /> {t("ideas.regenerate")}
           </Button>
         </div>
         {discovery?.headline && !loading && <p className="text-xs text-muted-foreground">{discovery.headline}</p>}
@@ -226,29 +228,29 @@ export function IdeasBoard({ ideas, trends, videoAvailable = false, seasonal }: 
         ) : error ? (
           <EmptyState
             icon={Sparkles}
-            title="Couldn't load AI recommendations"
+            title={t("ideas.loadFailedTitle")}
             description={error}
             action={
               <Button variant="outline" size="sm" onClick={load}>
-                Retry
+                {t("ideas.retry")}
               </Button>
             }
           />
         ) : grouped.length === 0 ? (
-          <EmptyState icon={Search} title="No AI ideas match" description="Adjust the format filter or search term." />
+          <EmptyState icon={Search} title={t("ideas.noAiTitle")} description={t("ideas.noAiBody")} />
         ) : (
           <div className="space-y-5">
             {grouped.map(([trendId, list]) => {
-              const t = trends.find((x) => x.id === trendId);
+              const trend = trends.find((x) => x.id === trendId);
               return (
                 <div key={trendId}>
                   <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
                     <TrendingUp className="size-3.5 text-muted-foreground" />
                     <TrendLink trendId={trendId} className="font-medium hover:underline">
-                      {t?.name}
+                      {trend?.name}
                     </TrendLink>
-                    {t && <TrendLabelBadge label={t.label} />}
-                    {t && <span className="text-muted-foreground">Opportunity {t.opportunityScore}/100</span>}
+                    {trend && <TrendLabelBadge label={trend.label} text={t(`ideas.trendLabels.${trend.label}`)} />}
+                    {trend && <span className="text-muted-foreground">{t("ideas.opportunity", { n: trend.opportunityScore })}</span>}
                   </div>
                   <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                     <AnimatePresence>
@@ -267,11 +269,11 @@ export function IdeasBoard({ ideas, trends, videoAvailable = false, seasonal }: 
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <Lightbulb className="size-4 text-chart-5" />
-          <h3 className="text-sm font-semibold">Trend-backed ideas</h3>
-          <span className="text-xs text-muted-foreground">{filteredIdeas.length} ideas · scored with the performance predictor</span>
+          <h3 className="text-sm font-semibold">{t("ideas.trendTitle")}</h3>
+          <span className="text-xs text-muted-foreground">{t("ideas.trendCount", { n: filteredIdeas.length })}</span>
         </div>
         {filteredIdeas.length === 0 ? (
-          <EmptyState icon={Search} title="No ideas match these filters" description="Try another format or clear the search." />
+          <EmptyState icon={Search} title={t("ideas.noMatchTitle")} description={t("ideas.noMatchBody")} />
         ) : (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             <AnimatePresence>
@@ -309,6 +311,7 @@ function TrendLink({ trendId, className, children }: { trendId: string; classNam
 }
 
 function IdeaCardView({ idea, index, added, videoAvailable, onAdd }: { idea: IdeaCard; index: number; added: boolean; videoAvailable: boolean; onAdd: () => void }) {
+  const t = useT();
   return (
     <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98 }} transition={{ delay: Math.min(index, 8) * 0.04 }}>
       <Card className="flex h-full flex-col gap-3 p-4">
@@ -321,37 +324,37 @@ function IdeaCardView({ idea, index, added, videoAvailable, onAdd }: { idea: Ide
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <PlatformBadge platform={idea.platform} />
-          <FormatBadge format={idea.format} />
-          <CategoryBadge category={idea.category} />
-          {idea.source === "ai" && <span className="rounded-sm bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">AI</span>}
-          {idea.live && <span className="rounded-sm bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">Live</span>}
+          <FormatBadge format={idea.format} label={t(`ideas.formats.${idea.format}`)} />
+          <CategoryBadge category={idea.category} label={t(`ideas.categories.${idea.category}`)} />
+          {idea.source === "ai" && <span className="rounded-sm bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">{t("ideas.badgeAi")}</span>}
+          {idea.live && <span className="rounded-sm bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">{t("ideas.badgeLive")}</span>}
         </div>
-        <p className="line-clamp-3 flex-1 text-xs leading-relaxed text-muted-foreground">{idea.why || `Aligned with "${idea.trendName}".`}</p>
+        <p className="line-clamp-3 flex-1 text-xs leading-relaxed text-muted-foreground">{idea.why || t("ideas.alignedWith", { trend: idea.trendName })}</p>
         {idea.learned && <p className="text-[11px] font-medium leading-relaxed text-primary">{idea.learned}</p>}
         <div className="flex items-center justify-between text-[11px] text-muted-foreground">
           <TrendLink trendId={idea.trendId} className="inline-flex min-w-0 items-center gap-1 hover:text-foreground">
             <TrendingUp className="size-3 shrink-0" />
             <span className="truncate">{idea.trendName}</span>
           </TrendLink>
-          {idea.expectedReach > 0 && <span className="tabular">~{fmtNum(idea.expectedReach)} reach</span>}
+          {idea.expectedReach > 0 && <span className="tabular">{t("ideas.reach", { n: fmtNum(idea.expectedReach) })}</span>}
         </div>
         <div className="flex flex-wrap gap-1.5 border-t border-border pt-3">
           <Button asChild size="xs" variant="secondary">
             <Link href={`/generator?topic=${encodeURIComponent(idea.title)}&contentType=${idea.format}`}>
-              <Wand2 className="size-3" /> {videoAvailable && VIDEO_FORMATS.has(idea.format) ? "Make video" : SCRIPT_FORMATS.has(idea.format) ? "Script it" : "Make post"}
+              <Wand2 className="size-3" /> {videoAvailable && VIDEO_FORMATS.has(idea.format) ? t("ideas.makeVideo") : SCRIPT_FORMATS.has(idea.format) ? t("ideas.scriptIt") : t("ideas.makePost")}
             </Link>
           </Button>
           {FEATURES.predict && (
             <Button asChild size="xs" variant="ghost">
               <Link href={`/predict?idea=${encodeURIComponent(idea.title)}&format=${idea.format}`}>
-                <Gauge className="size-3" /> Predict
+                <Gauge className="size-3" /> {t("ideas.predict")}
               </Link>
             </Button>
           )}
           {FEATURES.calendar && (
             <Button size="xs" variant={added ? "outline" : "ghost"} className="ml-auto" onClick={onAdd} disabled={added}>
               {added ? <Check className="size-3 text-success" /> : <CalendarPlus className="size-3" />}
-              {added ? "Added" : "Add to calendar"}
+              {added ? t("ideas.added") : t("ideas.addToCalendar")}
             </Button>
           )}
         </div>

@@ -1,34 +1,22 @@
 import { CalendarCheck, Database, Sparkles } from "lucide-react";
+import { getT } from "@/lib/i18n/server";
+import type { MessageKey } from "@/lib/i18n";
 import { Reveal, Stagger, StaggerItem } from "./reveal";
 
 const STEPS = [
-  {
-    icon: Database,
-    step: "01",
-    title: "Bring your data — or start with the demo",
-    body: "Connect Instagram, Facebook, YouTube or LinkedIn, or open the seeded SmileCare Dental workspace: 50 posts, 6 months of analytics, 12 trends and 5 competitors.",
-  },
-  {
-    icon: Sparkles,
-    step: "02",
-    title: "AI analyses what actually works",
-    body: "Sitare scores every post, finds the formats, topics and posting times that grow your account, and maps rising trends against your competitors.",
-  },
-  {
-    icon: CalendarCheck,
-    step: "03",
-    title: "Predict, plan and publish with confidence",
-    body: "Score ideas before you post, generate scripts, and let the strategist build a 30-day calendar you can drag, schedule and ship.",
-  },
-];
+  { icon: Database, step: "01", id: "s1" },
+  { icon: Sparkles, step: "02", id: "s2" },
+  { icon: CalendarCheck, step: "03", id: "s3" },
+] as const;
 
-export function HowItWorks() {
+export async function HowItWorks() {
+  const { t } = await getT();
   return (
     <section id="how-it-works" className="scroll-mt-20 border-y border-border bg-surface py-20 sm:py-28">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <Reveal className="mx-auto max-w-2xl text-center">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">How it works</p>
-          <h2 className="mt-3 text-balance text-3xl font-semibold tracking-tight sm:text-4xl">From raw metrics to a plan in three steps</h2>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("landing.how.eyebrow")}</p>
+          <h2 className="mt-3 text-balance text-3xl font-semibold tracking-tight sm:text-4xl">{t("landing.how.title")}</h2>
         </Reveal>
 
         <Stagger className="relative mt-14 grid gap-8 md:grid-cols-3">
@@ -43,8 +31,8 @@ export function HowItWorks() {
                   </span>
                   <span className="font-mono text-xs text-muted-foreground">{s.step}</span>
                 </div>
-                <h3 className="mt-5 text-[15px] font-semibold tracking-tight">{s.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{s.body}</p>
+                <h3 className="mt-5 text-[15px] font-semibold tracking-tight">{t(`landing.how.${s.id}Title` as MessageKey)}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{t(`landing.how.${s.id}Body` as MessageKey)}</p>
               </StaggerItem>
             );
           })}

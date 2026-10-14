@@ -19,7 +19,10 @@ import { contentLanguageOf } from "@/lib/workspace/language";
 import { describeVideoRenderer } from "@/lib/video";
 import GeneratorLoading from "./loading";
 
-export const metadata: Metadata = { title: "Create a post" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("generator.title") };
+}
 
 /** Idea formats that need a filming script rather than a finished image. */
 const SCRIPT_FORMATS = new Set(["reel", "video", "text"]);
@@ -33,8 +36,7 @@ export default async function GeneratorPage({ searchParams }: { searchParams: Pr
   const params = await searchParams;
   const { t, locale } = await getT();
   const pack = getVertical(workspace.industry);
-  const lockedReason =
-    ctx.mode === "demo" ? "This is a demo — sign in to create your own posts" : ctx.role === "VIEWER" ? "Viewers can look at posts but not create them" : undefined;
+  const lockedReason = ctx.mode === "demo" ? t("generator.lockedDemo") : ctx.role === "VIEWER" ? t("generator.lockedViewer") : undefined;
 
   const repo = await getRepository();
   const [generations, assets, videoRenderer] = await Promise.all([
