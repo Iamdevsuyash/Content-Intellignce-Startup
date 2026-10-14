@@ -63,13 +63,28 @@ and is long enough, prepares stills (photos at 1.5× the frame so the slow zoom 
 saves a `generated` MP4 asset. Tests: `tests/editor-render.test.ts` (graph maths, plus real renders that read
 pixels) and `tests/editor-service.test.ts`.
 
+## Where things are (chunk 3a)
+
+- `/editor` (`src/app/(app)/editor/`), listed in the sidebar as **Video Studio** while `videoEditor` is on.
+  Without the flag the page is a 404, like the render route.
+- `src/components/editor/`: `editor-studio` (the guided flow), `entry-choice`, `media-step`, `context-step`,
+  `edit-step`. Text lives under `editor.*` in `en.ts` and `hi.ts` (Hindi is listed for native review).
+- The first card, *AI-made trending video*, links to `/generator?contentType=video`, so the existing
+  generator is untouched. Agree with Lane C before moving that question into the generator itself.
+- `src/lib/editor/default-plan.ts` builds the starting plan and does the list edits (pure, tested);
+  `src/lib/editor/client.ts` posts the plan to `/api/editor/render`.
+- Uploads reuse the Brand Assets endpoints, so a video over 60 s is refused until Lane A's change below lands.
+- Not verified in a browser yet: the page was checked by loading it (server-rendered) and by tests of the
+  pure logic. Click through it before enabling the flag.
+
 ## Chunks
 
 | # | Chunk | Status |
 |---|---|---|
 | 1 | Seam: `EditPlan` schema (videos, photos, look), plan → timeline, `videoEditor` flag | done (this PR) |
 | 2 | Render: per-join transitions and lighting in the ffmpeg renderer, `renderEditPlan`, `POST /api/editor/render` | done (this PR) |
-| 3 | Entry question and upload with context; editor page shell (preview, filmstrip, handles, split) | |
+| 3a | `/editor` page: entry question, pick or upload videos and photos, context, a plain parts list (reorder, remove, photo time on screen) and Make my video | done (this PR) |
+| 3b | Cutting tools: preview, filmstrip, two handles, split into chunks | next |
 | 4 | Light panel, hook and follow-up templates, transition presets, tips strip | |
 | 5 | Memes: library with licence field, keyword matching, placement | |
 | 6 | Polish: motion and empty states, i18n (`en.ts` and `hi.ts`), docs | |

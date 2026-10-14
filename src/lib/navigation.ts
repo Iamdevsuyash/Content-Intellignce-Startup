@@ -2,6 +2,7 @@ import {
   BarChart3,
   Bot,
   CalendarDays,
+  Clapperboard,
   Gauge,
   Images,
   LayoutDashboard,
@@ -38,6 +39,7 @@ const ALL_NAV_ITEMS: NavItem[] = [
   { key: "generator", label: "Create Post", href: "/generator", icon: Sparkles, description: "Branded posts, short videos, captions and reel scripts", badge: "AI" },
   { key: "strategist", label: "AI Strategist", href: "/strategist", icon: Bot, description: "Chat with your content strategist", badge: "AI", feature: "strategist" },
   { key: "retention", label: "Patient Follow-ups", href: "/retention", icon: HeartHandshake, description: "Reminders and recalls to send on WhatsApp", feature: "retention" },
+  { key: "editor", label: "Video Studio", href: "/editor", icon: Clapperboard, description: "Cut and polish your own videos and photos", feature: "videoEditor" },
   { key: "assets", label: "Brand Assets", href: "/assets", icon: Images, description: "Logo, photos and generated images" },
   { key: "settings", label: "Settings", href: "/settings", icon: Settings, description: "Workspace and AI provider" },
 ];

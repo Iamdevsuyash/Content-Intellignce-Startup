@@ -10,7 +10,7 @@ import type { Messages } from "./en";
  * speaker. Wording, tone and the choice of English loan words need a native-speaker pass before this
  * is shown to customers. Remove a section from this list only after someone has actually reviewed it.
  */
-export const HI_NEEDS_NATIVE_REVIEW = ["retention", "post", "ideas", "assets", "landing"] as const;
+export const HI_NEEDS_NATIVE_REVIEW = ["retention", "post", "ideas", "assets", "landing", "editor"] as const;
 
 export const hi: Messages = {
   common: {
@@ -47,6 +47,7 @@ export const hi: Messages = {
     assets: "ब्रांड फ़ोटो और लोगो",
     retention: "मरीज़ों से संपर्क",
     settings: "सेटिंग्स",
+    editor: "वीडियो स्टूडियो",
     descDashboard: "रीच, एंगेजमेंट, ग्रोथ और AI की सलाह",
     descAnalytics: "हर पोस्ट का हिसाब और उसकी वजह",
     descIdeas: "मौके के हिसाब से AI के सुझाए आइडिया",
@@ -59,6 +60,7 @@ export const hi: Messages = {
     descAssets: "लोगो, फ़ोटो और बनाई गई तस्वीरें",
     descRetention: "WhatsApp पर भेजने के लिए रिमाइंडर और फ़ॉलो-अप",
     descSettings: "वर्कस्पेस और AI की सेटिंग",
+    descEditor: "अपने वीडियो और फ़ोटो को काटें और सँवारें",
   },
   workspace: {
     morning: "सुप्रभात",
@@ -634,6 +636,65 @@ export const hi: Messages = {
     editBody: "अच्छा वर्णन और टैग जनरेटर को सही विषय के लिए यह फ़ाइल चुनने में मदद करते हैं।",
     updated: "फ़ाइल की जानकारी बदल गई",
     saveFailed: "सेव नहीं हो सका",
+  },
+  editor: {
+    title: "वीडियो स्टूडियो",
+    description: "अपने वीडियो और फ़ोटो को काटें और सँवारें। एडिटिंग आना ज़रूरी नहीं।",
+    lockedDemo: "फ़ाइलें अपलोड करने और वीडियो बनाने के लिए साइन इन करें। डेमो सिर्फ़ देखने के लिए है।",
+    lockedViewer: "व्यूअर फ़ाइलें अपलोड या वीडियो नहीं बना सकते। किसी एडिटर या मालिक से कहें।",
+    steps: { choose: "चुनें", context: "जानकारी", edit: "एडिट" },
+    entry: {
+      heading: "आप क्या बनाना चाहेंगे?",
+      aiTitle: "एआई से बना ट्रेंडिंग वीडियो",
+      aiBody: "सितारे आपके विषय से वीडियो लिखता, डिज़ाइन करता और बनाता है।",
+      videoTitle: "अपना वीडियो एडिट करें",
+      videoBody: "अपना क्लिप अपलोड करें, उसे छोटे हिस्सों में काटें और सहज बनाएँ।",
+      photosTitle: "फ़ोटो से वीडियो बनाएँ",
+      photosBody: "अपनी फ़ोटो को चलते हुए छोटे वीडियो में बदलें।",
+    },
+    media: {
+      title: "अपनी फ़ाइलें चुनें",
+      description: "अपनी ब्रांड एसेट्स में से चुनें या नई अपलोड करें। वीडियो {max} सेकंड तक के हो सकते हैं।",
+      filterVideos: "वीडियो",
+      filterPhotos: "फ़ोटो",
+      upload: "फ़ाइलें अपलोड करें",
+      uploadingFile: "{name} अपलोड हो रही है…",
+      uploadingProgress: "{name} अपलोड हो रही है… {pct}%",
+      uploadFailed: "अपलोड नहीं हो सका",
+      uploaded: "{n} अपलोड हुईं",
+      selected: "{n} चुनी गईं (अधिकतम {max})",
+      empty: "यहाँ अभी कुछ नहीं है। शुरू करने के लिए कोई फ़ाइल अपलोड करें।",
+      tooLong: "{max} सेकंड से लंबा",
+      pickOrder: "हिस्सा {n}",
+    },
+    context: {
+      title: "अपने वीडियो के बारे में बताएँ",
+      description: "कुछ शब्द हमें सही सुझाव और मीम चुनने में मदद करते हैं। हम आपकी फ़ुटेज का विश्लेषण कभी नहीं करते।",
+      aboutLabel: "यह वीडियो किस बारे में है?",
+      aboutPlaceholder: "जैसे: पुराने शहर में हमारी नई दुकान का उद्घाटन",
+      tagsLabel: "टैग, कॉमा से अलग करें",
+      tagsPlaceholder: "उद्घाटन, ऑफ़र, खाना",
+    },
+    edit: {
+      title: "आपका वीडियो",
+      total: "कुल लंबाई: {sec} सेकंड",
+      tooLong: "यह {max} सेकंड की सीमा से ज़्यादा है। कोई हिस्सा हटाएँ या छोटा करें।",
+      noParts: "वीडियो बनाने के लिए कम से कम एक हिस्सा जोड़ें।",
+      part: "हिस्सा {n}",
+      videoPart: "वीडियो, {sec} सेकंड",
+      photoLength: "स्क्रीन पर समय: {sec} सेकंड",
+      moveUp: "पहले करें",
+      moveDown: "बाद में करें",
+      remove: "हिस्सा हटाएँ",
+      export: "मेरा वीडियो बनाएँ",
+      exporting: "आपका वीडियो बन रहा है… इसमें एक मिनट लग सकता है।",
+      done: "आपका वीडियो तैयार है",
+      download: "डाउनलोड करें",
+      again: "दूसरा एडिट करें",
+      failed: "वीडियो नहीं बन सका",
+      skipped: "हुक, मीम और फ़ॉलो-अप कार्ड अभी नहीं जुड़ते।",
+    },
+    nav: { back: "वापस", continue: "आगे बढ़ें" },
   },
   landing: {
     nav: {
