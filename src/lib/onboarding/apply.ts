@@ -3,6 +3,7 @@
  * updated workspace and moves `details.onboarding.step` to the next step, so closing the browser
  * resumes where the owner stopped. Server-side, but free of Next.js so tests can drive it.
  */
+import { randomUUID } from "node:crypto";
 import { complianceAfterIndustryChange, complianceDefaults } from "@/lib/compliance";
 import type { Repository } from "@/lib/data/repository";
 import { getVertical } from "@/lib/verticals";
@@ -115,9 +116,11 @@ function contactPatch(workspace: Workspace, v: ContactValues): Partial<BusinessD
 function teamPatch(workspace: Workspace, doctors: DoctorRow[]): TeamMember[] {
   const saved = new Map(workspace.details.team.map((t) => [t.id, t]));
   const used = new Set<string>();
-  return doctors.map((d, i) => {
+  return doctors.map((d) => {
     const previous = d.id && !used.has(d.id) ? saved.get(d.id) : undefined;
-    const id = previous?.id ?? `doc_${Date.now().toString(36)}_${i}`;
+    let id = previous?.id;
+    // A new doctor gets a random id, re-drawn if it ever matched one already saved or used in this save.
+    while (!id || (!previous && (saved.has(id) || used.has(id)))) id = `doc_${randomUUID().slice(0, 12)}`;
     used.add(id);
     return { id, name: d.name, role: previous?.role ?? "", qualification: d.qualification, registrationNo: d.registrationNo, showOnPosts: d.showOnPosts };
   });
