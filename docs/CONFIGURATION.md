@@ -116,15 +116,20 @@ brand tone. The voice list is `src/lib/ai/speech/voices.ts`; the choice is store
 ### Publishing (branch `feature/publishing`, flag `publishing`)
 
 Finished posts and videos can be published to social platforms through a provider layer
-(`src/lib/publish/`, provider-agnostic like the AI layers). One aggregator adapter exists today,
-Ayrshare; direct Meta and YouTube adapters can be added behind the same interface.
+(`src/lib/publish/`, provider-agnostic like the AI layers). Ayrshare (an aggregator) is the default;
+direct Instagram (Meta Graph API) and YouTube (Data API v3) adapters sit behind the same interface
+and are chosen with `PUBLISH_PROVIDER` (see *Direct publishing* below).
 
 | Variable | Default | Description |
 |---|---|---|
-| `PUBLISH_PROVIDER` | auto | `ayrshare`, `mock` or `none`. If unset, Ayrshare is used when `AYRSHARE_API_KEY` is set; otherwise publishing is off. `mock` posts to a fake URL for demos and tests and is never chosen automatically. |
+| `PUBLISH_PROVIDER` | auto | `ayrshare`, `meta`, `youtube`, `direct`, `mock` or `none`. If unset, Ayrshare is used when `AYRSHARE_API_KEY` is set; otherwise publishing is off. `meta`, `youtube` and `direct` are never chosen automatically and need their app credentials (below). `mock` posts to a fake URL for demos and tests and is never chosen automatically. |
 | `AYRSHARE_API_KEY` | none | The Ayrshare API key (Primary Profile). Without a workspace Profile Key, posts go to the accounts linked to this profile. |
 | `AYRSHARE_BASE_URL` | `https://api.ayrshare.com/api` | Override for tests or a proxy. |
-| `SOCIAL_TOKEN_KEY` | none | Encrypts stored provider secrets (AES-256-GCM). Generate with `openssl rand -base64 32`. Required to store a workspace's Profile Key; changing it makes stored keys unreadable (enter them again). |
+| `SOCIAL_TOKEN_KEY` | none | Encrypts stored provider secrets (AES-256-GCM) and signs the OAuth `state`. Generate with `openssl rand -base64 32`. Required to store a workspace's Profile Key or OAuth tokens; changing it makes stored secrets unreadable (enter or connect them again). |
+| `META_APP_ID`, `META_APP_SECRET` | none | The Meta app (Instagram API with Instagram Login) behind `meta` / `direct`. |
+| `META_GRAPH_VERSION` | `v23.0` | Graph API version used for `graph.instagram.com` calls. Meta retires old versions; bump it when the default nears its end of life. |
+| `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` | none | The Google Cloud OAuth client (Web application) behind `youtube` / `direct`. |
+| `APP_BASE_URL` | request origin | Origin used to build the OAuth redirect URIs, e.g. `https://app.example.com`. Set it in production: the redirect URI must match the one registered with the platform exactly. |
 
 - Each business links its own accounts in Ayrshare and (Business plan) enters its **Profile Key**
   in Settings → Connections; the key is stored encrypted and never sent to the browser.
@@ -135,6 +140,62 @@ Ayrshare; direct Meta and YouTube adapters can be added behind the same interfac
 - Instagram, YouTube and TikTok apps that publish directly need their own review or audit
   (Meta App Review; Google's compliance audit lifts the private-only upload limit; TikTok's audit
   lifts the 5-users, private-only limit). An aggregator carries that.
+
+#### Direct publishing: Instagram and YouTube (`PUBLISH_PROVIDER=meta|youtube|direct`)
+
+> **Never run against a live account.** The adapters (`src/lib/publish/providers/meta.ts`,
+> `youtube.ts`) are written strictly to Meta's and Google's documentation and tested with a stubbed
+> `fetch` only. Expect to fix details (permission names, metric availability, error shapes) on the
+> first real run. Neither works for real businesses until the platform has reviewed your app, below.
+
+`meta` posts to Instagram, `youtube` to YouTube, `direct` to either by the post's platform
+(Facebook, LinkedIn and TikTok are not supported directly; use Ayrshare for those). Each business
+connects its own accounts in **Settings -> Publishing** (owner only) with the *Connect Instagram* /
+*Connect YouTube* buttons, which run OAuth. The tokens are stored as one JSON document encrypted
+with `SOCIAL_TOKEN_KEY` in `SocialConnection` (provider `meta`, `youtube` or `direct`, whichever is
+configured; no schema change). Access tokens are renewed automatically and the renewed value is
+stored again; a revoked connection fails the publish with a "connect again" message.
+
+Redirect URIs to register (replace the origin with `APP_BASE_URL`):
+
+| Platform | Redirect URI |
+|---|---|
+| Instagram | `https://app.example.com/api/social/oauth/instagram/callback` |
+| YouTube | `https://app.example.com/api/social/oauth/youtube/callback` |
+
+**Instagram (Meta).** Create a Meta app with the *Instagram API with Instagram Login* product and
+use its Instagram app id and secret as `META_APP_ID` / `META_APP_SECRET`. Permissions requested:
+`instagram_business_basic`, `instagram_business_content_publish`, `instagram_business_manage_insights`.
+The Instagram account must be a professional (Business or Creator) account.
+- Flow: `POST /{ig-user-id}/media` (a container: `image_url`, or `media_type=REELS` + `video_url`),
+  poll `status_code` until `FINISHED` (up to about 2.5 minutes), then `POST /{ig-user-id}/media_publish`.
+  Insights: `reach`, `views`, `likes`, `comments`, `shares`, `saved`, and `ig_reels_avg_watch_time` for Reels.
+- The tokens last 60 days and are renewed once they have under 10 days left (whenever a publish or the
+  insights sync runs). A connection nobody uses for 60 days lapses and has to be connected again.
+- **No scheduling.** Instagram's API cannot schedule posts, so a scheduled publication fails with a
+  clear message; publish now, or use Ayrshare. There is also no idempotency key, so the publish step is
+  never retried after a dropped connection (a failed publication can be published again by hand).
+- Instagram downloads the file from the signed storage URL, so it must be a public HTTPS image
+  or video that Instagram accepts (see Meta's media specifications).
+- Review: using the app with accounts other than its own admins/testers needs **App Review** for the
+  three permissions (advanced access) and Meta **business verification**.
+
+**YouTube (Google).** Create a Google Cloud project, enable *YouTube Data API v3* and *YouTube
+Analytics API*, and create an OAuth client of type *Web application* (`YOUTUBE_CLIENT_ID` /
+`YOUTUBE_CLIENT_SECRET`). Scopes requested: `youtube.upload`, `youtube.readonly`,
+`yt-analytics.readonly`; consent is offline with `prompt=consent` so Google issues a refresh token.
+- Flow: the video is downloaded from the signed URL into memory (Shorts are small), then uploaded with the
+  resumable protocol (`videos.insert`); a dropped upload asks the session how far it got and
+  continues. A vertical video of 3 minutes or less is a Short; `#Shorts` is added to the description.
+  Images cannot be published to YouTube. Scheduling works: the video is uploaded private with `status.publishAt`.
+- Insights: `videos.list` (views, likes, comments) and YouTube Analytics (shares, average view
+  duration, about two days behind). YouTube reports no reach or saves, so reach falls back to views and saves are 0.
+- **Quota:** `videos.insert` costs 1,600 units of the default 10,000 per day, about six uploads a day
+  for the whole project. Request more quota from Google if needed.
+- Review: the `youtube.upload` and `yt-analytics.readonly` scopes are sensitive, so the OAuth consent
+  screen needs Google's **app verification** (until then only listed test users can connect, and
+  refresh tokens issued in testing mode expire after 7 days). Videos uploaded through an API project
+  that has not passed Google's **API compliance audit** are locked to private.
 
 ### Background music
 

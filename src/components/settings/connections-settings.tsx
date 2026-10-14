@@ -12,7 +12,11 @@ import type { SocialConnection } from "@/lib/types";
 interface State {
   publishing: { enabled: boolean; provider: string | null };
   connections: SocialConnection[];
+  /** Direct providers: the accounts this server can connect, and the ones this business has. */
+  oauth?: { available: string[]; connected: string[] };
 }
+
+const PLATFORM_NAMES: Record<string, string> = { instagram: "Instagram", youtube: "YouTube" };
 
 /** Where an owner links the business's publishing account (a provider profile key, stored encrypted). */
 export function ConnectionsSettings({ lockedReason }: { lockedReason?: string }) {
@@ -34,12 +38,33 @@ export function ConnectionsSettings({ lockedReason }: { lockedReason?: string })
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the connection once on mount
     void load();
+    // Back from a platform's consent screen: say how it went, then tidy the address bar.
+    const params = new URLSearchParams(window.location.search);
+    const outcome = params.get("social");
+    if (outcome) {
+      if (outcome === "connected") toast.success("Account connected");
+      else toast.error(params.get("reason") || "Could not connect the account");
+      window.history.replaceState(null, "", window.location.pathname);
+    }
   }, [load]);
 
-  const call = async (init: RequestInit, done: string) => {
+  const startOAuth = async (platform: string) => {
     setBusy(true);
     try {
-      const res = await fetch("/api/social/connection", { ...init, headers: { "content-type": "application/json" } });
+      const res = await fetch(`/api/social/oauth/${platform}/authorize`, { cache: "no-store" });
+      const json = (await res.json().catch(() => ({}))) as { data?: { url: string }; error?: string };
+      if (!res.ok || !json.data) throw new Error(json.error ?? "Something went wrong");
+      window.location.assign(json.data.url);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Something went wrong");
+      setBusy(false);
+    }
+  };
+
+  const call = async (init: RequestInit, done: string, query = "") => {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/social/connection${query}`, { ...init, headers: { "content-type": "application/json" } });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(json.error ?? "Something went wrong");
       toast.success(done);
@@ -54,6 +79,7 @@ export function ConnectionsSettings({ lockedReason }: { lockedReason?: string })
 
   if (!state) return null;
   const connection = state.connections[0];
+  const isDirect = ["meta", "youtube", "direct"].includes(state.publishing.provider ?? "");
 
   return (
     <SectionCard
@@ -71,11 +97,33 @@ export function ConnectionsSettings({ lockedReason }: { lockedReason?: string })
               <>
                 Connected as <span className="font-medium text-foreground">{connection.label || "your account"}</span>.
               </>
+            ) : isDirect ? (
+              "Connect the accounts you post to."
             ) : (
               "Posts go to the accounts linked to the server's own profile unless you add your business's profile key."
             )}
           </p>
+          {isDirect ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {(state.oauth?.available ?? []).map((platform) => {
+                const connected = state.oauth!.connected.includes(platform);
+                return (
+                  <div key={platform} className="flex items-center gap-1">
+                    <Button type="button" size="sm" variant={connected ? "outline" : "default"} className="gap-1.5" disabled={Boolean(lockedReason) || busy} onClick={() => void startOAuth(platform)}>
+                      <Link2 className="size-3.5" /> {connected ? "Reconnect" : "Connect"} {PLATFORM_NAMES[platform] ?? platform}
+                    </Button>
+                    {connected && (
+                      <Button type="button" size="icon" variant="ghost" aria-label={`Disconnect ${PLATFORM_NAMES[platform] ?? platform}`} disabled={Boolean(lockedReason) || busy} onClick={() => void call({ method: "DELETE" }, "Disconnected", `?platform=${platform}`)}>
+                        <Trash2 className="size-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
           <form
+            hidden={isDirect}
             className="grid gap-3 sm:grid-cols-2"
             onSubmit={(e) => {
               e.preventDefault();
@@ -101,7 +149,7 @@ export function ConnectionsSettings({ lockedReason }: { lockedReason?: string })
               </Button>
             </div>
           </form>
-          <p className="text-[11px] text-muted-foreground">The key is stored encrypted and is never shown again.</p>
+          <p className="text-[11px] text-muted-foreground">{isDirect ? "Access is stored encrypted and is never shown again." : "The key is stored encrypted and is never shown again."}</p>
         </div>
       )}
     </SectionCard>
