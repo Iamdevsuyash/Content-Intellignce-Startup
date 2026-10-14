@@ -38,7 +38,7 @@ How a post or video is made: **script → storyboard → asset selection → ima
 
 **Optional modules** — Overview dashboard, Analytics, Trends, Predict Performance, Competitors, Content Calendar and AI Strategist are built but kept off `main`. Each lives on its own `feature/*` branch behind a flag in `src/lib/features.ts` and merges back cleanly; see [docs/MVP_SCOPE.md](docs/MVP_SCOPE.md).
 
-Verification: typecheck, lint and **383 tests in 114 suites** pass (`npm run check`), including real ffmpeg video renders; live runs on Gemini + Cloudflare FLUX.2 klein. Details in [docs/TESTING.md](docs/TESTING.md); known gaps in [docs/LIMITATIONS_AND_ROADMAP.md](docs/LIMITATIONS_AND_ROADMAP.md).
+Verification: typecheck, lint and **491 tests in 140 suites** pass (`npm run check`), including real ffmpeg video renders; live runs on Gemini + Cloudflare FLUX.2 klein. Details in [docs/TESTING.md](docs/TESTING.md); known gaps in [docs/LIMITATIONS_AND_ROADMAP.md](docs/LIMITATIONS_AND_ROADMAP.md).
 
 ---
 

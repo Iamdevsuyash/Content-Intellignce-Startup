@@ -102,7 +102,7 @@ If the database cannot be reached the app logs a warning and falls back to Demo 
 ## 6. Verify your setup
 
 ```bash
-npm run check     # typecheck + lint + 383 tests (video render tests need ffmpeg)
+npm run check     # typecheck + lint + 491 tests (video render tests need ffmpeg)
 npm run build     # production build
 npm start         # serve the build on :3000
 ```
