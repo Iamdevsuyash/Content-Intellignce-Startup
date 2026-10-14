@@ -74,8 +74,19 @@ pixels) and `tests/editor-service.test.ts`.
 - `src/lib/editor/default-plan.ts` builds the starting plan and does the list edits (pure, tested);
   `src/lib/editor/client.ts` posts the plan to `/api/editor/render`.
 - Uploads reuse the Brand Assets endpoints, so a video over 60 s is refused until Lane A's change below lands.
-- Not verified in a browser yet: the page was checked by loading it (server-rendered) and by tests of the
-  pure logic. Click through it before enabling the flag.
+- **Cutter** (`cutter.tsx`, logic in `src/lib/editor/cut.ts`): select a video part with the scissors button and a
+  preview, a frame strip and two handles appear. Drag a handle, or focus it and use the arrow keys (0.1 s,
+  Shift 1 s, Alt one frame). The bar above the strip states the kept range. Back and forward buttons step one
+  frame, Play plays only the kept part, and **Split here** cuts the part into two chunks at the playhead
+  (the second follows with a hard cut; every chunk of the same video stays outlined on the strip). Pieces
+  shorter than 0.5 s and anything that would pass 78 s are refused.
+- The strip's thumbnails are made in the browser (`use-filmstrip.ts`: a hidden video seeks and a canvas
+  grabs frames). If the browser cannot read frames (storage without CORS headers) the strip shows a
+  message and the handles still work.
+- Verified: the cutter was driven in headless Edge against a generated 10 s video (14 checks: thumbnails,
+  dragging both handles, keyboard, handles cannot cross, frame steps, playing the selection and stopping at
+  its end, click to seek, split, refused sliver, no console errors). That harness was temporary and is not in
+  the repo. Still to click through by hand: uploading files and the export step on a signed-in workspace.
 
 ## Chunks
 
@@ -84,7 +95,7 @@ pixels) and `tests/editor-service.test.ts`.
 | 1 | Seam: `EditPlan` schema (videos, photos, look), plan → timeline, `videoEditor` flag | done (this PR) |
 | 2 | Render: per-join transitions and lighting in the ffmpeg renderer, `renderEditPlan`, `POST /api/editor/render` | done (this PR) |
 | 3a | `/editor` page: entry question, pick or upload videos and photos, context, a plain parts list (reorder, remove, photo time on screen) and Make my video | done (this PR) |
-| 3b | Cutting tools: preview, filmstrip, two handles, split into chunks | next |
+| 3b | Cutting tools: preview, filmstrip, two handles, frame steps, split into chunks | done (this PR) |
 | 4 | Light panel, hook and follow-up templates, transition presets, tips strip | |
 | 5 | Memes: library with licence field, keyword matching, placement | |
 | 6 | Polish: motion and empty states, i18n (`en.ts` and `hi.ts`), docs | |

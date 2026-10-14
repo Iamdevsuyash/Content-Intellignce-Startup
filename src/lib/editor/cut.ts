@@ -1,0 +1,96 @@
+/**
+ * Cutting a video part: moving its start and end, splitting it into chunks, and the timing the filmstrip
+ * needs. Pure, so the browser editor and the tests share it. Every function returns a plan that still
+ * passes `editPlanSchema`, or the plan it was given when the change is not allowed.
+ */
+import { EDITOR_MAX_SEC, MIN_SEGMENT_SEC, TRANSITION_RANGE, planDuration, type EditPlan, type Segment } from "./types";
+
+/** One frame at the editor's frame rate, the smallest step the "frame by frame" buttons take. */
+export const FRAME_SEC = 1 / 30;
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
+
+/** The video source a part plays from, or null for a photo part or an unknown part. */
+export function videoSourceOf(plan: EditPlan, segmentId: string): { segment: Segment; durationSec: number } | null {
+  const segment = plan.segments.find((s) => s.id === segmentId);
+  const source = segment && plan.sources.find((s) => s.id === segment.sourceId);
+  return segment && source?.kind === "video" ? { segment, durationSec: source.durationSec } : null;
+}
+
+/** Shortens any join that is now too long for the parts either side of it (at most half the shorter one). */
+function fitJoins(plan: EditPlan): EditPlan {
+  const segments = plan.segments.map((s, i) => {
+    const join = s.transitionIn;
+    if (i === 0 || !join || join.kind === "cut") return s;
+    const room = Math.min(s.endSec - s.startSec, plan.segments[i - 1].endSec - plan.segments[i - 1].startSec) / 2;
+    return join.durationSec > room ? { ...s, transitionIn: { ...join, durationSec: round2(Math.max(TRANSITION_RANGE.min, room)) } } : s;
+  });
+  return { ...plan, segments };
+}
+
+/**
+ * Moves a video part's start and end. Both are kept inside the video, at least `MIN_SEGMENT_SEC` apart
+ * (the end the user did not touch gives way), and a change that would push the finished video over the
+ * limit is refused.
+ */
+export function setRange(plan: EditPlan, segmentId: string, startSec: number, endSec: number): EditPlan {
+  const found = videoSourceOf(plan, segmentId);
+  if (!found || !Number.isFinite(startSec) || !Number.isFinite(endSec)) return plan;
+  const { durationSec } = found;
+  const movedStart = Math.abs(startSec - found.segment.startSec) > Math.abs(endSec - found.segment.endSec);
+  let start = clamp(startSec, 0, durationSec);
+  let end = clamp(endSec, 0, durationSec);
+  if (end - start < MIN_SEGMENT_SEC) {
+    if (movedStart) start = Math.max(0, end - MIN_SEGMENT_SEC);
+    else end = Math.min(durationSec, start + MIN_SEGMENT_SEC);
+    if (end - start < MIN_SEGMENT_SEC) return plan;
+  }
+  const next = fitJoins({ ...plan, segments: plan.segments.map((s) => (s.id === segmentId ? { ...s, startSec: round2(start), endSec: round2(end) } : s)) });
+  return planDuration(next) > EDITOR_MAX_SEC ? plan : next;
+}
+
+/** An id not used by any part, such as `p7`. */
+function freshId(segments: Segment[]): string {
+  const used = new Set(segments.map((s) => s.id));
+  for (let n = segments.length + 1; ; n++) if (!used.has(`p${n}`)) return `p${n}`;
+}
+
+/**
+ * Splits a video part in two at a time in the source video. The first piece keeps the part's join; the
+ * second follows it with a hard cut, so playback looks unchanged until the user adds a transition or
+ * drops one piece. Refused when either piece would be shorter than `MIN_SEGMENT_SEC`.
+ */
+export function splitPart(plan: EditPlan, segmentId: string, atSec: number): EditPlan {
+  const found = videoSourceOf(plan, segmentId);
+  if (!found || !Number.isFinite(atSec)) return plan;
+  const { segment } = found;
+  const at = round2(atSec);
+  if (at - segment.startSec < MIN_SEGMENT_SEC || segment.endSec - at < MIN_SEGMENT_SEC) return plan;
+  const second: Segment = { id: freshId(plan.segments), sourceId: segment.sourceId, startSec: at, endSec: segment.endSec };
+  const segments = plan.segments.flatMap((s) => (s.id === segmentId ? [{ ...s, endSec: at }, second] : [s]));
+  return fitJoins({ ...plan, segments });
+}
+
+/** Moves a time in the source by whole frames, staying inside the video. */
+export function stepFrames(timeSec: number, frames: number, durationSec: number): number {
+  return round2(clamp(timeSec + frames * FRAME_SEC, 0, durationSec));
+}
+
+/** Where to grab filmstrip thumbnails: the middle of each of `count` equal slices of the video. */
+export function thumbTimes(durationSec: number, count: number): number[] {
+  if (!(durationSec > 0) || count < 1) return [];
+  return Array.from({ length: count }, (_, i) => round2(((i + 0.5) * durationSec) / count));
+}
+
+/** How many thumbnails fit a strip of this width (about one per 56 px, between 6 and 24). */
+export function thumbCount(widthPx: number): number {
+  return clamp(Math.round(widthPx / 56), 6, 24);
+}
+
+/** `0:08.4` style time for the selection bar. */
+export function formatTime(sec: number): string {
+  const s = Math.max(0, sec);
+  const whole = Math.floor(s);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}.${Math.floor((s - whole) * 10)}`;
+}
