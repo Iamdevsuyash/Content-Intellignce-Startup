@@ -20,15 +20,15 @@ export const mockPublishProvider: PublishProvider = {
   async fetchInsights(externalId: string): Promise<PostInsights> {
     const n = seed(externalId);
     const views = 800 + (n % 4200);
-    const reach = Math.round(views * (0.6 + ((n >> 8) % 30) / 100));
+    const reach = Math.round(views * (0.6 + ((n >>> 8) % 30) / 100));
     return {
       views,
       reach,
-      likes: Math.round(reach * (0.03 + ((n >> 4) % 6) / 100)),
+      likes: Math.round(reach * (0.03 + ((n >>> 4) % 6) / 100)),
       comments: Math.round(reach * 0.004),
-      shares: Math.round(reach * (0.005 + ((n >> 12) % 4) / 1000)),
-      saves: Math.round(reach * (0.01 + ((n >> 16) % 5) / 1000)),
-      avgWatchSec: 4 + ((n >> 20) % 12),
+      shares: Math.round(reach * (0.005 + ((n >>> 12) % 4) / 1000)),
+      saves: Math.round(reach * (0.01 + ((n >>> 16) % 5) / 1000)),
+      avgWatchSec: 4 + ((n >>> 20) % 12),
       updatedAt: new Date().toISOString(),
     };
   },
@@ -45,10 +45,10 @@ export const mockPublishProvider: PublishProvider = {
       days.push({
         date,
         reach,
-        impressions: Math.round(reach * (1.2 + ((n >> 8) % 30) / 100)),
-        engagement: Math.round(reach * (0.04 + ((n >> 4) % 5) / 100)),
+        impressions: Math.round(reach * (1.2 + ((n >>> 8) % 30) / 100)),
+        engagement: Math.round(reach * (0.04 + ((n >>> 4) % 5) / 100)),
         followers: base + Math.round(t / DAY_MS - 20_000) * 2,
-        profileVisits: 20 + ((n >> 12) % 60),
+        profileVisits: 20 + ((n >>> 12) % 60),
       });
     }
     return days;
