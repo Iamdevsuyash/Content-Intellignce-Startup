@@ -87,3 +87,27 @@ Flags (env, all default to current behaviour except the legal source disables th
 Each step: implement → add node:test cases → `npm run check` → small commit. The public contract of
 `/api/trends/scan` (202, dedupe, 15 min cache, `force`, polling shape, 4 min stale) is not touched; scan JSON
 gains additive fields only. Nothing publishes without human approval.
+
+## 7. Outcome (after phases 1–9)
+
+All nine phases were implemented as separate commits on `feature/live-trend-pipeline`; see
+`docs/TREND_PIPELINE.md` for the resulting architecture, flags and runbook. How the audit's points were resolved:
+
+- Test runner: kept `node:test` (no vitest). Package manager: npm.
+- Source ids: kept; the registry maps onto them. Only the scraping routes of Instagram, Reddit and YouTube were
+  turned off; official routes stay when credentials exist.
+- `rank.ts` is pure: `now` is required, helpers moved to `text.ts`, and a test fails if the file reads the clock,
+  uses randomness or imports anything that does I/O.
+- The safety regex was tightened for false positives (heart attack, bonfire, party, panic attack) and extended
+  for misses the golden set exposed (health misinformation, steroids and other drugs, adult content,
+  food-poisoning incidents). A model review (`TREND_SAFETY_LLM`) fails closed.
+- Risks: the per-instance cache is now a shared database cache with a cross-instance lease. The stale-scan
+  reaper (4 min) and `maxDuration` (300 s) are unchanged, as the brief required; a scan that finishes after it
+  was marked failed still overwrites that row with `ready`. The 210-second abort is unchanged, and the new
+  steps (cache, logging, optional safety review with a 20-second budget) fit inside it.
+- Golden labels are an author's judgement and unreviewed (see the evaluation section of the main document).
+
+Branch note: `main` has moved on since this branch was cut (the Prisma schema was split into
+`prisma/schema/*.prisma`, and `main` has its own `lib/trends` fetcher, `vercel.json` crons and `lib/cron.ts`).
+Merging means re-homing the new models into the split schema and moving the cron entry into `main`'s
+`vercel.json`; `src/lib/cron.ts` here is a verbatim copy of `main`'s.

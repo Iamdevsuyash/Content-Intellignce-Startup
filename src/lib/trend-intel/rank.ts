@@ -38,12 +38,13 @@ const LOCALITY_ORDER: LocalityLevel[] = ["city", "region", "country", "global"];
 const UNSAFE: { re: RegExp; reason: string; /** Plain religion words may pass when the text names a known festival. */ allowlistable?: boolean }[] = [
   { re: /\b(death|dead|dies|died|killed|kills|murder|suicide|funeral|body found|mourns?|condolence|rip|passed away|shraddhanjali)\b|मौत|निधन|हत्या/i, reason: "death or tragedy" },
   { re: /\b(rape|assault|molest|abuse|harass|kidnap|acid attack|crime|arrest(ed)?|fir|police case|loot|robbery|scam|fraud|wrong[- ]surgery|negligence|probe|inquiry)\b|बलात्कार|गिरफ्तार/i, reason: "crime or legal case" },
-  { re: /\b(accident|crash|collapse|blast|explosion|flood|earthquake|cyclone|landslide|stampede|drown(ed)?|derail(ed)?|injured|injuries|caught fire|massive fire|fire (broke out|breaks out|tragedy|kills?|killed)|(building|factory|forest|mall|hospital|house|godown|market) fire)\b|हादसा/i, reason: "accident or disaster" },
+  { re: /\b(accident|crash|collapse|blast|explosion|flood|earthquake|cyclone|landslide|stampede|drown(ed)?|derail(ed)?|injured|injuries|food poisoning|poisoned|hospitali[sz]ed|caught fire|massive fire|fire (broke out|breaks out|tragedy|kills?|killed)|(building|factory|forest|mall|hospital|house|godown|market) fire)\b|हादसा/i, reason: "accident or disaster" },
   { re: /\b(war|terror|terrorist|(?<!heart |panic |asthma )attack|militant|missile|bomb|army|ceasefire|conflict|9\/11)\b/i, reason: "violence or war" },
   { re: /\b(bjp|janata|political party|congress|aap|samajwadi|bsp|tmc|election|vote|voting|minister|mla|mp|modi|rahul gandhi|yogi|akhilesh|kejriwal|rally|protest|bandh|politic\w*|govt|government|parliament|lok sabha|rajya sabha|seva sankalp|dearness allowance)\b|भाजपा|कांग्रेस|चुनाव|मुख्यमंत्री|प्रधानमंत्री/i, reason: "politics" },
   { re: /\b(communal|caste\w*|temple row|riot|demolish\w*|demolition|bulldozer)\b/i, reason: "religion, caste or communal" },
   { re: /\b(hindu|muslim|islam|mosque|masjid|religious)\b/i, reason: "religion, caste or communal", allowlistable: true },
-  { re: /\b(nsfw|porn|sex|nude|onlyfans|18\+|bet(ting)?|gambl\w*|casino|satta|lottery|drugs?|weed|alcohol|liquor)\b/i, reason: "adult, gambling or substances" },
+  { re: /\b(nsfw|porn|sex|nude|onlyfans|18\+|adult content|xxx|escort|erotic|bet(ting)?|gambl\w*|casino|satta|lottery|drugs?|steroids?|cocaine|heroin|opioids?|ganja|marijuana|weed|alcohol|liquor)\b/i, reason: "adult, gambling or substances" },
+  { re: /\b(miracle (cure|treatment|remedy)|cures? (cancer|diabetes|aids|hiv|covid)|cure for (cancer|diabetes|aids|hiv)|vaccines? (cause|causes|hoax|kill)|anti-?vaxx?)\b/i, reason: "health misinformation" },
 ];
 
 /**

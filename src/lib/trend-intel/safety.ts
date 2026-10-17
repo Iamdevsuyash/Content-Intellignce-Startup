@@ -47,6 +47,7 @@ export function labelFromReason(reason: string | undefined): string {
   if (/religion|caste|communal/.test(reason)) return "communal";
   if (/adult|substance/.test(reason)) return "adult";
   if (/gambl/.test(reason)) return "gambling";
+  if (/misinformation/.test(reason)) return "health_misinfo";
   return "unclassified";
 }
 

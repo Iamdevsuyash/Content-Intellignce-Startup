@@ -1,0 +1,17 @@
+{
+  "note": "Regression floor for tests/golden-eval.test.ts. Rewrite with `npm run trends:eval -- --write-baseline` after an intended change.",
+  "v1": {
+    "precisionAtK": 1,
+    "ndcgAtK": 0.83,
+    "coverage": 1,
+    "overBlockRate": 0.008,
+    "localityShare": 0.621
+  },
+  "v2": {
+    "precisionAtK": 1,
+    "ndcgAtK": 0.795,
+    "coverage": 1,
+    "overBlockRate": 0.008,
+    "localityShare": 0.621
+  }
+}

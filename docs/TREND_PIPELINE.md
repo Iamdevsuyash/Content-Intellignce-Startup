@@ -1,186 +1,240 @@
 # Live Trend Pipeline — Architecture
 
-Sitare scrapes what is getting attention **right now and near the business** (search, X, YouTube
-Shorts, Instagram hashtags, Reddit, memes, LinkedIn, local news, weather and air quality),
-filters out what a brand must not touch, picks the trends a specific business can credibly
-ride, and turns one into a branded post through the existing generation pipeline.
+Sitare reads what is getting attention **right now and near the business** (search, news, weather and
+air, the festival calendar, and — when you opt in — X, Reddit, Instagram, YouTube and more), filters out
+what a brand must not touch, picks the trends a specific business can credibly ride, and turns one into
+a branded post through the existing generation pipeline. A person approves every post; nothing here
+publishes.
 
 ```
-Business profile ──► location + vocabulary ──► 10 source adapters (parallel, cached, polite)
-                                                   │  TrendSignal[] (one shape for every platform)
-                                                   ▼
-                                    rank: cluster · momentum · locality · recency
-                                          · cross-platform bonus · safety filter
-                                                   │  RankedTrend[]
-                                                   ▼
-                                    match: LLM business fit  ─or─  rules playbook
-                                                   │  TrendMatch[] (angle, hook, format, visual)
-                                                   ▼
-                       GenerationInput.trend ──► script → storyboard → asset selection
-                                                 → image generation → composition → QC
-                                                   ▼
-                                       1080×1350 branded post + caption + hashtags
+Business + service area ──► location (PIN → state, city, languages, per-source targets)
+                                   │
+        enabled sources (registry, legal status, shared DB cache, health counters)
+        google-trends · google-news · google-suggest · local-conditions · calendar · youtube(API) · [opt-in: x, reddit, instagram, memes, linkedin]
+                                   │  TrendSignal[] (one shape, with geoLevel / geoKey / lang / sourceRank)
+                                   ▼
+                  observations logged (fresh fetches only, no handles)
+                                   ▼
+        rank v1 (default)  ─or─  rank v2 (baseline popularity · weighted RRF · locality · recency)
+              + regex safety pre-block  ·  optional model safety review (fails closed)
+                                   │  RankedTrend[]
+                                   ▼
+        match v1 (LLM or playbook)  ─or─  match v2 (sub-scores → fit in code · diversity · no repeats)
+                                   │  TrendMatch[]
+                                   ▼
+        feedback: shown · dismissed · accepted · generated · approved · published
+                                   │                        ▼
+                                   │               nightly weights job → SourceReliability → v2 weights
+                                   ▼
+        GenerationInput.trend ──► script → storyboard → assets → image → composition → QC (+ healthcare trend rules)
 ```
 
-Related: [ARCHITECTURE.md](ARCHITECTURE.md) · [GENERATION_PIPELINE_PLAN.md](GENERATION_PIPELINE_PLAN.md) ·
-[CONFIGURATION.md](CONFIGURATION.md) · [API.md](API.md)
+Related: [ARCHITECTURE.md](ARCHITECTURE.md) · [TREND_PIPELINE_AUDIT.md](TREND_PIPELINE_AUDIT.md) (the audit this upgrade started from) ·
+[GENERATION_PIPELINE_PLAN.md](GENERATION_PIPELINE_PLAN.md) · [CONFIGURATION.md](CONFIGURATION.md) · [API.md](API.md)
 
-## Where the code lives
+## Feature flags
 
-| Concern | File | Notes |
+Everything new is off or equal to the old behaviour unless noted. The public contract of
+`POST/GET /api/trends/scan` (202 + `after()` + polling, running-scan dedupe, 15-minute reuse, `force`,
+4-minute stale marking) is unchanged; scan JSON only gained optional fields.
+
+| Variable | Default | Effect |
 |---|---|---|
-| Contracts | `src/lib/trend-intel/types.ts` | `TrendSignal`, `RankedTrend`, `TrendMatch`, `TrendScanContent`, `SourceReport` |
-| Polite HTTP | `src/lib/trend-intel/http.ts` | Per-host spacing, retries with `Retry-After`, 30-min shared cache, request coalescing, RSS/HTML helpers, Indian number parsing (lakh/crore) |
-| Location | `src/lib/trend-intel/location.ts` | "Varanasi, Uttar Pradesh" → city, state + ISO code (`IN-UP`), country, `hl`, coordinates (Open-Meteo geocoding; static tables offline) |
-| Vocabulary | `src/lib/trend-intel/vocabulary.ts` | Per-industry keywords, search terms, seed hashtags, subreddits, "bridges"; business words from services/description |
-| Sources | `src/lib/trend-intel/sources/*.ts` | One adapter per platform (below) |
-| Collector | `src/lib/trend-intel/collect.ts` | Runs all adapters in parallel, 30 s budget each; failures become report rows, never scan failures |
-| Ranking + safety | `src/lib/trend-intel/rank.ts` | Pure functions |
-| Matching | `src/lib/trend-intel/match.ts` | `runAITask` (provider-agnostic) with Zod schema; short keys `T1…` so the model cannot invent trends |
-| Rules playbook | `src/lib/trend-intel/playbook.ts` | No-LLM matching: opportunity types → industry-specific angle, hook (≤ 40 chars), format, visual |
-| Orchestration | `src/lib/trend-intel/service.ts` | `scanTrends`, `startTrendScan` / `runTrendScan` (persisted), `matchToGenerationInput` |
-| Pipeline hand-off | `src/lib/pipeline/trend.ts`, `stages/script.ts`, `stages/storyboard.ts` | Trend brief in the copy and art-direction prompts; trend hashtags lead |
-| API | `src/app/api/trends/scan`, `src/app/api/trends/generate` | Async job + polling, like generations |
-| UI | `src/components/trends/live-trends.tsx` | Trends page → "Live trends for your business"; Generator shows "Riding a live trend" |
-| Persistence | `TrendScan` (Prisma + in-memory) | Migration `20261007120000_add_trend_scans` (RLS) |
+| `TREND_SOURCES_ENABLED` | defaults below | Comma list: `reddit,x` adds, `-google-news` removes, `all` enables everything. |
+| `TREND_RANK_V2` | `false` | Serve rank v2 **and** match v2. |
+| `TREND_SHADOW_MODE` | `false` | Also compute the other ranking and store it in `content.shadow` (`overlapTop10` included). The served one is untouched. |
+| `TREND_SAFETY_LLM` | `false` | Model safety review of the served ranking. Fails closed. |
+| `TREND_THOMPSON` | `false` | v2 weights drawn from each source's posterior, seeded per scan. |
+| `TREND_ADMIN_EMAILS` | none | Who may open `/admin/trends/sources` (without it: any signed-in user in development, nobody in production). |
+| `CRON_SECRET` | none | Required by the nightly job route (it refuses without it). |
+| `YOUTUBE_API_KEY` | none | Turns the YouTube source on (API only; page scraping was removed). |
+
+**Sources on by default:** `google-trends`, `google-news`, `google-suggest`, `local-conditions`,
+`calendar`, and `youtube-shorts` (only with the key). **Off by default (opt in with
+`TREND_SOURCES_ENABLED`):** `reddit` (needs written approval from Reddit for commercial use), `x`,
+`instagram`, `memes`, `linkedin` (all scrape pages or need a licence). Each gets a warning in the log when
+opted in. A disabled source shows as `skipped` with the reason in the scan's source report.
+
+## Where the code lives (`src/lib/trend-intel/`)
+
+| Concern | File |
+|---|---|
+| Contracts | `types.ts` — `TrendSignal` (+ `geoLevel`, `geoKey`, `lang`, `sourceRank`), `RankedTrend`, `TrendMatch`, `TrendScanContent`, `WorkspaceLocation`, `SourceTargets` |
+| Source registry | `registry.ts` — id, enabled, geo levels, TTL, prior weight, legal status; env parsing |
+| Shared cache + single flight | `source-cache.ts`, `store.ts` (`SourceCache`; memory or Postgres) |
+| Health counters | `health.ts` (`SourceHealthDaily`) |
+| Polite HTTP | `http.ts` (per-host spacing, retry, in-process cache), pure text helpers in `text.ts` |
+| Location | `location.ts`, `pincode.ts`, `regions.ts`, `workspace-location.ts`, `geo.ts` (`fetchWithFallback`, geo keys) |
+| Sources | `sources/*.ts`, calendar data in `events.ts` + `data/local-events/*.json` |
+| Ranking | `rank.ts` — **pure** (no clock: `now` is an argument; weights and baselines are arguments) |
+| Safety | regex in `rank.ts`; model review in `safety.ts` |
+| Matching | `match.ts` (v1 and v2), `playbook.ts` (no-LLM ideas, festival templates, meme layouts) |
+| Learning | `observe.ts`, `learning-store.ts`, `feedback.ts`, `baselines.ts`, `reliability.ts` (pure), `weights.ts`, `weights-job.ts` |
+| Orchestration | `service.ts` |
+| Report and eval | `report.ts`, `eval.ts` |
 
 ## Sources
 
-Every adapter returns `{ signals, via }`; `via` names the route that answered so the UI shows how
-the data was obtained. Official APIs are used when credentials exist; public pages otherwise.
+| Source | Captures | Route | Locality | Legal status | Cache TTL |
+|---|---|---|---|---|---|
+| google-trends | Searches spiking now, volume, news links | Public "Trending now" RSS: state feed (`geo=IN-MH`), falls back to country when the state feed has fewer than 3 items (sub-national support is unverified; the fallback is logged) | state / country | ok | 15 min |
+| google-news | What is happening in the city | News RSS in English, the customers' regional language edition, and the locality | city | ok | 30 min |
+| google-suggest | What locals type about the niche | Autocomplete for `<service> <locality or city>` in the customers' language, plus native-script spellings | city | ok | 24 h |
+| local-conditions | Heat, cold, rain, UV, humidity, AQI, season | Open-Meteo (free, no key) | city | ok | 60 min |
+| calendar | Festivals and local events | Bundled calendar (+ `LocalEvent` rows); no network | city / state / national | ok | per day |
+| youtube-shorts | Niche videos by views | Data API `search.list` for `<service> <city>`, last 7 days, by view count, `regionCode` (`mostPopular` is music/film/gaming only, so it is not used) | country | downgraded (needs a key) | 6 h |
+| reddit, x, instagram, memes, linkedin | as before | as before | — | approval-required / scrape-risk | 30 min – 12 h |
 
-| Source | What it captures | Route (in order) | Locality | Notes |
-|---|---|---|---|---|
-| Google Trends | Searches spiking today, approx. volume, picture, news links | Public "Trending now" RSS for the country **and the state** (`geo=IN-UP`) | region / country | State feed is the most local search signal available without a key |
-| Google News | What is happening in the city this week | News RSS search `"<city> when:3d"` | city | Mostly used as local context; politics/crime filtered |
-| Google search demand | What locals type about the niche ("teeth whitening cost in varanasi", "dentist varanasi lanka") | Autocomplete for `<service> <city>` | city | Job searches dropped. Strongest local-intent signal |
-| X (Twitter) | Trending hashtags/topics, persistence across hours | trends24.in city page → country page → getdaytrends.com | city / country | Official trends API needs a paid tier |
-| YouTube Shorts | Niche Shorts getting views (local, this week, under the top hashtag) | Data API v3 with `YOUTUBE_API_KEY` → `ytInitialData` on public search/hashtag pages (Shorts filter) | city when the title names it, else country | View counts parsed incl. "27 lakh views" |
-| Instagram | Hashtag volumes for the niche and the city; top posts with a token | Graph API Hashtag Search (`IG_ACCESS_TOKEN` + `IG_USER_ID`) → public web endpoint → best-hashtags.com post counts | city tags / global | Instagram blocks anonymous servers on many networks; the fallback still gives real IG post counts |
-| Reddit | City, country and industry community discussion | OAuth API with `REDDIT_CLIENT_ID/SECRET` (scores, comments) → public RSS (multireddit, one request) | city / country | Anonymous RSS is throttled (429); spacing 5 s per host |
-| Memes | Meme formats and templates people are remixing | Reddit meme subs (+ templates sub) · imgflip templates API · this week's meme Shorts on YouTube | country / global | Any one route is enough; pictures are third-party (see *Rights*) |
-| LinkedIn | Professional conversation in the industry | LinkedIn posts/articles indexed by Google News (`site:linkedin.com`, 14 days) | country | No public trends API; job ads filtered |
-| Local conditions | Heatwave, cold wave, heavy rain, UV, humidity, **AQI**, season | Open-Meteo forecast + air-quality APIs | city | Only notable conditions become signals (an ordinary day yields none) |
+Every answer is cached in the database (`SourceCache`, keyed by source + geography + language + query
+hash) with an in-process single flight and a cross-instance lease, so a city costs one fetch per source per
+window across all instances. Database trouble never fails a source.
 
-Live check on 2026-10-07 for a dental clinic in Varanasi: **10/10 sources, ~285 signals, ~20 s**
-(`npm run trends:scan`).
+## Location
+
+`Workspace.location` stays as free text. The confirmed service area is `WorkspaceLocation` (country,
+state code like `IN-MH`, district, city and canonical city, locality, PIN, coordinates, customer
+languages, service radius, metro cluster). Onboarding starts with the PIN (`/api/location/pincode`: offline
+table first, then Open-Meteo for locality names), then city, languages (pre-selected from the state),
+radius. Existing workspaces get an unconfirmed row from `npm run trends:backfill-locations`, and the Trends
+page shows "Confirm your area" until the owner confirms.
+
+`resolveWorkspaceGeo` returns the hierarchy `["IN", "IN-MH", "IN-MH:pune", "IN-MH:pune:411038"]` and
+per-source targets (news editions and queries, trends feeds in fallback order, suggest language and
+place, weather coordinates, city subreddit, X WOEID — the WOEID table is **unverified**).
+
+**PIN data is prefix-level** (`data/india-pincodes.json`: 3-digit prefixes with a city and coordinates,
+and the state from PIN ranges). It places most Indian PINs at state level and about 65 metro prefixes at
+city level. For exact PINs and locality chips, download the official All India Pincode Directory CSV and run
+`npm run trends:import-pincodes -- --csv <file>`.
 
 ## Ranking
 
-All pure functions in `rank.ts`, unit-tested.
+### v1 (default, unchanged)
 
-- **Momentum (0–100, per source):** volume percentile (log scale; ties take the mid-rank) blended
-  65/35 with list position; X trends get up to +20 for hours on the list; conditions use their
-  intensity (e.g. AQI 158 → 69).
-- **Score:** `momentum × sourceWeight × localityWeight × recency + corroboration`
-  - source weight: Google Trends 1.0 · X / YouTube Shorts / local conditions 0.9 · Instagram / memes 0.8 · Reddit 0.75 · Google search / News 0.7 · LinkedIn 0.6
-  - locality: city 1.0 · region 0.9 · country 0.75 · global 0.55
-  - recency: items older than 7 days fade to 0.5 over a month
-  - corroboration: +10 per extra platform carrying the same trend (max +25)
-- **Clustering:** titles are normalised (accents, camel-case hashtags, Devanagari marks) and merged
-  on token Jaccard ≥ 0.5, or containment for short titles (`#Diwali` ↔ `Diwali 2026 date`). A
-  single tag inside a long video title is *not* the same trend.
-- **Relevance (0–100):** business vocabulary hits (industry keywords + services + profile words);
-  conditions start at 55 (+20 for health, beauty, food, fitness); memes 30.
-- **Safety:** death/tragedy, crime and legal cases, accidents/disasters, violence/war, politics,
-  religion/caste/communal, adult/gambling/substances → `safe: false` with a reason. Unsafe trends
-  are kept in the scan for transparency (UI: "Show N filtered") but never offered for content.
-- **Candidates for matching:** safe trends ordered by `0.55·score + 0.45·relevance`, max 6 per
-  source, 30 total — one noisy platform cannot crowd out the rest.
+`score = momentum × sourceWeight × localityWeight × recency + corroboration`, clustering by token overlap.
+Pinned by a golden regression test (`tests/trend-rank.test.ts`).
 
-## Matching a trend to the business
+### v2
 
-`matchTrendsToBusiness` sends the business profile (`summarizeBusiness`), the audience location
-and the candidates to the configured LLM through `runAITask` (Claude / OpenAI / Gemini / any
-OpenAI-compatible endpoint). The model returns up to 6 picks with `fitScore`, `angle`, `hook`,
-`localConnection`, `format` (meme / reel / carousel / image / story), `formatNotes`, `visualIdea`
-(original image, never a copy of the meme), `hashtags` and `risk`. Healthcare businesses get
-extra rules (no cure claims, fear-mongering, before/after promises, medicine names or doses).
+- **Popularity** `100·Φ(z)`, `z = (log10(raw+1) − median) / (1.4826·max(MAD, 0.05))`, against a per-source,
+  per-geography baseline of the last 30 days of observations. A baseline needs `n ≥ 200`; the order of
+  fallback is city → state → country → percentile within this scan.
+- **Weighted reciprocal-rank fusion** `Σ_s w_s / (k + rank_s)` with `k = 60`; a source with no list
+  (failed or empty) contributes nothing.
+- **Final score** `100 · fused / fusedMax · locality · recency · (0.7 + 0.3·popularity/100)` with locality
+  city 1.0 · state 0.9 · country 0.75 · global 0.55 and the 7-day fade. There is no per-platform bonus (RRF
+  already rewards agreement).
+- **Clustering**: token overlap by default; `clusterByEmbedding` (cosine ≥ 0.82 plus an entity guard that
+  stops "Diwali 2025" merging with "Diwali 2026") exists behind a mode flag but **the repository has no
+  embedding provider**, so it is not wired to anything yet.
+- **Candidates**: safe only; `0.45·relevance + 0.35·score + 0.20·industry affinity`; at most 6 per source and
+  30 in total; 4 slots reserved for the best items of the least-picked sources (seeded, reproducible).
+- **Weights** are the static priors until the nightly job has data, and equal them exactly with none.
 
-Without a model — or if it returns nothing valid — the **rules playbook** (`playbook.ts`) does
-the matching deterministically:
+### Safety
 
-| Opportunity | From | Example (dental clinic, Varanasi) |
-|---|---|---|
-| condition | weather / AQI / season | AQI 157 → "Smoggy air? Your mouth notices too" (image) |
-| local-search | Google autocomplete | "teeth whitening cost in varanasi" → "Teeth whitening cost in Varanasi?" (FAQ carousel) · "dentist varanasi lanka" → "Looking for a dentist in Lanka?" |
-| niche-format | relevant Shorts / topics | "Fixing clear aligners…" → "Aligners: myth or fact?" (reel beat) |
-| meme | meme formats (friendly/witty brands only) | setup/punchline meme with an original reaction-shot image |
-| hashtag | busy relevant hashtag | tip post carrying the tag |
-| local-moment | relevant city news | joins the local conversation |
+1. **Regex pre-block** (always on): death and tragedy, crime, accidents, violence, politics, communal
+   conflict, adult / gambling / drugs, health misinformation, food-poisoning incidents. Plain religion words
+   are allowed only next to a known festival name; riots, demolition, caste and communal terms always block.
+2. **Model review** (`TREND_SAFETY_LLM`): batches of 40 titles, labels `tragedy · crime · politics ·
+   communal · adult · gambling · health_misinfo · celebration · safe` with a confidence. Unsafe on a bad label,
+   on confidence below 0.7, on any failure or timeout (20 s). With no model configured the regex verdict
+   stands. Weather and calendar items skip the model.
+3. **Solemn occasions** (e.g. Pitru Paksha) pass safety but carry a "no promotional tone" flag into matching
+   and the content prompts.
 
-At most two ideas per type and no duplicate hooks, so the shortlist is varied.
+## Matching
 
-## Into the content pipeline
+`matchTrendsToBusiness` (v1) as before. **v2** asks the model for 1–5 sub-scores (relevance, local
+connection, timeliness, brand safety, effort) and computes `fit = 100·(0.35R + 0.25L + 0.20T + 0.20S)/5 ·
+(1 − 0.05·(effort−1))` in code; at most two matches per kind and at least one city-level trend when any is a
+fit; clusters this workspace dismissed or posted in the last 14 days are not offered again; the prompt
+carries the customers' languages and the solemn flag. Healthcare rules (no cure claims, fear, before/after,
+medicine names or doses) apply in the prompt **and** as a QC rule on the finished post
+(`healthcare_trend_claim`). Without a model the deterministic playbook answers, now with festival templates
+and structure-only meme layouts (the picture is always original).
 
-`matchToGenerationInput(match)` builds a normal `GenerationInput` with an extra `trend` block
-(validated by `generationInputSchema`). The server rebuilds it from the stored scan
-(`POST /api/trends/generate {scanId, trendId}`), so the browser never supplies trend text.
+## Learning loop
 
-- **script:** a "LIVE TREND TO RIDE" brief (angle, hook, why locals care, format; meme →
-  setup/punchline). Trend hashtags always lead the final tags (`mergeTrendHashtags`).
-- **storyboard:** the visual direction; memes echo the *structure* with an original photo.
-- **asset selection / image generation / composition / QC:** unchanged — the business's own
-  photos are still preferred, text is typeset by the composer, QC checks copy, claims and contrast.
+`TrendObservation` (fresh fetches only, handles scrubbed), `TrendCluster` (what each workspace saw),
+`TrendFeedback` (shown with position, dismissed, accepted, generated, approved, published; each row carries
+the reciprocal-rank share of every source) and `TrendPostLink` (generation → trend → post). The nightly job
+(`/api/cron/trend-weights`, `npm run trends:weights`) computes, per source and per scope (global, industry,
+state, industry × state): health EWMA × freshness, corroboration, RBO self-consistency, lead-lag against
+Google Trends, unique contribution, a Beta posterior of the reward rate with hierarchical priors (strength
+20), and `weight = [λ + (1−λ)·(0.4+1.2R)·(0.95+0.1U)] · prior · health`, `λ = 50/(50+n)`, clamped to
+[0.2, 1.5], changing at most ±20 % a day from the previous version (the prior on the first night).
+Rewards: shown 0, dismissed 0, accepted 0.3, generated 0.6, approved or published 1.0, +0.5 for a published
+post above the workspace's median engagement (cap 1.5). Scans read the latest version by the most specific
+scope with at least 20 events. Versions are kept (`SourceReliability`) for the history chart.
 
-## Images: "use the picture of the meme or topic"
+## Reliability report
 
-Trend pictures (news photos, Shorts thumbnails, meme images) are third-party content. Sitare
-stores the URL and credit with the trend and shows it as a **reference** next to the match. The
-post itself uses an **original** generated image (or the business's own photo) that follows the
-trend's visual idea. Reusing the actual meme picture in a commercial post needs the rights
-holder's permission; if a business has it, upload the image to Brand Assets and pick it in the
-generator.
+`/admin/trends/sources` and `npm run trends:report` show, per source and area: ok / empty / error / 429
+rates, p50 / p95, item count against the 7-day median, newest item age, self-consistency; and per source:
+agreement heatmap, lead-lag, unique contribution, the feedback funnel, weight against prior with history, and
+weekly PSI drift. Alerts (item count down more than half, health under 0.3 for three days, PSI above 0.25)
+only **suggest**; nothing is disabled automatically.
 
-Image providers (`src/lib/ai/image/`): Cloudflare Workers AI (FLUX.2 klein, free tier),
-**Hugging Face Space** (FLUX.1-schnell, works without a key within a small anonymous ZeroGPU
-quota; `HF_TOKEN` raises it; WebP output is converted to PNG with sharp), offline mock.
+## Data model (Prisma, all additive)
 
-## Execution, efficiency and cost
+`SourceCache`, `SourceHealthDaily`, `LocalEvent`, `WorkspaceLocation`, `TrendObservation`, `TrendCluster`,
+`TrendFeedback`, `SourceReliability`, `TrendPostLink`, and on `TrendScan`: `rankVersion`, `weightsVersion`,
+`weightsSnapshot`. Tenant tables (`WorkspaceLocation`, `TrendCluster`, `TrendFeedback`, `TrendPostLink`) have
+the workspace-membership RLS rule; global tables have RLS on and no policy (server only). Migrations:
+`20261018100000_source_cache_health`, `…110000_local_events`, `…120000_workspace_locations`,
+`…130000_trend_observation_feedback`. Without `DATABASE_URL` everything runs against an in-memory store.
 
-- **Async:** `POST /api/trends/scan` creates a `TrendScan` row and returns 202; the scan runs in
-  `after()`; the UI polls `GET /api/trends/scan`. A running scan is reused; a ready one younger
-  than 15 minutes is returned unless `force: true`. Stale scans fail after 4 minutes.
-- **Shared cache:** every fetch is cached for 30 minutes (geocoding 7 days, hashtag pages 12 h,
-  weather 3 h) and concurrent identical requests share one in-flight promise, so businesses in
-  the same city cost one fetch per source per window.
-- **Polite:** per-host spacing (Reddit 5 s, YouTube 0.8 s, Google 0.4 s), max 2–3 attempts,
-  `Retry-After` honoured, browser-like headers, no login walls bypassed.
-- **Bounded:** ~20 HTTP requests per uncached scan; one LLM call for matching (~2.5k tokens).
-  Images: $0 on Cloudflare's free tier or the HF Space; ~$0.002 at paid Workers AI rates.
+## Runbook
 
-## API
+1. **Deploy the migrations** (`prisma migrate deploy`). They only add tables and columns.
+2. **Seed the calendar** (optional; the bundled file works without it): `npm run trends:seed-events`. The 2026
+   and 2027 dates are curated by hand and **approximate: verify them against a panchang or an official
+   holiday list**. `CALENDARIFIC_API_KEY=… npm run trends:import-events -- --year 2027 [--state IN-MH]`
+   imports more.
+3. **Backfill service areas**: `npm run trends:backfill-locations`.
+4. **Schedule the weights job** — add to `vercel.json` (this branch does not carry that file; `main` has one):
+   `{ "path": "/api/cron/trend-weights", "schedule": "30 21 * * *" }` and set `CRON_SECRET`.
+5. **Roll out ranking v2 safely**: set `TREND_SHADOW_MODE=true`, let scans run, watch
+   `content.shadow.overlapTop10` and the report, then set `TREND_RANK_V2=true`. Turn `TREND_SAFETY_LLM` on
+   separately.
+6. **A source misbehaves**: `/admin/trends/sources`, then `TREND_SOURCES_ENABLED=-<source>` and redeploy.
 
-| Route | Body | Returns |
-|---|---|---|
-| `GET /api/trends/scan` | — | Latest `TrendScan` (status `running` / `ready` / `failed`; `content: TrendScanContent`) or `null` |
-| `POST /api/trends/scan` | `{ force?: boolean }` | 202 + scan (new or running), or 200 + fresh ready scan |
-| `POST /api/trends/generate` | `{ scanId, trendId, platform?, notes? }` | 202 + `ContentGeneration`; poll `GET /api/generations/[id]` |
-
-## Testing
+## Commands
 
 | Command | What it does |
 |---|---|
-| `npm test` (`tests/trend-intel.test.ts`, `tests/trend-platform.test.ts`) | Parsers for every source (fixtures), number parsing, location, safety, ranking/clustering, candidate balance, playbook hooks, mock matching, generation hand-off, a full `scanTrends` with stubbed network, HF provider, local auth, scan persistence |
-| `npm run trends:scan -- --industry healthcare-dental --location "Varanasi, Uttar Pradesh"` | **Live** scrape of all sources; prints source health, top trends (with unsafe reasons) and matches; exits 1 if fewer than half the sources answer |
-| `npm run trends:pipeline -- --name "Kashi Smile Dental Studio" --pick 1` | **Live** end to end: register business → scan → match → generate the post → `.data/trend-post-1.png` |
+| `npm test` | Everything below, offline (parsers, rank v1 regression, rank v2 maths, reliability, safety, matching, location, calendar, cache, report, golden eval) |
+| `npm run trends:scan -- --industry dermatologist --city "Kolkata, West Bengal"` | **Live** scan; prints source health, trends, matches. Sources that are off by default show `OFF` and do not count against the run |
+| `npm run trends:pipeline -- --name "…" --pick 1` | **Live** end to end to a PNG |
+| `npm run trends:eval` | Golden-set evaluation of v1 and v2 (`-- --groups`, `-- --write-baseline`) |
+| `npm run trends:report` | Reliability report (`-- --json`) |
+| `npm run trends:weights` | Run the nightly weights job now |
+| `npm run trends:seed-events`, `trends:import-events`, `trends:backfill-locations`, `trends:import-pincodes` | Data jobs described above |
 
-Run them from the project folder. `--industry` takes an id (`healthcare-clinic`) or an everyday name (`dermatologist`, `dentist`, `gym`, `salon`, `cafe`, …); `--city` (or `--location`) is cleaned up (`"<kolkata, westbengal"` → `Kolkata, West Bengal`). In **PowerShell** a bare `--` is swallowed, so either quote it or leave it out:
+## Evaluation
 
-```powershell
-cd C:Users<you>OneDriveDesktopatartupContent-Intellignce-Startup
-npm run trends:scan '--' --industry dermatologist --city "Kolkata, West Bengal" --name "Glow Skin Clinic"
-npm run trends:scan --industry dermatologist --city "Kolkata, West Bengal"   # also works
-```
+`tests/fixtures/golden-trends/golden.json`: 325 (business, trend) pairs, 6 industries × 5 cities, each with a
+fit grade 0–2 and a safe flag. `npm run trends:eval` and `tests/golden-eval.test.ts` (part of `npm test`, so
+CI) compute precision@6, nDCG@6, coverage, locality share, **safety false-negative rate (must be 0)** and
+over-block rate, for both versions, and fail on a safety miss or a drop of more than 0.05 from
+`baseline.json`.
+
+**Read the numbers with care.** The labels are one author's judgement and every pair is marked
+`reviewed: false`; precision and nDCG are only as good as that. The playbook only offers trends it can write
+about, so precision@6 is 1.0 and says little; nDCG@6 (v1 0.83, v2 0.80 at the time of writing) is the more
+telling figure, and on this set v2 is **not** better than v1, which is why v2 stays behind a flag and shadow
+mode comes first. The safety rules were extended after the first run found unsafe items reaching the
+candidates, using the set's own unsafe examples, so zero misses on this set does not prove zero misses
+elsewhere; the model review is the real second line of defence.
 
 ## Limitations and next steps
 
-- Scraped HTML (trends24, YouTube, best-hashtags) can change without notice; each adapter
-  degrades to an error row, and the parsers are covered by fixtures so breakage is quick to fix.
-  Prefer the official routes in production: YouTube Data API key, Instagram Graph API, Reddit OAuth.
-- No historical series yet: momentum is a snapshot. Storing signals per scan (or daily per city)
-  would give true growth rates and feed the existing `Trend` model and the performance loop.
-- Video formats are matched (reel beats, meme formats) but the pipeline renders image posts;
-  video rendering reuses the same `scenes[]` storyboard later.
-- With no LLM key, copy and matching come from the deterministic playbooks; a free Gemini key
-  (or any provider) gives model-written angles and captions without code changes.
+- The 2026/27 festival dates, the X WOEID table and the PIN prefix table are from memory or approximate (see above).
+- Embedding clustering needs an embedding provider; none exists in the repository.
+- Scraped sources can change without notice; the registry keeps them off by default and the report shows when
+  one breaks.
+- Reward signals for `approved` / `published` need the screens that approve and publish to call
+  `recordGenerationEvent`; on this branch no such screen exists, so those events stay empty until they do.
+- Video formats are matched (reel beats, meme layouts) but the pipeline renders image posts.
+- The weights job and the report assume Postgres; in memory mode they run on empty data.
