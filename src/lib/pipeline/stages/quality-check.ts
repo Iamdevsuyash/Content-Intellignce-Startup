@@ -15,6 +15,7 @@ import { runAITask } from "@/lib/ai/client";
 import { summarizeBusiness } from "@/lib/ai/context";
 import type { GenerationInput, Workspace } from "@/lib/types";
 import { COPY_TARGETS, IMAGE_POST_SIZE, type PostScript, type Scene } from "../schemas";
+import { healthcareTrendIssues, isHealthcareIndustry } from "../trend";
 import type { StageOptions } from "./options";
 
 export const QC_RETRY_STAGES = ["script", "storyboard", "composition"] as const;
@@ -58,7 +59,7 @@ const URL_LIKE = /(https?:\/\/|www\.)\S+/i;
 /** Claims that platforms and (for clinics) medical advertising rules treat as risky. */
 const RISKY_CLAIMS = /\b(guarantee[ds]?|100\s?%|risk[- ]free|miracle|cure[sd]?|permanent(ly)? (fix|cure)|best in (the )?(city|town|india|world)|no side effects)\b/i;
 
-export function deterministicChecks({ script, scene, composition, workspace }: QualityCheckInput): QcIssue[] {
+export function deterministicChecks({ script, scene, composition, workspace, input }: QualityCheckInput): QcIssue[] {
   const issues: QcIssue[] = [];
   const add = (severity: QcIssue["severity"], stage: QcRetryStage, check: string, message: string) => issues.push({ severity, stage, check, message });
   const onImage = [script.headline, script.supportingLine, script.cta];
@@ -81,6 +82,11 @@ export function deterministicChecks({ script, scene, composition, workspace }: Q
   if (risky) {
     const regulated = /health|dental|clinic|medical|pharma|wellness|fitness/i.test(workspace.industry);
     add(regulated ? "error" : "warning", "script", "risky_claim", `Avoid unverifiable claims like "${risky}"${regulated ? " — healthcare advertising rules prohibit them" : ""}.`);
+  }
+
+  // A healthcare post riding a trend gets the strictest copy rules (no cures, fear, before/after, medicines).
+  if (input.trend && isHealthcareIndustry(workspace.industry)) {
+    for (const problem of healthcareTrendIssues([...onImage, script.caption])) add("error", "script", "healthcare_trend_claim", `Healthcare trend post: ${problem}.`);
   }
 
   const words = script.caption.split(/\s+/).filter(Boolean).length;

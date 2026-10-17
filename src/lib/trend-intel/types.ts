@@ -273,6 +273,12 @@ export interface TrendMatch {
   url?: string;
   imageUrl?: string;
   imageCredit?: string;
+  /** Matching v2: the sub-scores `fitScore` is computed from (each 1–5; effort 1 = easy). */
+  scores?: { relevance: number; localConnection: number; timeliness: number; brandSafety: number; effort: number };
+  /** Matching v2: why the scores are what they are. */
+  scoreReason?: string;
+  /** "solemn": respectful tone only, no offers or promotion. */
+  tone?: "solemn";
 }
 
 /** The ranking that was computed beside the served one (TREND_SHADOW_MODE). */

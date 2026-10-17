@@ -12,6 +12,7 @@ const trendSchema = z.object({
   hashtags: z.array(z.string().trim().min(2).max(40)).max(15).default([]),
   sources: z.array(z.string().trim().max(40)).max(10).default([]),
   url: z.string().url().max(1000).optional(),
+  tone: z.enum(["solemn"]).optional(),
 });
 
 /** Request body for creating a generation (validated at the API boundary). */

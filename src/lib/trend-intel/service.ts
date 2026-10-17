@@ -13,18 +13,22 @@ import { getRepository } from "@/lib/data";
 import type { GenerationInput, Platform, TrendScan, Workspace } from "@/lib/types";
 import { collectSignals, type CollectOptions } from "./collect";
 import { resolveWorkspaceGeo } from "./location";
-import { matchTrendsToBusiness } from "./match";
+import { matchTrendsToBusiness, matchTrendsToBusinessV2 } from "./match";
 import { festivalAllowlist, mergeEvents } from "./events";
 import { loadBaselines } from "./baselines";
 import { utcDay } from "./health";
 import { rankConfigFromEnv, rankSignals, rankSignalsV2, selectCandidates, selectCandidatesV2, topKOverlap, type RankConfig, type RankVersion } from "./rank";
 import { getTrendStore } from "./store";
-import { recordClusters, recordObservations } from "./observe";
+import { recentKeysFor } from "./feedback";
+import { clusterKeyOf, recordClusters, recordObservations } from "./observe";
+import { applySafety, classifyTrends, labelsOf, needsModelCheck, safetyLlmEnabled } from "./safety";
 import { hashId } from "./text";
 import { loadRankWeights, staticWeights, STATIC_WEIGHTS_VERSION, type RankWeights } from "./weights";
 import type { RankedTrend, TrendMatch, TrendScanContent, TrendSignal } from "./types";
 import { buildTrendQuery, businessKeywords } from "./vocabulary";
 
+/** Most trends sent to the safety model per scan (the best by score and relevance). */
+const SAFETY_REVIEW_LIMIT = 80;
 /** Ranked trends kept in a scan (the UI shows them; the rest is noise). */
 const KEEP_TRENDS = 60;
 export { STATIC_WEIGHTS_VERSION };
@@ -51,6 +55,8 @@ export interface DetailedScan {
   now: number;
   rankVersion: RankVersion;
   weights: RankWeights;
+  /** Persistable safety label per trend id (when the model review ran). */
+  safetyLabels: Record<string, string>;
 }
 
 export async function scanTrends(workspace: Workspace, opts: ScanOptions = {}): Promise<TrendScanContent> {
@@ -74,21 +80,31 @@ export async function scanTrendsDetailed(workspace: Workspace, opts: ScanOptions
   const cfg = opts.rankConfig ?? rankConfigFromEnv(process.env);
   // Weights only matter to v2; v1 keeps its constants, so a v1-only scan records the static prior.
   const weights = cfg.serve === "v2" || cfg.shadow ? await loadRankWeights({ industry: workspace.industry, stateCode: location.regionCode, seed: scanSeed(workspace.id, now) }) : staticWeights();
-  const runV1 = () => {
-    const ranked = rankSignals(signals, rankOpts);
-    return { ranked, candidates: selectCandidates(ranked, maxCandidates) };
-  };
-  const runV2 = async () => {
-    const baselines = await loadBaselines(signals, location, now);
-    const ranked = rankSignalsV2(signals, { ...rankOpts, weights: weights.weights, baselines });
-    return { ranked, candidates: selectCandidatesV2(ranked, { max: maxCandidates, seed: scanSeed(workspace.id, now) }) };
-  };
-  const served = cfg.serve === "v2" ? await runV2() : runV1();
-  const other = cfg.shadow ? (cfg.serve === "v2" ? runV1() : await runV2()) : null;
-  const { ranked, candidates } = served;
+  const rankV1 = () => rankSignals(signals, rankOpts);
+  const rankV2 = async () => rankSignalsV2(signals, { ...rankOpts, weights: weights.weights, baselines: await loadBaselines(signals, location, now) });
+  const select = (version: RankVersion, ranked: RankedTrend[]) => (version === "v2" ? selectCandidatesV2(ranked, { max: maxCandidates, seed: scanSeed(workspace.id, now) }) : selectCandidates(ranked, maxCandidates));
+
+  let ranked = cfg.serve === "v2" ? await rankV2() : rankV1();
+
+  // Optional model safety review of the served ranking (regex stays as the pre-block); fails closed.
+  let safetyLabels: Record<string, string> = {};
+  let pool = ranked;
+  if (safetyLlmEnabled(process.env)) {
+    const reviewed = ranked.filter((t) => t.safety.safe && needsModelCheck(t)).sort((a, b) => 0.55 * b.score + 0.45 * b.relevance - (0.55 * a.score + 0.45 * a.relevance)).slice(0, SAFETY_REVIEW_LIMIT);
+    const cls = await classifyTrends(reviewed, { overrides: opts.overrides });
+    ranked = applySafety(ranked, cls.verdicts);
+    safetyLabels = labelsOf(cls.verdicts);
+    // In model mode only reviewed trends (and weather/calendar items) may become candidates.
+    pool = cls.mode === "model" ? ranked.filter((t) => cls.verdicts.has(t.id) || !needsModelCheck(t)) : ranked;
+  }
+  const candidates = select(cfg.serve, pool);
+  const other = cfg.shadow ? (cfg.serve === "v2" ? { ranked: rankV1() } : { ranked: await rankV2() }) : null;
+  const otherCandidates = other ? select(cfg.serve === "v2" ? "v1" : "v2", other.ranked) : [];
 
   const match = candidates.length
-    ? await matchTrendsToBusiness(workspace, location, candidates, { overrides: opts.overrides })
+    ? cfg.serve === "v2"
+      ? await matchTrendsToBusinessV2(workspace, location, candidates, { overrides: opts.overrides, recentKeys: await recentKeysFor(workspace.id, now), keyOf: clusterKeyOf })
+      : await matchTrendsToBusiness(workspace, location, candidates, { overrides: opts.overrides })
     : { data: { summary: "No trend sources answered; try again in a few minutes.", matches: [] }, meta: { provider: "none", mock: true } };
 
   // Keep every matched trend even if it falls outside the top list.
@@ -112,13 +128,13 @@ export async function scanTrendsDetailed(workspace: Workspace, opts: ScanOptions
             rankVersion: cfg.serve === "v2" ? ("v1" as const) : ("v2" as const),
             weightsVersion: weights.version,
             trends: other.ranked.slice(0, 30).map((t) => ({ ...t, signals: [] })),
-            candidateIds: other.candidates.map((t) => t.id),
+            candidateIds: otherCandidates.map((t) => t.id),
             overlapTop10: topKOverlap(ranked.map((t) => t.id), other.ranked.map((t) => t.id), 10),
           },
         }
       : {}),
   };
-  return { content, signals, ranked, now, rankVersion: cfg.serve, weights };
+  return { content, signals, ranked, now, rankVersion: cfg.serve, weights, safetyLabels };
 }
 
 /** Deterministic exploration seed: the same workspace on the same day explores the same way. */
@@ -139,10 +155,10 @@ export async function runTrendScan(workspaceId: string, scanId: string, opts: Sc
   try {
     const workspace = await repo.getWorkspace(workspaceId);
     if (!workspace) throw new Error("Workspace not found");
-    const { content, signals, now, rankVersion, weights } = await scanTrendsDetailed(workspace, { ...opts, signal: opts.signal ?? AbortSignal.timeout(STALE_SCAN_MS - 30_000) });
+    const { content, signals, now, rankVersion, weights, safetyLabels } = await scanTrendsDetailed(workspace, { ...opts, signal: opts.signal ?? AbortSignal.timeout(STALE_SCAN_MS - 30_000) });
     // Learning data: best effort, never fails the scan.
     await recordObservations(signals, content.reports, now);
-    await recordClusters(content.trends, workspaceId, scanId, now);
+    await recordClusters(content.trends, workspaceId, scanId, now, safetyLabels);
     return repo.updateTrendScan(workspaceId, scanId, { status: "ready", content, provider: content.provider, error: null, rankVersion, weightsVersion: weights.version, weightsSnapshot: weights.weights });
   } catch (err) {
     console.error("[sitare/trends] scan failed:", err);
@@ -175,6 +191,7 @@ export function matchToGenerationInput(match: TrendMatch, opts: { platform?: Pla
       hashtags: match.hashtags.slice(0, 15),
       sources: match.sources,
       url: match.url && /^https?:\/\//.test(match.url) ? match.url : undefined,
+      ...(match.tone ? { tone: match.tone } : {}),
     },
   };
 }

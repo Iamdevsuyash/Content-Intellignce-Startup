@@ -99,3 +99,15 @@ export async function recordGenerationEvent(workspaceId: string, userId: string 
   await recordFeedbackRows([row]);
   return true;
 }
+
+const RECENT_DAYS = 14;
+
+/** Cluster keys this workspace dismissed or turned into a post in the last 14 days (not offered again). */
+export async function recentKeysFor(workspaceId: string, now: number): Promise<Set<string>> {
+  try {
+    const rows = await (await getLearningStore()).listFeedback({ workspaceId, sinceMs: now - RECENT_DAYS * 86_400_000, events: ["dismissed", "generated", "approved", "published"] });
+    return new Set(rows.map((r) => r.clusterKey));
+  } catch {
+    return new Set();
+  }
+}

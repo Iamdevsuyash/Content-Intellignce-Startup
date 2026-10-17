@@ -11,7 +11,45 @@ import { normaliseTitle } from "./text";
 import type { RankedTrend, TrendPostFormat } from "./types";
 import { INDUSTRY_VOCABULARY } from "./vocabulary";
 
-export type Opportunity = "condition" | "local-search" | "niche-format" | "meme" | "local-moment" | "hashtag";
+export type Opportunity = "condition" | "festival" | "local-search" | "niche-format" | "meme" | "local-moment" | "hashtag";
+
+/**
+ * Meme layouts we can use without any licensing question: they describe a *structure* only. The
+ * picture is always an original image generated or supplied by the business, never the meme's.
+ */
+export interface MemeLayout {
+  id: string;
+  name: string;
+  structure: string;
+  license: "structure-only";
+}
+
+export const MEME_LAYOUTS: MemeLayout[] = [
+  { id: "expectation-reality", name: "Expectation vs reality", structure: "two panels: 'Expectation' on the left, 'Reality' on the right, one short line each", license: "structure-only" },
+  { id: "myth-fact", name: "Myth vs fact", structure: "top half 'Myth' with a crossed-out claim, bottom half 'Fact' with the one-line truth", license: "structure-only" },
+  { id: "pov-caption", name: "POV caption", structure: "one full-bleed original photo, 'POV:' caption on top, relatable punchline below", license: "structure-only" },
+  { id: "this-or-that", name: "This or that", structure: "two stacked rows, the habit to drop (dimmed) and the habit to keep (highlighted)", license: "structure-only" },
+  { id: "nobody-vs-me", name: "Nobody / Me", structure: "'Nobody:' line, 'Me:' punchline, one reaction-style original photo", license: "structure-only" },
+];
+
+/** Same title, same layout: stable across scans. */
+export function memeLayoutFor(title: string): MemeLayout {
+  let h = 0;
+  for (const ch of normaliseTitle(title)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return MEME_LAYOUTS[h % MEME_LAYOUTS.length];
+}
+
+/** Hook, angle and visual per industry group for a festival or local event. `{n}` is the event name. */
+const FESTIVAL_COPY: Record<Group, [string, string, string]> = {
+  dental: ["Sweet {n}, healthy smile", "Enjoy {n} sweets without the toothache: timing, rinsing and brushing tips for the festive days.", "a festive plate of Indian sweets beside a toothbrush cup, diyas and marigolds, warm golden light"],
+  clinic: ["{n}: celebrate, stay healthy", "Enjoy {n} with simple health habits for the family: food balance, hydration, sleep and when to call the doctor.", "a family sharing a festive meal at home, diyas and marigolds, warm golden light"],
+  fitness: ["{n} feasts, fit you", "Enjoy the {n} food and keep your progress with a quick daily routine.", "a yoga mat with festive diyas and marigold garlands, warm golden light"],
+  beauty: ["Your {n} glow plan", "A short prep plan for {n} skin, hair and makeup.", "a festive makeup look with marigolds and diyas, warm golden light"],
+  food: ["{n} specials are here", "Our {n} menu and sweets for family gatherings.", "a festive table of Indian dishes and sweets with diyas, warm golden light"],
+  general: ["Happy {n} from our family", "Festive wishes for {n} from the team, with how we are open this season.", "festive decorations and diyas in warm golden light"],
+};
+
+const SOLEMN_COPY: [string, string, string] = ["In remembrance: {n}", "A short, respectful message for {n}. No offers, no promotion.", "a single lit diya or fresh flowers on a plain surface, calm muted tones, soft light"];
 
 export interface PlaybookIdea {
   opportunity: Opportunity;
@@ -156,6 +194,7 @@ const cap = (s: string) => (s.length <= 3 ? s.toUpperCase() : s.charAt(0).toUppe
 
 export function classify(t: RankedTrend, keywords: string[], humour: boolean): Opportunity | null {
   if (!t.safety.safe) return null;
+  if (t.kind === "event") return "festival";
   if (t.kind === "condition") return "condition";
   const relevant = matchedKeywords(t, keywords).length > 0;
   if (t.kind === "meme") return humour ? "meme" : null;
@@ -195,6 +234,22 @@ export function ideaFor(t: RankedTrend, workspace: Workspace, city: string, keyw
         formatNotes: "Timely tip post: one clear headline, one practical line, CTA.",
         visualIdea: `${copy[2]}, ${city} setting`,
         fit: 88,
+      };
+    }
+    case "festival": {
+      const solemn = t.sensitivity === "solemn";
+      const copy = solemn ? SOLEMN_COPY : FESTIVAL_COPY[group];
+      const name = subject;
+      const place = t.locality.level === "city" ? city : t.locality.level === "region" ? t.locality.name : "India";
+      return {
+        opportunity,
+        hook: fit(copy[0].replace("{n}", name)),
+        angle: copy[1].replace(/\{n\}/g, name),
+        localConnection: `${name} is part of life in ${place}; ${t.summary ? t.summary.replace(/\.$/, "") : "it is coming up"}.`,
+        format: "image",
+        formatNotes: solemn ? "Respectful message only: one clear line, no offer, no hard CTA." : "Greeting-style post: warm headline, one helpful line, soft CTA.",
+        visualIdea: `${copy[2]}, ${city} feel`,
+        fit: solemn ? 70 : t.locality.level === "country" ? 80 : 90,
       };
     }
     case "local-search": {
@@ -263,7 +318,7 @@ export function ideaFor(t: RankedTrend, workspace: Workspace, city: string, keyw
         angle: `Use the trending "${subject}" meme format for a light, relatable ${industry} joke that ends with a useful tip.`,
         localConnection: `Memes are what people in ${city} are sharing this week; a kind joke gets shared.`,
         format: "meme",
-        formatNotes: `${t.format ?? "meme"}: setup line on top, punchline below, keep it kind and never about a real patient or customer.`,
+        formatNotes: `${memeLayoutFor(t.title).name}: ${memeLayoutFor(t.title).structure}. Original image only; keep it kind and never about a real patient or customer.`,
         visualIdea: `an expressive, funny but friendly moment in a ${industry} setting, staged like a meme reaction shot, bright colours`,
         fit: 62,
       };

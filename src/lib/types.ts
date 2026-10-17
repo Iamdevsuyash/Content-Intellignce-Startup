@@ -222,6 +222,8 @@ export interface GenerationTrend {
   /** Platforms the trend was found on. */
   sources: string[];
   url?: string;
+  /** "solemn": a respectful message, no offers or promotional tone. */
+  tone?: "solemn";
 }
 
 export interface ContentGeneration {
