@@ -2,17 +2,20 @@
 
 | | |
 |---|---|
-| Status | **In progress**: chunks 1–4b built; tips, memes and polish remain |
+| Status | **In progress**: chunks 1–4b built; tips and memes (with image posts) are planned below, polish remains |
 | Flag | `videoEditor` in `src/lib/features.ts` |
-| Updated | 2026-10-17 |
+| Updated | 2026-10-18 |
+| Branch | `editor-memes-tips` (tips and memes), see [Memes and tips: implementation plan](#memes-and-tips-implementation-plan) |
 | Related | [VIDEO_PIPELINE](VIDEO_PIPELINE.md) · [API](../reference/API.md) (`POST /api/editor/render`) |
 
 ## Goal
 
 A user who has never edited video can cut their own videos and photos into short chunks, fix the
 lighting, add a hook, transitions, a meme and a follow-up card, and export an MP4. **No AI reads the
-video and no outside API key is needed.** The only "context" is what the user types at upload; meme and
-tip suggestions are plain keyword matching on it.
+video and no outside API key is needed to edit and export.** The only "context" is what the user types at
+upload; meme and tip suggestions are plain keyword and rule matching on it, with no model. The one AI-backed
+step is optional: the caption for a meme **image post** comes from the generator's existing caption stage
+(with its deterministic mock when there is no key), and the post can be made without it.
 
 ## Status
 
@@ -24,8 +27,8 @@ tip suggestions are plain keyword matching on it.
 | 3b | Cutting tools: preview, filmstrip, two handles, frame steps, split into chunks | done (`gen/video-editor-cut`) |
 | 4a | Light tool (presets, sliders, faithful preview) and the transition picker between parts | done (`gen/video-editor-look`) |
 | 4b | Hook and follow-up templates drawn into the video, including the four local-retail hooks (stock drop, sensory demo, local alternative, secret counter); stock and offers typed by the owner, never invented | done |
-| 4c | Tips strip | not started |
-| 5 | Memes: library with licence field, keyword matching, placement | not started |
+| 4c | Tips strip: rule-based, saved EN and HI text, no model | planned (`editor-memes-tips`, task T) |
+| 5 | Memes: cards drawn by us (text cards, drawn formats, the owner's own images), keyword matching, an image post with a caption and a video overlay | planned (`editor-memes-tips`, tasks M1 and M2) |
 | 6 | Polish: motion and empty states, i18n (`en.ts` and `hi.ts`), docs | not started |
 
 ## User flow
@@ -45,9 +48,10 @@ tip suggestions are plain keyword matching on it.
      picks a template, types its blanks (what is in stock, the offer) and sees the card drawn exactly as the
      export will draw it, over a frame of the first or last part. Business name, Instagram handle and place
      come from the Business Profile.
-   - Still to come: memes suggested from the context, and a **tips strip** with short, saved advice that
-     follows what the user is doing ("Open with your hook in the first 2 seconds", "No cut for 8 s here").
-     Tips come from saved text and the user's own cut points, not from analysing the picture.
+   - Still to come: a **Memes** tool (cards suggested from the context; export as an image post with a
+     caption, or place the card in the video) and a **tips strip** with short, saved advice that follows
+     what the user is doing ("Open with your hook in the first 2 seconds", "No cut for 8 s here"). Tips
+     come from saved text and the user's own cut points, not from analysing the picture, and no model.
 4. Export an MP4.
 
 ## Architecture
@@ -140,6 +144,99 @@ cutter and its frames. Measured:
   which differ slightly between CPUs, so the test allows mean ≤ 5 and worst ≤ 12.
 - **Browser vs model:** in headless Edge the preview showed exactly the model's colours (error 0).
 
+## Memes and tips: implementation plan
+
+Decided on 2026-10-18 (not built yet). Branch `editor-memes-tips`, from `origin/main`.
+
+### Decisions
+
+| Topic | Decision |
+|---|---|
+| Meme use | **Both**: an image post (with a caption) and a card placed in the video. |
+| Meme sources | **A** formats drawn by us ("this vs that", "expectation vs reality", top and bottom caption), **B** the owner's own uploaded image as the background, **C** text cards ("POV:", "Nobody: / Me:"). |
+| Famous pictures | **Not shipped** (Drake, Distracted Boyfriend and the like are other people's photos). An owner who uploads one (B) does so on their own responsibility; the editor says so in one line and stores `source: "uploaded"`. Revisit only with a licensed source. |
+| Tips | **Rule-based**, saved text in English and Hindi, no model and no network, so they update instantly. |
+| Panel images in formats | From the owner's **Brand Assets** or a fresh upload (both). |
+| Image post sizes | Standard: square 1080×1080 (1:1), **portrait 1080×1350 (4:5, the default)** and story 1080×1920 (9:16); the other two are folded away. The video overlay is always the video frame. |
+
+### Memes
+
+One drawer, two outputs. A meme card is drawn as a PNG by the same code that draws hooks (`overlay-draw.ts`), so
+the preview, the post and the export cannot drift apart.
+
+- **Image post**: the card is composited onto its background (the owner's image, a Brand Asset, a brand colour or
+  gradient) at the chosen size and saved as a PNG asset next to its caption.
+- **Video overlay**: the same card, frame-sized and transparent, is placed on the output timeline as an overlay
+  of kind `meme`, which the render service already reserves.
+- **Caption**: made by the generator's own stages, not by a second writer. The editor calls `runScriptStage` for
+  the caption and hashtags and `runQualityCheckStage` for the brand and compliance checks, both exported from
+  `lib/pipeline/index.ts`. `runGeneration` is **not** used: it creates the image itself, and here the card
+  already exists. The caption is editable before saving, the post can be made without it, and offline the mock
+  writes it.
+- **Library** (`src/lib/editor/meme-templates.ts`, pure, tested): each template has an id, a `kind` (`text`,
+  `format`), blanks (at most 4 of 60 characters, like the cards), EN and HI wording around the blanks, keyword
+  tags and a `licence` field (`own` for everything we ship). `matchMemes(context)` ranks by plain keyword
+  overlap with the upload context and the Business Profile industry; no model.
+- **Uploads** reuse the Brand Assets image endpoints and `readAssetBytes`; an uploaded meme background is not
+  added to the library. Files are checked to belong to the workspace and to be images, as in `renderEditPlan`.
+- **Overlay schema** (additive, in `src/lib/editor/types.ts`): an optional `images` list on an overlay (up to 2
+  asset ids, workspace-checked) for panel images and backgrounds. The existing `fields` and `text` carry the
+  words.
+- **Placement in the video**: the owner picks the playhead and a length (2–3 s by default, 0.5–6 s). Unlike the
+  hook and the closing card a meme has no anchor, so `fitOverlays` keeps each meme inside the video after a cut
+  by moving it earlier, then shortening it, and drops it with a visible message if it cannot fit. A meme may not
+  overlap the hook or the closing card, and a video holds at most 2.
+- **Rendering**: `renderEditPlan` draws `meme` overlays like cards and stops listing them in `skippedOverlays`.
+  Photo-panel memes load their images server-side only.
+- **API**: `POST /api/editor/meme` with two actions, `preview` (read-only, so it works in demo mode) and
+  `post` (needs write access; saves the PNG and returns the asset and the caption). Documented in `API.md` when
+  built.
+- **Where the post lands**: as a `generated` image asset with its caption in the asset description. Whether it
+  also appears in generation history is decided in the first PR, defaulting to assets only.
+
+### Tips
+
+`src/lib/editor/tips.ts` (pure, tested) takes the `EditPlan` and returns tips ordered by priority; the strip shows
+one at a time. Proposed rules (thresholds are constants, to be reviewed before they ship):
+
+| Rule | Fires when |
+|---|---|
+| No hook | there is no hook card |
+| Late hook | the hook starts after 2 s, or the first part is slow to start |
+| Long unchanged shot | a part runs longer than 8 s without a cut |
+| No closing card | the video has no follow-up card |
+| Long photo | a photo stays on screen longer than 4 s |
+| Short video | the finished video is under 7 s |
+| Long video | the finished video is over 45 s |
+| Heavy transition | a transition takes more than a third of the shorter part |
+| Busy memes | memes cover more than a third of the video |
+
+Texts are saved in `en.ts` and `hi.ts` under `editor.tips.*` (Hindi listed for native review). The strip is a
+one-line card above the tool tabs with Next tip and Hide; Hide is remembered per browser.
+
+### Tasks
+
+| Task | Content | Size |
+|---|---|---|
+| M1 | `meme-templates.ts` and `matchMemes`; meme drawing in `overlay-draw.ts` (text cards, formats, uploaded backgrounds, panels); `meme-service.ts`; `/api/editor/meme` `preview`; `memes-panel.tsx` with an image-post export without a caption; `editor.memes.*`; tests | one PR |
+| M2 | Caption through the generator's stages; `post` action; `images` on the overlay; `addMeme` and meme handling in `fitOverlays`; `renderEditPlan` draws memes; real ffmpeg test that a meme appears and disappears on time | one PR, after M1 |
+| T | `tips.ts`, `tips-strip.tsx`, `editor.tips.*`, a test for each rule and for one-part and photo-only plans | one PR, independent |
+
+M1 and T are independent and run in parallel, each by one agent in its own worktree off `editor-memes-tips`
+(`editor-memes-tips-memes`, `editor-memes-tips-tips`). The shared spots are `edit-step.tsx` (one mount line each),
+the `editor.*` i18n namespace (each owns its sub-key, English and Hindi in the same PR) and this document
+(updated once, at the end, with `API.md`, `MVP_SCOPE.md` and `LIMITATIONS.md`). Each PR stays under about 400
+changed lines, runs `npm run check` before it is committed, and adds a deterministic mock wherever AI is used (only
+the caption). The upload step's wording ("We never analyse your footage") stays true.
+
+### Risks
+
+- Uploaded memes can carry someone else's picture; the notice and `source` field are the mitigation, not a
+  guarantee.
+- Meme text in Hindi relies on sharp/Pango shaping, as the cards do; the first PR checks it with a rendered test.
+- The caption stages are shared with the generator and have uncommitted edits elsewhere; M2 uses only their
+  exported entry points.
+
 ## Where things are
 
 - `/editor` (`src/app/(app)/editor/`), listed in the sidebar as **Video Studio** while `videoEditor` is on.
@@ -199,8 +296,9 @@ cutter and its frames. Measured:
   `validateVideoMeta`).
 - **Entry question** is on `/editor`; its AI card links to the generator. Asking it inside the generator
   itself (`app/(app)/generator`) needs agreement from whoever is working on the generator.
-- **Meme licensing.** Ship only memes we may use: our own text and sticker cards, or CC0 clips. Each meme
-  stores its licence.
+- **Meme licensing.** Ship only memes we may use: our own text cards and drawn formats (licence `own`). Famous
+  meme pictures are not shipped; an uploaded image is the owner's responsibility and is marked `uploaded`. Each
+  meme stores its licence or source.
 - **Hosting.** The ffmpeg renderer needs an ffmpeg binary on the server (see VIDEO_PIPELINE.md).
 
 ## Shared-core change (chunk 4a)
