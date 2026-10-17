@@ -1,0 +1,1004 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NexoraLabsAI — AI Social Media Growth Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@600;700;800&family=Mukta:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0;
+    background: #06050e;
+    color: #F1F5F9;
+    font-family: 'Plus Jakarta Sans', 'Mukta', system-ui, sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+    overflow-x: hidden;
+  }
+
+  /* Keyframe Animations */
+  @keyframes nxUp {
+    from { transform: translateY(0); }
+    to { transform: translateY(calc(-50% - 10px)); }
+  }
+  @keyframes nxDown {
+    from { transform: translateY(calc(-50% - 10px)); }
+    to { transform: translateY(0); }
+  }
+  @keyframes nxLeft {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+  @keyframes nxDrop {
+    0% { transform: translateY(-46px) scale(0.72); opacity: 0; }
+    65% { transform: translateY(5px) scale(1.03); opacity: 1; }
+    85% { transform: translateY(-2px) scale(0.99); }
+    100% { transform: translateY(0) scale(1); opacity: 1; }
+  }
+  @keyframes nxGlowPulse {
+    0%, 100% { opacity: 0.35; transform: scale(1); }
+    50% { opacity: 0.65; transform: scale(1.06); }
+  }
+  @keyframes nxBar {
+    0% { width: 15%; }
+    100% { width: 95%; }
+  }
+  @keyframes nxFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+
+  .nx-up { animation: nxUp 36s linear infinite; }
+  .nx-down { animation: nxDown 40s linear infinite; }
+  .nx-left { animation: nxLeft 32s linear infinite; }
+  .nx-drop {
+    display: inline-block;
+    opacity: 0;
+    animation: nxDrop 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  }
+  .nx-glow-pulse { animation: nxGlowPulse 6s ease-in-out infinite; }
+  .nx-bar { animation: nxBar 3.4s ease-in-out infinite alternate; }
+  .nx-float { animation: nxFloat 4.5s ease-in-out infinite; }
+
+  /* Premium Glassmorphic Panels */
+  .glass-panel {
+    background: rgba(14, 12, 28, 0.7);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .glass-panel-glow {
+    background: linear-gradient(135deg, rgba(22, 18, 48, 0.8) 0%, rgba(11, 9, 26, 0.9) 100%);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border: 1px solid rgba(139, 92, 246, 0.3);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  }
+  .glass-panel-accent {
+    background: linear-gradient(135deg, rgba(14, 28, 54, 0.85) 0%, rgba(10, 16, 36, 0.9) 100%);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+  }
+
+  /* Grid Matrix overlay */
+  .cyber-grid {
+    background-size: 40px 40px;
+    background-image:
+      linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  }
+
+  .nx-mask-y {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 12%, #000 88%, transparent 100%);
+  }
+  .nx-mask-x {
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 8%, #000 92%, transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0%, #000 8%, #000 92%, transparent 100%);
+  }
+
+  /* Clean high-contrast text gradients */
+  .text-gradient-cyan {
+    background: linear-gradient(135deg, #E0F2FE 0%, #38BDF8 60%, #0284C7 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .text-gradient-purple {
+    background: linear-gradient(135deg, #F3E8FF 0%, #C084FC 50%, #818CF8 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nx-up, .nx-down, .nx-left, .nx-glow-pulse, .nx-bar, .nx-float { animation: none; }
+    .nx-drop { animation: none; opacity: 1; }
+  }
+</style>
+</head>
+<body class="selection:bg-cyan-500 selection:text-black">
+
+<!-- ==================== HEADER & TOP NAVIGATION ==================== -->
+<header class="sticky top-0 z-50 border-b border-white/[0.08] bg-[#06050e]/90 backdrop-blur-xl">
+  <div class="max-w-7xl mx-auto px-5 sm:px-8 py-4 flex items-center justify-between gap-4">
+    <!-- Animated Video Logo + Sequential Letters Dropping -->
+    <a href="#" class="flex items-center gap-[2px] font-['Poppins'] font-bold text-2xl tracking-tight text-white group" aria-label="NexoraLabsAI Logo">
+      <!-- High-tech Video Studio Logo -->
+      <span class="nx-drop w-10 h-10 mr-2 rounded-xl bg-gradient-to-tr from-cyan-500 via-indigo-600 to-violet-500 p-[1.5px] shadow-[0_0_20px_rgba(56,189,248,0.4)] flex items-center justify-center transition-transform group-hover:scale-105" style="animation-delay: 0.05s">
+        <span class="w-full h-full bg-[#0B091B] rounded-[10px] flex items-center justify-center">
+          <svg class="w-5 h-5 text-cyan-400 drop-shadow-[0_0_8px_rgba(56,189,248,0.6)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="23 7 16 12 23 17 23 7"></polygon>
+            <rect x="1" y="5" width="15" height="14" rx="3" ry="3" fill="rgba(99,102,241,0.2)"></rect>
+            <circle cx="8" cy="12" r="2.5" fill="#38BDF8"></circle>
+          </svg>
+        </span>
+      </span>
+
+      <!-- Dropping letters sequentially -->
+      <span class="nx-drop text-white" style="animation-delay: 0.15s">N</span>
+      <span class="nx-drop text-white" style="animation-delay: 0.25s">e</span>
+      <span class="nx-drop text-white" style="animation-delay: 0.35s">x</span>
+      <span class="nx-drop text-white" style="animation-delay: 0.45s">o</span>
+      <span class="nx-drop text-white" style="animation-delay: 0.55s">r</span>
+      <span class="nx-drop text-white" style="animation-delay: 0.65s">a</span>
+      <span class="nx-drop text-white" style="animation-delay: 0.75s">L</span>
+      <span class="nx-drop text-white" style="animation-delay: 0.85s">a</span>
+      <span class="nx-drop text-white" style="animation-delay: 0.95s">b</span>
+      <span class="nx-drop text-white" style="animation-delay: 1.05s">s</span>
+      <span class="nx-drop text-cyan-400 font-extrabold" style="animation-delay: 1.15s">A</span>
+      <span class="nx-drop text-cyan-400 font-extrabold" style="animation-delay: 1.25s">I</span>
+    </a>
+
+    <!-- Navigation links -->
+    <nav class="hidden md:flex items-center gap-8 font-medium text-sm text-zinc-300">
+      <a href="#studio" class="hover:text-white transition-colors">AI Content Studio</a>
+      <a href="#comparison" class="hover:text-cyan-400 transition-colors flex items-center gap-1.5">
+        <span>Agency vs Nexora</span>
+        <span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">90% Cheaper</span>
+      </a>
+      <a href="#showcase" class="hover:text-white transition-colors">Client Models</a>
+      <a href="#pricing" class="hover:text-white transition-colors">Pricing (₹999)</a>
+    </nav>
+
+    <!-- Language & CTA -->
+    <div class="flex items-center gap-3">
+      <div class="hidden sm:flex items-center p-1 rounded-full bg-white/[0.05] border border-white/10 text-xs font-semibold text-zinc-400">
+        <button type="button" class="px-2.5 py-1 rounded-full hover:text-white">EN</button>
+        <button type="button" class="px-2.5 py-1 rounded-full hover:text-white">हिं</button>
+        <button type="button" class="px-2.5 py-1 rounded-full bg-white/15 text-white">Hinglish</button>
+      </div>
+      <a href="#pricing" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm bg-gradient-to-r from-cyan-500 to-blue-600 text-white hover:shadow-[0_0_25px_rgba(56,189,248,0.5)] transition-all transform hover:-translate-y-0.5">
+        <span>Free Try Karein</span>
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </a>
+    </div>
+  </div>
+</header>
+
+<!-- ==================== HERO SECTION ==================== -->
+<section class="relative overflow-hidden pt-12 pb-24 md:pt-20 md:pb-32 bg-[#06050e]">
+  <!-- Clean ambient glow layers -->
+  <div class="absolute -top-32 -left-32 w-96 h-96 bg-indigo-600/20 rounded-full blur-[130px] pointer-events-none nx-glow-pulse"></div>
+  <div class="absolute top-1/4 -right-20 w-[450px] h-[450px] bg-cyan-600/15 rounded-full blur-[140px] pointer-events-none"></div>
+  <div class="absolute bottom-0 left-1/3 w-[550px] h-[280px] bg-violet-600/15 rounded-full blur-[130px] pointer-events-none"></div>
+
+  <div class="max-w-7xl mx-auto px-5 sm:px-8 relative z-10">
+    <div class="grid lg:grid-cols-12 gap-12 lg:gap-8 items-center">
+
+      <!-- Left Column: High-Impact Copy -->
+      <div class="lg:col-span-7 flex flex-col gap-6">
+        <!-- Floating tag -->
+        <div class="inline-flex items-center gap-3 self-start px-4 py-2 rounded-full bg-indigo-950/60 border border-indigo-500/30 text-xs font-semibold text-indigo-200 backdrop-blur-md shadow-[0_0_20px_rgba(99,102,241,0.2)]">
+          <span class="flex h-2 w-2 rounded-full bg-cyan-400 animate-ping"></span>
+          <span class="text-cyan-400 font-bold uppercase tracking-wider text-[11px]">AI Smart Agency Platform</span>
+          <span class="text-zinc-500">|</span>
+          <span>Zero Effort. 10x Reach.</span>
+        </div>
+
+        <h1 class="font-['Poppins'] font-extrabold text-4xl sm:text-6xl lg:text-7xl leading-[1.08] tracking-tight text-white">
+          Social media agency ki <br class="hidden sm:inline">
+          <span class="text-zinc-500 line-through decoration-rose-500/80 decoration-4">₹30,000 fees</span> bandh.<br>
+          <span class="text-gradient-cyan">Ab AI sambhalega har din.</span>
+        </h1>
+
+        <p class="text-lg sm:text-xl text-zinc-300 max-w-xl font-normal leading-relaxed">
+          Har din trending Reels, branded Instagram posts, viral Hinglish captions aur <strong>real Indian business model face visuals</strong> — sab auto-generate hota hai aapke shehar ke customers ke liye.
+        </p>
+
+        <!-- CTAs -->
+        <div class="flex flex-wrap gap-4 pt-2">
+          <a href="#pricing" class="inline-flex items-center gap-3 px-8 py-4 rounded-xl font-bold text-base bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-[0_10px_35px_rgba(56,189,248,0.35)] hover:shadow-[0_12px_45px_rgba(56,189,248,0.55)] transition-all transform hover:-translate-y-0.5">
+            <span>Free Mein Pehla Post Banayein</span>
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </a>
+          <a href="#comparison" class="inline-flex items-center gap-2.5 px-6 py-4 rounded-xl font-semibold text-base text-zinc-200 bg-white/[0.05] border border-white/10 hover:bg-white/10 hover:border-cyan-500/40 transition-all">
+            <svg class="w-5 h-5 text-cyan-400" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            <span>Agency Comparison Dekhein</span>
+          </a>
+        </div>
+
+        <!-- Metric badges -->
+        <div class="grid grid-cols-3 gap-4 pt-6 border-t border-white/[0.08] max-w-lg">
+          <div>
+            <div class="font-['Poppins'] font-bold text-2xl sm:text-3xl text-white">2 Min</div>
+            <div class="text-xs sm:text-sm text-zinc-400">Post & Reel Ready</div>
+          </div>
+          <div>
+            <div class="font-['Poppins'] font-bold text-2xl sm:text-3xl text-cyan-400">₹999<span class="text-xs text-zinc-400 font-normal">/mo</span></div>
+            <div class="text-xs sm:text-sm text-zinc-400">Starting Price</div>
+          </div>
+          <div>
+            <div class="font-['Poppins'] font-bold text-2xl sm:text-3xl text-emerald-400">1-Tap</div>
+            <div class="text-xs sm:text-sm text-zinc-400">WhatsApp + Insta Push</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Dual Live Animated Feed Mockups with Business Model Faces -->
+      <div class="lg:col-span-5 relative h-[620px] w-full">
+        <div class="nx-mask-y absolute inset-0 flex gap-4 justify-center overflow-hidden rotate-[-2deg]">
+
+          <!-- Column 1: Scrolling Up -->
+          <div class="pt-8">
+            <div class="nx-up flex flex-col gap-5">
+
+              <!-- CARD 1: Dental Clinic (Doctor Face) -->
+              <div class="w-[240px] bg-[#0E0C20] border border-indigo-500/25 rounded-2xl overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.6)] flex-none">
+                <div class="flex items-center gap-2.5 p-3 border-b border-white/[0.06]">
+                  <img src="https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=120&auto=format&fit=crop&q=80" alt="Dr. Alok Verma" class="w-8 h-8 rounded-full object-cover ring-2 ring-cyan-400">
+                  <div class="text-xs">
+                    <div class="font-bold text-white leading-tight">smilecare.dental</div>
+                    <div class="text-[10px] text-zinc-400">Clinic · Varanasi</div>
+                  </div>
+                </div>
+                <div class="relative h-[255px] bg-gradient-to-b from-indigo-950/70 to-[#0A081B] p-4 flex flex-col justify-between overflow-hidden">
+                  <span class="text-[10px] font-extrabold tracking-wider text-cyan-400 z-10">HEALTH EDUCATION</span>
+                  <!-- Doctor Model Image Blend -->
+                  <img src="https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=400&auto=format&fit=crop&q=80" alt="Doctor" class="absolute right-[-10px] bottom-0 w-36 h-48 object-cover object-top [mask-image:linear-gradient(to_top,transparent_0%,black_35%)] opacity-90">
+                  <span class="font-['Poppins'] font-bold text-lg leading-tight text-white max-w-[140px] z-10">Daant dard ko ignore mat karein</span>
+                  <span class="inline-flex items-center gap-1.5 self-start px-2.5 py-1 rounded-full bg-white/10 backdrop-blur-md text-[10px] font-bold text-cyan-200 border border-white/10 z-10">
+                    <svg class="w-3 h-3 text-cyan-400" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6 4.6 2.3 7-6.3-4.7-6.3 4.7 2.3-7-6-4.6h7.6z"/></svg>
+                    NexoraLabs AI Studio
+                  </span>
+                </div>
+                <div class="p-3 text-xs border-t border-white/[0.06]">
+                  <div class="flex items-center gap-3 text-zinc-300 pb-1.5">
+                    <svg class="w-4 h-4 text-rose-500 fill-current" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+                    <span class="font-bold text-white text-[11px]">842 likes</span>
+                    <span class="ml-auto text-emerald-400 font-semibold text-[10px] flex items-center gap-1">
+                      <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> 24 DMs today
+                    </span>
+                  </div>
+                  <p class="text-[11px] text-zinc-400 line-clamp-2"><strong>smilecare.dental</strong> Root canal se darte hain? Yeh 3 baatein sabko janni chahiye...</p>
+                </div>
+              </div>
+
+              <!-- CARD 2: Fitness Coach (Trainer Model) -->
+              <div class="w-[240px] bg-[#0E0C20] border border-indigo-500/25 rounded-2xl overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.6)] flex-none">
+                <div class="flex items-center gap-2.5 p-3 border-b border-white/[0.06]">
+                  <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80" alt="Trainer" class="w-8 h-8 rounded-full object-cover ring-2 ring-violet-500">
+                  <div class="text-xs">
+                    <div class="font-bold text-white leading-tight">ironhouse.indore</div>
+                    <div class="text-[10px] text-zinc-400">Fitness · Indore</div>
+                  </div>
+                </div>
+                <div class="relative h-[255px] bg-[#0B091B] p-4 flex flex-col justify-between overflow-hidden">
+                  <span class="text-[10px] font-extrabold tracking-wider text-cyan-400 z-10 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span> REEL SCRIPT · 0:30
+                  </span>
+                  <!-- Trainer Model Image Blend -->
+                  <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&auto=format&fit=crop&q=80" alt="Fitness Coach" class="absolute right-[-10px] bottom-0 w-36 h-48 object-cover object-top [mask-image:linear-gradient(to_top,transparent_0%,black_35%)] opacity-85">
+                  <span class="font-['Poppins'] font-bold text-lg leading-tight text-white max-w-[130px] z-10">5 min belly fat blast at home</span>
+                  <span class="inline-flex items-center gap-1.5 self-start px-2.5 py-1 rounded-full bg-cyan-500/10 backdrop-blur-md text-[10px] font-bold text-cyan-300 border border-cyan-500/20 z-10">
+                    High Conversion Reel
+                  </span>
+                </div>
+                <div class="p-3 text-xs border-t border-white/[0.06]">
+                  <div class="flex items-center gap-3 text-zinc-300 pb-1.5">
+                    <span class="font-bold text-white text-[11px]">3,410 views</span>
+                    <span class="ml-auto text-cyan-400 font-semibold text-[10px]">18 Member Leads</span>
+                  </div>
+                  <p class="text-[11px] text-zinc-400 line-clamp-2"><strong>ironhouse.indore</strong> Morning routine for busy corporate pros in Indore!</p>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          <!-- Column 2: Scrolling Down -->
+          <div>
+            <div class="nx-down flex flex-col gap-5">
+
+              <!-- CARD 3: Salon & Beauty (Stylist Model) -->
+              <div class="w-[240px] bg-[#0E0C20] border border-indigo-500/25 rounded-2xl overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.6)] flex-none">
+                <div class="flex items-center gap-2.5 p-3 border-b border-white/[0.06]">
+                  <img src="https://images.unsplash.com/photo-1580489944761-15a19d654956?w=120&auto=format&fit=crop&q=80" alt="Salon Specialist" class="w-8 h-8 rounded-full object-cover ring-2 ring-pink-500">
+                  <div class="text-xs">
+                    <div class="font-bold text-white leading-tight">glowstudio.lko</div>
+                    <div class="text-[10px] text-zinc-400">Salon · Lucknow</div>
+                  </div>
+                </div>
+                <div class="relative h-[255px] bg-gradient-to-b from-purple-950/60 to-[#0A081B] p-4 flex flex-col justify-between overflow-hidden">
+                  <span class="text-[10px] font-extrabold tracking-wider text-pink-400 z-10">BRIDAL GLOW 2026</span>
+                  <!-- Stylist Model Image Blend -->
+                  <img src="https://images.unsplash.com/photo-1580489944761-15a19d654956?w=400&auto=format&fit=crop&q=80" alt="Stylist Model" class="absolute right-[-10px] bottom-0 w-36 h-48 object-cover object-top [mask-image:linear-gradient(to_top,transparent_0%,black_35%)] opacity-90">
+                  <span class="font-['Poppins'] font-bold text-lg leading-tight text-white max-w-[130px] z-10">Shaadi season pre-bridal booking</span>
+                  <span class="inline-flex items-center gap-1 self-start px-2.5 py-1 rounded-full bg-pink-500/20 text-[10px] font-bold text-pink-300 border border-pink-500/30 z-10">
+                    VIP Offer Inside
+                  </span>
+                </div>
+                <div class="p-3 text-xs border-t border-white/[0.06]">
+                  <div class="flex items-center gap-3 text-zinc-300 pb-1.5">
+                    <span class="font-bold text-white text-[11px]">1,890 likes</span>
+                    <span class="ml-auto text-pink-400 font-semibold text-[10px]">12 Bridal Bookings</span>
+                  </div>
+                  <p class="text-[11px] text-zinc-400 line-clamp-2"><strong>glowstudio.lko</strong> Bridal package limited slot open! Book your trial now.</p>
+                </div>
+              </div>
+
+              <!-- CARD 4: Education & Coaching (Faculty Head Model) -->
+              <div class="w-[240px] bg-[#0E0C20] border border-indigo-500/25 rounded-2xl overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.6)] flex-none">
+                <div class="flex items-center gap-2.5 p-3 border-b border-white/[0.06]">
+                  <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120&auto=format&fit=crop&q=80" alt="Faculty" class="w-8 h-8 rounded-full object-cover ring-2 ring-emerald-500">
+                  <div class="text-xs">
+                    <div class="font-bold text-white leading-tight">toppers.patna</div>
+                    <div class="text-[10px] text-zinc-400">Coaching · Patna</div>
+                  </div>
+                </div>
+                <div class="relative h-[255px] bg-gradient-to-b from-emerald-950/60 to-[#0A081B] p-4 flex flex-col justify-between overflow-hidden">
+                  <span class="text-[10px] font-extrabold tracking-wider text-emerald-400 z-10">ADMISSION ALERT</span>
+                  <!-- Faculty Model Image Blend -->
+                  <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&auto=format&fit=crop&q=80" alt="Faculty Model" class="absolute right-[-10px] bottom-0 w-36 h-48 object-cover object-top [mask-image:linear-gradient(to_top,transparent_0%,black_35%)] opacity-90">
+                  <span class="font-['Poppins'] font-bold text-lg leading-tight text-white max-w-[130px] z-10">नया बैच 1 नवंबर से शुरू</span>
+                  <span class="inline-flex items-center gap-1 self-start px-2.5 py-1 rounded-full bg-emerald-500/20 text-[10px] font-bold text-emerald-300 border border-emerald-500/30 z-10">
+                    Scholarship Test
+                  </span>
+                </div>
+                <div class="p-3 text-xs border-t border-white/[0.06]">
+                  <div class="flex items-center gap-3 text-zinc-300 pb-1.5">
+                    <span class="font-bold text-white text-[11px]">940 likes</span>
+                    <span class="ml-auto text-emerald-400 font-semibold text-[10px]">48 Student Enquiries</span>
+                  </div>
+                  <p class="text-[11px] text-zinc-400 line-clamp-2"><strong>toppers.patna</strong> 10th and 12th foundation batches filling fast.</p>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Floating Live Generation Badge -->
+        <div class="nx-float absolute -left-4 top-24 w-64 glass-panel-glow p-4 rounded-2xl shadow-2xl z-20">
+          <div class="flex items-center gap-2 text-xs font-bold text-cyan-300 mb-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping"></span>
+            <span>AI Reel + Post Render...</span>
+          </div>
+          <div class="text-xs text-white font-medium mb-2 truncate">“Festive Patient Care Campaign”</div>
+          <div class="h-1.5 w-full bg-white/10 rounded-full overflow-hidden mb-2">
+            <div class="nx-bar h-full bg-gradient-to-r from-cyan-500 to-indigo-500 rounded-full"></div>
+          </div>
+          <div class="flex gap-1.5 flex-wrap text-[10px] font-semibold text-zinc-300">
+            <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">Face ✓</span>
+            <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">Voice ✓</span>
+            <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300">Viral Tags...</span>
+          </div>
+        </div>
+
+        <!-- Floating Lead DM Notification -->
+        <div class="absolute -right-2 bottom-16 glass-panel-accent px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 z-20">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-600 to-blue-500 flex items-center justify-center text-white shadow-[0_0_15px_rgba(56,189,248,0.4)]">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+          </div>
+          <div>
+            <div class="text-xs font-bold text-white flex items-center gap-2">
+              <span>Naya Customer Enquiry</span>
+              <span class="text-[10px] text-zinc-400">Abhi</span>
+            </div>
+            <div class="text-xs text-cyan-300 font-medium">“Mujhe appointment book karni hai!”</div>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ==================== CLIENT CATEGORIES TICKER ==================== -->
+<section class="border-y border-white/[0.08] bg-[#070614] py-6 relative overflow-hidden">
+  <div class="nx-mask-x overflow-hidden">
+    <div class="nx-left flex gap-6 w-max">
+      <div class="flex items-center gap-10 whitespace-nowrap text-sm sm:text-base font-semibold text-zinc-300 tracking-wide">
+        <span class="flex items-center gap-3"><span class="w-2 h-2 rounded-full bg-cyan-400"></span>Dental Clinics & Doctors</span>
+        <span class="flex items-center gap-3"><span class="w-2 h-2 rounded-full bg-violet-400"></span>Gyms & Fitness Trainers</span>
+        <span class="flex items-center gap-3"><span class="w-2 h-2 rounded-full bg-pink-400"></span>Salons & Beauty Parlours</span>
+        <span class="flex items-center gap-3"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>Coaching Institutes & Tuitions</span>
+        <span class="flex items-center gap-3"><span class="w-2 h-2 rounded-full bg-cyan-400"></span>Boutiques & Clothing Stores</span>
+        <span class="flex items-center gap-3"><span class="w-2 h-2 rounded-full bg-indigo-400"></span>Cafés & Restaurants</span>
+        <span class="flex items-center gap-3"><span class="w-2 h-2 rounded-full bg-cyan-400"></span>Real Estate Consultants</span>
+        <span class="flex items-center gap-3"><span class="w-2 h-2 rounded-full bg-teal-400"></span>Kirana, Jewellery & Retail</span>
+      </div>
+      <div class="flex items-center gap-10 whitespace-nowrap text-sm sm:text-base font-semibold text-zinc-300 tracking-wide">
+        <span class="flex items-center gap-3"><span class="w-2 h-2 rounded-full bg-cyan-400"></span>Dental Clinics & Doctors</span>
+        <span class="flex items-center gap-3"><span class="w-2 h-2 rounded-full bg-violet-400"></span>Gyms & Fitness Trainers</span>
+        <span class="flex items-center gap-3"><span class="w-2 h-2 rounded-full bg-pink-400"></span>Salons & Beauty Parlours</span>
+        <span class="flex items-center gap-3"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>Coaching Institutes & Tuitions</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== PREMIUM AGENCY VS NEXORALABS SECTION ==================== -->
+<section id="comparison" class="relative py-28 bg-[#05040d] cyber-grid overflow-hidden">
+  <!-- Subtle dark overlay on grid -->
+  <div class="absolute inset-0 bg-gradient-to-b from-[#05040d] via-[#070614]/90 to-[#05040d] pointer-events-none"></div>
+
+  <!-- Ambient glowing aura -->
+  <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[500px] bg-indigo-600/10 rounded-full blur-[160px] pointer-events-none"></div>
+
+  <div class="max-w-7xl mx-auto px-5 sm:px-8 relative z-10">
+    <!-- Header -->
+    <div class="text-center max-w-3xl mx-auto mb-20 flex flex-col gap-4">
+      <div class="inline-flex items-center gap-2 self-center px-4 py-1.5 rounded-full bg-indigo-950/70 border border-indigo-500/30 text-xs font-bold text-cyan-300 uppercase tracking-widest">
+        Smart Technology vs Expensive Agency
+      </div>
+      <h2 class="font-['Poppins'] font-bold text-3xl sm:text-5xl text-white tracking-tight leading-tight">
+        Agency se 10x Tez.<br>
+        <span class="text-gradient-cyan">Aur 90% Kam Kharcha.</span>
+      </h2>
+      <p class="text-zinc-400 text-base sm:text-lg">
+        Local business ko ₹30,000/month agency ko dene ki bilkul zaroorat nahi hai. Dekhiye humara smart AI platform kaise pura social media presence autonomous bana deta hai:
+      </p>
+    </div>
+
+    <!-- Comparison Grid Cards -->
+    <div class="grid lg:grid-cols-2 gap-8 items-stretch">
+
+      <!-- Card A: Old Traditional Agency -->
+      <div class="glass-panel rounded-3xl p-8 sm:p-10 flex flex-col justify-between border-rose-500/20 relative group hover:border-rose-500/40 transition-all">
+        <div class="absolute top-6 right-6 px-3 py-1 rounded-full bg-rose-950/60 border border-rose-500/30 text-rose-400 text-xs font-bold uppercase tracking-wider">
+          Slow & Expensive
+        </div>
+
+        <div class="flex flex-col gap-6">
+          <div>
+            <div class="text-rose-400 text-sm font-semibold tracking-wider uppercase mb-1">Puraana Tareeka</div>
+            <h3 class="font-['Poppins'] font-bold text-2xl sm:text-3xl text-white">Traditional Social Media Agency</h3>
+            <div class="mt-3 flex items-baseline gap-2">
+              <span class="text-3xl font-extrabold text-zinc-300">₹25,000 – ₹40,000</span>
+              <span class="text-sm text-zinc-500 font-medium">/ Har Mahina</span>
+            </div>
+          </div>
+
+          <div class="space-y-4 pt-4 border-t border-white/[0.08]">
+            <div class="flex items-start gap-3.5">
+              <div class="w-6 h-6 rounded-full bg-rose-950/80 border border-rose-500/40 flex items-center justify-center flex-none mt-0.5 text-rose-400">✕</div>
+              <div>
+                <strong class="text-zinc-200 block text-sm sm:text-base">Hafton ka delay aur continuous follow-up</strong>
+                <span class="text-zinc-400 text-xs sm:text-sm">Content calendar lene ke liye 10 baar WhatsApp par reminder bhejna padta hai.</span>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-3.5">
+              <div class="w-6 h-6 rounded-full bg-rose-950/80 border border-rose-500/40 flex items-center justify-center flex-none mt-0.5 text-rose-400">✕</div>
+              <div>
+                <strong class="text-zinc-200 block text-sm sm:text-base">Lifeless stock photo Canva templates</strong>
+                <span class="text-zinc-400 text-xs sm:text-sm">Videshi models ki photos jo local Indian audience se connect hi nahi karti.</span>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-3.5">
+              <div class="w-6 h-6 rounded-full bg-rose-950/80 border border-rose-500/40 flex items-center justify-center flex-none mt-0.5 text-rose-400">✕</div>
+              <div>
+                <strong class="text-zinc-200 block text-sm sm:text-base">Reels aur video scripts ke extra charges</strong>
+                <span class="text-zinc-400 text-xs sm:text-sm">Video content maangne par alag se ₹10,000 se ₹15,000 shoot aur editing mangte hain.</span>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-3.5">
+              <div class="w-6 h-6 rounded-full bg-rose-950/80 border border-rose-500/40 flex items-center justify-center flex-none mt-0.5 text-rose-400">✕</div>
+              <div>
+                <strong class="text-zinc-200 block text-sm sm:text-base">Generic English captions, zero local connect</strong>
+                <span class="text-zinc-400 text-xs sm:text-sm">Aapke local shehar ke Hinglish ya Hindi bolne wale customers interact hi nahi karte.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-8 pt-6 border-t border-white/[0.08] text-center text-xs text-zinc-500">
+          Result: High monthly expenses with unpredictable returns.
+        </div>
+      </div>
+
+      <!-- Card B: NexoraLabsAI Studio (The Smart Platform) -->
+      <div class="glass-panel-glow rounded-3xl p-8 sm:p-10 flex flex-col justify-between relative overflow-hidden ring-2 ring-cyan-500/40 shadow-[0_0_60px_rgba(56,189,248,0.2)]">
+        <!-- Glow accent badge -->
+        <div class="absolute top-0 right-0 bg-gradient-to-l from-cyan-500 to-blue-600 text-white text-xs font-black px-5 py-2 rounded-bl-2xl uppercase tracking-wider flex items-center gap-1.5 shadow-lg">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6 4.6 2.3 7-6.3-4.7-6.3 4.7 2.3-7-6-4.6h7.6z"/></svg>
+          Smart AI Advantage
+        </div>
+
+        <div class="flex flex-col gap-6">
+          <div>
+            <div class="text-cyan-400 text-sm font-bold tracking-wider uppercase mb-1">Naya Smart Tareeka</div>
+            <h3 class="font-['Poppins'] font-bold text-2xl sm:text-3xl text-white">NexoraLabsAI Platform</h3>
+            <div class="mt-3 flex items-baseline gap-2">
+              <span class="text-4xl font-extrabold text-white">₹999</span>
+              <span class="text-sm text-cyan-300/90 font-medium">/ mahina (Pehla Post Free)</span>
+            </div>
+          </div>
+
+          <div class="space-y-4 pt-4 border-t border-indigo-500/20">
+            <div class="flex items-start gap-3.5">
+              <div class="w-6 h-6 rounded-full bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center flex-none mt-0.5 text-emerald-400 font-bold">✓</div>
+              <div>
+                <strong class="text-white block text-sm sm:text-base">Har subah ready-to-publish content</strong>
+                <span class="text-zinc-300 text-xs sm:text-sm">Design, reel hook, WhatsApp status aur caption automatically ready in 2 minutes.</span>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-3.5">
+              <div class="w-6 h-6 rounded-full bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center flex-none mt-0.5 text-emerald-400 font-bold">✓</div>
+              <div>
+                <strong class="text-white block text-sm sm:text-base">Real Indian Business Model Faces</strong>
+                <span class="text-zinc-300 text-xs sm:text-sm">Doctor, fitness trainer ya boutique model faces embedded naturally in your creative posts.</span>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-3.5">
+              <div class="w-6 h-6 rounded-full bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center flex-none mt-0.5 text-emerald-400 font-bold">✓</div>
+              <div>
+                <strong class="text-white block text-sm sm:text-base">Viral Reel Scripts + Voiceover Sync</strong>
+                <span class="text-zinc-300 text-xs sm:text-sm">30-second high converting reel script shot-by-shot with CTA for direct appointments.</span>
+              </div>
+            </div>
+
+            <div class="flex items-start gap-3.5">
+              <div class="w-6 h-6 rounded-full bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center flex-none mt-0.5 text-emerald-400 font-bold">✓</div>
+              <div>
+                <strong class="text-white block text-sm sm:text-base">Hinglish, Hindi &amp; English with local slangs</strong>
+                <span class="text-zinc-300 text-xs sm:text-sm">Delhi, Lucknow, Indore ya Patna—aapke shehar ke style mein captions aur viral hashtags.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-8 pt-6 border-t border-indigo-500/20 flex flex-wrap items-center justify-between gap-4">
+          <div class="text-xs text-indigo-200">
+            <span class="text-emerald-400 font-bold">✓ Save up to ₹3,50,000/year</span> vs hiring marketing agencies.
+          </div>
+          <a href="#pricing" class="px-5 py-2.5 rounded-xl font-bold text-xs bg-cyan-400 text-black hover:bg-cyan-300 transition-colors shadow-[0_0_20px_rgba(56,189,248,0.4)]">
+            Abhi Switch Karein →
+          </a>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ==================== CONTENT STUDIO SHOWCASE ==================== -->
+<section id="studio" class="relative py-28 bg-[#060511] overflow-hidden border-t border-white/[0.06]">
+  <div class="absolute -top-40 right-10 w-[500px] h-[500px] bg-indigo-500/10 rounded-full blur-[140px] pointer-events-none"></div>
+
+  <div class="max-w-7xl mx-auto px-5 sm:px-8 relative z-10">
+    <div class="max-w-3xl mb-16 flex flex-col gap-4">
+      <div class="inline-flex items-center gap-2 self-start px-3.5 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 text-xs font-bold uppercase tracking-wider">
+        End-to-End Content Engine
+      </div>
+      <h2 class="font-['Poppins'] font-bold text-3xl sm:text-5xl text-white tracking-tight leading-tight">
+        Ek aawaz ya text dijiye.<br>
+        <span class="text-gradient-purple">Pura social media campaign live.</span>
+      </h2>
+      <p class="text-zinc-300 text-base sm:text-lg">
+        Aap bas boliye: <em>“Is Sunday festive discount ya health advice post chahiye.”</em> NexoraLabsAI usse Instagram feed, high-converting Reel, story poll aur direct WhatsApp broadcast pack mein convert kar deta hai.
+      </p>
+    </div>
+
+    <!-- Interactive Prompt Command Bar -->
+    <div class="mb-14 max-w-2xl">
+      <div class="glass-panel-glow p-2.5 sm:p-3 rounded-2xl flex items-center gap-3 shadow-2xl">
+        <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-cyan-500 to-indigo-600 flex items-center justify-center text-white flex-none shadow-[0_0_20px_rgba(56,189,248,0.4)]">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+        </div>
+        <div class="flex-1 min-w-0 pr-2">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-cyan-400">Voice / Text Command</div>
+          <div class="text-white text-sm sm:text-base font-semibold truncate">“Diwali sweets ke baad daant ki cavity se bachne ke 3 tareeqe”</div>
+        </div>
+        <span class="hidden sm:inline-flex px-3 py-1.5 rounded-xl bg-white/10 text-xs font-bold text-emerald-300 border border-emerald-400/30">
+          Generated in 1.8s
+        </span>
+      </div>
+    </div>
+
+    <!-- 4 Pillar Content Formats with High-Res Model Visuals -->
+    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+
+      <!-- Column 1: Instagram Post with Model Face -->
+      <div class="glass-panel rounded-2xl p-4 flex flex-col gap-3 group hover:border-cyan-500/40 transition-all">
+        <div class="relative h-64 rounded-xl overflow-hidden bg-gradient-to-br from-indigo-950 to-[#0A081B] p-4 flex flex-col justify-between border border-white/10">
+          <div class="flex justify-between items-center z-10">
+            <span class="text-[10px] font-black uppercase tracking-wider text-cyan-300 bg-cyan-400/10 px-2 py-0.5 rounded border border-cyan-400/20">Diwali Special</span>
+            <span class="text-[10px] font-bold text-zinc-300">SmileCare Varanasi</span>
+          </div>
+          <!-- Model Headshot blended in -->
+          <img src="https://images.unsplash.com/photo-1594824813639-4507b95c3789?w=350&auto=format&fit=crop&q=80" alt="Doctor Persona" class="absolute right-[-10px] bottom-0 w-36 h-48 object-cover object-top [mask-image:linear-gradient(to_top,transparent_0%,black_40%)]">
+          <div class="z-10 max-w-[130px]">
+            <h4 class="font-['Poppins'] font-bold text-lg text-white leading-tight">Mithai ke baad 3 aasan baatein</h4>
+          </div>
+          <div class="z-10 flex items-center justify-between text-[10px] text-zinc-300 font-semibold pt-2 border-t border-white/10">
+            <span>Instagram 4:5 Feed</span>
+            <span class="text-cyan-400">Ready to Share</span>
+          </div>
+        </div>
+        <div class="flex items-center justify-between px-1">
+          <span class="text-xs font-bold text-white">Instagram Feed Post</span>
+          <span class="text-[11px] text-zinc-400">High Resolution</span>
+        </div>
+      </div>
+
+      <!-- Column 2: Viral Reel Script Format -->
+      <div class="glass-panel rounded-2xl p-4 flex flex-col gap-3 group hover:border-cyan-500/40 transition-all">
+        <div class="relative h-64 rounded-xl overflow-hidden bg-[#0A091A] p-4 flex flex-col justify-between border border-white/10 text-xs">
+          <div class="flex justify-between items-center">
+            <span class="text-[10px] font-black text-rose-400 tracking-wider flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span> REEL SCRIPT
+            </span>
+            <span class="text-[10px] text-zinc-400">30 Seconds</span>
+          </div>
+          <div class="space-y-2 py-2">
+            <div class="p-2 rounded-lg bg-white/[0.03] border border-white/5">
+              <span class="text-cyan-400 font-bold block text-[10px]">0–5s Hook:</span>
+              <span class="text-zinc-200 text-[11px] leading-tight">“Kya aapki daad mein bhi meetha lagta hai? Yeh galti mat karna!”</span>
+            </div>
+            <div class="p-2 rounded-lg bg-white/[0.03] border border-white/5">
+              <span class="text-cyan-400 font-bold block text-[10px]">5–20s Solution:</span>
+              <span class="text-zinc-200 text-[11px] leading-tight">“Warm saline rinse + raat ko bina brush kiye soye to cavity 3x fast banti hai.”</span>
+            </div>
+            <div class="p-2 rounded-lg bg-emerald-950/40 border border-emerald-500/20 text-emerald-300 text-[10px] font-bold">
+              CTA: Free dental checkup slot WhatsApp karein
+            </div>
+          </div>
+          <div class="flex items-center justify-between text-[10px] text-indigo-300 border-t border-white/10 pt-2 font-semibold">
+            <span>Voiceover Script ✓</span>
+            <span>Trending Audio Sync ✓</span>
+          </div>
+        </div>
+        <div class="flex items-center justify-between px-1">
+          <span class="text-xs font-bold text-white">Viral Reel Framework</span>
+          <span class="text-[11px] text-zinc-400">Shot by Shot</span>
+        </div>
+      </div>
+
+      <!-- Column 3: Interactive Story Poll -->
+      <div class="glass-panel rounded-2xl p-4 flex flex-col gap-3 group hover:border-indigo-500/40 transition-all">
+        <div class="relative h-64 rounded-xl overflow-hidden bg-gradient-to-tr from-indigo-950 to-blue-900 p-4 flex flex-col justify-between items-center text-center border border-white/10">
+          <div class="flex gap-1.5 w-full">
+            <span class="h-1 flex-1 rounded bg-white"></span>
+            <span class="h-1 flex-1 rounded bg-white/30"></span>
+            <span class="h-1 flex-1 rounded bg-white/30"></span>
+          </div>
+          <div class="py-2">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-200">Audience Poll Sticker</span>
+            <h4 class="font-['Poppins'] font-bold text-lg text-white mt-1 leading-snug">Raat ko daily brush karte hain?</h4>
+          </div>
+          <div class="w-full space-y-2">
+            <div class="w-full py-2 px-3 rounded-xl bg-white text-indigo-950 font-bold text-xs flex justify-between shadow-md">
+              <span>Haan, hamesha</span>
+              <span class="text-indigo-600">76%</span>
+            </div>
+            <div class="w-full py-2 px-3 rounded-xl bg-white/15 backdrop-blur-md text-white font-semibold text-xs flex justify-between border border-white/20">
+              <span>Kabhi-kabhi bhool jaate hain</span>
+              <span>24%</span>
+            </div>
+          </div>
+          <span class="text-[10px] text-indigo-200 pt-1">Boosts Instagram Algorithm Reach</span>
+        </div>
+        <div class="flex items-center justify-between px-1">
+          <span class="text-xs font-bold text-white">Instagram Story Poll</span>
+          <span class="text-[11px] text-zinc-400">9:16 Vertical</span>
+        </div>
+      </div>
+
+      <!-- Column 4: WhatsApp Direct Client Broadcast -->
+      <div class="glass-panel rounded-2xl p-4 flex flex-col gap-3 group hover:border-emerald-500/40 transition-all">
+        <div class="relative h-64 rounded-xl overflow-hidden bg-[#061410] p-4 flex flex-col justify-end gap-2 border border-emerald-500/20 text-xs">
+          <div class="absolute top-3 left-3 flex items-center gap-2">
+            <div class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></div>
+            <span class="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">WhatsApp Broadcast</span>
+          </div>
+          <div class="p-3 rounded-2xl rounded-tl-sm bg-[#0d241d] text-zinc-200 text-[11px] leading-relaxed border border-emerald-500/20 shadow-md">
+            “Namaste! Festive sweets ke baad cavity ya dard shuru ho raha hai? Humare clinic par free dental checkup camp open hai. Slot book karne ke liye reply karein.”
+          </div>
+          <div class="self-end p-2.5 rounded-2xl rounded-tr-sm bg-emerald-500 text-black text-[11px] font-bold shadow-md">
+            “Mujhe kal 4 baje ka appointment chahiye!”
+          </div>
+        </div>
+        <div class="flex items-center justify-between px-1">
+          <span class="text-xs font-bold text-white">WhatsApp Client Message</span>
+          <span class="text-[11px] text-emerald-400 font-semibold">1-Click Broadcast</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ==================== REAL BUSINESS MODEL PERSONA SHOWCASE ==================== -->
+<section id="showcase" class="relative py-28 bg-[#05040c] overflow-hidden">
+  <div class="max-w-7xl mx-auto px-5 sm:px-8 relative z-10">
+    <div class="text-center max-w-3xl mx-auto mb-16 flex flex-col gap-3">
+      <div class="inline-flex items-center gap-2 self-center px-4 py-1.5 rounded-full bg-indigo-950/70 border border-indigo-500/30 text-xs font-bold text-cyan-300 uppercase tracking-widest">
+        Authentic Brand Personas
+      </div>
+      <h2 class="font-['Poppins'] font-bold text-3xl sm:text-5xl text-white tracking-tight">
+        Local Audience Ka Bharosa.<br>
+        <span class="text-gradient-cyan">Real Business Model Avatars Ke Saath.</span>
+      </h2>
+      <p class="text-zinc-400 text-base sm:text-lg">
+        Log generic stock graphics ko scroll kar dete hain par human faces par rukte hain. NexoraLabsAI aapke post mein authentic professional model personas generate karta hai.
+      </p>
+    </div>
+
+    <!-- Models Grid -->
+    <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+
+      <!-- Persona 1: Healthcare -->
+      <div class="glass-panel rounded-2xl p-4 flex flex-col gap-4 border-indigo-500/20">
+        <div class="relative h-60 rounded-xl overflow-hidden group">
+          <img src="https://images.unsplash.com/photo-1622253692010-333f2da6031d?w=500&auto=format&fit=crop&q=80" alt="Doctor Model" class="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-105">
+          <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>
+          <div class="absolute bottom-3 left-3 right-3">
+            <span class="text-[10px] font-bold text-cyan-400 uppercase tracking-wider block">Healthcare & Clinics</span>
+            <div class="font-bold text-white text-base">Dr. Alok Verma Style</div>
+            <div class="text-zinc-300 text-xs">Medical trust &amp; clinic-safe advice</div>
+          </div>
+        </div>
+        <div class="text-xs text-zinc-400 flex items-center justify-between">
+          <span>Post engagement: <strong>+420%</strong></span>
+          <span class="text-emerald-400 font-semibold">100% NMC Safe</span>
+        </div>
+      </div>
+
+      <!-- Persona 2: Fitness Coach -->
+      <div class="glass-panel rounded-2xl p-4 flex flex-col gap-4 border-violet-500/20">
+        <div class="relative h-60 rounded-xl overflow-hidden group">
+          <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=500&auto=format&fit=crop&q=80" alt="Fitness Coach Model" class="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-105">
+          <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>
+          <div class="absolute bottom-3 left-3 right-3">
+            <span class="text-[10px] font-bold text-cyan-400 uppercase tracking-wider block">Gyms & Trainers</span>
+            <div class="font-bold text-white text-base">Elite Coach Avatar</div>
+            <div class="text-zinc-300 text-xs">High energy workout challenges</div>
+          </div>
+        </div>
+        <div class="text-xs text-zinc-400 flex items-center justify-between">
+          <span>Reel view rate: <strong>+580%</strong></span>
+          <span class="text-cyan-400 font-semibold">Viral Hook</span>
+        </div>
+      </div>
+
+      <!-- Persona 3: Fashion Boutique -->
+      <div class="glass-panel rounded-2xl p-4 flex flex-col gap-4 border-pink-500/20">
+        <div class="relative h-60 rounded-xl overflow-hidden group">
+          <img src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=500&auto=format&fit=crop&q=80" alt="Boutique Owner Model" class="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-105">
+          <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>
+          <div class="absolute bottom-3 left-3 right-3">
+            <span class="text-[10px] font-bold text-pink-400 uppercase tracking-wider block">Boutiques & Apparel</span>
+            <div class="font-bold text-white text-base">Shri Fashion Persona</div>
+            <div class="text-zinc-300 text-xs">Ethnic collection showcases</div>
+          </div>
+        </div>
+        <div class="text-xs text-zinc-400 flex items-center justify-between">
+          <span>Direct orders: <strong>+310%</strong></span>
+          <span class="text-pink-400 font-semibold">Lifestyle Appeal</span>
+        </div>
+      </div>
+
+      <!-- Persona 4: Real Estate & Education -->
+      <div class="glass-panel rounded-2xl p-4 flex flex-col gap-4 border-emerald-500/20">
+        <div class="relative h-60 rounded-xl overflow-hidden group">
+          <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=500&auto=format&fit=crop&q=80" alt="Educator Persona" class="w-full h-full object-cover object-top transition-transform duration-500 group-hover:scale-105">
+          <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent"></div>
+          <div class="absolute bottom-3 left-3 right-3">
+            <span class="text-[10px] font-bold text-emerald-400 uppercase tracking-wider block">Institutes &amp; Real Estate</span>
+            <div class="font-bold text-white text-base">Professor &amp; Advisor</div>
+            <div class="text-zinc-300 text-xs">Educational authority &amp; trust</div>
+          </div>
+        </div>
+        <div class="text-xs text-zinc-400 flex items-center justify-between">
+          <span>Parent enquiries: <strong>+290%</strong></span>
+          <span class="text-emerald-400 font-semibold">High Authority</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ==================== TRANSPARENT PRICING SECTION ==================== -->
+<section id="pricing" class="relative py-28 bg-[#060511] border-t border-white/[0.06] overflow-hidden">
+  <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[400px] bg-indigo-600/10 rounded-full blur-[180px] pointer-events-none"></div>
+
+  <div class="max-w-7xl mx-auto px-5 sm:px-8 relative z-10">
+    <div class="text-center max-w-3xl mx-auto mb-16 flex flex-col gap-3">
+      <div class="inline-flex items-center gap-2 self-center px-4 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-xs font-bold text-cyan-300 uppercase tracking-widest">
+        Simple UPI Pricing
+      </div>
+      <h2 class="font-['Poppins'] font-bold text-3xl sm:text-5xl text-white tracking-tight">
+        Koi contract nahi. Kabhi bhi cancel karein.
+      </h2>
+      <p class="text-zinc-400 text-base sm:text-lg">
+        Agency ke 1 din ke kharche se bhi kam price mein pure mahine ka high-yield social media content payein.
+      </p>
+    </div>
+
+    <div class="grid md:grid-cols-3 gap-8 items-stretch max-w-5xl mx-auto">
+
+      <!-- Tier 1: Free Trial -->
+      <div class="glass-panel rounded-3xl p-8 flex flex-col justify-between">
+        <div class="space-y-6">
+          <div>
+            <span class="text-xs font-bold text-zinc-400 uppercase tracking-wider">Free Trial</span>
+            <div class="font-['Poppins'] font-bold text-4xl text-white mt-1">₹0</div>
+            <p class="text-xs text-zinc-400 mt-2">Pehla custom branded post aur reel bilkul free try karein.</p>
+          </div>
+          <div class="space-y-3 pt-6 border-t border-white/10 text-xs sm:text-sm text-zinc-300">
+            <div class="flex items-center gap-2.5">
+              <span class="text-cyan-400 font-bold">✓</span> 1 High-Res Post with Business Model
+            </div>
+            <div class="flex items-center gap-2.5">
+              <span class="text-cyan-400 font-bold">✓</span> Viral Reel Script + Audio
+            </div>
+            <div class="flex items-center gap-2.5">
+              <span class="text-cyan-400 font-bold">✓</span> Caption in Hindi/Hinglish
+            </div>
+            <div class="flex items-center gap-2.5 text-zinc-500">
+              <span>✕</span> Daily auto-scheduling
+            </div>
+          </div>
+        </div>
+        <div class="mt-8">
+          <a href="#start" class="block w-full py-3.5 rounded-xl text-center font-bold text-sm bg-white/10 text-white hover:bg-white/20 transition-all border border-white/10">
+            Free Try Karein
+          </a>
+        </div>
+      </div>
+
+      <!-- Tier 2: Starter Growth (Lowest Plan: ₹999/mo) -->
+      <div class="glass-panel-glow rounded-3xl p-8 flex flex-col justify-between relative ring-2 ring-cyan-500/50 shadow-[0_0_50px_rgba(56,189,248,0.2)]">
+        <div class="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-gradient-to-r from-cyan-400 to-blue-500 text-black px-4 py-1 rounded-full text-[11px] font-black uppercase tracking-wider shadow-md">
+          Most Popular Starter
+        </div>
+        <div class="space-y-6">
+          <div>
+            <span class="text-xs font-bold text-cyan-400 uppercase tracking-wider">Starter Growth</span>
+            <div class="font-['Poppins'] font-bold text-4xl text-white mt-1">
+              ₹999 <span class="text-sm font-medium text-zinc-400">/ mahina</span>
+            </div>
+            <p class="text-xs text-zinc-300 mt-2">Roz 1 branded post, captions aur WhatsApp delivery.</p>
+          </div>
+          <div class="space-y-3 pt-6 border-t border-indigo-500/20 text-xs sm:text-sm text-zinc-200">
+            <div class="flex items-center gap-2.5">
+              <span class="text-emerald-400 font-bold">✓</span> 30 Branded Posts Har Mahine
+            </div>
+            <div class="flex items-center gap-2.5">
+              <span class="text-emerald-400 font-bold">✓</span> Real Business Face Models Blend
+            </div>
+            <div class="flex items-center gap-2.5">
+              <span class="text-emerald-400 font-bold">✓</span> Instagram + WhatsApp 1-Tap Share
+            </div>
+            <div class="flex items-center gap-2.5">
+              <span class="text-emerald-400 font-bold">✓</span> Weekly Customer Message Analytics
+            </div>
+            <div class="flex items-center gap-2.5">
+              <span class="text-emerald-400 font-bold">✓</span> Festival &amp; Regional Event Templates
+            </div>
+          </div>
+        </div>
+        <div class="mt-8">
+          <a href="#start" class="block w-full py-3.5 rounded-xl text-center font-bold text-sm bg-gradient-to-r from-cyan-500 to-blue-600 text-white hover:shadow-[0_0_25px_rgba(56,189,248,0.5)] transition-all">
+            Starter Pack Lein (₹999)
+          </a>
+        </div>
+      </div>
+
+      <!-- Tier 3: Growth Dominance (Higher Tier: ₹2499/mo) -->
+      <div class="glass-panel-accent rounded-3xl p-8 flex flex-col justify-between relative ring-1 ring-cyan-500/30">
+        <div class="space-y-6">
+          <div>
+            <span class="text-xs font-bold text-indigo-300 uppercase tracking-wider">Growth Dominance</span>
+            <div class="font-['Poppins'] font-bold text-4xl text-white mt-1">
+              ₹2,499 <span class="text-sm font-medium text-zinc-400">/ mahina</span>
+            </div>
+            <p class="text-xs text-zinc-300 mt-2">Reels, festival calendars, AI voiceovers aur complete video creation.</p>
+          </div>
+          <div class="space-y-3 pt-6 border-t border-white/10 text-xs sm:text-sm text-zinc-300">
+            <div class="flex items-center gap-2.5">
+              <span class="text-emerald-400 font-bold">✓</span> Sabhi Starter Features Included
+            </div>
+            <div class="flex items-center gap-2.5">
+              <span class="text-emerald-400 font-bold">✓</span> 15 High Converting Reel Scripts
+            </div>
+            <div class="flex items-center gap-2.5">
+              <span class="text-emerald-400 font-bold">✓</span> AI Indian Accent Voiceover Generation
+            </div>
+            <div class="flex items-center gap-2.5">
+              <span class="text-emerald-400 font-bold">✓</span> Dedicated Lead Generation Strategy
+            </div>
+            <div class="flex items-center gap-2.5">
+              <span class="text-emerald-400 font-bold">✓</span> Multi-Staff Login + Priority WhatsApp Support
+            </div>
+          </div>
+        </div>
+        <div class="mt-8">
+          <a href="#start" class="block w-full py-3.5 rounded-xl text-center font-bold text-sm bg-white/15 text-white hover:bg-white/25 transition-all border border-cyan-400/40">
+            Growth Pack Lein (₹2,499)
+          </a>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ==================== FINAL CALL TO ACTION ==================== -->
+<section id="start" class="relative py-20 px-5 sm:px-8 bg-[#06050e]">
+  <div class="max-w-5xl mx-auto glass-panel-glow rounded-3xl p-10 sm:p-16 text-center relative overflow-hidden border-indigo-500/30">
+    <div class="absolute -top-24 -left-24 w-80 h-80 bg-cyan-600/20 rounded-full blur-[100px] pointer-events-none"></div>
+    <div class="absolute -bottom-24 -right-24 w-80 h-80 bg-violet-600/20 rounded-full blur-[100px] pointer-events-none"></div>
+
+    <div class="relative z-10 max-w-2xl mx-auto flex flex-col gap-6 items-center">
+      <h2 class="font-['Poppins'] font-extrabold text-3xl sm:text-5xl text-white tracking-tight leading-tight">
+        Social media agency ki fees bachaaiye.<br>
+        <span class="text-gradient-cyan">Aaj hi pehla post free banaiye.</span>
+      </h2>
+      <p class="text-zinc-300 text-base sm:text-lg">
+        Bas 2 minute lagenge. Apne business ka naam aur city batayein, aur dekhiye NexoraLabsAI aapka digital presence kaise badalta hai.
+      </p>
+
+      <div class="flex flex-wrap gap-4 justify-center pt-2">
+        <a href="#pricing" class="inline-flex items-center gap-2.5 px-8 py-4 rounded-xl font-bold text-base bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-[0_10px_35px_rgba(56,189,248,0.4)] hover:shadow-[0_12px_45px_rgba(56,189,248,0.6)] transition-all">
+          <span>Free Mein Shuru Karein</span>
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </a>
+        <a href="#" class="inline-flex items-center gap-2.5 px-6 py-4 rounded-xl font-semibold text-base bg-emerald-600/90 text-white hover:bg-emerald-500 transition-all shadow-[0_10px_30px_rgba(16,185,129,0.3)]">
+          <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.03 14.69 2 12.04 2M12.05 3.67C14.25 3.67 16.31 4.53 17.87 6.09C19.42 7.65 20.28 9.72 20.28 11.92C20.28 16.46 16.58 20.15 12.04 20.15C10.56 20.15 9.11 19.76 7.85 19.02L7.55 18.84L4.43 19.66L5.26 16.61L5.06 16.29C4.24 14.99 3.81 13.47 3.81 11.91C3.81 7.37 7.5 3.67 12.05 3.67Z"/></svg>
+          <span>WhatsApp Demo</span>
+        </a>
+      </div>
+
+      <div class="flex items-center gap-6 pt-4 text-xs text-zinc-400">
+        <span class="flex items-center gap-1.5"><span class="text-cyan-400">✓</span> No credit card required</span>
+        <span class="flex items-center gap-1.5"><span class="text-cyan-400">✓</span> Instant setup</span>
+        <span class="flex items-center gap-1.5"><span class="text-cyan-400">✓</span> Cancel anytime</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== FOOTER ==================== -->
+<footer class="border-t border-white/[0.08] bg-[#05040a] py-10 px-5 sm:px-8 text-xs text-zinc-500">
+  <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+    <div class="flex items-center gap-2">
+      <span class="font-['Poppins'] font-bold text-sm text-white">NexoraLabsAI</span>
+      <span>·</span>
+      <span>Empowering Indian Local Businesses with Autonomous Social Media Growth</span>
+    </div>
+    <div class="flex gap-6">
+      <a href="#" class="hover:text-zinc-300 transition-colors">Privacy Policy</a>
+      <a href="#" class="hover:text-zinc-300 transition-colors">Terms of Service</a>
+      <a href="#" class="hover:text-zinc-300 transition-colors">Support</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
