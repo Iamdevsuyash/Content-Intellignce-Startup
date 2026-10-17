@@ -9,11 +9,12 @@ import { Label } from "@/components/ui/label";
 import { LanguageSwitcher } from "@/components/shared/language-switcher";
 import { sendMagicLinkAction, signInAction, signInWithGoogleAction, signUpAction, type AuthActionResult } from "@/lib/auth/actions";
 import { useT } from "@/lib/i18n/client";
+import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 const initialState: AuthActionResult = {};
 
-type Mode = "signin" | "signup" | "link";
+type Mode = "signin" | "signup" | "link" | "reset";
 
 const FIELD = "h-14 rounded-full border-[1.5px] bg-card pl-12 pr-5 text-base shadow-xs";
 const ICON = "pointer-events-none absolute left-4.5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground";
@@ -26,12 +27,27 @@ export function LoginForm({ googleEnabled, error }: { googleEnabled: boolean; /*
   const [signUpState, signUpFormAction, isSignUpPending] = useActionState(signUpAction, initialState);
   const [magicState, magicFormAction, isMagicPending] = useActionState(sendMagicLinkAction, initialState);
 
+  const [resetState, setResetState] = useState<AuthActionResult>({});
+  const [isResetPending, setIsResetPending] = useState(false);
+
+  // Runs in the browser on purpose: the reset link uses PKCE, and only the browser client writes the
+  // code-verifier cookie that /auth/callback needs. A server action never sets it, so the link would fail.
+  const requestReset = async (formData: FormData) => {
+    const email = String(formData.get("email") ?? "").trim();
+    if (!email) return setResetState({ error: "Email is required" });
+    setIsResetPending(true);
+    const { error } = await createClient().auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/auth/callback?next=/reset-password` });
+    setIsResetPending(false);
+    // Only a rate limit is worth showing; anything else stays silent so we never reveal whether an account exists.
+    setResetState(error && error.status === 429 ? { error: error.message } : { success: true });
+  };
+
   const switchTo = (next: Mode) => {
     setMode(next);
     setShowPassword(false);
   };
-  const heading = mode === "signup" ? t("login.createTitle") : mode === "link" ? t("login.linkTitle") : t("login.welcome");
-  const subheading = mode === "signup" ? t("login.createSubtitle") : mode === "link" ? t("login.linkSubtitle") : t("login.tagline");
+  const heading = mode === "signup" ? t("login.createTitle") : mode === "link" ? t("login.linkTitle") : mode === "reset" ? t("login.resetTitle") : t("login.welcome");
+  const subheading = mode === "signup" ? t("login.createSubtitle") : mode === "link" ? t("login.linkSubtitle") : mode === "reset" ? t("login.resetSubtitle") : t("login.tagline");
 
   return (
     <div className="flex min-h-dvh bg-card">
@@ -86,7 +102,7 @@ export function LoginForm({ googleEnabled, error }: { googleEnabled: boolean; /*
                   </div>
 
                   <div className="flex justify-end">
-                    <button type="button" onClick={() => switchTo("link")} className="text-[15px] font-semibold text-primary hover:underline">
+                    <button type="button" onClick={() => switchTo("reset")} className="text-[15px] font-semibold text-primary hover:underline">
                       {t("login.forgot")}
                     </button>
                   </div>
@@ -174,7 +190,30 @@ export function LoginForm({ googleEnabled, error }: { googleEnabled: boolean; /*
               </form>
             )}
 
-            {mode !== "link" && (
+            {mode === "reset" && (
+              <form action={requestReset} className="space-y-5">
+                {resetState?.error && <div className="rounded-2xl border border-destructive/30 bg-destructive/10 p-3.5 text-sm text-destructive">{resetState.error}</div>}
+                {resetState?.success && <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 text-sm text-emerald-600 dark:text-emerald-400">{t("login.resetSent")}</div>}
+
+                <div className="space-y-2.5">
+                  <Label htmlFor="reset-email" className="text-base font-semibold">{t("login.email")}</Label>
+                  <div className="relative">
+                    <Mail className={ICON} />
+                    <Input id="reset-email" name="email" type="email" placeholder="you@example.com" autoComplete="email" required className={FIELD} />
+                  </div>
+                </div>
+
+                <Button type="submit" className="h-14 w-full gap-2.5 rounded-full text-base font-semibold shadow-lg shadow-primary/30" disabled={isResetPending}>
+                  <Mail className="size-5" />
+                  {isResetPending ? t("login.magicSending") : t("login.resetSend")}
+                </Button>
+                <button type="button" onClick={() => switchTo("signin")} className="block w-full text-center text-[15px] font-semibold text-primary hover:underline">
+                  {t("login.backToSignIn")}
+                </button>
+              </form>
+            )}
+
+            {mode !== "link" && mode !== "reset" && (
               <p className="text-center text-[15px] text-muted-foreground">
                 {mode === "signup" ? t("login.haveAccount") : t("login.noAccountQ")}{" "}
                 <button type="button" onClick={() => switchTo(mode === "signup" ? "signin" : "signup")} className="font-semibold text-primary hover:underline">

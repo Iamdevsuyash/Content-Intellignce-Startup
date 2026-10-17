@@ -104,6 +104,27 @@ export async function sendMagicLinkAction(_prev: unknown, formData: FormData): P
   return { success: true };
 }
 
+/**
+ * Sets a new password for the signed-in user. Used right after they open the emailed reset link. */
+export async function updatePasswordAction(_prev: unknown, formData: FormData): Promise<AuthActionResult> {
+  const password = String(formData.get("password") ?? "");
+  const confirm = String(formData.get("confirm") ?? "");
+
+  if (password.length < 6) return { error: "Password must be at least 6 characters long" };
+  if (password !== confirm) return { error: "Passwords do not match" };
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { error: "This reset link has expired. Please request a new one." };
+
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) return { error: error.message };
+
+  redirect(HOME_PATH);
+}
+
 export async function signOutAction() {
   const supabase = await createClient();
   await supabase.auth.signOut();
