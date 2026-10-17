@@ -7,10 +7,11 @@
  */
 import "server-only";
 import { getRepository } from "@/lib/data";
-import { getLearningStore, type FeedbackRow, type ObservationRow, type ReliabilityRow } from "./learning-store";
+import { getLearningStore, type FeedbackRow, type ReliabilityRow } from "./learning-store";
 import { rbo as rboOf, computeWeights, corroborationRate, leadLag, okRateEwma, scopeKeys, type FeedbackInput, type RewardEvent, type SourceEvidence } from "./reliability";
 import { utcDay } from "./health";
 import { clusterKeyOf } from "./observe";
+import { dailyLists } from "./report";
 import { ALL_SOURCE_IDS, priorWeights } from "./registry";
 import { getTrendStore } from "./store";
 
@@ -29,25 +30,6 @@ export interface WeightsJobResult {
 }
 
 const weightsVersionFor = (now: number) => `w-${utcDay(now)}`;
-
-/** Ordered cluster keys per (source, geoKey, day) from observations, for self-consistency (RBO). */
-function dailyLists(observations: ObservationRow[]): Map<string, Map<string, string[]>> {
-  const grouped = new Map<string, Map<string, { key: string; rank: number }[]>>();
-  for (const o of observations) {
-    const k = `${o.source}|${o.geoKey}`;
-    const day = o.observedAt.slice(0, 10);
-    const byDay = grouped.get(k) ?? new Map();
-    byDay.set(day, [...(byDay.get(day) ?? []), { key: clusterKeyOf(o.title), rank: o.sourceRank ?? 9999 }]);
-    grouped.set(k, byDay);
-  }
-  const out = new Map<string, Map<string, string[]>>();
-  for (const [k, byDay] of grouped) {
-    const days = new Map<string, string[]>();
-    for (const [day, items] of byDay) days.set(day, [...new Map(items.sort((a, b) => a.rank - b.rank).map((i) => [i.key, i.key])).keys()]);
-    out.set(k, days);
-  }
-  return out;
-}
 
 /** Mean RBO between the two most recent days with data, over a source's geographies. */
 function selfConsistency(source: string, lists: Map<string, Map<string, string[]>>): number | undefined {

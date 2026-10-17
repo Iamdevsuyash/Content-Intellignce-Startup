@@ -102,6 +102,8 @@ export interface LearningStore {
   putReliability(rows: ReliabilityRow[]): Promise<void>;
   /** Rows of one weights version (default: the latest). */
   listReliability(weightsVersion?: string): Promise<ReliabilityRow[]>;
+  /** Rows of every version computed since `sinceMs` (weight history). */
+  listReliabilityHistory(sinceMs: number): Promise<ReliabilityRow[]>;
 }
 
 const t = (iso: string) => Date.parse(iso);
@@ -165,6 +167,9 @@ class MemoryLearningStore implements LearningStore {
       if (i >= 0) m.reliability[i] = r;
       else m.reliability.push(r);
     }
+  }
+  async listReliabilityHistory(sinceMs: number) {
+    return mem().reliability.filter((r) => t(r.computedAt) >= sinceMs);
   }
   async listReliability(weightsVersion?: string) {
     const all = mem().reliability;
@@ -241,10 +246,15 @@ class PrismaLearningStore implements LearningStore {
       await this.db.sourceReliability.upsert({ where: { weightsVersion_source_scope_geoKey: { weightsVersion: r.weightsVersion, source: r.source, scope: r.scope, geoKey: r.geoKey } }, create: data, update: data });
     }
   }
+  async listReliabilityHistory(sinceMs: number) {
+    return this.reliabilityRows(await this.db.sourceReliability.findMany({ where: { computedAt: { gte: new Date(sinceMs) } } }));
+  }
   async listReliability(weightsVersion?: string) {
     const version = weightsVersion ?? (await this.db.sourceReliability.findFirst({ orderBy: { computedAt: "desc" }, select: { weightsVersion: true } }))?.weightsVersion;
     if (!version) return [];
-    const rows = await this.db.sourceReliability.findMany({ where: { weightsVersion: version } });
+    return this.reliabilityRows(await this.db.sourceReliability.findMany({ where: { weightsVersion: version } }));
+  }
+  private reliabilityRows(rows: Awaited<ReturnType<Db["sourceReliability"]["findMany"]>>): ReliabilityRow[] {
     return rows.map((r) => ({ weightsVersion: r.weightsVersion, source: r.source, scope: r.scope, geoKey: r.geoKey, okRateEwma: num(r.okRateEwma), healthScore: num(r.healthScore), agreementRbo: num(r.agreementRbo), corroborationRate: num(r.corroborationRate), leadLagHours: num(r.leadLagHours), uniqueContribution: num(r.uniqueContribution), alpha: r.alpha, beta: r.beta, n: r.n, priorWeight: r.priorWeight, weight: r.weight, computedAt: r.computedAt.toISOString() }));
   }
 }

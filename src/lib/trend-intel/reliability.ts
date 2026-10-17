@@ -68,7 +68,7 @@ export function rbo(listA: string[], listB: string[], p = 0.9): number {
     seenB.add(b);
     sum += p ** (d - 1) * (inter / d);
   }
-  return ((1 - p) / (1 - p ** k)) * sum;
+  return Math.min(1, ((1 - p) / (1 - p ** k)) * sum);
 }
 
 export function jaccard<T>(a: Set<T>, b: Set<T>): number {
