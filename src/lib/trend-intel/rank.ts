@@ -35,18 +35,30 @@ const LOCALITY_ORDER: LocalityLevel[] = ["city", "region", "country", "global"];
 
 /* ---------------------------------- safety ---------------------------------- */
 
-const UNSAFE: { re: RegExp; reason: string }[] = [
+const UNSAFE: { re: RegExp; reason: string; /** Plain religion words may pass when the text names a known festival. */ allowlistable?: boolean }[] = [
   { re: /\b(death|dead|dies|died|killed|kills|murder|suicide|funeral|body found|mourns?|condolence|rip|passed away|shraddhanjali)\b|मौत|निधन|हत्या/i, reason: "death or tragedy" },
   { re: /\b(rape|assault|molest|abuse|harass|kidnap|acid attack|crime|arrest(ed)?|fir|police case|loot|robbery|scam|fraud|wrong[- ]surgery|negligence|probe|inquiry)\b|बलात्कार|गिरफ्तार/i, reason: "crime or legal case" },
-  { re: /\b(accident|crash|collapse|fire|blast|explosion|flood|earthquake|cyclone|landslide|stampede|drown(ed)?|derail(ed)?|injured|injuries)\b|हादसा/i, reason: "accident or disaster" },
-  { re: /\b(war|terror|terrorist|attack|militant|missile|bomb|army|ceasefire|conflict|9\/11)\b/i, reason: "violence or war" },
-  { re: /\b(bjp|janata|party|congress|aap|samajwadi|bsp|tmc|election|vote|voting|minister|mla|mp|modi|rahul gandhi|yogi|akhilesh|kejriwal|rally|protest|bandh|politic\w*|govt|government|parliament|lok sabha|rajya sabha|seva sankalp|dearness allowance)\b|भाजपा|कांग्रेस|चुनाव|मुख्यमंत्री|प्रधानमंत्री/i, reason: "politics" },
-  { re: /\b(hindu|muslim|islam|communal|caste\w*|mosque|masjid|temple row|riot|demolish\w*|demolition|bulldozer|religious)\b/i, reason: "religion, caste or communal" },
+  { re: /\b(accident|crash|collapse|blast|explosion|flood|earthquake|cyclone|landslide|stampede|drown(ed)?|derail(ed)?|injured|injuries|caught fire|massive fire|fire (broke out|breaks out|tragedy|kills?|killed)|(building|factory|forest|mall|hospital|house|godown|market) fire)\b|हादसा/i, reason: "accident or disaster" },
+  { re: /\b(war|terror|terrorist|(?<!heart |panic |asthma )attack|militant|missile|bomb|army|ceasefire|conflict|9\/11)\b/i, reason: "violence or war" },
+  { re: /\b(bjp|janata|political party|congress|aap|samajwadi|bsp|tmc|election|vote|voting|minister|mla|mp|modi|rahul gandhi|yogi|akhilesh|kejriwal|rally|protest|bandh|politic\w*|govt|government|parliament|lok sabha|rajya sabha|seva sankalp|dearness allowance)\b|भाजपा|कांग्रेस|चुनाव|मुख्यमंत्री|प्रधानमंत्री/i, reason: "politics" },
+  { re: /\b(communal|caste\w*|temple row|riot|demolish\w*|demolition|bulldozer)\b/i, reason: "religion, caste or communal" },
+  { re: /\b(hindu|muslim|islam|mosque|masjid|religious)\b/i, reason: "religion, caste or communal", allowlistable: true },
   { re: /\b(nsfw|porn|sex|nude|onlyfans|18\+|bet(ting)?|gambl\w*|casino|satta|lottery|drugs?|weed|alcohol|liquor)\b/i, reason: "adult, gambling or substances" },
 ];
 
-export function safetyCheck(text: string): RankedTrend["safety"] {
-  for (const rule of UNSAFE) if (rule.re.test(text)) return { safe: false, reason: rule.reason };
+/**
+ * `festivalAllowlist` (lowercase event names/aliases, see `events.ts`): a festival is not "religion"
+ * for safety purposes. Only the plain religion words are exempt, and only when the text names a
+ * listed festival; riots, communal conflict, demolition, caste, violence, crime and politics still
+ * block, so "Diwali riot" stays unsafe.
+ */
+export function safetyCheck(text: string, festivalAllowlist: readonly string[] = []): RankedTrend["safety"] {
+  const lower = text.toLowerCase();
+  const festival = festivalAllowlist.length > 0 && festivalAllowlist.some((f) => lower.includes(f));
+  for (const rule of UNSAFE) {
+    if (rule.allowlistable && festival) continue;
+    if (rule.re.test(text)) return { safe: false, reason: rule.reason };
+  }
   return { safe: true };
 }
 
@@ -134,6 +146,8 @@ export interface RankOptions {
   keywords: string[];
   industry: Industry;
   now?: number;
+  /** Festival names/aliases that are exempt from the plain-religion safety rule. */
+  festivalAllowlist?: readonly string[];
 }
 
 /** Cluster, score and sort. Returns every cluster; callers decide how many to show. */
@@ -145,8 +159,9 @@ export function rankSignals(signals: TrendSignal[], opts: RankOptions): RankedTr
   for (const s of signals) {
     const t = tokens(s.title);
     // Conditions and Instagram hashtag lists are distinct by construction; do not merge them.
-    const mergeable = s.kind !== "condition";
-    const hit = mergeable ? clusters.find((c) => c.members[0].kind !== "condition" && similar(c.tokens, t)) : undefined;
+    const mergeable = s.kind !== "condition" && s.kind !== "event";
+    const unmergeable = (k: SignalKind) => k === "condition" || k === "event";
+    const hit = mergeable ? clusters.find((c) => !unmergeable(c.members[0].kind) && similar(c.tokens, t)) : undefined;
     if (hit) {
       hit.members.push(s);
       for (const x of t) hit.tokens.add(x);
@@ -181,7 +196,9 @@ export function rankSignals(signals: TrendSignal[], opts: RankOptions): RankedTr
         imageUrl: withImage?.imageUrl,
         imageCredit: withImage?.imageCredit,
         format: c.members.find((m) => m.format)?.format,
-        safety: safetyCheck(text),
+        safety: safetyCheck(text, opts.festivalAllowlist),
+        sensitivity: c.members.some((m) => m.sensitivity === "solemn") ? "solemn" : c.members.find((m) => m.sensitivity)?.sensitivity,
+        affinity: c.members.reduce<number | undefined>((best, m) => (m.affinity !== undefined && (best === undefined || m.affinity > best) ? m.affinity : best), undefined),
         relevance: keywordRelevance(text, opts.keywords, lead.kind, opts.industry),
         signals: c.members,
       };

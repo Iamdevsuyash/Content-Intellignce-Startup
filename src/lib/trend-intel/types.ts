@@ -83,7 +83,13 @@ export interface TrendSignal {
   lang?: string;
   /** Additive (v2): 1-based position in the source's own list. */
   sourceRank?: number;
+  /** Calendar events: "solemn" items pass safety but must not be used with a promotional tone. */
+  sensitivity?: Sensitivity;
+  /** Calendar events: 0–1 affinity of the query's industry with this event (festival gifting, sweets…). */
+  affinity?: number;
 }
+
+export type Sensitivity = "celebration" | "solemn";
 
 export interface ResolvedLocation {
   city: string;
@@ -112,6 +118,8 @@ export interface TrendQuery {
   subreddits: string[];
   /** Max signals each source should return. */
   limit: number;
+  /** Clock for date-based sources (calendar); defaults to now. Passed in so scans are reproducible. */
+  now?: number;
   signal?: AbortSignal;
 }
 
@@ -161,6 +169,10 @@ export interface RankedTrend {
   format?: string;
   /** Sensitive stories (death, crime, disaster, politics, religion conflicts) are never used. */
   safety: { safe: boolean; reason?: string };
+  /** "solemn" calendar events are safe to mention but never with a promotional tone. */
+  sensitivity?: Sensitivity;
+  /** Highest industry affinity (0–1) among the cluster's calendar signals. */
+  affinity?: number;
   /** Deterministic keyword relevance to the business, 0–100. */
   relevance: number;
   signals: TrendSignal[];

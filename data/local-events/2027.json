@@ -1,0 +1,165 @@
+[
+ {
+  "id": "2027-pongal",
+  "name": "Pongal",
+  "aliases": [
+   "Thai Pongal",
+   "Makar Sankranti",
+   "பொங்கல்"
+  ],
+  "kind": "festival",
+  "states": [
+   "IN-TN",
+   "IN-PY"
+  ],
+  "cities": [],
+  "startDate": "2027-01-14",
+  "endDate": "2027-01-17",
+  "year": 2027,
+  "leadDays": 21,
+  "peakDays": 4,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.6,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.9,
+   "personal-brand": 0.4,
+   "ecommerce": 0.8,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2027-makar-sankranti",
+  "name": "Makar Sankranti",
+  "aliases": [
+   "Lohri",
+   "Uttarayan",
+   "Magh Bihu"
+  ],
+  "kind": "festival",
+  "states": [
+   "IN-GJ",
+   "IN-RJ",
+   "IN-MH",
+   "IN-PB",
+   "IN-HR",
+   "IN-UP",
+   "IN-AS",
+   "IN-KA"
+  ],
+  "cities": [],
+  "startDate": "2027-01-13",
+  "endDate": "2027-01-15",
+  "year": 2027,
+  "leadDays": 14,
+  "peakDays": 3,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.4,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.8,
+   "personal-brand": 0.4,
+   "ecommerce": 0.7,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2027-republic-day",
+  "name": "Republic Day",
+  "aliases": [
+   "26 January",
+   "गणतंत्र दिवस"
+  ],
+  "kind": "national",
+  "states": [],
+  "cities": [],
+  "startDate": "2027-01-26",
+  "endDate": "2027-01-26",
+  "year": 2027,
+  "leadDays": 10,
+  "peakDays": 2,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.4,
+   "real-estate": 0.4,
+   "education": 0.6,
+   "restaurant": 0.4,
+   "personal-brand": 0.6,
+   "ecommerce": 0.8,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2027-martyrs-day",
+  "name": "Martyrs Day",
+  "aliases": [
+   "Shaheed Diwas"
+  ],
+  "kind": "observance",
+  "states": [],
+  "cities": [],
+  "startDate": "2027-01-30",
+  "endDate": "2027-01-30",
+  "year": 2027,
+  "leadDays": 3,
+  "peakDays": 1,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.4,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.4,
+   "personal-brand": 0.4,
+   "ecommerce": 0.4,
+   "finance": 0.4
+  },
+  "sensitivity": "solemn",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2027-holi",
+  "name": "Holi",
+  "aliases": [
+   "Holika Dahan",
+   "होली"
+  ],
+  "kind": "festival",
+  "states": [],
+  "cities": [],
+  "startDate": "2027-03-21",
+  "endDate": "2027-03-22",
+  "year": 2027,
+  "leadDays": 21,
+  "peakDays": 4,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.8,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.8,
+   "personal-brand": 0.4,
+   "ecommerce": 0.8,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ }
+]

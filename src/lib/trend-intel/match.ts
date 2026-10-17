@@ -53,7 +53,7 @@ export interface MatchResult {
 function describeCandidate(t: RankedTrend, key: string): string {
   const parts = [
     `${key}: "${t.title}"`,
-    `[${t.kind}; ${t.sources.join("+")}; ${t.locality.level}: ${t.locality.name}; popularity ${t.score}/100; keyword relevance ${t.relevance}/100${t.format ? `; format: ${t.format}` : ""}]`,
+    `[${t.kind}; ${t.sources.join("+")}; ${t.locality.level}: ${t.locality.name}; popularity ${t.score}/100; keyword relevance ${t.relevance}/100${t.format ? `; format: ${t.format}` : ""}${t.sensitivity === "solemn" ? "; SOLEMN OCCASION: respectful greeting or remembrance only, no offers, no promotional tone" : ""}]`,
     t.summary ? `— ${t.summary.slice(0, 180)}` : "",
     t.hashtags.length ? `#${t.hashtags.slice(0, 6).join(" #")}` : "",
   ];

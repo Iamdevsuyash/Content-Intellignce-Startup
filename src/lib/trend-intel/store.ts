@@ -7,6 +7,7 @@
  * "no cache / no health", never as a scan failure.
  */
 import "server-only";
+import type { LocalEvent } from "./events";
 
 export interface SourceCacheKey {
   source: string;
@@ -48,6 +49,9 @@ export interface TrendStore {
   getHealth(source: string, geoKey: string, day: string): Promise<HealthRow | null>;
   putHealth(row: HealthRow): Promise<void>;
   listHealth(sinceDay: string): Promise<HealthRow[]>;
+  /** Events stored in the database (the bundled calendar is merged in by the caller). */
+  listLocalEvents(): Promise<LocalEvent[]>;
+  putLocalEvents(events: LocalEvent[]): Promise<void>;
 }
 
 export const cacheKeyString = (k: SourceCacheKey) => `${k.source}|${k.geoKey}|${k.lang}|${k.queryHash}`;
@@ -57,6 +61,7 @@ export const cacheKeyString = (k: SourceCacheKey) => `${k.source}|${k.geoKey}|${
 interface MemState {
   cache: Map<string, SourceCacheRow>;
   health: Map<string, HealthRow>;
+  events: Map<string, LocalEvent>;
 }
 
 const g = globalThis as unknown as {
@@ -68,7 +73,7 @@ const g = globalThis as unknown as {
 class MemoryTrendStore implements TrendStore {
   readonly kind = "memory" as const;
   private get state(): MemState {
-    return (g.__sitareTrendStoreMem ??= { cache: new Map(), health: new Map() });
+    return (g.__sitareTrendStoreMem ??= { cache: new Map(), health: new Map(), events: new Map() });
   }
 
   async getSourceCache(key: SourceCacheKey) {
@@ -109,6 +114,12 @@ class MemoryTrendStore implements TrendStore {
   }
   async listHealth(sinceDay: string) {
     return [...this.state.health.values()].filter((r) => r.day >= sinceDay);
+  }
+  async listLocalEvents() {
+    return [...this.state.events.values()];
+  }
+  async putLocalEvents(events: LocalEvent[]) {
+    for (const e of events) this.state.events.set(e.id, e);
   }
 }
 
@@ -168,6 +179,33 @@ class PrismaTrendStore implements TrendStore {
   }
   async listHealth(sinceDay: string) {
     return (await this.db.sourceHealthDaily.findMany({ where: { day: { gte: sinceDay } } })).map(toHealth);
+  }
+  async listLocalEvents() {
+    const rows = await this.db.localEvent.findMany();
+    return rows.map(
+      (r): LocalEvent => ({
+        id: r.id,
+        name: r.name,
+        aliases: r.aliases,
+        kind: r.kind as LocalEvent["kind"],
+        states: r.states,
+        cities: r.cities,
+        startDate: r.startDate,
+        endDate: r.endDate,
+        year: r.year,
+        leadDays: r.leadDays,
+        peakDays: r.peakDays,
+        industryAffinity: (r.industryAffinity ?? {}) as Record<string, number>,
+        sensitivity: r.sensitivity === "solemn" ? "solemn" : "celebration",
+        source: r.source,
+      }),
+    );
+  }
+  async putLocalEvents(events: LocalEvent[]) {
+    for (const e of events) {
+      const data = { ...e, industryAffinity: e.industryAffinity as never };
+      await this.db.localEvent.upsert({ where: { id: e.id }, create: data, update: data });
+    }
   }
 }
 

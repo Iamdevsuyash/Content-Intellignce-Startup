@@ -14,7 +14,9 @@ import type { GenerationInput, Platform, TrendScan, Workspace } from "@/lib/type
 import { collectSignals, type CollectOptions } from "./collect";
 import { resolveLocation } from "./location";
 import { matchTrendsToBusiness } from "./match";
+import { festivalAllowlist, mergeEvents } from "./events";
 import { rankSignals, selectCandidates } from "./rank";
+import { getTrendStore } from "./store";
 import type { TrendMatch, TrendScanContent } from "./types";
 import { buildTrendQuery, businessKeywords } from "./vocabulary";
 
@@ -27,16 +29,20 @@ export interface ScanOptions extends CollectOptions {
   overrides?: AIRequestOverrides;
   /** Candidates sent to the matcher (default 30). */
   maxCandidates?: number;
+  /** Clock for the whole scan (default: now). */
+  now?: number;
   signal?: AbortSignal;
 }
 
 export async function scanTrends(workspace: Workspace, opts: ScanOptions = {}): Promise<TrendScanContent> {
   const started = Date.now();
   const location = await resolveLocation(workspace.location, opts.signal);
-  const query = { ...buildTrendQuery(workspace, location), signal: opts.signal };
+  const now = opts.now ?? Date.now();
+  const query = { ...buildTrendQuery(workspace, location), now, signal: opts.signal };
   const { signals, reports } = await collectSignals(query, opts);
 
-  const ranked = rankSignals(signals, { keywords: businessKeywords(workspace), industry: workspace.industry });
+  const events = mergeEvents(await (await getTrendStore()).listLocalEvents().catch(() => []));
+  const ranked = rankSignals(signals, { keywords: businessKeywords(workspace), industry: workspace.industry, now, festivalAllowlist: festivalAllowlist(events) });
   const candidates = selectCandidates(ranked, opts.maxCandidates ?? 30);
   const match = candidates.length
     ? await matchTrendsToBusiness(workspace, location, candidates, { overrides: opts.overrides })

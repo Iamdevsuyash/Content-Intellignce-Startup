@@ -453,3 +453,25 @@ model SourceHealthDaily {
   @@unique([source, geoKey, day])
   @@index([day])
 }
+
+/// Festivals and local events (calendar trend source). Global data, curated + optional import.
+model LocalEvent {
+  id               String   @id
+  name             String
+  aliases          String[]
+  kind             String
+  states           String[]
+  cities           String[]
+  startDate        String
+  endDate          String
+  year             Int
+  leadDays         Int
+  peakDays         Int
+  industryAffinity Json
+  /// "celebration" | "solemn" (solemn: safe to mention, never promotional)
+  sensitivity      String   @default("celebration")
+  source           String
+  updatedAt        DateTime @updatedAt
+
+  @@index([year, startDate])
+}

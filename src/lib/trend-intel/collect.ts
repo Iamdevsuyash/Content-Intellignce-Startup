@@ -7,11 +7,12 @@
  * → annotate signals with geography → health counters.
  */
 import { cacheGeoKey, geoKeyForLocality, toGeoLevel } from "./geo";
-import { newestAgeHours, recordSourceRun } from "./health";
+import { newestAgeHours, recordSourceRun, utcDay } from "./health";
 import { ScrapeError } from "./http";
 import { resolveEnabledSources, SOURCE_REGISTRY, sourceSkipReason, sourceTtlMs, warnOptedInRisks } from "./registry";
 import { cachedSourceFetch, queryHash } from "./source-cache";
 import { googleNewsSource, googleSuggestSource, googleTrendsSource } from "./sources/google";
+import { calendarSource } from "./sources/calendar";
 import { instagramSource } from "./sources/instagram";
 import { linkedinSource } from "./sources/linkedin";
 import { localConditionsSource } from "./sources/local-conditions";
@@ -32,6 +33,7 @@ export const TREND_SOURCES: TrendSource[] = [
   memesSource,
   linkedinSource,
   localConditionsSource,
+  calendarSource,
 ];
 
 export interface CollectOptions {
@@ -67,7 +69,10 @@ export async function collectSignals(query: TrendQuery, opts: CollectOptions = {
   warnOptedInRisks(enabled);
 
   const selected = TREND_SOURCES.filter((s) => !opts.sources || opts.sources.includes(s.id));
+  const now = query.now ?? Date.now();
   const hash = queryHash([query.industry, query.keywords, query.seedHashtags, query.subreddits, query.limit]);
+  // Momentum of calendar events changes with the date, so its cache entry is per day.
+  const calendarHash = queryHash([hash, utcDay(now)]);
   const lang = query.location.hl.split("-")[0];
 
   const results = await Promise.all(
@@ -84,11 +89,11 @@ export async function collectSignals(query: TrendQuery, opts: CollectOptions = {
       const timeout = AbortSignal.timeout(opts.timeoutMs ?? 30_000);
       const signal = query.signal ? AbortSignal.any([query.signal, timeout]) : timeout;
       const geoKey = cacheGeoKey(source.id, query.location);
-      const run = () => source.fetch({ ...query, signal });
+      const run = () => source.fetch({ ...query, now, signal });
       try {
         const { value, cached } = opts.noCache
           ? { value: await run(), cached: false }
-          : await cachedSourceFetch<SourceFetchResult>({ source: source.id, geoKey, lang, queryHash: hash }, sourceTtlMs(source.id), run, {
+          : await cachedSourceFetch<SourceFetchResult>({ source: source.id, geoKey, lang, queryHash: source.id === "calendar" ? calendarHash : hash }, sourceTtlMs(source.id), run, {
               signal,
               shouldStore: (v) => v.signals.length > 0,
             });
