@@ -1,10 +1,11 @@
 # MVP scope and feature branches
 
 The MVP goal (see CLAUDE.md) is **Business Profile + Business Assets + Content Topic → a publishable,
-branded post**. `main` ships only the modules that serve that loop; everything else lives on its own
-branch, ready to merge back.
+branded image or short video**. The MVP is five modules: the four below plus the Video Studio, which
+covers the video half of that goal when the owner brings their own footage. Anything else is **off**,
+either as flagged code on `main` or on a `feature/*` branch.
 
-## On `main`
+## The MVP (on `main`, flag on or not flagged)
 
 | Module | Routes |
 |---|---|
@@ -16,10 +17,19 @@ branch, ready to merge back.
 
 Plus the landing page, login/auth, demo mode and `/api/ai/config`.
 
-Video Studio is built and **on** (`videoEditor: true`). Other modules built on `main` since the split are **off**
-for the MVP (flags `false` in `src/lib/features.ts`).
-Their code, routes and migrations are on `main` and every entry point checks the flag (pages 404, API routes
-return 404 or skip), so turning a module on is a one-line flag change:
+The Video Studio is part of the MVP and its flag is **on** (`videoEditor: true`). It is not finished: the
+tips strip, memes and polish are still open ([plan](plans/VIDEO_EDITOR.md)), and they count as MVP work. The
+flag stays as a kill switch, so an unfinished part can be hidden without a revert.
+
+## Built on `main`, off for the MVP
+
+These modules were built on `main` after the branch split and are **not** in the MVP (flags `false` in
+`src/lib/features.ts`). Their code, routes and migrations stay on `main` and every entry point checks the
+flag (pages 404, API routes return 404 or skip), so turning a module on is a one-line flag change. They stay
+here rather than moving to branches because they share the database schema, the publish/retention
+libraries and the Ideas and generator screens with the MVP, and because new in-progress work merges to
+`main` behind a flag ([TEAM.md](TEAM.md)). Two things still run while their flags are off: the migrations,
+and the `/api/cron/insights/sync` schedule in `vercel.json`, which returns `skipped` while `performance` is off.
 
 | Module | Routes | Flag | Plan |
 |---|---|---|---|
@@ -29,8 +39,9 @@ return 404 or skip), so turning a module on is a one-line flag change:
 Onboarding, the Hindi/English interface and clinic compliance are part of the Business Profile module, not
 flagged. `src/lib/features.ts` is the source of truth for the live values.
 
-Set a flag to `true` to show a module, or back to `false` to hide it; nothing else changes. The optional
-modules below stay on their own branches with their flags off.
+Set a flag to `true` to show a module, or back to `false` to hide it; nothing else changes. Moving a module
+into or out of the MVP means changing its flag, this document, the USER_GUIDE and FEATURES pages, and the scope
+line in CLAUDE.md in the same PR, so they cannot drift apart again.
 
 Backend libraries stay on `main` even where only an optional module calls them today: AI services
 (`src/lib/ai/services/*`), analytics aggregation, the scoring heuristic, the data repositories and the

@@ -336,4 +336,4 @@ Spike scripts live outside the repo (session scratchpad); nothing in `src/` has 
 | Regulatory exposure for clinics | Ruleset as reviewed data, QC warnings, doctor-authored framing, clear disclaimer that Sitare is not legal advice; legal review before launch |
 | Free-tier limits (Gemini ~20/day, Cloudflare allocations) | Prefill features degrade to manual cards; paid key for pilots; budget per onboarding recorded in generation cost tracking |
 | Too many questions, drop-off | ≤8 required answers; everything else progressive; measure per-step completion |
-| Scope creep into feature branches | Plan stays within the four `main` modules; publishing/analytics remain on the roadmap |
+| Scope creep into feature branches | Plan stays within the MVP modules on `main` (profile, assets, ideas, generator, Video Studio); publishing and analytics are off behind flags or on branches |
