@@ -18,6 +18,7 @@ import { CardsPanel } from "./cards-panel";
 import { Cutter } from "./cutter";
 import { LightPanel, type LightPreview } from "./light-panel";
 import { PartsList } from "./parts-list";
+import { TipsStrip } from "./tips-strip";
 
 interface EditStepProps {
   plan: EditPlan;
@@ -113,6 +114,7 @@ export function EditStep({ plan, library, disabled, onPlan: setPlan, onRestart }
           <EmptyState icon={Wand2} title={t("editor.edit.noParts")} />
         ) : (
           <>
+            <TipsStrip plan={plan} />
             <Tabs value={tool} onValueChange={(v) => setTool(v as Tool)}>
               <TabsList>
                 <TabsTrigger value="cut" className="gap-1.5 px-3">
