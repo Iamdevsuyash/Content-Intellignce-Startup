@@ -413,3 +413,43 @@ model Appointment {
   @@index([workspaceId, startsAt])
   @@index([customerId])
 }
+
+/// Shared (not per-workspace) cache of one trend source's answer, keyed by source + geography +
+/// language + query hash. Lets every instance and every business in a city reuse one fetch.
+model SourceCache {
+  id         String   @id @default(cuid())
+  source     String
+  geoKey     String
+  lang       String
+  queryHash  String
+  payload    Json
+  fetchedAt  DateTime @default(now())
+  expiresAt  DateTime
+  /// Set while one instance is fetching; others wait for the row instead of fetching again.
+  leaseUntil DateTime?
+
+  @@unique([source, geoKey, lang, queryHash])
+  @@index([expiresAt])
+}
+
+/// Daily health counters per trend source and geography (see trend-intel/health.ts).
+model SourceHealthDaily {
+  id              String   @id @default(cuid())
+  source          String
+  geoKey          String
+  day             String
+  attempts        Int      @default(0)
+  ok              Int      @default(0)
+  empty           Int      @default(0)
+  error           Int      @default(0)
+  http429         Int      @default(0)
+  latencySamples  Json     @default("[]")
+  p50Ms           Int      @default(0)
+  p95Ms           Int      @default(0)
+  itemCount       Int      @default(0)
+  newestItemAgeH  Float?
+  updatedAt       DateTime @updatedAt
+
+  @@unique([source, geoKey, day])
+  @@index([day])
+}

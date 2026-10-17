@@ -21,6 +21,7 @@ export const TREND_SOURCE_IDS = [
   "linkedin",
   "memes",
   "local-conditions",
+  "calendar",
 ] as const;
 export type TrendSourceId = (typeof TREND_SOURCE_IDS)[number];
 
@@ -32,10 +33,14 @@ export type SignalKind =
   | "news" // a local / national story
   | "video" // a short video that is getting views (YouTube Shorts)
   | "meme" // a meme or meme template people are remixing
-  | "condition"; // weather, air quality, season — local context, not a post
+  | "condition" // weather, air quality, season — local context, not a post
+  | "event"; // a festival or local event with a date (calendar source)
 
 /** Where the signal applies, most specific first. Local signals rank higher. */
 export type LocalityLevel = "city" | "region" | "country" | "global";
+
+/** Finer than `LocalityLevel`: adds "locality" (neighbourhood/PIN) and calls "region" "state". */
+export type GeoLevel = "locality" | "city" | "state" | "country" | "global";
 
 export interface TrendSignal {
   /** Stable id: `${source}:${hash of the normalised title}`. */
@@ -70,6 +75,14 @@ export interface TrendSignal {
   language?: string;
   publishedAt?: string;
   fetchedAt: string;
+  /** Additive (v2): finer geography than `locality`; filled by `collect` when a source does not set it. */
+  geoLevel?: GeoLevel;
+  /** Additive (v2): hierarchical key such as `IN-MH:pune`. */
+  geoKey?: string;
+  /** Additive (v2): ISO 639-1 language of the signal (mirrors `language`). */
+  lang?: string;
+  /** Additive (v2): 1-based position in the source's own list. */
+  sourceRank?: number;
 }
 
 export interface ResolvedLocation {
@@ -126,6 +139,8 @@ export interface SourceReport {
   via?: string;
   error?: string;
   cached?: boolean;
+  /** Why a source did not run (`status: "skipped"`), e.g. "disabled by default (legal review)". */
+  note?: string;
 }
 
 /** A trend after cross-source clustering and scoring. */

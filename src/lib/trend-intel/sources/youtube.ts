@@ -1,8 +1,9 @@
 /**
  * YouTube Shorts — which short videos in the niche are getting views, locally and this week.
- * Uses the YouTube Data API v3 when YOUTUBE_API_KEY is set; otherwise reads the `ytInitialData`
- * JSON embedded in public search / hashtag pages (Shorts filter). View counts, titles, hashtags
- * and thumbnails come from the same objects the YouTube web app renders.
+ * Official route only: YouTube Data API v3 `search.list` for "<service> <city>" (last 7 days, by
+ * view count, regionCode) when YOUTUBE_API_KEY is set. `mostPopular` is music/movies/gaming only,
+ * so it is not used. The `ytInitialData` page scraping below is kept solely for the opt-in memes
+ * source (`searchShorts`).
  */
 import { fetchJson, fetchText, extractHashtags, parseCount, signalId } from "../http";
 import type { TrendQuery, TrendSignal, TrendSource } from "../types";
@@ -104,8 +105,9 @@ async function viaDataApi(q: TrendQuery, key: string): Promise<TrendSignal[]> {
   const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const lists = await Promise.all(
     q.keywords.slice(0, 2).map(async (k) => {
+      const query = `${k} ${q.location.city}`.trim(); // "<service> <city>"
       const search = await fetchJson<{ items?: { id: { videoId: string } }[] }>(
-        `https://www.googleapis.com/youtube/v3/search?part=id&type=video&videoDuration=short&order=viewCount&maxResults=15&regionCode=${q.location.country}&publishedAfter=${weekAgo}&q=${encodeURIComponent(k)}&key=${key}`,
+        `https://www.googleapis.com/youtube/v3/search?part=id&type=video&videoDuration=short&order=viewCount&maxResults=15&regionCode=${q.location.country}&publishedAfter=${weekAgo}&q=${encodeURIComponent(query)}&key=${key}`,
         { signal: q.signal },
       );
       const ids = (search.items ?? []).map((i) => i.id.videoId).join(",");
@@ -125,29 +127,9 @@ export const youtubeShortsSource: TrendSource = {
   label: "YouTube Shorts",
   platform: "YouTube",
   async fetch(q: TrendQuery) {
+    // Page scraping was removed (terms of service); the Data API is the only route.
     const key = process.env.YOUTUBE_API_KEY;
-    if (key) return { signals: (await viaDataApi(q, key)).slice(0, q.limit), via: "data-api" };
-
-    const fetchedAt = new Date().toISOString();
-    const country = { level: "country" as const, name: q.location.countryName };
-    const city = q.location.city;
-    const [primary, secondary] = q.keywords;
-    const jobs: Promise<TrendSignal[]>[] = [
-      // Local: what in the niche is watched in this city.
-      scrape(`https://www.youtube.com/results?search_query=${encodeURIComponent(`${primary} ${city}`)}&sp=${SP_SHORTS}`, q.signal).then((s) => toSignals(s, { level: "city", name: city }, city, fetchedAt)),
-      // Momentum: niche Shorts uploaded this week, nationally.
-      scrape(`https://www.youtube.com/results?search_query=${encodeURIComponent(primary)}&sp=${SP_SHORTS_THIS_WEEK}`, q.signal).then((s) => toSignals(s, country, city, fetchedAt)),
-      // Evergreen formats under the niche's biggest hashtag.
-      scrape(`https://www.youtube.com/hashtag/${encodeURIComponent(q.seedHashtags[0] ?? primary)}/shorts`, q.signal).then((s) => toSignals(s, { level: "global", name: "YouTube" }, city, fetchedAt)),
-    ];
-    if (secondary) jobs.push(scrape(`https://www.youtube.com/results?search_query=${encodeURIComponent(secondary)}&sp=${SP_SHORTS_THIS_WEEK}`, q.signal).then((s) => toSignals(s, country, city, fetchedAt)));
-
-    const settled = await Promise.allSettled(jobs);
-    if (settled.every((s) => s.status === "rejected")) throw (settled[0] as PromiseRejectedResult).reason;
-    const seen = new Set<string>();
-    const signals = settled
-      .flatMap((s) => (s.status === "fulfilled" ? s.value.slice(0, q.limit) : []))
-      .filter((s) => (seen.has(s.url!) ? false : (seen.add(s.url!), true)));
-    return { signals, via: "public-web" };
+    if (!key) throw new Error("YOUTUBE_API_KEY is not set");
+    return { signals: (await viaDataApi(q, key)).slice(0, q.limit), via: "data-api" };
   },
 };

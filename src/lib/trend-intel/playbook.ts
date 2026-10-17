@@ -7,7 +7,7 @@
 import type { Industry, Workspace } from "@/lib/types";
 import { COPY_TARGETS } from "@/lib/pipeline/schemas";
 import { clampWords, industryPhrase } from "@/lib/pipeline/text";
-import { normaliseTitle } from "./http";
+import { normaliseTitle } from "./text";
 import type { RankedTrend, TrendPostFormat } from "./types";
 import { INDUSTRY_VOCABULARY } from "./vocabulary";
 

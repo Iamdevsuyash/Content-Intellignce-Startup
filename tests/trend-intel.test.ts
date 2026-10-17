@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import { generationInputSchema } from "../src/lib/pipeline/input";
 import { mockScript } from "../src/lib/pipeline/stages/script";
 import { mergeTrendHashtags } from "../src/lib/pipeline/trend";
+import { resetTrendStore } from "../src/lib/trend-intel/store";
 import { clearTrendCache, extractHashtags, normaliseTitle, parseCount } from "../src/lib/trend-intel/http";
 import { parseLocation } from "../src/lib/trend-intel/location";
 import { matchTrendsToBusiness, mockMatch } from "../src/lib/trend-intel/match";
@@ -338,6 +339,7 @@ describe("scanTrends end to end (network stubbed)", () => {
 
   beforeEach(() => {
     clearTrendCache();
+    resetTrendStore();
     prevProvider = process.env.AI_PROVIDER;
     process.env.AI_PROVIDER = "mock";
     console.warn = () => {};
@@ -374,7 +376,7 @@ describe("scanTrends end to end (network stubbed)", () => {
       }
     }) as typeof fetch;
 
-    const result = await scanTrends(workspace);
+    const result = await scanTrends(workspace, { enabledEnv: "x,reddit" });
     const status = Object.fromEntries(result.reports.map((r) => [r.source, r.status]));
     assert.equal(status["google-trends"], "ok");
     assert.equal(status["google-suggest"], "ok");

@@ -12,6 +12,7 @@ const SOURCE_LABELS: Record<string, string> = {
   linkedin: "LinkedIn",
   memes: "meme pages",
   "local-conditions": "local weather/air data",
+  calendar: "the festival calendar",
 };
 
 export function trendSourceLabels(trend: GenerationTrend) {

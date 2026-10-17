@@ -11,7 +11,7 @@
  * Safety is decided here too: tragedies, crime, politics, communal and adult topics are marked
  * unsafe and never offered for content, however popular they are.
  */
-import { normaliseTitle } from "./http";
+import { normaliseTitle } from "./text";
 import type { LocalityLevel, RankedTrend, SignalKind, TrendSignal, TrendSourceId } from "./types";
 import { INDUSTRY_VOCABULARY } from "./vocabulary";
 import type { Industry } from "@/lib/types";
@@ -21,6 +21,7 @@ export const SOURCE_WEIGHT: Record<TrendSourceId, number> = {
   x: 0.9,
   "youtube-shorts": 0.9,
   "local-conditions": 0.9,
+  calendar: 0.85,
   instagram: 0.8,
   memes: 0.8,
   reddit: 0.75,
