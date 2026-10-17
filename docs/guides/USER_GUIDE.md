@@ -3,7 +3,7 @@
 A walkthrough of the product from the point of view of a business owner, marketer or creator.
 
 > **MVP scope:** `main` ships Business & brand profile, Brand Assets, Content Ideas and Create Post
-> (`/generator`), plus Patient Follow-ups, Video Studio and publishing while their flags are on. The Overview, Analytics, Trends, Predict, Competitors, Calendar and Strategist
+> (`/generator`). Patient Follow-ups, Video Studio and publishing are built but off until their flags are turned on. The Overview, Analytics, Trends, Predict, Competitors, Calendar and Strategist
 > sections below are on `feature/*` branches ([MVP_SCOPE.md](../MVP_SCOPE.md)); buttons that lead to
 > them (Predict, Add to calendar, Ask Strategist) only appear when those modules are merged.
 

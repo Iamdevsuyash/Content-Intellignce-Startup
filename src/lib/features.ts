@@ -23,11 +23,11 @@ export const FEATURES: Record<FeatureKey, boolean> = {
   /** AI strategist chat (/strategist) — branch feature/strategist */
   strategist: false,
   /** Publish finished posts to social platforms (generator, settings) — branch feature/publishing */
-  publishing: true,
+  publishing: false,
   /** Sync post performance back into recommendations (cron, ideas) — branch feature/publishing */
-  performance: true,
+  performance: false,
   /** Patient/customer retention: assisted WhatsApp follow-ups (/retention) — see docs/plans/RETENTION.md */
-  retention: true,
+  retention: false,
   /** Manual video editor: cut, transitions, hook/meme/follow-up templates (/editor) — see docs/plans/VIDEO_EDITOR.md */
   videoEditor: false,
 };

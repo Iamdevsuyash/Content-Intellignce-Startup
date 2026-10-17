@@ -15,8 +15,9 @@ branch, ready to merge back.
 
 Plus the landing page, login/auth, demo mode and `/api/ai/config`.
 
-Modules merged into `main` since the split are **on** by default (flags `true` in `src/lib/features.ts`),
-because they close the product loop or serve the first customers:
+Modules built on `main` since the split are **off** for the MVP (flags `false` in `src/lib/features.ts`).
+Their code, routes and migrations are on `main` and every entry point checks the flag (pages 404, API routes
+return 404 or skip), so turning a module on is a one-line flag change:
 
 | Module | Routes | Flag | Plan |
 |---|---|---|---|
@@ -27,8 +28,8 @@ because they close the product loop or serve the first customers:
 Onboarding, the Hindi/English interface and clinic compliance are part of the Business Profile module, not
 flagged. `src/lib/features.ts` is the source of truth for the live values.
 
-Set a flag to `false` to hide a module; nothing else changes. The optional modules below stay on their own
-branches with their flags off.
+Set a flag to `true` to show a module, or back to `false` to hide it; nothing else changes. The optional
+modules below stay on their own branches with their flags off.
 
 Backend libraries stay on `main` even where only an optional module calls them today: AI services
 (`src/lib/ai/services/*`), analytics aggregation, the scoring heuristic, the data repositories and the

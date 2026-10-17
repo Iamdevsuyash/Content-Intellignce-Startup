@@ -13,7 +13,7 @@ read the header and the *Status* table and skip the rest unless you are working 
 | [Onboarding and local-business focus](ONBOARDING.md) | A | core | **Built**, phases 0–3 mostly | Smart prefill, PWA and share, pilot with clinics |
 | [Retention (WhatsApp follow-ups)](RETENTION.md) | D | `retention` | **Phase 0 built**, phase 1 foundation built | Run the Twilio adapter live; opt-in capture; phases 2–3 |
 
-Publishing and the learning loop are built and on by default (`publishing`, `performance`) but have no plan
+Publishing and the learning loop are built and off by default (`publishing`, `performance`) but have no plan
 file of their own: the design is in [ARCHITECTURE](../reference/ARCHITECTURE.md) (*Publishing and the learning loop*)
 and the open items are in the roadmap below.
 
