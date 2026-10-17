@@ -82,18 +82,18 @@ export function GeneratorWorkbench({ workspace }: { workspace: GeneratorWorkspac
   };
 
   return (
-    <Tabs defaultValue="generate" className="gap-6">
+    <Tabs defaultValue="generate" className="gap-8">
       <TabsList>
-        <TabsTrigger value="generate" className="gap-1.5">
-          <Sparkles className="size-3.5" /> Generate
+        <TabsTrigger value="generate" className="gap-2 px-5 text-[15px]">
+          <Sparkles className="size-4" /> Generate
         </TabsTrigger>
-        <TabsTrigger value="optimize" className="gap-1.5">
-          <Wand2 className="size-3.5" /> Optimize existing content
+        <TabsTrigger value="optimize" className="gap-2 px-5 text-[15px]">
+          <Wand2 className="size-4" /> Optimize existing content
         </TabsTrigger>
       </TabsList>
 
       <TabsContent value="generate">
-        <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
+        <div className="grid gap-8 lg:grid-cols-[420px_1fr]">
           <GeneratorForm
             values={values}
             onChange={setValues}

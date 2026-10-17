@@ -110,37 +110,37 @@ export function DoctorRows({ defaults, minimum = 1 }: { defaults: DoctorDefault[
   return (
     <div className="space-y-4">
       {rows.map((row) => (
-        <div key={row.key} className="space-y-4 rounded-2xl border border-border p-5">
+        <div key={row.key} className="space-y-4 rounded-3xl border-[1.5px] border-border p-5">
           <div className="space-y-2">
-            <Label htmlFor={`doctor-name-${row.key}`} className="text-sm font-semibold">{t("onboarding.doctors.name")}</Label>
-            <Input id={`doctor-name-${row.key}`} name="doctorName" value={row.name} onChange={(e) => patch(row.key, { name: e.target.value })} placeholder={t("onboarding.doctors.namePlaceholder")} maxLength={120} className="h-11 text-base" />
+            <Label htmlFor={`doctor-name-${row.key}`} className="text-[15px] font-semibold">{t("onboarding.doctors.name")}</Label>
+            <Input id={`doctor-name-${row.key}`} name="doctorName" value={row.name} onChange={(e) => patch(row.key, { name: e.target.value })} placeholder={t("onboarding.doctors.namePlaceholder")} maxLength={120} className="h-12 px-5 text-base" />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor={`doctor-qual-${row.key}`} className="text-sm font-semibold">{t("onboarding.doctors.qualification")}</Label>
-              <Input id={`doctor-qual-${row.key}`} name="doctorQualification" value={row.qualification} onChange={(e) => patch(row.key, { qualification: e.target.value })} placeholder={t("onboarding.doctors.qualificationPlaceholder")} maxLength={160} className="h-11 text-base" />
+              <Label htmlFor={`doctor-qual-${row.key}`} className="text-[15px] font-semibold">{t("onboarding.doctors.qualification")}</Label>
+              <Input id={`doctor-qual-${row.key}`} name="doctorQualification" value={row.qualification} onChange={(e) => patch(row.key, { qualification: e.target.value })} placeholder={t("onboarding.doctors.qualificationPlaceholder")} maxLength={160} className="h-12 px-5 text-base" />
             </div>
             <div className="space-y-2">
-              <Label htmlFor={`doctor-reg-${row.key}`} className="text-sm font-semibold">{t("onboarding.doctors.registration")}</Label>
-              <Input id={`doctor-reg-${row.key}`} name="doctorRegistration" value={row.registrationNo} onChange={(e) => patch(row.key, { registrationNo: e.target.value })} placeholder={t("onboarding.doctors.registrationPlaceholder")} maxLength={60} className="h-11 text-base" />
+              <Label htmlFor={`doctor-reg-${row.key}`} className="text-[15px] font-semibold">{t("onboarding.doctors.registration")}</Label>
+              <Input id={`doctor-reg-${row.key}`} name="doctorRegistration" value={row.registrationNo} onChange={(e) => patch(row.key, { registrationNo: e.target.value })} placeholder={t("onboarding.doctors.registrationPlaceholder")} maxLength={60} className="h-12 px-5 text-base" />
             </div>
           </div>
           <input type="hidden" name="doctorId" value={row.id} />
           <input type="hidden" name="doctorShow" value={row.show ? "1" : "0"} />
           <div className="flex items-center justify-between gap-3">
-            <label className="flex cursor-pointer items-center gap-2 text-sm">
+            <label className="flex cursor-pointer items-center gap-2.5 text-[15px]">
               <input type="checkbox" checked={row.show} onChange={(e) => patch(row.key, { show: e.target.checked })} className="size-5 accent-[var(--primary)]" />
               {t("onboarding.doctors.showOnPosts")}
             </label>
             {rows.length > minimum && (
-              <Button type="button" variant="ghost" onClick={() => remove(row.key)} className="h-10 gap-1.5 text-muted-foreground">
+              <Button type="button" variant="ghost" onClick={() => remove(row.key)} className="h-11 gap-1.5 px-4 text-muted-foreground">
                 <Trash2 className="size-4" /> {t("onboarding.doctors.removeDoctor")}
               </Button>
             )}
           </div>
         </div>
       ))}
-      <Button type="button" variant="outline" onClick={add} className="h-10 gap-1.5">
+      <Button type="button" variant="outline" onClick={add} className="h-11 gap-1.5 px-5 text-[15px]">
         <Plus className="size-4" /> {t("onboarding.doctors.addDoctor")}
       </Button>
     </div>
@@ -151,23 +151,23 @@ export function DoctorRows({ defaults, minimum = 1 }: { defaults: DoctorDefault[
 export function ComplianceFields({ aiMark, doctorFooter, showRules = true }: { aiMark: boolean; doctorFooter: boolean; showRules?: boolean }) {
   const t = useT();
   return (
-    <div className="space-y-4 rounded-2xl border border-primary/30 bg-primary/5 p-5">
-      <div className="flex items-center gap-2 font-semibold">
+    <div className="space-y-4 rounded-3xl border-[1.5px] border-primary/30 bg-primary/5 p-5">
+      <div className="flex items-center gap-2 text-base font-semibold">
         <ShieldCheck className="size-5 text-primary" /> {t("onboarding.doctors.rulesTitle")}
       </div>
       {showRules && <p className="text-sm leading-relaxed text-muted-foreground">{t("onboarding.doctors.rulesBody")}</p>}
       <label className="flex cursor-pointer items-start gap-3">
         <input type="checkbox" name="doctorFooter" defaultChecked={doctorFooter} className="mt-1 size-5 accent-[var(--primary)]" />
         <span>
-          <span className="block text-sm font-medium">{t("onboarding.doctors.doctorFooter")}</span>
-          <span className="block text-[13px] text-muted-foreground">{t("onboarding.doctors.doctorFooterHint")}</span>
+          <span className="block text-[15px] font-medium">{t("onboarding.doctors.doctorFooter")}</span>
+          <span className="block text-sm text-muted-foreground">{t("onboarding.doctors.doctorFooterHint")}</span>
         </span>
       </label>
       <label className="flex cursor-pointer items-start gap-3">
         <input type="checkbox" name="aiMark" defaultChecked={aiMark} className="mt-1 size-5 accent-[var(--primary)]" />
         <span>
-          <span className="block text-sm font-medium">{t("onboarding.doctors.aiMark")}</span>
-          <span className="block text-[13px] text-muted-foreground">{t("onboarding.doctors.aiMarkHint")}</span>
+          <span className="block text-[15px] font-medium">{t("onboarding.doctors.aiMark")}</span>
+          <span className="block text-sm text-muted-foreground">{t("onboarding.doctors.aiMarkHint")}</span>
         </span>
       </label>
     </div>

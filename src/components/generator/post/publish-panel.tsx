@@ -102,11 +102,11 @@ export function PublishPanel({ generationId, platforms }: { generationId: string
   if (!enabled || choices.length === 0) return null;
 
   return (
-    <div className="space-y-3 border-t border-border pt-5">
+    <div className="space-y-4 border-t border-border pt-6">
       {platform && (
         <div className="space-y-3">
           {open.length > 1 && (
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-2">
               {open.map((p) => (
                 <button
                   key={p}
@@ -114,7 +114,7 @@ export function PublishPanel({ generationId, platforms }: { generationId: string
                   aria-pressed={platform === p}
                   onClick={() => setPicked(p)}
                   className={cn(
-                    "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+                    "min-h-10 rounded-full border-[1.5px] px-4 py-2 text-sm font-medium transition-colors",
                     platform === p ? "border-primary/50 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground",
                   )}
                 >
@@ -126,14 +126,14 @@ export function PublishPanel({ generationId, platforms }: { generationId: string
 
           {scheduling && (
             <div className="space-y-1.5">
-              <Label htmlFor="publish-when" className="text-xs text-muted-foreground">
+              <Label htmlFor="publish-when" className="text-sm text-muted-foreground">
                 {t("post.publish.when")}
               </Label>
-              <Input id="publish-when" type="datetime-local" value={when} min={minTime} onChange={(e) => setWhen(e.target.value)} />
+              <Input id="publish-when" className="h-12 px-5" type="datetime-local" value={when} min={minTime} onChange={(e) => setWhen(e.target.value)} />
             </div>
           )}
 
-          <Button variant="outline" className="h-11 w-full gap-2 text-[15px]" onClick={publish} disabled={busy || (scheduling && !when)}>
+          <Button className="h-14 w-full gap-2 text-base shadow-lg shadow-primary/25" onClick={publish} disabled={busy || (scheduling && !when)}>
             {busy ? <Loader2 className="size-4 animate-spin" /> : scheduling ? <Clock className="size-4" /> : <Send className="size-4" />}
             {scheduling ? t("post.publish.schedule") : t("post.publish.postTo", { platform: PLATFORM_META[platform].label })}
           </Button>
@@ -144,7 +144,7 @@ export function PublishPanel({ generationId, platforms }: { generationId: string
               setScheduling((s) => !s);
               setWhen("");
             }}
-            className="text-[13px] font-medium text-primary hover:underline"
+            className="text-sm font-semibold text-primary hover:underline"
           >
             {scheduling ? t("post.publish.postNow") : t("post.publish.chooseTime")}
           </button>
@@ -152,10 +152,10 @@ export function PublishPanel({ generationId, platforms }: { generationId: string
       )}
 
       {list.length > 0 && (
-        <ul className="space-y-2">
+        <ul className="space-y-2.5">
           {list.map((p) => (
-            <li key={p.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-              <Badge variant={p.status === "failed" ? "destructive" : "secondary"} className="gap-1">
+            <li key={p.id} className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[15px]">
+              <Badge variant={p.status === "failed" ? "destructive" : "secondary"} className="gap-1.5">
                 {p.status === "published" ? <Check className="size-3" /> : p.status === "failed" ? <CircleAlert className="size-3" /> : p.status === "scheduled" ? <Clock className="size-3" /> : <Loader2 className="size-3 animate-spin" />}
                 {t(STATUS_KEY[p.status])}
               </Badge>
@@ -168,7 +168,7 @@ export function PublishPanel({ generationId, platforms }: { generationId: string
                   {t("post.publish.view")} <ExternalLink className="size-3" />
                 </a>
               )}
-              {p.status === "failed" && p.error && <span className="basis-full text-xs text-destructive">{p.error}</span>}
+              {p.status === "failed" && p.error && <span className="basis-full text-sm text-destructive">{p.error}</span>}
             </li>
           ))}
         </ul>
