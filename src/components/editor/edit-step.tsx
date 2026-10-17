@@ -117,7 +117,7 @@ export function EditStep({ plan, library, disabled, onPlan: setPlan, onRestart }
           <>
             <TipsStrip plan={plan} />
             <Tabs value={tool} onValueChange={(v) => setTool(v as Tool)}>
-              <TabsList>
+              <TabsList className="h-auto w-full flex-wrap justify-start sm:w-fit">
                 <TabsTrigger value="cut" className="gap-1.5 px-3">
                   <Scissors className="size-3.5" /> {t("editor.tools.cut")}
                 </TabsTrigger>

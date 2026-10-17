@@ -45,7 +45,7 @@ export function TipsStrip({ plan }: { plan: EditPlan }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
       <Lightbulb className="size-4 shrink-0 text-primary" aria-hidden />
-      <p className="min-w-0 flex-1">
+      <p className="min-w-48 flex-1">
         <span className="sr-only">{t("editor.tips.label")}: </span>
         {t(`editor.tips.${tip.id}`, tip.values)}
       </p>
