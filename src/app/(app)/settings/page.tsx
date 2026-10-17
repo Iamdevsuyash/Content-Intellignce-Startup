@@ -31,9 +31,9 @@ export default async function SettingsPage() {
   const logos = currentLogo && !logoAssets.some((a) => a.id === currentLogo.id) ? [currentLogo, ...logoAssets] : logoAssets;
 
   return (
-    <>
+    <div className="mx-auto max-w-4xl">
       <PageHeader title="Settings" description="Workspace details, AI provider configuration, data and appearance." />
-      <div className="mx-auto max-w-3xl space-y-6">
+      <div className="space-y-8">
         <WorkspaceSettings workspace={workspace} logos={logos} lockedReason={lockedReason} />
         <DetailsSettings workspace={workspace} lockedReason={lockedReason} />
         {FEATURES.publishing && <ConnectionsSettings lockedReason={lockedReason} />}
@@ -46,6 +46,6 @@ export default async function SettingsPage() {
         />
         <AppearanceSettings />
       </div>
-    </>
+    </div>
   );
 }

@@ -15,7 +15,7 @@ import { retentionApi } from "./api";
 import type { BoardSettings } from "./retention-board";
 
 const SELECT_CLASS =
-  "flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60";
+  "flex h-11 w-full rounded-xl border border-input bg-background px-4 py-1 text-[15px] shadow-sm transition-colors focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60";
 const LANGUAGE_LABEL: Record<RetentionLanguage, MessageKey> = { en: "common.english", hi: "common.hindi" };
 
 interface FormState {
@@ -153,8 +153,8 @@ function ContactForm({ contact, settings, onCancel, onSaved }: ContactFormProps)
       </div>
     </div>
 
-    <label className="flex items-start gap-2 text-xs text-muted-foreground">
-      <input type="checkbox" className="mt-0.5" checked={form.consent} onChange={(e) => set("consent", e.target.checked)} />
+    <label className="flex items-start gap-3 text-sm text-muted-foreground">
+      <input type="checkbox" className="mt-0.5 size-5 accent-[var(--primary)]" checked={form.consent} onChange={(e) => set("consent", e.target.checked)} />
       <span>{t("retention.contact.consent")}</span>
     </label>
 

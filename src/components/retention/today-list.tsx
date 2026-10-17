@@ -71,7 +71,7 @@ export function TodayList({ due, settings, hasContacts, onChanged, onAdd, onImpo
     );
   }
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {due.map((item) => (
         <DueCard key={`${item.contact.id}:${item.kind}`} item={item} settings={settings} onChanged={onChanged} />
       ))}
@@ -137,48 +137,47 @@ function DueCard({ item, settings, onChanged }: { item: DueItem; settings: Board
   };
 
   return (
-    <div className="rounded-lg border border-border p-3 sm:p-4">
+    <div className="rounded-3xl border border-border bg-card p-5 sm:p-6">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="text-sm font-medium">{contact.name}</span>
-        <span className="text-xs text-muted-foreground">{formatPhone(contact.phone)}</span>
+        <span className="text-base font-semibold">{contact.name}</span>
+        <span className="text-sm text-muted-foreground">{formatPhone(contact.phone)}</span>
         <Badge variant={kind === "followup" && item.overdueDays > 0 ? "destructive" : "secondary"}>{t(KIND_LABEL[kind])}</Badge>
         {contact.consent === "unknown" && <Badge variant="outline">{t("retention.consentUnknown")}</Badge>}
-        <span className="text-xs text-muted-foreground sm:ml-auto">
+        <span className="text-sm text-muted-foreground sm:ml-auto">
           {reasonText(item, t)}
           {contact.treatment ? ` · ${contact.treatment}` : ""}
         </span>
       </div>
 
-      <div className="mt-3 flex gap-1.5">
+      <div className="mt-4 flex gap-2">
         {RETENTION_LANGUAGES.map((l) => (
           <button
             key={l}
             type="button"
             onClick={() => changeLanguage(l)}
             className={cn(
-              "rounded-full border px-2.5 py-0.5 text-xs transition-colors",
-              language === l ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground",
+              "min-h-9 rounded-full border px-4 text-sm font-medium transition-colors",
+              language === l ? "border-primary bg-primary/10 text-primary" : "border-border bg-card text-muted-foreground hover:text-foreground",
             )}
           >
             {t(LANGUAGE_LABEL[l])}
           </button>
         ))}
       </div>
-      <Textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={4} className="mt-2 text-sm" aria-label={t("retention.messageTo", { name: contact.name })} />
+      <Textarea value={message} onChange={(e) => setMessage(e.target.value)} rows={4} className="mt-3 text-[15px]" aria-label={t("retention.messageTo", { name: contact.name })} />
 
       {settings.apiProvider && !settings.readOnly && (
-        <p className="mt-2 text-[11px] text-muted-foreground">
+        <p className="mt-3 text-[13px] text-muted-foreground">
           <b>Send via API</b> is optional and automatic ({PROVIDER_LABEL[settings.apiProvider] ?? settings.apiProvider}): only for people who agreed to hear from you. If a message template is set up it is sent as written
           there, so edits above may not apply.
         </p>
       )}
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button size="sm" onClick={send} disabled={busy || !message.trim()}>
+      <div className="mt-4 flex flex-wrap gap-3">
+        <Button onClick={send} disabled={busy || !message.trim()}>
           <MessageCircle className="size-4" /> {t("retention.openWhatsapp")}
         </Button>
         {settings.apiProvider && !settings.readOnly && (
           <Button
-            size="sm"
             variant="outline"
             onClick={sendViaApi}
             disabled={busy || !message.trim() || contact.consent !== "confirmed"}
@@ -188,7 +187,7 @@ function DueCard({ item, settings, onChanged }: { item: DueItem; settings: Board
           </Button>
         )}
         {kind === "followup" && !settings.readOnly && (
-          <Button size="sm" variant="outline" onClick={markDone} disabled={busy}>
+          <Button variant="outline" onClick={markDone} disabled={busy}>
             <CheckCheck className="size-4" /> {t("retention.markDone")}
           </Button>
         )}

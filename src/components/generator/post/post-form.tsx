@@ -16,6 +16,8 @@ import { CONTENT_LANGUAGES, PLATFORM_META, TONES, type Asset, type ContentLangua
 import { cn } from "@/lib/utils";
 import type { CreatePostBody } from "./api";
 import { ideaChips, type IdeaChip } from "./model";
+import type { PreviewBusiness } from "./post-preview";
+import { PostSample, type AutomaticExtras } from "./post-sample";
 
 interface Props {
   photos: Pick<Asset, "id" | "type" | "description" | "mimeType" | "posterPath" | "durationSec">[];
@@ -36,6 +38,9 @@ interface Props {
   contentLanguage?: ContentLanguage | null;
   /** The business is under advertising rules (clinics): no "offer or price" prompts. */
   regulated?: boolean;
+  /** The business shown in the sample beside the form, and what its posts always carry (clinic rules). */
+  business: PreviewBusiness;
+  automatic?: AutomaticExtras;
   submitting: boolean;
   lockedReason?: string;
   onSubmit: (body: CreatePostBody) => void;
@@ -56,7 +61,7 @@ const GAP_MESSAGE: Record<ProfileGap, MessageKey> = {
  * to change but rarely does (language, tone, an offer to mention, the platform) is folded under
  * "More options" with sensible defaults (brand tone, usual language, first platform).
  */
-export function PostForm({ photos, platforms, defaultTopic, suggestions, profileGap = null, video, defaultFormat = "image_post", postTypes = [], seasonal = [], contentLanguage = null, regulated = false, submitting, lockedReason, onSubmit }: Props) {
+export function PostForm({ photos, platforms, defaultTopic, suggestions, profileGap = null, video, defaultFormat = "image_post", postTypes = [], seasonal = [], contentLanguage = null, regulated = false, business, automatic, submitting, lockedReason, onSubmit }: Props) {
   const t = useT();
   const topicBox = useRef<HTMLTextAreaElement>(null);
   const choices = platforms.length ? platforms : (["instagram"] as Platform[]);
@@ -114,25 +119,27 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, profile
   };
 
   return (
-    <Card className="gap-0 p-0">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-10 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
+    <div className="min-w-0 space-y-6">
+    <Label htmlFor="post-topic" className="block text-[32px] font-semibold leading-[1.1] tracking-tight sm:text-[40px]">
+      {t("generator.topicLabel")}
+    </Label>
+    <Card className="gap-0 rounded-[28px] p-0 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_14px_36px_-12px_rgb(0_0_0/0.14)]">
       <form
-        className="space-y-6 p-5 sm:p-6"
+        className="space-y-7 p-5 sm:p-7"
         onSubmit={(e) => {
           e.preventDefault();
           submit();
         }}
       >
         {video.available && (
-          <div role="radiogroup" aria-label={t("generator.form.whatToMake")} className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+          <div role="radiogroup" aria-label={t("generator.form.whatToMake")} className="grid grid-cols-2 gap-1 rounded-full bg-muted p-1 sm:inline-grid sm:w-fit">
             <FormatOption checked={!isVideo} icon={ImageIcon} label={t("generator.form.imagePost")} onSelect={() => setFormat("image_post")} />
             <FormatOption checked={isVideo} icon={Clapperboard} label={t("generator.form.video")} onSelect={() => setFormat("video")} />
           </div>
         )}
 
-        <div className="space-y-3">
-          <Label htmlFor="post-topic" className="text-lg font-semibold leading-snug">
-            {t("generator.topicLabel")}
-          </Label>
+        <div className="space-y-4">
           <Textarea
             ref={topicBox}
             id="post-topic"
@@ -146,7 +153,7 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, profile
             maxLength={300}
             aria-invalid={showHint}
             aria-describedby={showHint ? "post-topic-hint" : undefined}
-            className="min-h-24 text-base md:text-base"
+            className="min-h-28 rounded-2xl border-2 border-primary/60 bg-background px-5 py-4 text-lg leading-relaxed md:text-lg"
           />
           {showHint && (
             <p id="post-topic-hint" role="alert" className="text-sm text-destructive">
@@ -154,9 +161,9 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, profile
             </p>
           )}
           {chips.length > 0 && (
-            <div className="space-y-1.5">
-              <p className="text-[13px] font-medium text-muted-foreground">{t("generator.form.ideas")}</p>
-              <div className="flex flex-wrap gap-1.5">
+            <div className="space-y-3">
+              <p className="text-sm font-semibold text-muted-foreground">{t("generator.form.ideas")}</p>
+              <div className="flex flex-wrap gap-2.5">
                 {chips.map((c) => (
                   <button
                     key={c.id}
@@ -165,8 +172,8 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, profile
                     aria-pressed={topic === c.fill}
                     onClick={() => pick(c)}
                     className={cn(
-                      "max-w-full truncate rounded-full border px-3 py-1.5 text-[13px] transition-colors",
-                      topic === c.fill ? "border-primary/50 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:border-foreground/25 hover:text-foreground",
+                      "min-h-11 max-w-full truncate rounded-full border px-4 py-2 text-sm transition-colors",
+                      topic === c.fill ? "border-primary/50 bg-primary/10 font-medium text-primary" : "border-border bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground",
                     )}
                   >
                     {c.label}
@@ -180,7 +187,7 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, profile
         {shownPhotos.length > 0 ? (
           <div className="space-y-2">
             <div className="flex items-baseline justify-between gap-2">
-              <Label className="text-sm font-medium">{isVideo ? t("generator.form.photosVideo") : t("generator.form.photos")}</Label>
+              <Label className="text-sm font-semibold">{isVideo ? t("generator.form.photosVideo") : t("generator.form.photos")}</Label>
               <span className="text-[13px] text-muted-foreground">{t("common.optional")}</span>
             </div>
             <div className="-mx-1.5 flex gap-2 overflow-x-auto px-1.5 py-1.5 scrollbar-thin">
@@ -191,10 +198,10 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, profile
               ))}
               <Link
                 href="/assets"
-                className="flex size-16 shrink-0 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-border text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
+                className="flex size-20 shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-border text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
               >
                 <Plus className="size-4" />
-                <span className="text-[10px] font-medium leading-none">{t("generator.form.addPhotos")}</span>
+                <span className="text-xs font-medium leading-none">{t("generator.form.addPhotos")}</span>
               </Link>
             </div>
           </div>
@@ -224,7 +231,7 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, profile
             </span>
           </button>
           {moreOpen && (
-            <div id="post-more-options" className="mt-3 space-y-4 rounded-xl bg-muted/50 p-4">
+            <div id="post-more-options" className="mt-3 space-y-5 rounded-2xl bg-muted/60 p-5">
               <div className="space-y-1.5">
                 <Label htmlFor="post-notes">{regulated ? t("generator.notesLabel") : t("generator.notesLabelOffer")}</Label>
                 <Input id="post-notes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={regulated ? t("generator.form.notesPlaceholderClinic") : t("generator.form.notesPlaceholder")} maxLength={500} />
@@ -272,11 +279,11 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, profile
         </div>
 
         {lockedReason ? (
-          <div className="flex items-center gap-2 rounded-lg bg-muted px-3 py-3 text-sm text-muted-foreground">
+          <div className="flex items-center gap-2 rounded-2xl bg-muted px-4 py-3.5 text-sm text-muted-foreground">
             <Lock className="size-4 shrink-0" /> {lockedReason}
           </div>
         ) : (
-          <Button type="submit" className="h-12 w-full gap-2 text-base" disabled={submitting}>
+          <Button type="submit" className="h-[60px] w-full gap-3 rounded-full text-lg font-semibold shadow-lg shadow-primary/25" disabled={submitting}>
             {submitting ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />}
             {submitting ? t("generator.starting") : isVideo ? t("generator.createVideo") : t("generator.createPost")}
           </Button>
@@ -285,7 +292,7 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, profile
         {profileGap && !lockedReason && (
           <Link
             href="/settings"
-            className="flex items-center justify-between gap-3 rounded-lg bg-primary/5 px-3 py-2.5 text-sm transition-colors hover:bg-primary/10"
+            className="flex items-center justify-between gap-3 rounded-2xl bg-warning/15 px-4 py-3 text-sm transition-colors hover:bg-warning/25"
           >
             <span className="min-w-0 text-muted-foreground">{t(GAP_MESSAGE[profileGap])}</span>
             <span className="flex shrink-0 items-center gap-1 font-medium text-primary">
@@ -295,6 +302,9 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, profile
         )}
       </form>
     </Card>
+    </div>
+    <PostSample business={business} topic={topic} automatic={automatic} />
+    </div>
   );
 }
 
@@ -303,7 +313,7 @@ function FormatOption({ checked, icon: Icon, label, onSelect }: { checked: boole
   return (
     <label
       className={cn(
-        "flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
+        "flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-sm font-medium transition-colors has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50",
         checked ? "bg-card text-foreground shadow-sm ring-1 ring-foreground/10" : "text-muted-foreground hover:text-foreground",
       )}
     >
@@ -323,7 +333,7 @@ function PhotoTile({ selected, onClick, label, children }: { selected: boolean; 
       aria-pressed={selected}
       onClick={onClick}
       className={cn(
-        "relative size-16 shrink-0 overflow-hidden rounded-lg ring-2 ring-offset-2 ring-offset-card transition-shadow",
+        "relative size-20 shrink-0 overflow-hidden rounded-2xl ring-2 ring-offset-2 ring-offset-card transition-shadow",
         selected ? "ring-primary" : "ring-transparent hover:ring-border",
       )}
     >
@@ -344,7 +354,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+        "min-h-10 rounded-full border px-4 py-2 text-sm font-medium transition-colors",
         active ? "border-primary/50 bg-primary/10 text-primary" : "border-border bg-card text-muted-foreground hover:text-foreground",
       )}
     >

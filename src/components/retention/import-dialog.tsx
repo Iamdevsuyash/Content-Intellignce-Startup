@@ -98,7 +98,7 @@ export function ImportDialog({ open, onOpenChange, onImported }: ImportDialogPro
           <Button variant="outline" size="sm" onClick={downloadTemplate}>
             <Download className="size-4" /> {t("retention.import.downloadTemplate")}
           </Button>
-          <input ref={fileInput} type="file" accept=".csv,text/csv" onChange={(e) => pick(e.target.files?.[0])} className="block w-full text-sm file:mr-3 file:rounded-md file:border file:border-border file:bg-surface file:px-3 file:py-1.5 file:text-xs" aria-label={t("retention.import.fileLabel")} />
+          <input ref={fileInput} type="file" accept=".csv,text/csv" onChange={(e) => pick(e.target.files?.[0])} className="block w-full text-sm file:mr-3 file:rounded-xl file:border file:border-border file:bg-surface file:px-3 file:py-1.5 file:text-xs" aria-label={t("retention.import.fileLabel")} />
 
           {busy && !preview && (
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -107,7 +107,7 @@ export function ImportDialog({ open, onOpenChange, onImported }: ImportDialogPro
           )}
 
           {preview && (
-            <div className="rounded-md border border-border p-3 text-sm">
+            <div className="rounded-xl border border-border p-3 text-sm">
               <p className="flex items-center gap-2 font-medium">
                 <FileSpreadsheet className="size-4 text-primary" /> {preview.ready === 1 ? t("retention.import.readyOne") : t("retention.import.readyMany", { n: preview.ready })}
                 {preview.errors.length > 0 && <span className="text-destructive">{t("retention.import.toFix", { n: preview.errors.length })}</span>}

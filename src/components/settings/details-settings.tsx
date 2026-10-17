@@ -34,7 +34,7 @@ export function DetailsSettings({ workspace, lockedReason }: { workspace: Worksp
       description={t("settings.details.description")}
       actions={
         readOnly ? (
-          <span className="inline-flex items-center gap-1.5 rounded-md bg-surface px-2 py-1 text-[11px] text-muted-foreground">
+          <span className="inline-flex items-center gap-1.5 rounded-xl bg-surface px-2 py-1 text-xs text-muted-foreground">
             <Lock className="size-3" /> {lockedReason}
           </span>
         ) : undefined

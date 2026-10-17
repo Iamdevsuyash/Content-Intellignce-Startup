@@ -158,7 +158,7 @@ export function AIProviderSettings({ lockedReason }: { lockedReason?: string }) 
     <div id="ai" className="scroll-mt-20">
       <SectionCard title="AI provider" description="Sitare is provider-agnostic. Plug in Claude, Gemini or OpenAI — swap models or rotate keys any time without redeploying.">
         <div className="space-y-5">
-          <div className="rounded-lg border border-border bg-surface p-4">
+          <div className="rounded-2xl border border-border bg-surface p-4">
             <div className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
               <PlugZap className="size-3.5" /> Active configuration
             </div>
@@ -175,7 +175,7 @@ export function AIProviderSettings({ lockedReason }: { lockedReason?: string }) 
             ) : (
               <div className="text-xs text-muted-foreground">Loading…</div>
             )}
-            {config?.secretError && <p className="mt-3 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">{config.secretError}</p>}
+            {config?.secretError && <p className="mt-3 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">{config.secretError}</p>}
           </div>
 
           <WorkspaceKeysBlock keys={keys} drafts={drafts} setDrafts={setDrafts} busyKey={busyKey} locked={lockedReason} onChange={changeKey} />
@@ -239,7 +239,7 @@ export function AIProviderSettings({ lockedReason }: { lockedReason?: string }) 
           </div>
 
           {test && (
-            <div className={cn("flex items-start gap-2 rounded-md border px-3 py-2.5 text-xs", test.okay ? "border-success/40 bg-success/10 text-success" : "border-destructive/40 bg-destructive/10 text-destructive")}>
+            <div className={cn("flex items-start gap-2 rounded-xl border px-3 py-2.5 text-xs", test.okay ? "border-success/40 bg-success/10 text-success" : "border-destructive/40 bg-destructive/10 text-destructive")}>
               {test.okay ? <CheckCircle2 className="mt-0.5 size-4 shrink-0" /> : <XCircle className="mt-0.5 size-4 shrink-0" />}
               <div>
                 {test.okay ? (
@@ -291,16 +291,16 @@ function WorkspaceKeysBlock({
         Stored encrypted on the server and used for everyone in this workspace. Keys are write-only: once saved they are never shown again, only the last four characters.
         {readOnly ? " Only the account owner can change them." : ""}
       </p>
-      {!keys.canStore && <p className="rounded-md border border-border bg-surface px-3 py-2 text-xs text-muted-foreground">Storing keys is not set up on this server (AI_SECRETS_KEY is missing). Use environment variables for now.</p>}
+      {!keys.canStore && <p className="rounded-xl border border-border bg-surface px-3 py-2 text-xs text-muted-foreground">Storing keys is not set up on this server (AI_SECRETS_KEY is missing). Use environment variables for now.</p>}
       <div className="space-y-2">
         {SECRET_PROVIDERS.map((p) => {
           const stored = keys.secrets.find((s) => s.provider === p.id);
           const busy = busyKey === p.id;
           return (
-            <div key={p.id} className="grid items-center gap-2 rounded-lg border border-border p-3 sm:grid-cols-[10rem_1fr_auto]">
+            <div key={p.id} className="grid items-center gap-2 rounded-2xl border border-border p-3 sm:grid-cols-[10rem_1fr_auto]">
               <div>
                 <div className="text-sm font-medium">{p.label}</div>
-                <div className="text-[11px] text-muted-foreground">{stored ? `Set · …${stored.last4}` : "Not set"}</div>
+                <div className="text-xs text-muted-foreground">{stored ? `Set · …${stored.last4}` : "Not set"}</div>
               </div>
               <Input
                 aria-label={`${p.label} API key`}
@@ -333,7 +333,7 @@ function WorkspaceKeysBlock({
 function Info({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
     <div>
-      <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="text-xs uppercase tracking-wide text-muted-foreground">{label}</div>
       <div className={cn("mt-0.5 truncate", mono && "font-mono text-xs")}>{value}</div>
     </div>
   );

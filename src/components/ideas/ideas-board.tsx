@@ -164,38 +164,48 @@ export function IdeasBoard({ ideas, trends, videoAvailable = false, seasonal }: 
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title={t("nav.ideas")}
         description={t("ideas.description")}
         actions={
-          <Button asChild size="sm">
+          <Button asChild size="sm" className="h-12 gap-2 rounded-full px-6 text-base font-semibold shadow-lg shadow-primary/25">
             <Link href="/generator">
-              <Wand2 className="size-3.5" /> {t("generator.title")}
+              <Wand2 className="size-4" /> {t("generator.title")}
             </Link>
           </Button>
         }
       />
 
       {seasonal && seasonal.topics.length > 0 && (
-        <section className="space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3">
-          <h3 className="text-sm font-semibold">{seasonal.title}</h3>
-          <div className="flex flex-wrap gap-2">
-            {seasonal.topics.map((topic) => (
-              <Link key={topic} href={`/generator?topic=${encodeURIComponent(topic)}`} className="rounded-full border border-primary/30 bg-background px-3 py-1.5 text-xs font-medium transition-colors hover:border-primary hover:text-primary">
-                {topic}
+        <section className="space-y-3">
+          <div className="flex items-center gap-2.5">
+            <span className="size-2.5 rounded-full bg-warning" aria-hidden />
+            <h3 className="text-base font-semibold">{seasonal.title}</h3>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            {seasonal.topics.map((topic, i) => (
+              <Link
+                key={topic}
+                href={`/generator?topic=${encodeURIComponent(topic)}`}
+                className={cn("flex min-h-[132px] flex-col justify-between gap-5 rounded-3xl p-6 transition-shadow hover:shadow-lg", i === 0 ? "bg-primary text-primary-foreground" : "border border-border bg-card")}
+              >
+                <span className="text-xl font-semibold leading-snug tracking-tight">{topic}</span>
+                <span className={cn("inline-flex w-fit items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold", i === 0 ? "bg-primary-foreground text-primary" : "bg-accent text-accent-foreground")}>
+                  <Wand2 className="size-4" /> {t("ideas.makePost")}
+                </span>
               </Link>
             ))}
           </div>
         </section>
       )}
 
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 md:flex-row md:items-center">
+      <div className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-3.5 md:flex-row md:items-center">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("ideas.searchPlaceholder")} className="pl-8" />
+          <Search className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("ideas.searchPlaceholder")} className="h-11 rounded-full pl-11 text-[15px]" />
         </div>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           <Chip active={format === "all"} onClick={() => setFormat("all")}>
             {t("ideas.allFormats")}
           </Chip>
@@ -211,7 +221,7 @@ export function IdeasBoard({ ideas, trends, videoAvailable = false, seasonal }: 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Sparkles className="size-4 text-primary" />
-            <h3 className="text-sm font-semibold">{t("ideas.aiTitle")}</h3>
+            <h3 className="text-base font-semibold">{t("ideas.aiTitle")}</h3>
             <AIMetaBadge meta={meta} />
           </div>
           <Button variant="ghost" size="sm" onClick={load} disabled={loading}>
@@ -269,7 +279,7 @@ export function IdeasBoard({ ideas, trends, videoAvailable = false, seasonal }: 
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <Lightbulb className="size-4 text-chart-5" />
-          <h3 className="text-sm font-semibold">{t("ideas.trendTitle")}</h3>
+          <h3 className="text-base font-semibold">{t("ideas.trendTitle")}</h3>
           <span className="text-xs text-muted-foreground">{t("ideas.trendCount", { n: filteredIdeas.length })}</span>
         </div>
         {filteredIdeas.length === 0 ? (
@@ -293,7 +303,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
     <button
       type="button"
       onClick={onClick}
-      className={cn("rounded-full border px-2.5 py-1 text-xs font-medium transition-colors", active ? "border-primary/40 bg-primary/15 text-primary" : "border-border bg-surface text-muted-foreground hover:text-foreground")}
+      className={cn("min-h-10 rounded-full border px-4 text-sm font-medium transition-colors", active ? "border-primary/40 bg-primary/15 font-semibold text-primary" : "border-border bg-card text-muted-foreground hover:text-foreground")}
     >
       {children}
     </button>
@@ -314,10 +324,10 @@ function IdeaCardView({ idea, index, added, videoAvailable, onAdd }: { idea: Ide
   const t = useT();
   return (
     <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98 }} transition={{ delay: Math.min(index, 8) * 0.04 }}>
-      <Card className="flex h-full flex-col gap-3 p-4">
+      <Card className="flex h-full flex-col gap-3.5 rounded-3xl p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-[13.5px] font-semibold leading-snug">{idea.title}</div>
+            <div className="text-base font-semibold leading-snug tracking-tight">{idea.title}</div>
             {idea.hook && <p className="mt-1 text-xs italic text-muted-foreground">“{idea.hook}”</p>}
           </div>
           <ScorePill score={idea.score} />
@@ -329,7 +339,7 @@ function IdeaCardView({ idea, index, added, videoAvailable, onAdd }: { idea: Ide
           {idea.source === "ai" && <span className="rounded-sm bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">{t("ideas.badgeAi")}</span>}
           {idea.live && <span className="rounded-sm bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">{t("ideas.badgeLive")}</span>}
         </div>
-        <p className="line-clamp-3 flex-1 text-xs leading-relaxed text-muted-foreground">{idea.why || t("ideas.alignedWith", { trend: idea.trendName })}</p>
+        <p className="line-clamp-3 flex-1 text-sm leading-relaxed text-muted-foreground">{idea.why || t("ideas.alignedWith", { trend: idea.trendName })}</p>
         {idea.learned && <p className="text-[11px] font-medium leading-relaxed text-primary">{idea.learned}</p>}
         <div className="flex items-center justify-between text-[11px] text-muted-foreground">
           <TrendLink trendId={idea.trendId} className="inline-flex min-w-0 items-center gap-1 hover:text-foreground">
@@ -338,10 +348,10 @@ function IdeaCardView({ idea, index, added, videoAvailable, onAdd }: { idea: Ide
           </TrendLink>
           {idea.expectedReach > 0 && <span className="tabular">{t("ideas.reach", { n: fmtNum(idea.expectedReach) })}</span>}
         </div>
-        <div className="flex flex-wrap gap-1.5 border-t border-border pt-3">
-          <Button asChild size="xs" variant="secondary">
+        <div className="flex flex-wrap gap-2 border-t border-border pt-3.5">
+          <Button asChild size="xs" variant="secondary" className="h-10 gap-1.5 rounded-full bg-accent px-4 text-sm font-semibold text-accent-foreground hover:bg-accent/80">
             <Link href={`/generator?topic=${encodeURIComponent(idea.title)}&contentType=${idea.format}`}>
-              <Wand2 className="size-3" /> {videoAvailable && VIDEO_FORMATS.has(idea.format) ? t("ideas.makeVideo") : SCRIPT_FORMATS.has(idea.format) ? t("ideas.scriptIt") : t("ideas.makePost")}
+              <Wand2 className="size-4" /> {videoAvailable && VIDEO_FORMATS.has(idea.format) ? t("ideas.makeVideo") : SCRIPT_FORMATS.has(idea.format) ? t("ideas.scriptIt") : t("ideas.makePost")}
             </Link>
           </Button>
           {FEATURES.predict && (

@@ -94,7 +94,7 @@ export function GeneratorResult({ generation, loading, error, onRegenerate, onSw
 
   return (
     <motion.div key={generation.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }} className={loading ? "space-y-4 opacity-60" : "space-y-4"}>
-      {error && <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</div>}
+      {error && <div className="rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</div>}
 
       <Card className="gap-0 p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
@@ -111,7 +111,7 @@ export function GeneratorResult({ generation, loading, error, onRegenerate, onSw
             <h3 className="mt-2 text-lg font-semibold leading-snug tracking-tight">{result.hook}</h3>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {result.alternativeHooks.map((h) => (
-                <button key={h} type="button" onClick={() => onSwapHook(h)} className="rounded-md border border-border bg-surface px-2 py-1 text-left text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground" title="Use this hook">
+                <button key={h} type="button" onClick={() => onSwapHook(h)} className="rounded-xl border border-border bg-surface px-2 py-1 text-left text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground" title="Use this hook">
                   {h}
                 </button>
               ))}
@@ -143,7 +143,7 @@ export function GeneratorResult({ generation, loading, error, onRegenerate, onSw
       </SectionCard>
 
       <SectionCard title={input.contentType === "carousel" ? "Slide script" : "Script"} actions={<CopyButton text={result.script} />}>
-        <pre className="whitespace-pre-wrap rounded-md bg-surface p-4 font-mono text-[12.5px] leading-relaxed text-foreground/90">{result.script}</pre>
+        <pre className="whitespace-pre-wrap rounded-xl bg-surface p-4 font-mono text-[12.5px] leading-relaxed text-foreground/90">{result.script}</pre>
       </SectionCard>
 
       <SectionCard title="Scene breakdown" contentClassName="overflow-x-auto">
@@ -208,9 +208,9 @@ function ResultSkeleton() {
           </div>
         </div>
       </Card>
-      <Skeleton className="h-24 w-full rounded-xl" />
-      <Skeleton className="h-56 w-full rounded-xl" />
-      <Skeleton className="h-40 w-full rounded-xl" />
+      <Skeleton className="h-24 w-full rounded-2xl" />
+      <Skeleton className="h-56 w-full rounded-2xl" />
+      <Skeleton className="h-40 w-full rounded-2xl" />
     </div>
   );
 }

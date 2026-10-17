@@ -1,9 +1,8 @@
 "use client";
 
-import { ArrowLeft, Loader2 } from "lucide-react";
-import type { ReactNode } from "react";
+import { Loader2 } from "lucide-react";
+import { createContext, useContext, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Logo } from "@/components/shared/logo";
 import { LanguageSwitcher } from "@/components/shared/language-switcher";
 import { useT } from "@/lib/i18n/client";
@@ -19,55 +18,66 @@ interface ShellProps {
   children: ReactNode;
 }
 
-/** Frame shared by every onboarding screen: progress, back, title. */
-export function OnboardingShell({ title, subtitle, progress, canGoBack, children }: ShellProps) {
+/** The Back button sits beside "Continue" inside each step's own form, so it submits this separate (empty) form by id. */
+const BACK_FORM_ID = "onboarding-back";
+const ShellContext = createContext({ canGoBack: false });
+
+/** Frame shared by every onboarding screen: logo, progress, title, then the step in a soft card. */
+export function OnboardingShell({ title, subtitle, progress, canGoBack = false, children }: ShellProps) {
   const t = useT();
   return (
-    <Card className="border-border/60 shadow-xl">
-      <CardHeader className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-sm font-semibold">
-            <Logo className="size-7" /> Sitare
-          </div>
-          <LanguageSwitcher />
-        </div>
-        {progress && (
-          <div className="space-y-1.5">
-            <div className="text-xs font-medium text-muted-foreground">{t("onboarding.step", { n: progress.index, total: progress.total })}</div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuemin={1} aria-valuemax={progress.total} aria-valuenow={progress.index}>
-              <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${(progress.index / progress.total) * 100}%` }} />
+    <ShellContext.Provider value={{ canGoBack }}>
+      <div className="space-y-6">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 text-xl font-bold tracking-tight">
+              <Logo className="size-9" /> Sitare
+            </div>
+            <div className="flex items-center gap-3">
+              {progress && <span className="text-sm font-semibold text-primary">{t("onboarding.step", { n: progress.index, total: progress.total })}</span>}
+              <LanguageSwitcher className="h-9 rounded-full px-3.5" />
             </div>
           </div>
-        )}
-        <div className="space-y-1">
-          <CardTitle className="text-2xl font-bold leading-snug">{title}</CardTitle>
-          <CardDescription className="text-[15px] leading-relaxed">{subtitle}</CardDescription>
+          {progress && (
+            <div className="flex gap-2" role="progressbar" aria-valuemin={1} aria-valuemax={progress.total} aria-valuenow={progress.index}>
+              {Array.from({ length: progress.total }, (_, i) => (
+                <span key={i} className={i < progress.index ? "h-2 flex-1 rounded-full bg-primary transition-colors" : "h-2 flex-1 rounded-full bg-border transition-colors"} />
+              ))}
+            </div>
+          )}
         </div>
-      </CardHeader>
-      <CardContent className="space-y-5">
-        {canGoBack && (
-          <form action={backAction}>
-            <Button type="submit" variant="ghost" className="-ml-2 h-9 gap-1.5 text-muted-foreground">
-              <ArrowLeft className="size-4" /> {t("common.back")}
-            </Button>
-          </form>
-        )}
-        {children}
-      </CardContent>
-    </Card>
+
+        <div className="space-y-7 rounded-[32px] border border-border/70 bg-card p-6 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_16px_40px_-12px_rgb(0_0_0/0.14)] sm:p-9">
+          <div className="space-y-2">
+            <h1 className="text-[28px] font-semibold leading-tight tracking-tight sm:text-[34px]">{title}</h1>
+            <div className="text-base leading-relaxed text-muted-foreground">{subtitle}</div>
+          </div>
+          {children}
+        </div>
+        {canGoBack && <form id={BACK_FORM_ID} action={backAction} />}
+      </div>
+    </ShellContext.Provider>
   );
 }
 
-/** The form footer: error (if any) and the main button. */
+/** The form footer: error (if any), Back (when there is a step before) and the main button. */
 export function StepFooter({ error, pending, label }: { error?: string; pending: boolean; label?: string }) {
   const t = useT();
+  const { canGoBack } = useContext(ShellContext);
   return (
     <div className="space-y-3 pt-2">
       <FieldError message={error} />
-      <Button type="submit" disabled={pending} className="h-12 w-full gap-2 text-base">
-        {pending && <Loader2 className="size-4 animate-spin" />}
-        {pending ? t("common.saving") : (label ?? t("common.continue"))}
-      </Button>
+      <div className="flex items-center gap-3">
+        {canGoBack && (
+          <Button type="submit" form={BACK_FORM_ID} variant="outline" className="h-14 rounded-full px-7 text-base font-semibold">
+            {t("common.back")}
+          </Button>
+        )}
+        <Button type="submit" disabled={pending} className="h-14 flex-1 gap-2 rounded-full text-base font-semibold shadow-lg shadow-primary/25">
+          {pending && <Loader2 className="size-4 animate-spin" />}
+          {pending ? t("common.saving") : (label ?? t("common.continue"))}
+        </Button>
+      </div>
     </div>
   );
 }

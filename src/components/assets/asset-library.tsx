@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 import { AssetThumb } from "./asset-thumb";
 
 const SELECT_CLASS =
-  "flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm capitalize shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60";
+  "flex h-11 w-full rounded-xl border border-input bg-background px-4 py-1 text-[15px] shadow-sm transition-colors focus-visible:border-ring focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-60";
 
 const IMAGE_MB = MAX_UPLOAD_BYTES / 1024 / 1024;
 const VIDEO_MB = MAX_VIDEO_UPLOAD_BYTES / 1024 / 1024;
@@ -70,7 +70,7 @@ export function AssetLibrary({ initialAssets, lockedReason }: AssetLibraryProps)
   return (
     <div className="space-y-6">
       {readOnly ? (
-        <div className="inline-flex items-center gap-1.5 rounded-md bg-surface px-2 py-1 text-[11px] text-muted-foreground">
+        <div className="inline-flex items-center gap-1.5 rounded-xl bg-surface px-2 py-1 text-xs text-muted-foreground">
           <Lock className="size-3" /> {lockedReason}
         </div>
       ) : (
@@ -90,15 +90,15 @@ export function AssetLibrary({ initialAssets, lockedReason }: AssetLibraryProps)
         ) : (
           <div className="space-y-4">
             {filters.length > 2 && (
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-2">
                 {filters.map((f) => (
                   <button
                     key={f}
                     type="button"
                     onClick={() => setFilter(f)}
                     className={cn(
-                      "rounded-full border px-2.5 py-1 text-xs capitalize transition-colors",
-                      filter === f ? "border-primary bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground",
+                      "min-h-10 rounded-full border px-4 text-sm font-medium capitalize transition-colors",
+                      filter === f ? "border-primary bg-primary/10 text-primary" : "border-border bg-card text-muted-foreground hover:text-foreground",
                     )}
                   >
                     {t(`assets.types.${f}`)} <span className="opacity-60">{f === "all" ? assets.length : counts[f]}</span>
@@ -106,7 +106,7 @@ export function AssetLibrary({ initialAssets, lockedReason }: AssetLibraryProps)
                 ))}
               </div>
             )}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
               {visible.map((asset) => (
                 <AssetCard
                   key={asset.id}
@@ -220,7 +220,7 @@ function UploadPanel({ onUploaded }: { onUploaded: (assets: Asset[]) => void }) 
 
   return (
     <SectionCard title={t("assets.uploadTitle")} description={t("assets.uploadDescription", { imageMb: IMAGE_MB, videoMb: VIDEO_MB })}>
-      <form onSubmit={upload} className="grid gap-4 md:grid-cols-[1fr_1fr]">
+      <form onSubmit={upload} className="grid gap-6 md:grid-cols-[1fr_1fr]">
         <label
           onDragOver={(e) => {
             e.preventDefault();
@@ -233,13 +233,15 @@ function UploadPanel({ onUploaded }: { onUploaded: (assets: Asset[]) => void }) 
             pick(e.dataTransfer.files);
           }}
           className={cn(
-            "flex min-h-40 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-6 text-center text-xs text-muted-foreground transition-colors",
-            dragOver ? "border-primary bg-primary/5" : "border-border hover:border-primary/60",
+            "flex min-h-56 cursor-pointer flex-col items-center justify-center gap-3 rounded-3xl border-2 border-dashed px-6 py-8 text-center text-[15px] text-muted-foreground transition-colors",
+            dragOver ? "border-primary bg-primary/5" : "border-border bg-background hover:border-primary/60",
           )}
         >
-          <ImagePlus className="size-6 text-primary" />
+          <span className="flex size-14 items-center justify-center rounded-full bg-accent text-accent-foreground">
+            <ImagePlus className="size-7" />
+          </span>
           {files.length ? (
-            <span className="text-foreground">
+            <span className="font-medium text-foreground">
               {files.length === 1 ? files[0].name : t("assets.filesSelected", { n: files.length })}
             </span>
           ) : (
@@ -255,7 +257,7 @@ function UploadPanel({ onUploaded }: { onUploaded: (assets: Asset[]) => void }) 
           />
         </label>
 
-        <fieldset disabled={busy} className="space-y-3">
+        <fieldset disabled={busy} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="asset-type">{t("assets.type")}</Label>
             <select id="asset-type" value={type} onChange={(e) => setType(e.target.value as AssetType)} className={SELECT_CLASS}>
@@ -265,7 +267,7 @@ function UploadPanel({ onUploaded }: { onUploaded: (assets: Asset[]) => void }) 
                 </option>
               ))}
             </select>
-            <p className="text-[11px] text-muted-foreground">{t(`assets.hints.${type as UploadableType}`)}</p>
+            <p className="text-xs text-muted-foreground">{t(`assets.hints.${type as UploadableType}`)}</p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="asset-description">{t("assets.descriptionLabel")}</Label>
@@ -279,13 +281,13 @@ function UploadPanel({ onUploaded }: { onUploaded: (assets: Asset[]) => void }) 
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="asset-tags">
-              {t("assets.tags")} <span className="ml-1 text-[11px] font-normal text-muted-foreground">{t("assets.tagsHint")}</span>
+              {t("assets.tags")} <span className="ml-1 text-xs font-normal text-muted-foreground">{t("assets.tagsHint")}</span>
             </Label>
             <Input id="asset-tags" value={tags} onChange={(e) => setTags(e.target.value)} placeholder={t("assets.tagsPlaceholder")} />
           </div>
           <div className="flex justify-end">
-            <Button type="submit" size="sm" className="gap-1.5" disabled={files.length === 0}>
-              {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />}
+            <Button type="submit" size="lg" className="gap-2 shadow-lg shadow-primary/25" disabled={files.length === 0}>
+              {busy ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}
               {busy ? status || t("assets.uploading") : files.length > 1 ? t("assets.uploadN", { n: files.length }) : t("assets.upload")}
             </Button>
           </div>
@@ -298,31 +300,31 @@ function UploadPanel({ onUploaded }: { onUploaded: (assets: Asset[]) => void }) 
 function AssetCard({ asset, readOnly, onEdit, onDelete }: { asset: Asset; readOnly: boolean; onEdit: () => void; onDelete: () => void }) {
   const t = useT();
   return (
-    <div className="group overflow-hidden rounded-lg border border-border/70 bg-card">
+    <div className="group overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
       <div className="relative">
         <AssetThumb asset={asset} className="aspect-square" />
         {!readOnly && (
-          <div className="absolute right-1.5 top-1.5 flex gap-1 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
-            <Button size="icon" variant="secondary" className="size-7" onClick={onEdit} aria-label={t("assets.editLabel")}>
-              <Pencil className="size-3.5" />
+          <div className="absolute right-2 top-2 flex gap-1.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+            <Button size="icon" variant="secondary" className="size-9" onClick={onEdit} aria-label={t("assets.editLabel")}>
+              <Pencil className="size-4" />
             </Button>
-            <Button size="icon" variant="secondary" className="size-7 text-destructive" onClick={onDelete} aria-label={t("assets.deleteLabel")}>
-              <Trash2 className="size-3.5" />
+            <Button size="icon" variant="secondary" className="size-9 text-destructive" onClick={onDelete} aria-label={t("assets.deleteLabel")}>
+              <Trash2 className="size-4" />
             </Button>
           </div>
         )}
       </div>
-      <div className="space-y-1 p-2.5">
+      <div className="space-y-2 p-4">
         <div className="flex items-center justify-between gap-2">
           <Badge variant="secondary" className="capitalize">
             {t(`assets.types.${asset.type}`)}
           </Badge>
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-xs text-muted-foreground">
             {asset.width && asset.height ? `${asset.width}×${asset.height}` : ""} · {formatBytes(asset.bytes)}
           </span>
         </div>
-        <p className="line-clamp-2 min-h-8 text-xs text-muted-foreground">{asset.description || t("assets.noDescription")}</p>
-        {asset.tags.length > 0 && <p className="truncate text-[11px] text-muted-foreground">#{asset.tags.join(" #")}</p>}
+        <p className="line-clamp-2 min-h-10 text-sm text-muted-foreground">{asset.description || t("assets.noDescription")}</p>
+        {asset.tags.length > 0 && <p className="truncate text-xs text-muted-foreground">#{asset.tags.join(" #")}</p>}
       </div>
     </div>
   );
@@ -377,7 +379,7 @@ function EditAssetForm({ asset, onCancel, onSaved }: { asset: Asset; onCancel: (
         <DialogTitle>{t("assets.editTitle")}</DialogTitle>
         <DialogDescription>{t("assets.editBody")}</DialogDescription>
       </DialogHeader>
-      <AssetThumb asset={asset} className="mx-auto aspect-square w-40 rounded-md" />
+      <AssetThumb asset={asset} className="mx-auto aspect-square w-40 rounded-xl" />
       <fieldset disabled={busy} className="grid gap-3">
         {asset.type !== "generated" && asset.type !== "video" && (
           <div className="space-y-1.5">

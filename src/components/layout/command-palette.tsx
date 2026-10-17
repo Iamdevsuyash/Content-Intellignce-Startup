@@ -63,7 +63,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
-      <DialogContent className="top-[18%] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-lg" showCloseButton={false}>
+      <DialogContent className="top-[18%] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl" showCloseButton={false}>
         <DialogTitle className="sr-only">Command palette</DialogTitle>
         <input
           autoFocus
@@ -84,9 +84,9 @@ export function CommandPalette({ open, onOpenChange }: Props) {
             }
           }}
           placeholder="Search pages or actions…"
-          className="h-12 w-full border-b border-border bg-transparent px-4 text-sm outline-none placeholder:text-muted-foreground"
+          className="h-14 w-full border-b border-border bg-transparent px-5 text-base outline-none placeholder:text-muted-foreground"
         />
-        <ul className="max-h-80 overflow-y-auto p-1.5 scrollbar-thin">
+        <ul className="max-h-80 overflow-y-auto p-2 scrollbar-thin">
           {items.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted-foreground">No matches</li>}
           {items.map((item, i) => (
             <li key={item.href + item.label}>
@@ -94,7 +94,7 @@ export function CommandPalette({ open, onOpenChange }: Props) {
                 type="button"
                 onMouseEnter={() => setIndex(i)}
                 onClick={() => go(item.href)}
-                className={cn("flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm", i === index ? "bg-accent text-accent-foreground" : "text-foreground/85")}
+                className={cn("flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left text-[15px]", i === index ? "bg-accent text-accent-foreground" : "text-foreground/85")}
               >
                 <ArrowRight className="size-3.5 text-muted-foreground" />
                 <span className="flex-1 truncate">{item.label}</span>

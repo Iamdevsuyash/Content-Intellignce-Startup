@@ -16,7 +16,7 @@ export async function WorkspaceWelcome({ workspace, canEdit }: { workspace: Work
   const gap = canEdit ? profileGaps(workspace)[0] : undefined;
 
   return (
-    <section className="mb-6 overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-primary/12 via-card to-card">
+    <section className="mb-8 overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-primary/12 via-card to-card">
       <div className="flex items-center gap-4 p-4 sm:p-5">
         <BusinessMark name={identity.name} initials={identity.initials} logoAssetId={identity.logoAssetId} size={56} className="shadow-sm" />
         <div className="min-w-0 flex-1">

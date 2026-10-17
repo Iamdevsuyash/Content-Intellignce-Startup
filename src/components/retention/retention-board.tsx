@@ -50,43 +50,43 @@ export function RetentionBoard({ initialContacts, initialDue, clinic, timeZone, 
   }, []);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {lockedReason && (
-        <div className="inline-flex items-center gap-1.5 rounded-md bg-surface px-2 py-1 text-[11px] text-muted-foreground">
+        <div className="inline-flex items-center gap-1.5 rounded-xl bg-surface px-2 py-1 text-xs text-muted-foreground">
           <Lock className="size-3" /> {lockedReason}
         </div>
       )}
 
-      <div className="flex gap-2 rounded-lg border border-border bg-surface/60 p-3 text-xs text-muted-foreground">
-        <Info className="mt-0.5 size-4 shrink-0 text-primary" />
+      <div className="flex gap-3 rounded-3xl border border-border bg-accent/50 p-5 text-sm leading-relaxed text-muted-foreground">
+        <Info className="mt-0.5 size-5 shrink-0 text-primary" />
         <p>
           {t("retention.rulesLead")} <b>{t("retention.optOut")}</b> {t("retention.rulesTail")}
         </p>
       </div>
 
       <Tabs defaultValue={contacts.length === 0 ? "patients" : "today"}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <TabsList>
-            <TabsTrigger value="today">{t("retention.tabToday")}{due.length > 0 && <span className="ml-1.5 rounded-full bg-primary/15 px-1.5 text-[10px] text-primary">{due.length}</span>}</TabsTrigger>
+            <TabsTrigger value="today">{t("retention.tabToday")}{due.length > 0 && <span className="ml-2 rounded-full bg-primary/15 px-2 text-xs font-semibold text-primary">{due.length}</span>}</TabsTrigger>
             <TabsTrigger value="patients">{t("retention.tabPatients")} <span className="ml-1.5 opacity-60">{contacts.length}</span></TabsTrigger>
           </TabsList>
           {!settings.readOnly && (
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={() => setImporting(true)}>
+              <Button variant="outline" onClick={() => setImporting(true)}>
                 <Upload className="size-4" /> {t("retention.importCsv")}
               </Button>
-              <Button size="sm" onClick={() => setEditing("new")}>
+              <Button onClick={() => setEditing("new")}>
                 <Plus className="size-4" /> {t("retention.addPatient")}
               </Button>
             </div>
           )}
         </div>
-        <TabsContent value="today" className="mt-4">
+        <TabsContent value="today" className="mt-6">
           <SectionCard title={t("retention.todayTitle")} description={t("retention.todayDescription")}>
             <TodayList due={due} settings={settings} onChanged={reload} hasContacts={contacts.length > 0} onAdd={() => setEditing("new")} onImport={() => setImporting(true)} />
           </SectionCard>
         </TabsContent>
-        <TabsContent value="patients" className="mt-4">
+        <TabsContent value="patients" className="mt-6">
           <SectionCard title={t("retention.patientsTitle")} description={t("retention.patientsDescription")}>
             <PatientsTable contacts={contacts} settings={settings} onChanged={reload} onEdit={setEditing} onAdd={() => setEditing("new")} onImport={() => setImporting(true)} />
           </SectionCard>

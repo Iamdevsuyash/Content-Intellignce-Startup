@@ -73,8 +73,8 @@ export function PatientsTable({ contacts, settings, onChanged, onEdit, onAdd, on
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-48 flex-1">
-          <Search className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("retention.searchPlaceholder")} className="pl-8" aria-label={t("retention.searchLabel")} />
+          <Search className="pointer-events-none absolute left-4 top-3 size-5 text-muted-foreground" />
+          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("retention.searchPlaceholder")} className="rounded-full pl-11" aria-label={t("retention.searchLabel")} />
         </div>
       </div>
 
@@ -99,7 +99,7 @@ export function PatientsTable({ contacts, settings, onChanged, onEdit, onAdd, on
       ) : visible.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">{t("retention.noMatch", { query })}</p>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto rounded-2xl border border-border">
           <Table>
             <TableHeader>
               <TableRow>
@@ -120,9 +120,9 @@ export function PatientsTable({ contacts, settings, onChanged, onEdit, onAdd, on
                       {!c.optedOutAt && c.consent === "unknown" && <Badge variant="outline">{t("retention.consentUnknown")}</Badge>}
                     </div>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap text-xs">{formatPhone(c.phone)}</TableCell>
-                  <TableCell className="hidden text-xs md:table-cell">{c.treatment || "—"}</TableCell>
-                  <TableCell className="text-xs">{nextUp(c, settings.timeZone, locale, t)}</TableCell>
+                  <TableCell className="whitespace-nowrap text-sm">{formatPhone(c.phone)}</TableCell>
+                  <TableCell className="hidden text-sm md:table-cell">{c.treatment || "—"}</TableCell>
+                  <TableCell className="text-sm">{nextUp(c, settings.timeZone, locale, t)}</TableCell>
                   {!settings.readOnly && (
                     <TableCell className="whitespace-nowrap text-right">
                       <Button variant="ghost" size="icon-sm" onClick={() => onEdit(c)} aria-label={t("retention.editLabel", { name: c.name })}>

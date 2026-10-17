@@ -102,6 +102,7 @@ export default async function GeneratorPage({ searchParams }: { searchParams: Pr
         seasonal={seasonalTopics(workspace.industry, new Date(), 4).map((s) => s.topic[locale])}
         contentLanguage={contentLanguageOf(workspace.brand.language)}
         regulated={workspace.details.compliance.ruleset !== "none"}
+        automatic={workspace.details.compliance.ruleset !== "none" ? { doctorFooter: workspace.details.compliance.doctorFooter, aiMark: workspace.details.compliance.aiMark } : undefined}
         lockedReason={lockedReason}
       />
       <p className="mt-16 text-center text-sm text-muted-foreground">

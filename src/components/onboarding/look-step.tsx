@@ -146,8 +146,8 @@ export function LookStep({ defaults, progress }: { defaults: LookDefaults; progr
 
         <AdditionalDetails>
           <div className="space-y-2">
-            <Label htmlFor="guidelines" className="text-sm font-semibold">{t("onboarding.look.guidelines")}</Label>
-            <Textarea id="guidelines" name="guidelines" defaultValue={defaults.guidelines} placeholder={t("onboarding.look.guidelinesPlaceholder")} maxLength={1000} rows={3} className="text-base" />
+            <Label htmlFor="guidelines" className="text-[15px] font-semibold">{t("onboarding.look.guidelines")}</Label>
+            <Textarea id="guidelines" name="guidelines" defaultValue={defaults.guidelines} placeholder={t("onboarding.look.guidelinesPlaceholder")} maxLength={1000} rows={3} className="min-h-24 rounded-2xl px-4 py-3 text-base" />
           </div>
         </AdditionalDetails>
         <StepFooter error={state.error ? t(state.error) : undefined} pending={pending || uploading} label={t("common.finish")} />

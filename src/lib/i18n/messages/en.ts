@@ -240,6 +240,14 @@ export const en = {
     or: "or",
     noAccount: "Want to look around without an account?",
     demo: "Explore in Demo Mode",
+    panelTitle: "Posts for your business, ready in minutes.",
+    panelBody: "Tell us what you want to talk about. Sitare writes it, designs it and adds your details, so you can focus on your customers.",
+    panelSampleLabel: "Weekly tip",
+    panelSampleTitle: "Your topic, written and designed for you",
+    panelSampleFooter: "Your name · Your city",
+    panelChip1: "In Hindi, English or Hinglish",
+    panelChip2: "Images and short videos",
+    panelChip3: "Made for local businesses",
   },
   settings: {
     details: {
@@ -284,6 +292,13 @@ export const en = {
       usualTone: "My usual tone",
       postFor: "Post for",
       usualLanguage: "My usual language",
+      sampleTitle: "Your post will look like this",
+      samplePreview: "Preview",
+      sampleEmpty: "Your topic appears here",
+      sampleNote: "A quick sample of your colours and name. Your finished post is written and designed when you press Create.",
+      automaticTitle: "Added for you automatically",
+      autoDoctorFooter: "Doctor name and registration footer",
+      autoAiMark: "\"AI-made\" label, as the rules ask",
     },
   },
   retention: {

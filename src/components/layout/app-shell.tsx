@@ -50,7 +50,7 @@ export function AppShell({ workspace, identity, mode, user, role, memberships = 
             onOpenMobileNav={() => setMobileOpen(true)}
           />
           <main className="flex-1 overflow-y-auto scrollbar-thin">
-            <div className="mx-auto w-full max-w-[1440px] px-4 pb-24 pt-6 md:px-6 lg:px-8 lg:pb-6">{children}</div>
+            <div className="mx-auto w-full max-w-[1440px] px-4 pb-24 pt-2 md:px-8 lg:px-10 lg:pb-10">{children}</div>
           </main>
         </div>
         <MobileNav />
