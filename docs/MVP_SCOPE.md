@@ -15,16 +15,20 @@ branch, ready to merge back.
 
 Plus the landing page, login/auth, demo mode and `/api/ai/config`.
 
-Two further modules were merged into `main` on 2026-10-14 and are **on** by default (flags `true` in
-`src/lib/features.ts`), because they close the product loop:
+Modules merged into `main` since the split are **on** by default (flags `true` in `src/lib/features.ts`),
+because they close the product loop or serve the first customers:
 
-| Module | Routes | Flag |
-|---|---|---|
-| Patient Follow-ups (assisted WhatsApp reminders and recalls; see docs/RETENTION.md) | `/retention`, `/api/retention/*` | `retention` |
-| Publishing and learning (publish or schedule posts, read results back into recommendations) | `/api/publish`, `/api/social/connection`, the Publish panel in the generator, the Connections card in Settings, the insights cron | `publishing`, `performance` |
+| Module | Routes | Flag | Plan |
+|---|---|---|---|
+| Patient Follow-ups (assisted WhatsApp reminders and recalls) | `/retention`, `/api/retention/*` | `retention` | [RETENTION](plans/RETENTION.md) |
+| Publishing and learning (publish or schedule posts, read results back into recommendations) | `/api/publish`, `/api/social/connection`, the Publish panel in the generator, the Connections card in Settings, the insights cron | `publishing`, `performance` | [ARCHITECTURE](reference/ARCHITECTURE.md) |
+| Video Studio (manual editor for the owner's own footage) | `/editor`, `/api/editor/*` | `videoEditor` | [VIDEO_EDITOR](plans/VIDEO_EDITOR.md) |
 
-Set a flag to `false` to hide a module; nothing else changes. The remaining optional modules below stay on
-their own branches with their flags off.
+Onboarding, the Hindi/English interface and clinic compliance are part of the Business Profile module, not
+flagged. `src/lib/features.ts` is the source of truth for the live values.
+
+Set a flag to `false` to hide a module; nothing else changes. The optional modules below stay on their own
+branches with their flags off.
 
 Backend libraries stay on `main` even where only an optional module calls them today: AI services
 (`src/lib/ai/services/*`), analytics aggregation, the scoring heuristic, the data repositories and the
@@ -47,7 +51,7 @@ The code as it was before the split is tagged `archive/pre-mvp-main`.
 
 ## How it works
 
-`src/lib/features.ts` holds one boolean per optional module, all `false` on `main`. Shared UI on
+`src/lib/features.ts` holds one boolean per optional module; the `feature/*` ones are `false` on `main`. Shared UI on
 `main` (sidebar, command palette, top bar, Ideas cards, generator result, post-login redirects via
 `HOME_PATH`) checks these flags instead of linking to a module directly.
 

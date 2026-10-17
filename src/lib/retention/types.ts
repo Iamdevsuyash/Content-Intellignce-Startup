@@ -1,7 +1,7 @@
 /**
  * Patient/customer retention. Phase 0: Sitare prepares who to contact and what to say, the owner
  * sends it from their own WhatsApp (`wa.me` link). Phase 1 foundation: an optional, provider-agnostic
- * WhatsApp Business API send (see ./providers and ./send.ts). See docs/RETENTION.md.
+ * WhatsApp Business API send (see ./providers and ./send.ts). See docs/plans/RETENTION.md.
  */
 
 export const RETENTION_LANGUAGES = ["en", "hi"] as const;

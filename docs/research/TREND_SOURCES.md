@@ -21,7 +21,7 @@ The cheapest workable stack is three free sources behind a source-adapter interf
 Signals are stored once (shared by all workspaces), de-duplicated, scored for velocity/freshness,
 then matched to each business with one batched LLM call that also applies brand-safety rules.
 Scheduling uses Vercel Cron (Supabase `pg_cron` is the free alternative). See
-`docs/ARCHITECTURE.md` → *Trend ingestion* for how this is built.
+`docs/reference/ARCHITECTURE.md` → *Trend ingestion* for how this is built.
 
 ## Recommended sources
 
@@ -43,7 +43,7 @@ keeps the results of earlier GDELT queries when a later one is throttled.
 
 ## Live test of more sources (2026-10-14)
 
-Probed from the development machine, then built into `src/lib/trends/sources/` (see `docs/ARCHITECTURE.md` → *Trend ingestion*).
+Probed from the development machine, then built into `src/lib/trends/sources/` (see `docs/reference/ARCHITECTURE.md` → *Trend ingestion*).
 
 | Source | Result | Notes |
 |---|---|---|

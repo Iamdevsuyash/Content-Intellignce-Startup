@@ -2,7 +2,7 @@
 
 Paste the prompt below as the first message in Claude Code, Codex, Cursor or any other AI coding tool, after
 filling in the two blanks. It makes the AI read the project rules, stay in your lane and follow the team
-workflow in [TEAM.md](TEAM.md). Use it at the start of every new task or session.
+workflow in [TEAM.md](../TEAM.md). Use it at the start of every new task or session.
 
 Claude Code and Codex already load `CLAUDE.md` / `AGENTS.md` automatically; the prompt still matters because it
 pins your lane and task and makes the AI plan before it edits.
@@ -10,7 +10,7 @@ pins your lane and task and makes the AI plan before it edits.
 ## Fill in
 
 - `LANE`: one of `A Business & Brand`, `B Content Intelligence`, `C Generation`, `D Distribution & Learning`
-  (see the table in [TEAM.md](TEAM.md); owners are in `.github/CODEOWNERS`).
+  (see the table in [TEAM.md](../TEAM.md); owners are in `.github/CODEOWNERS`).
 - `TASK`: one or two sentences on the outcome you want, or the issue link.
 
 ## Prompt
@@ -25,7 +25,7 @@ MY TASK: <TASK>
 Four people work on this repo in parallel, one lane each. Follow these rules exactly.
 
 1. LEARN THE PROJECT FIRST (read, don't edit yet)
-   - Read CLAUDE.md, docs/TEAM.md and docs/ARCHITECTURE.md, then the doc for my lane
+   - Read CLAUDE.md, docs/TEAM.md and docs/reference/ARCHITECTURE.md, then the doc for my lane
      (see "Docs" in docs/TEAM.md). Check .github/CODEOWNERS for who owns what.
    - This is not the Next.js you know. Before writing Next.js code, read the relevant guide in
      node_modules/next/dist/docs/ and heed deprecation notices.
@@ -65,7 +65,7 @@ Four people work on this repo in parallel, one lane each. Follow these rules exa
      (biz/, intel/, gen/, dist/). Never commit to main and never push to someone else's branch.
    - Unfinished work goes behind a flag in src/lib/features.ts.
    - Do not commit or push unless I ask. Before any commit run `npm run check` and `npm run build`; both must
-     pass. Never commit .env or secrets. New env vars go in .env.example and docs/CONFIGURATION.md.
+     pass. Never commit .env or secrets. New env vars go in .env.example and docs/guides/CONFIGURATION.md.
    - Commit messages: imperative, with a scope (e.g. "gen: add scene-level regeneration").
 
 7. TESTS AND DOCS

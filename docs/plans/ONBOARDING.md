@@ -1,17 +1,58 @@
 # Onboarding and local-business focus — plan
 
-Status: **Phases 0–3 largely built on `feature/onboarding`** (2026-10-12); see "Build status" at the end. Written for the team.
+| | |
+|---|---|
+| Status | **Built on `main`**: phases 0–3 largely done; voice and photo prefill, PWA and asset consent flags remain (see *Status*) |
+| Lane | A Business & Brand (the Hindi composer and compliance work touch Lane C) |
+| Flag | none (core of `main`) |
+| Updated | 2026-10-17 |
+| Related | [MVP_SCOPE](../MVP_SCOPE.md) · [GENERATION_PIPELINE](GENERATION_PIPELINE.md) · [VIDEO_PIPELINE](VIDEO_PIPELINE.md) · [RETENTION](RETENTION.md) · [DATA_MODEL](../reference/DATA_MODEL.md) · [ARCHITECTURE](../reference/ARCHITECTURE.md) (*Business details, languages and clinic rules*) |
 
-Goal: make Sitare feel natural to **owners of small and medium clinics and other local businesses in India**,
+## Goal
+
+Make Sitare feel natural to **owners of small and medium clinics and other local businesses in India**,
 who mostly work on a phone, think and talk in Hindi or Hinglish, and are not marketers. Onboarding should
 collect what the generator needs in minutes, mostly by tapping, speaking or uploading, and every later feature
-should use what it learned.
+should use what it learned. Everything stays inside the four `main` modules (Business Profile, Brand Assets,
+Content Ideas, AI Generator).
 
-Everything below stays inside the four `main` modules (Business Profile, Brand Assets, Content Ideas, AI
-Generator; see [MVP_SCOPE.md](MVP_SCOPE.md)). Related: [GENERATION_PIPELINE_PLAN.md](GENERATION_PIPELINE_PLAN.md),
-[VIDEO_PIPELINE_PLAN.md](VIDEO_PIPELINE_PLAN.md), [DATA_MODEL.md](DATA_MODEL.md).
+## Status
 
-## 1. What we found in the current code
+| Phase (see §9) | Status |
+|---|---|
+| 0 — Spikes and decisions | ✅ Hindi shaping, NMC rules, i18n approach done; Web Speech vs Whisper not done |
+| 1 — Foundations (language model, business details, vertical packs, i18n) | ✅ (details as one JSON column, typed catalog instead of next-intl) |
+| 2 — New onboarding (five-step flow, resumable, Google and email-link sign-in) | ✅ except smart prefill (voice note, card or board photo, website) |
+| 3 — Rest of the app uses it (generator, composer facts strip, compliance, Ideas, landing) | 🔶 mostly; PWA install, WhatsApp share and weather signals open |
+| 4 — Pilot with 5–10 clinics | not started; needs a paid AI key |
+
+**Done and tested** (`npm run check` green): Devanagari typesetting in the composer (sharp/Pango); language model and per-post language; `Workspace.details` (JSON column and migration); vertical packs for Skin & Hair and General Physician with seasonal topics; compliance ruleset, prompt rules and quality-check warnings; the facts strip (doctor identity, contact, AI mark) on image posts and, as timeline layers, on videos; Hindi/English interface (`src/lib/i18n`) for onboarding, sign-in, navigation, the Create-a-post form and Settings → Contact, hours & doctors; the five-step onboarding flow; a per-business look and feel (brand colours drive the whole interface in light and dark, the business's logo or initials and name replace Sitare's in the shell, clinic wording in navigation, a welcome header with the owner's title, phone bottom navigation, live palette preview in onboarding; see ARCHITECTURE.md); Google and email-link sign-in; clinic-aware Ideas (rules in the idea prompts, restricted categories hidden, "in season" strip).
+
+**Deviations from the plan:** details are one JSON column on `Workspace`, not separate `BusinessDetails`/`TeamMember` tables (nothing queries inside them yet); i18n is a small typed catalog, not next-intl (no dependency, no routing change, Hindi keys checked at compile time); the Hinglish output language is deferred as decided.
+
+**Not built yet:** voice-note, visiting-card and website prefill (they need a paid AI key and real recordings to evaluate); Hindi for the rest of Settings and for server- or AI-written text (the retention page, post result/history, Ideas cards, Assets and the landing page are now in the catalogs, but their Hindi awaits native-speaker review); camera-first asset upload, PWA install and WhatsApp share; vision auto-tagging and consent flags on assets; Web Speech / Whisper voice input; weather and air-quality topics; golden-set evaluation of Hindi copy quality.
+
+**Database:** the code reads `Workspace.details`, so run `npm run db:deploy` to apply `20261012150000_add_workspace_details` on any database that lacks it; without the column every workspace query fails.
+
+## Decisions (2026-10-12)
+
+1. **Compliance posture: warn only.** The compliance check flags risky wording (guarantees, superlatives,
+   testimonials, before/after, price lures) and shows why, but never blocks. The doctor decides. The default
+   clinic content mix still leans to education. Sections 2, 7 and 10 read "block" as "warn".
+2. **First packs: Skin & Hair and General Physician.** Dental, physio and the other clinic types, then non-clinic
+   verticals, follow after the pilot. (Interpreted from "Skin and Hair, skin and physican"; confirm.)
+3. **Launch languages: English and Hindi.** Owners may still *type or speak* Hinglish anywhere; it is understood
+   and transliterated to Devanagari or kept as the owner's own words. Hinglish and regional languages as an
+   *output* option come after the pilot (the language model already supports them).
+4. **Sign-in: Google + email magic link now; phone OTP later.**
+5. **Pilot** = the first trial with 5–10 real clinics (Phase 4). It needs a paid AI key (Gemini free tier is about
+   20 requests/model/day, too little for onboarding prefill), required from Phase 2 testing onward, not before.
+
+## Design record
+
+Sections 1–10 below are the original plan, kept for the reasoning. Where they differ from what was built, *Status* above wins.
+
+## 1. Starting point (the code before this plan, 2026-10-12)
 
 | Area | Today | Gap for a local clinic owner |
 |---|---|---|
@@ -237,8 +278,7 @@ Licences and limits as found on 2026-10-12; re-check each before adoption.
 
 ## 9. Delivery plan
 
-Small, testable steps; each ends with `npm run check`. Do the work on a branch cut from `main` (current branch is
-`feature/audio-voice-music` with uncommitted asset-video work, which this plan does not touch).
+Small, testable steps; each ends with `npm run check`. Work landed on `main` behind the existing modules (it merged on 2026-10-14).
 
 **Phase 0 — Spikes and decisions (2–3 days)**
 - Render Hindi through the composer (conjuncts क्ष त्र ज्ञ, matras, long lines) on Satori and in ffmpeg/Shotstack
@@ -297,27 +337,3 @@ Spike scripts live outside the repo (session scratchpad); nothing in `src/` has 
 | Free-tier limits (Gemini ~20/day, Cloudflare allocations) | Prefill features degrade to manual cards; paid key for pilots; budget per onboarding recorded in generation cost tracking |
 | Too many questions, drop-off | ≤8 required answers; everything else progressive; measure per-step completion |
 | Scope creep into feature branches | Plan stays within the four `main` modules; publishing/analytics remain on the roadmap |
-
-## 11. Decisions (2026-10-12)
-
-1. **Compliance posture: warn only.** The compliance check flags risky wording (guarantees, superlatives,
-   testimonials, before/after, price lures) and shows why, but never blocks. The doctor decides. The default
-   clinic content mix still leans to education. Sections 2, 7 and 10 read "block" as "warn".
-2. **First packs: Skin & Hair and General Physician.** Dental, physio and the other clinic types, then non-clinic
-   verticals, follow after the pilot. (Interpreted from "Skin and Hair, skin and physican"; confirm.)
-3. **Launch languages: English and Hindi.** Owners may still *type or speak* Hinglish anywhere; it is understood
-   and transliterated to Devanagari or kept as the owner's own words. Hinglish and regional languages as an
-   *output* option come after the pilot (the language model already supports them).
-4. **Sign-in: Google + email magic link now; phone OTP later.**
-5. **Pilot** = the first trial with 5–10 real clinics (Phase 4). It needs a paid AI key (Gemini free tier is about
-   20 requests/model/day, too little for onboarding prefill), required from Phase 2 testing onward, not before.
-
-## 12. Build status (2026-10-12, branch `feature/onboarding`)
-
-**Done and tested** (`npm run check` green): Devanagari typesetting in the composer (sharp/Pango); language model and per-post language; `Workspace.details` (JSON column, migration file written, **not applied**); vertical packs for Skin & Hair and General Physician with seasonal topics; compliance ruleset, prompt rules and quality-check warnings; the facts strip (doctor identity, contact, AI mark) on image posts and, as timeline layers, on videos; Hindi/English interface (`src/lib/i18n`) for onboarding, sign-in, navigation, the Create-a-post form and Settings → Contact, hours & doctors; the five-step onboarding flow; a per-business look and feel (brand colours drive the whole interface in light and dark, the business's logo or initials and name replace Sitare's in the shell, clinic wording in navigation, a welcome header with the owner's title, phone bottom navigation, live palette preview in onboarding; see ARCHITECTURE.md); Google and email-link sign-in; clinic-aware Ideas (rules in the idea prompts, restricted categories hidden, "in season" strip).
-
-**Deviations from the plan:** details are one JSON column on `Workspace`, not separate `BusinessDetails`/`TeamMember` tables (nothing queries inside them yet); i18n is a small typed catalog, not next-intl (no dependency, no routing change, Hindi keys checked at compile time); the Hinglish output language is deferred as decided.
-
-**Not built yet:** voice-note, visiting-card and website prefill (they need a paid AI key and real recordings to evaluate); Hindi for the rest of Settings and for server- or AI-written text (the retention page, post result/history, Ideas cards, Assets and the landing page are now in the catalogs, but their Hindi awaits native-speaker review); camera-first asset upload, PWA install and WhatsApp share; vision auto-tagging and consent flags on assets; Web Speech / Whisper voice input; weather and air-quality topics; golden-set evaluation of Hindi copy quality.
-
-**Before this reaches a database:** run `npm run db:deploy` to apply `20261012150000_add_workspace_details`. The code reads `Workspace.details`, so deploying it against a database without the column fails every workspace query.

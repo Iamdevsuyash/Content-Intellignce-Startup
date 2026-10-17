@@ -1,8 +1,8 @@
-# Limitations and roadmap
+# Limitations
 
-An honest map of what is real, what is simulated, and what should come next. Updated 2026-10-09.
+An honest map of what is real, what is simulated, and what is unproven. What comes next is in the [roadmap](../plans/README.md#roadmap). Updated 2026-10-09; this page's roadmap moved on 2026-10-17.
 
-`main` ships the MVP loop only: Business Profile, Brand Assets, Content Ideas and the AI Generator. The Overview, Analytics, Trends, Predict, Competitors, Calendar and Strategist modules are built and live on `feature/*` branches (see [MVP_SCOPE.md](MVP_SCOPE.md)); the rows about them below describe those branches.
+`main` ships the MVP loop (Business Profile, Brand Assets, Content Ideas, the AI Generator) plus the modules whose flags are on in `src/lib/features.ts`; see [MVP_SCOPE.md](../MVP_SCOPE.md). The Overview, Analytics, Trends, Predict, Competitors, Calendar and Strategist modules are built and live on `feature/*` branches; the rows about them below describe those branches.
 
 ## What is real today
 
@@ -18,6 +18,9 @@ An honest map of what is real, what is simulated, and what should come next. Upd
 | Cost and provider tracking per stage | Real; list prices in `src/lib/ai/pricing.ts` (models without a published price count as $0) |
 | Provider-agnostic LLM, image and speech layers with key rotation, per-key per-model quotas and model chains | Real (Claude, OpenAI, Gemini; Cloudflare Workers AI; Gemini TTS) |
 | Live trends in Content Ideas (Google Trends RSS, GDELT, Calendarific) matched to each business by one LLM call | Real; runs on Vercel Cron |
+| Five-step onboarding (resumable), English and Hindi interface, clinic compliance warnings, doctor and contact facts strip on posts and videos | Real; Hindi unreviewed by a native speaker (see below) |
+| Patient Follow-ups, assisted sending (`retention`): patient list, daily list, wa.me link | Real; the WhatsApp Business API path is built but never run against a live account |
+| Manual Video Studio (`videoEditor`): cut, light, transitions, hook and follow-up cards, MP4 export | Real on ffmpeg; memes and tips not built ([VIDEO_EDITOR](../plans/VIDEO_EDITOR.md)) |
 | Analytics computations, performance predictor, calendar, competitors, strategist (`feature/*` branches) | Real code over the seeded demo dataset; predictor weights are editorial, not learned |
 
 ## What is simulated
@@ -32,7 +35,7 @@ An honest map of what is real, what is simulated, and what should come next. Upd
 
 ## Known limitations
 
-- **Publishing is built but not proven live (flags `publishing` and `performance`, on in `main`).** Posts and videos can be published now or scheduled through an aggregator (Ayrshare), and a cron reads their numbers back into recommendations. The Ayrshare adapter follows its documented API and is tested against stubbed responses only; it has not been run against a real account, and the Publish panel and Settings card have been type-checked, linted and built but not exercised in a browser. Publishing needs Supabase storage (the platform downloads the file from a signed URL). Direct Instagram (Meta Graph API) and YouTube (Data API v3) adapters exist behind the same interface (`PUBLISH_PROVIDER=meta|youtube|direct`, OAuth connect in Settings, encrypted tokens), but they are tested against stubbed responses only and have **never been run against a live account**. They need each platform's review before real businesses can connect (Meta App Review and business verification; Google OAuth verification plus the API compliance audit, without which uploads stay private), Instagram's API cannot schedule posts, and YouTube uploads are limited by quota (about six a day by default). TikTok is not built. Ayrshare stays the default. See docs/CONFIGURATION.md.
+- **Publishing is built but not proven live (flags `publishing` and `performance`, on in `main`).** Posts and videos can be published now or scheduled through an aggregator (Ayrshare), and a cron reads their numbers back into recommendations. The Ayrshare adapter follows its documented API and is tested against stubbed responses only; it has not been run against a real account, and the Publish panel and Settings card have been type-checked, linted and built but not exercised in a browser. Publishing needs Supabase storage (the platform downloads the file from a signed URL). Direct Instagram (Meta Graph API) and YouTube (Data API v3) adapters exist behind the same interface (`PUBLISH_PROVIDER=meta|youtube|direct`, OAuth connect in Settings, encrypted tokens), but they are tested against stubbed responses only and have **never been run against a live account**. They need each platform's review before real businesses can connect (Meta App Review and business verification; Google OAuth verification plus the API compliance audit, without which uploads stay private), Instagram's API cannot schedule posts, and YouTube uploads are limited by quota (about six a day by default). TikTok is not built. Ayrshare stays the default. See docs/guides/CONFIGURATION.md.
 - **The learning loop is light.** Real posts feed `accountSignals` (small samples are pulled toward average), the Ideas page says what the account's own posts show once there are 3+ in a category, and the AI context names the weakest posts. The prediction made at publish time (the raw heuristic score) is stored next to the outcome (the sync reports the mean gap), and from 8 published posts with results a per-workspace calibration (recency-weighted bias and slope, shrunk toward "no change" and clamped, `src/lib/scoring/calibration.ts`) nudges the score the UI and the AI context show; below that, scores are exactly the editorial ones. What is not done: the factor weights themselves are not refitted (they stay the editorial prior), nothing is fitted per industry across workspaces, and the correction is a single bias and slope, not per factor or per platform.
 - **Music is generated, not curated.** Background music comes from an AI music provider (ElevenLabs Music) behind `src/lib/ai/music`, one track per tone and length, cached. It needs an API key and a plan whose terms cover your use; there is no hand-picked track library. 
 - **Free-tier quotas.** Gemini's free tier allows about 20 requests per Flash model and 500 per Flash-Lite model a day per project, and 10 TTS requests per model (about 2 narrated videos). Calls rotate across keys and fall back through a model chain, but steady use needs a paid key. Cloudflare's free allocation is ~60 images a day per account.
@@ -50,28 +53,4 @@ An honest map of what is real, what is simulated, and what should come next. Upd
 
 ## Roadmap
 
-### Next — finish the MVP output
-- Server-side per-workspace AI secrets.
-
-### Milestone 1 — Publishing and real data for one account
-- ✅ Publishing through an aggregator behind a provider interface, scheduling, per-post insights into `Post` (branch `feature/publishing`).
-- ✅ Direct Instagram (Graph API, images and Reels) and YouTube (Shorts, resumable upload) adapters with OAuth, token refresh and encrypted tokens behind the same interface (stubbed-`fetch` tests only).
-- Verify the Ayrshare, Meta and YouTube adapters against real accounts (Reels/Shorts metrics, watch-time units); get Meta App Review and Google OAuth verification and audit; Facebook Pages through the Graph API.
-- ✅ Daily account-level snapshots into `DailyMetric` (insights are only available for ~90 days, so backfill early): the insights cron also upserts one row per workspace per UTC day through the provider interface (`fetchAccountInsights`, `src/lib/publish/snapshots.ts`), and `/api/cron/insights/sync?backfill=1[&days=N][&workspaceId=…]` backfills as far as the provider goes (never past 90 days). `DailyMetric` has no platform column, so a row is the total across the workspace's platforms; per-platform rows need a schema change. The Ayrshare adapter only reports the account as it is now (today's row), is unverified against a live account, and so cannot backfill history; the history builds up day by day from the first run.
-
-### Milestone 2 — Learning loop
-- ✅ Prediction stored with each publication and compared with the outcome; real posts feed account signals, Ideas and the AI context.
-- ✅ Per-workspace predictor calibration from outcomes: recency-weighted, shrunk toward the editorial prior, off below 8 posts, and exposed on `ScoreResult.calibration`, the AI context (`PREDICTOR CALIBRATION`) and `describeCalibration`. The Predict UI (branch `feature/predict`) can show it.
-- Fit predictor factor weights per industry from outcomes across workspaces (keep the explainable factor output); feed "what worked" into the script stage prompt.
-
-### Milestone 3 — Competitor and trend intelligence
-- Competitor tracking via YouTube Data API and Instagram Business Discovery; scheduled refresh.
-- Hashtag Search for competition scores; cross-workspace anonymised aggregates as Sitare's own trend index.
-
-### Milestone 4 — Richer creation
-- An AI clip for one hero shot behind a video-generation abstraction.
-- Canva (or Creatomate) adapter for editable designs; more layouts, transitions and text animations.
-- Merge the optional modules back into `main` as the MVP loop matures.
-
-### Product polish
-- Deleting posts, image-level before/after compare, UI translation (Hindi first), streaming chat for the Strategist.
+Moved to [plans/README.md](../plans/README.md#roadmap), next to the plans it belongs to.

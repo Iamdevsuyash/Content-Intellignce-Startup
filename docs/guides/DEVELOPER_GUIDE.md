@@ -1,8 +1,11 @@
 # Developer guide
 
-How the code is organised, the conventions it follows, and recipes for extending it. Read [ARCHITECTURE.md](ARCHITECTURE.md) first for the big picture.
+How the code is organised, the conventions it follows, and recipes for extending it. Read [ARCHITECTURE.md](../reference/ARCHITECTURE.md) first for the big picture.
 
 ## Repository layout
+
+The tree below is a simplified sketch from the first build. For what exists under `src/lib` today, list the
+directory itself; for the docs folders, see [docs/README.md](../README.md).
 
 ```
 .
@@ -124,7 +127,7 @@ How the code is organised, the conventions it follows, and recipes for extending
 4. Add the option to the Settings provider select (`src/components/settings/ai-provider-settings.tsx`) and `BrowserAISettings["provider"]` in `browser.ts`.
 
 ### Connecting a real data source
-1. Implement ingestion that writes `Post`, `DailyMetric`, `Competitor`/`CompetitorPost` and `Trend` rows (see [DATA_SOURCES.md](DATA_SOURCES.md) for the platform APIs and field mappings).
+1. Implement ingestion that writes `Post`, `DailyMetric`, `Competitor`/`CompetitorPost` and `Trend` rows (see [DATA_SOURCES.md](../research/DATA_SOURCES.md) for the platform APIs and field mappings).
 2. Nothing in the UI or AI layer needs to change: they read through `Repository`.
 3. Replace `synthesiseCompetitor()` in `src/app/api/competitors/route.ts` with a lookup against the platform API.
 

@@ -3,7 +3,7 @@
  * `VideoTimeline` and calls `renderVideo`; it never talks to ffmpeg or a render API directly.
  *
  * `VIDEO_RENDERER=ffmpeg|shotstack` picks one; unset (or `auto`) uses ffmpeg when it is installed,
- * else Shotstack when `SHOTSTACK_API_KEY` is set. See docs/CONFIGURATION.md.
+ * else Shotstack when `SHOTSTACK_API_KEY` is set. See docs/guides/CONFIGURATION.md.
  */
 import "server-only";
 import { getStorage } from "@/lib/storage";

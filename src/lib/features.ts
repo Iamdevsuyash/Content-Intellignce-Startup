@@ -26,13 +26,24 @@ export const FEATURES: Record<FeatureKey, boolean> = {
   publishing: true,
   /** Sync post performance back into recommendations (cron, ideas) — branch feature/publishing */
   performance: true,
-  /** Patient/customer retention: assisted WhatsApp follow-ups (/retention) — see docs/RETENTION.md */
+  /** Patient/customer retention: assisted WhatsApp follow-ups (/retention) — see docs/plans/RETENTION.md */
   retention: true,
-  /** Manual video editor: cut, transitions, hook/meme/follow-up templates (/editor) — see docs/VIDEO_EDITOR.md */
+  /** Manual video editor: cut, transitions, hook/meme/follow-up templates (/editor) — see docs/plans/VIDEO_EDITOR.md */
   videoEditor: false,
 };
 
-export type FeatureKey = "dashboard" | "analytics" | "trends" | "predict" | "competitors" | "calendar" | "strategist" | "publishing" | "performance" | "retention" | "videoEditor";
+export type FeatureKey =
+  | "dashboard"
+  | "analytics"
+  | "trends"
+  | "predict"
+  | "competitors"
+  | "calendar"
+  | "strategist"
+  | "publishing"
+  | "performance"
+  | "retention"
+  | "videoEditor";
 
 /** Where sign-in, onboarding and the demo entry land. */
 export const HOME_PATH = FEATURES.dashboard ? "/dashboard" : "/generator";

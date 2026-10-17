@@ -33,7 +33,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. Click **Try Demo**; it lands on the AI Generator (`/generator`). The demo workspace is *SmileCare Dental Clinic, Varanasi* with six months of data. `main` ships Business Profile, Brand Assets, Content Ideas and the Generator; the other modules are on `feature/*` branches ([MVP_SCOPE.md](MVP_SCOPE.md)).
+Open http://localhost:3000. Click **Try Demo**; it lands on the AI Generator (`/generator`). The demo workspace is *SmileCare Dental Clinic, Varanasi* with six months of data. `main` ships Business Profile, Brand Assets, Content Ideas and the Generator; the other modules are on `feature/*` branches ([MVP_SCOPE.md](../MVP_SCOPE.md)).
 
 What "Demo Mode" means:
 
@@ -110,7 +110,7 @@ npm start         # serve the build on :3000
 ## 7. Where to go next
 
 - Learn the product: [USER_GUIDE.md](USER_GUIDE.md)
-- Understand the code: [ARCHITECTURE.md](ARCHITECTURE.md), [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md)
+- Understand the code: [ARCHITECTURE.md](../reference/ARCHITECTURE.md), [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md)
 - Deploy it: [DEPLOYMENT.md](DEPLOYMENT.md)
 
 ## Troubleshooting

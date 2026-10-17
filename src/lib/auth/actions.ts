@@ -86,7 +86,7 @@ async function siteOrigin(): Promise<string> {
   return `${proto}://${host}`;
 }
 
-/** Starts Google sign-in. Needs the Google provider enabled in the Supabase project (see docs/CONFIGURATION.md). */
+/** Starts Google sign-in. Needs the Google provider enabled in the Supabase project (see docs/guides/CONFIGURATION.md). */
 export async function signInWithGoogleAction(): Promise<void> {
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${await siteOrigin()}/auth/callback` } });

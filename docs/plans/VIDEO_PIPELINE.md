@@ -1,11 +1,31 @@
-# Short Video Pipeline — Plan and Architecture
+# Short video pipeline — plan
 
-Goal (from CLAUDE.md): take **Business Profile + Business Assets + Content Topic** and produce a
-**publishable, branded 15–30 second social-media video**. Phase 1 shipped an asset-first vertical
-video on the same pipeline as image posts; phase 2 adds a voiceover and subtitles.
+| | |
+|---|---|
+| Status | **Built**: phases 1, 2, 2b, 2c and 3a shipped; 3b not started |
+| Lane | C Generation |
+| Flag | none (core of `main`); *Short video* is hidden when no renderer is available |
+| Updated | 2026-10-17 |
+| Related | [GENERATION_PIPELINE](GENERATION_PIPELINE.md) · [VIDEO_EDITOR](VIDEO_EDITOR.md) · [ARCHITECTURE](../reference/ARCHITECTURE.md) · [research/GENERATION_TOOLING](../research/GENERATION_TOOLING.md) · [TESTING](../guides/TESTING.md) (suites `video-*`, `voiceover`, `music`, `frame-review`) |
 
-Related: [GENERATION_PIPELINE_PLAN.md](GENERATION_PIPELINE_PLAN.md) ·
-[ARCHITECTURE.md](ARCHITECTURE.md) · [research/GENERATION_TOOLING.md](research/GENERATION_TOOLING.md)
+## Goal
+
+From CLAUDE.md: take **Business Profile + Business Assets + Content Topic** and produce a **publishable,
+branded 15–30 second social-media video**, as an asset-first vertical video on the same pipeline as image posts.
+
+## Status
+
+| Phase | What | Status |
+|---|---|---|
+| 1 | Silent motion video: one scene per line, camera motion, closing brand card, ffmpeg and Shotstack renderers | ✅ 2026-10-07 |
+| 2 | Voiceover (Gemini TTS behind `src/lib/ai/speech`), scenes timed to the voice, WebVTT subtitles | ✅ 2026-10-08 |
+| 2b | Per-brand voice and background music (ElevenLabs Music, ducked under the voice) | ✅ 2026-10-12 |
+| 2c | Vision review of composed frames (warn-only) | ✅ 2026-10-12 |
+| 3a | The business's own video clips as scenes | ✅ 2026-10-12 |
+| — | Doctor identity and AI mark as timeline layers | ✅ 2026-10-14 |
+| 3b | AI clip for one hero shot; Canva or Creatomate adapter for editable output; more transitions and text animations | not started |
+
+The manual editor for the owner's own footage is a separate plan: [VIDEO_EDITOR](VIDEO_EDITOR.md).
 
 ## Sitare owns the intelligence; renderers are infrastructure
 
@@ -261,39 +281,17 @@ quota was used up. That run was delivered silent with the QC warning, as designe
   screen, its last frame is held, the next scene is a picture, a missing file falls back to the
   still, and a whole video opens with a chosen clip).
 
-### Phase 3 — richer footage and editable output
+### Phase 3b — AI hero clip and editable output (not started)
 - An AI clip for one hero shot behind a video-generation abstraction (~$0.50 per clip).
 - A Canva or Creatomate adapter for editable output; more transitions and text animations.
-- Per-join transitions (`TimelineScene.transitionIn`) and a lighting `look` are on the timeline for the manual video editor (see [VIDEO_EDITOR.md](VIDEO_EDITOR.md)); the pipeline's own videos do not set them.
 
-## Testing
+## Open work
 
-`tests/video-pipeline.test.ts`:
-- timing stays inside 15–30 s for 2–5 lines;
-- the storyboard has one scene per line plus the closing card, with exact text, and copy edits re-time it;
-- the ffmpeg filter graph (motion, fades, cross-fade offsets);
-- the Shotstack edit (track order, timing, effects), its polling and download, and its failure messages, with `fetch` stubbed;
-- renderer selection;
-- video QC (length and text-accuracy failures);
-- a full offline run that renders a real MP4 (probed for size, codec, pixel format and duration), passes QC, and makes an edit-only version.
-
-`tests/voiceover.test.ts`:
-- WAV parse and write, silence trimming, placement and levelling;
-- the Gemini TTS request (only the words, a voice chosen by tone) and the all-or-nothing rule;
-- cleaning spoken text, and the fallbacks to the screen line and the CTA;
-- timing scenes to the voice, and keeping edited lines in step;
-- WebVTT cues;
-- the narration in the ffmpeg arguments and the Shotstack edit;
-- a full offline video with a stubbed voice: the MP4 has an AAC track, every line is spoken inside
-  its scene, subtitles are produced, QC passes, and an edited line is re-spoken;
-- a failing voice that leaves the video silent with a QC warning.
-
-`tests/video-facts.test.ts` (doctor identity and AI mark on video):
-- the layers (English and Hindi): mark in the top margin, strip at the foot of the safe area, nothing without details, mark-only and strip-only cases;
-- the closing card planned above the strip;
-- both renderers: the ffmpeg filter graph (layer windows, fade, audio input index) and the Shotstack edit (topmost tracks, timing);
-- the quality checks (pass, missing, switched off, no registration number, too brief, no ruleset);
-- a real ffmpeg render: the mark is on in the first scene, the strip appears only over the closing card, and nothing else changes;
-- a full offline run for a workspace with a doctor: `video.footer` recorded, QC passes the footer checks.
-
-The rendering tests are skipped when ffmpeg is not installed.
+- **Phase 3b** as above (an AI clip costs about $0.50 each).
+- **Hosting:** Vercel has no ffmpeg. Use Shotstack, or bundle a static ffmpeg (`ffmpeg-static` with
+  `outputFileTracingIncludes`; not done, not tested).
+- **Shotstack is not verified live:** the clip instructions and the facts layers are unit-tested only.
+- **Clips:** no tone-mapping of HDR or 10-bit footage, no smart trim points (clips start at their beginning).
+- **Identity on screen:** the doctor strip is on the closing card only (see *Choice to revisit* above).
+- **Per-join transitions and a lighting `look`** are on the timeline for the manual editor; this pipeline does not set them.
+- **Quota:** a video uses 3–4× the image and LLM quota of a post; steady use needs paid keys (see *Architectural consequences*).

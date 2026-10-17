@@ -56,7 +56,7 @@ Browser ── page (RSC) ──► getRepository() ──► StaticRepository |
 
 Two formats run on the same stages: a branded 1080×1350 image post and a 15–30 s 1080×1920 short
 video (`ContentGeneration.format`). See `docs/research/GENERATION_TOOLING.md` for the tool choices
-and `docs/VIDEO_PIPELINE_PLAN.md` for the video path.
+and `docs/plans/VIDEO_PIPELINE.md` for the video path.
 
 ```
 Generator UI ──POST──► create ContentGeneration (queued) ──► after(): run stages ──► update row per stage
@@ -79,9 +79,9 @@ Generator UI ──POST──► create ContentGeneration (queued) ──► aft
 
 ## Retention (flag `retention`)
 
-Behind the `retention` flag. Phase 0 prepares a daily list of patients to message and the message text; the owner sends it from their own WhatsApp via a `wa.me` link. Nothing calls WhatsApp or any provider. It has its own store (`src/lib/retention/store.ts`, outside the main `Repository`), its own API under `/api/retention` and its own tables, so it adds and removes cleanly. Phase 1's foundation is an opt-in provider layer, `src/lib/retention/providers` (a `WhatsAppProvider` interface with a deterministic `mock` and a Twilio adapter, the same pattern as `src/lib/publish/providers`); `src/lib/retention/send.ts` holds the send rules (recorded consent, no opted-out contacts, per-kind cooldown, compliance check, every attempt logged) so they apply to every provider, and `/api/retention/webhook` receives signed delivery and STOP callbacks. Design, rules and phases: docs/RETENTION.md.
+Behind the `retention` flag. Phase 0 prepares a daily list of patients to message and the message text; the owner sends it from their own WhatsApp via a `wa.me` link. Nothing calls WhatsApp or any provider. It has its own store (`src/lib/retention/store.ts`, outside the main `Repository`), its own API under `/api/retention` and its own tables, so it adds and removes cleanly. Phase 1's foundation is an opt-in provider layer, `src/lib/retention/providers` (a `WhatsAppProvider` interface with a deterministic `mock` and a Twilio adapter, the same pattern as `src/lib/publish/providers`); `src/lib/retention/send.ts` holds the send rules (recorded consent, no opted-out contacts, per-kind cooldown, compliance check, every attempt logged) so they apply to every provider, and `/api/retention/webhook` receives signed delivery and STOP callbacks. Design, rules and phases: docs/plans/RETENTION.md.
 
-## Publishing and the learning loop (branch `feature/publishing`)
+## Publishing and the learning loop (flags `publishing`, `performance`)
 
 Behind the `publishing` and `performance` flags (`src/lib/features.ts`).
 
@@ -143,4 +143,4 @@ Vercel Cron, 6-hourly ─► GET /api/cron/trends/match ─► per workspace: ca
 
 - Asset files sit behind a storage interface (`src/lib/storage/`: private Supabase Storage bucket, or the local filesystem in development). The browser never gets a storage URL directly; `/api/assets/[id]/file` checks workspace access first.
 
-Status: the image-post pipeline is complete end to end (data model, storage and asset upload, all six stages, orchestrator, `/api/generations`, and the Create Post screen in `/generator`), and short videos run on it (phase 1: motion and closing card; phase 2: voiceover and subtitles). AI calls stay inside per-key, per-model quotas with model chains. See `docs/GENERATION_PIPELINE_PLAN.md` and `docs/VIDEO_PIPELINE_PLAN.md` for details and what comes next (background music, business video clips, vision review of composed frames).
+Status: the image-post pipeline is complete end to end (data model, storage and asset upload, all six stages, orchestrator, `/api/generations`, and the Create Post screen in `/generator`), and short videos run on it (motion and closing card, voiceover and subtitles, background music, the business's own clips, vision review of composed frames). AI calls stay inside per-key, per-model quotas with model chains. Plans, status and what comes next: [plans/](../plans/README.md).

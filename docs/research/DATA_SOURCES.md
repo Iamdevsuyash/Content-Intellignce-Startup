@@ -43,7 +43,7 @@ Sitare answers six questions (what to post, what's trending, will it perform, wh
 **Live today:** a background fetcher polls free sources — Google Trends "Trending Now" RSS
 (`geo=IN`), GDELT DOC 2.0 (Indian news, 65 languages) and Calendarific (state holidays, optional
 key) — and matches the results to each workspace. Source research, limits and risks:
-[`research/TREND_SOURCES.md`](research/TREND_SOURCES.md). The notes below cover richer, mostly
+[`research/TREND_SOURCES.md`](../research/TREND_SOURCES.md). The notes below cover richer, mostly
 gated or paid options for later.
 
 - **Google Trends:** Google announced an official Trends API in July 2025 (consistently scaled interest data, 5-year history, daily/weekly/monthly aggregation, region filters), but as of 2026 it is still an application-gated alpha and most developers cannot get keys. ([Google Search Central blog](https://developers.google.com/search/blog/2025/07/trends-api), [ScrapeBadger](https://scrapebadger.com/blog/does-google-trends-have-an-api-what-to-use-in-2026)) Practical options today are maintained third-party proxies (Apify, SerpApi, ScrapingBee) with the usual ToS/fragility caveats. ([ScrapingBee](https://www.scrapingbee.com/blog/best-google-trends-api/), [Apify](https://apify.com/api/google-trends-api))

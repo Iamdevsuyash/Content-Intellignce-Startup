@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 /** A minute of footage renders in about a minute on one core; leave headroom. */
 export const maxDuration = 300;
 
-/** Renders the user's manual edit (see docs/VIDEO_EDITOR.md) and returns the new video asset. */
+/** Renders the user's manual edit (see docs/plans/VIDEO_EDITOR.md) and returns the new video asset. */
 export async function POST(req: Request) {
   try {
     if (!FEATURES.videoEditor) throw new ApiError("The video editor is not enabled.", 404);

@@ -38,7 +38,7 @@ How a post or video is made: **script → storyboard → asset selection → ima
 
 **Optional modules** — Overview dashboard, Analytics, Trends, Predict Performance, Competitors, Content Calendar and AI Strategist are built but kept off `main`. Each lives on its own `feature/*` branch behind a flag in `src/lib/features.ts` and merges back cleanly; see [docs/MVP_SCOPE.md](docs/MVP_SCOPE.md).
 
-Verification: typecheck, lint and **491 tests in 140 suites** pass (`npm run check`), including real ffmpeg video renders; live runs on Gemini + Cloudflare FLUX.2 klein. Details in [docs/TESTING.md](docs/TESTING.md); known gaps in [docs/LIMITATIONS_AND_ROADMAP.md](docs/LIMITATIONS_AND_ROADMAP.md).
+Verification: typecheck, lint and **491 tests in 140 suites** pass (`npm run check`), including real ffmpeg video renders; live runs on Gemini + Cloudflare FLUX.2 klein. Details in [docs/guides/TESTING.md](docs/guides/TESTING.md); known gaps in [docs/reference/LIMITATIONS.md](docs/reference/LIMITATIONS.md).
 
 ---
 
@@ -63,7 +63,7 @@ To create posts and videos you need:
 | Voiceover | Nothing extra with a Gemini key; `TTS_PROVIDER=none` keeps videos silent |
 | Background music | `MUSIC_API_KEY` (ElevenLabs); without it videos have no music |
 
-Without a model key every AI step uses a deterministic offline mock, so the whole flow still runs. All variables: [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
+Without a model key every AI step uses a deterministic offline mock, so the whole flow still runs. All variables: [docs/guides/CONFIGURATION.md](docs/guides/CONFIGURATION.md).
 
 ---
 
@@ -71,23 +71,23 @@ Without a model key every AI step uses a deterministic offline mock, so the whol
 
 | Document | Read it when you want to… |
 |---|---|
-| [docs/GETTING_STARTED.md](docs/GETTING_STARTED.md) | Install, run, and configure the project on a new machine |
-| [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Use the product — a walkthrough of every page |
-| [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | Understand every environment variable, the AI provider system, rate limits and key rotation |
+| [docs/README.md](docs/README.md) | Find your way around `docs/` (guides, reference, plans, research, history) |
+| [docs/guides/GETTING_STARTED.md](docs/guides/GETTING_STARTED.md) | Install, run, and configure the project on a new machine |
+| [docs/guides/USER_GUIDE.md](docs/guides/USER_GUIDE.md) | Use the product — a walkthrough of every page |
+| [docs/guides/CONFIGURATION.md](docs/guides/CONFIGURATION.md) | Understand every environment variable, the AI provider system, rate limits and key rotation |
+| [docs/guides/DEPLOYMENT.md](docs/guides/DEPLOYMENT.md) | Deploy to Vercel, Docker or a plain Node host |
+| [docs/guides/DEVELOPER_GUIDE.md](docs/guides/DEVELOPER_GUIDE.md) | Extend the codebase — add a page, an AI service, a provider, a data source |
+| [docs/guides/TESTING.md](docs/guides/TESTING.md) | Run the checks and see what has been verified |
 | [docs/TEAM.md](docs/TEAM.md) | Work with four people in parallel: lanes, ownership, branching, database rules |
 | [docs/MVP_SCOPE.md](docs/MVP_SCOPE.md) | See what ships on `main` and how to merge optional modules back from their `feature/*` branches |
-| [docs/GENERATION_PIPELINE_PLAN.md](docs/GENERATION_PIPELINE_PLAN.md) | Follow the image-post pipeline: stages, decisions, risks |
-| [docs/VIDEO_PIPELINE_PLAN.md](docs/VIDEO_PIPELINE_PLAN.md) | Follow the short-video pipeline: renderers, voiceover, phases |
-| [docs/FEATURES.md](docs/FEATURES.md) | See a route-by-route feature reference |
-| [docs/API.md](docs/API.md) | Call the HTTP API (all routes with request/response examples) |
-| [docs/DATA_MODEL.md](docs/DATA_MODEL.md) | Understand the domain types, Prisma schema and demo dataset |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Understand the layers, request flow and design decisions |
-| [docs/DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md) | Extend the codebase — add a page, an AI service, a provider, a data source |
-| [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md) | Learn which platform APIs can feed Sitare and the ingestion roadmap |
-| [docs/TESTING.md](docs/TESTING.md) | Run the checks and see what has been verified |
-| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Deploy to Vercel, Docker or a plain Node host |
-| [docs/LIMITATIONS_AND_ROADMAP.md](docs/LIMITATIONS_AND_ROADMAP.md) | Know what is real, what is simulated, and what comes next |
-| [docs/BUILD_LOG.md](docs/BUILD_LOG.md) | See how the product was built, step by step |
+| [docs/reference/ARCHITECTURE.md](docs/reference/ARCHITECTURE.md) | Understand the layers, request flow and design decisions |
+| [docs/reference/FEATURES.md](docs/reference/FEATURES.md) | See a route-by-route feature reference |
+| [docs/reference/API.md](docs/reference/API.md) | Call the HTTP API (all routes with request/response examples) |
+| [docs/reference/DATA_MODEL.md](docs/reference/DATA_MODEL.md) | Understand the domain types, Prisma schema and demo dataset |
+| [docs/reference/LIMITATIONS.md](docs/reference/LIMITATIONS.md) | Know what is real, what is simulated, and what is unproven |
+| [docs/plans/README.md](docs/plans/README.md) | See every plan's status and the roadmap (generation, video, editor, onboarding, retention) |
+| [docs/research/](docs/research) | Read the research behind the tool, data-source and trend-source choices |
+| [docs/history/BUILD_LOG.md](docs/history/BUILD_LOG.md) | See how the product was built, step by step |
 | [Details.txt](Details.txt) | Read the original product specification |
 
 ---
@@ -110,7 +110,7 @@ Frontend ──► Sitare backend (Next.js route handlers)
 - **Business context everywhere.** Prompts are built from the workspace's brand profile, assets and account data; nothing business-specific is hard-coded.
 - **Sitare owns the intelligence.** Renderers and design tools (ffmpeg, Shotstack, later Canva) are infrastructure behind the same boundary.
 
-Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Details: [docs/reference/ARCHITECTURE.md](docs/reference/ARCHITECTURE.md).
 
 ## Tech stack
 
@@ -141,7 +141,7 @@ tests              Unit and offline end-to-end tests (Node test runner)
 docs               Documentation
 ```
 
-Full tree and conventions: [docs/DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md).
+Full tree and conventions: [docs/guides/DEVELOPER_GUIDE.md](docs/guides/DEVELOPER_GUIDE.md).
 
 ## License
 

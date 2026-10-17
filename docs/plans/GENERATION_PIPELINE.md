@@ -1,18 +1,38 @@
-# Content Generation Pipeline — Implementation Plan
+# Generation pipeline — plan
 
-Goal (from CLAUDE.md): take **Business Profile + Business Assets + Content Topic** and produce a
-**publishable, branded image post**, and on the same foundations a **15–30 s short video**
-([VIDEO_PIPELINE_PLAN.md](VIDEO_PIPELINE_PLAN.md)).
+| | |
+|---|---|
+| Status | **Built**: image posts and short videos run end to end |
+| Lane | C Generation |
+| Flag | none (core of `main`) |
+| Updated | 2026-10-17 |
+| Related | [ARCHITECTURE](../reference/ARCHITECTURE.md) (*Content generation pipeline*) · [VIDEO_PIPELINE](VIDEO_PIPELINE.md) · [VIDEO_EDITOR](VIDEO_EDITOR.md) · [DATA_MODEL](../reference/DATA_MODEL.md) · [research/GENERATION_TOOLING](../research/GENERATION_TOOLING.md) |
 
-Target flow:
+## Goal
+
+From CLAUDE.md: take **Business Profile + Business Assets + Content Topic** and produce a **publishable,
+branded image post**, and on the same foundations a **15–30 s short video** ([VIDEO_PIPELINE](VIDEO_PIPELINE.md)).
 
 ```
 Business Profile → Content Topic → Script → Storyboard → Asset Selection
 → AI Generation → Composition → Quality Check → Final Content
 ```
 
-Related: [ARCHITECTURE.md](ARCHITECTURE.md) · [DATA_MODEL.md](DATA_MODEL.md) ·
-[research/GENERATION_TOOLING.md](research/GENERATION_TOOLING.md)
+## Status
+
+| Step | What | Status |
+|---|---|---|
+| 1 | Data model, repositories, brand profile on `Workspace` | ✅ |
+| 2 | Storage backend and asset upload, Brand Assets page | ✅ |
+| 3 | Script and storyboard stages | ✅ |
+| 4 | Image providers (Cloudflare FLUX.2 klein, mock) and asset selection | ✅ (Gemini and OpenAI adapters optional, see Open work) |
+| 5 | Composer: five layouts, brand fonts, readable contrast, Devanagari via sharp/Pango | ✅ |
+| 6 | Quality check and orchestrator, versioned regeneration, job health | ✅ |
+| 7 | Generator UI (Create Post) | ✅ |
+| 8 | Docs and offline end-to-end tests | ✅ |
+| — | Image quality pass: Gemini thinking headroom, JSON repair round, vision review of backgrounds (2026-10-07) | ✅ |
+| — | Short video phases 1, 2, 2b, 2c, 3a (2026-10-07 → 10-12) | ✅ see [VIDEO_PIPELINE](VIDEO_PIPELINE.md) |
+| — | AI quotas and model chains (2026-10-08) | ✅ |
 
 ## Decisions
 
@@ -25,7 +45,7 @@ Related: [ARCHITECTURE.md](ARCHITECTURE.md) · [DATA_MODEL.md](DATA_MODEL.md) ·
 | Canva | Optional future composer behind the same interface | Design infrastructure, not intelligence |
 | Brand data | Columns on `Workspace`; separate `BrandProfile` table deferred | Smallest change |
 | Execution | Persisted `ContentGeneration` job + Next.js `after()` + client polling; no external queue | Zero cost for a handful of users, host-agnostic; a queue can replace `after()` later without changing the API/UI |
-| Deploy target | Undecided | Revisit execution model when chosen |
+| Deploy target | Not fixed in writing; `vercel.json` already schedules the crons | Revisit the execution model and the video renderer (no ffmpeg on Vercel) when chosen |
 
 Estimated cost per post: ~$0 on the Cloudflare free tier, ~$0.002–0.005 at paid Workers AI rates;
 ~$0.04–0.06 if a paid provider (Gemini/OpenAI) is used instead.
@@ -44,7 +64,42 @@ Estimated cost per post: ~$0 on the Cloudflare free tier, ~$0.002–0.005 at pai
 Every stage records provider, model, cost, latency and attempts in `ContentGeneration.stages`.
 Regeneration creates a new version (`parentId`) and restarts from any stage.
 
-## Steps
+
+## Risks
+
+- Real images need a free Cloudflare account (`CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN`);
+  without them the mock gradient is used. FLUX.2 klein 4B is below Gemini/OpenAI in quality; if
+  backgrounds are not good enough, try `flux-2-klein-9b` (~$0.015/image) or add the Gemini adapter.
+- The free allocation (10k neurons/day) is per Cloudflare account and shared by all workspaces.
+- Generation + QC can take 30–60 s; fine on a long-running server, may hit serverless limits.
+- Demo mode is read-only, so generating requires sign-in (or a demo-only exception).
+- Vision review covers generated backgrounds and, as warnings only, the composed frames (text over a face, awkward crops, hard-to-read text); business photos are not reviewed on their own.
+- Gemini's free tier allows ~20 requests per Flash model per day and 500 per Flash-Lite model. Calls
+  now walk a chain of Flash models and then Flash-Lite, image checks start on Flash-Lite, and keys
+  from several projects rotate within per-model budgets (CONFIGURATION.md → *Rate limits and key
+  rotation*). A paid key is still the way to keep every post on Flash.
+- Videos need a renderer: ffmpeg on the server, or Shotstack with Supabase storage on serverless
+  hosts. A video makes 3–5 pictures and as many vision reviews, so it uses 3–4× the image and LLM
+  quota of a post, and takes ~1–3 minutes (mostly waiting on the image model).
+- `sharp` is a native dependency; the deploy target must support its prebuilt binaries
+  (Linux/macOS/Windows x64 and arm64 are covered).
+- Brand fonts need outbound access to Google Fonts on first use; a read-only filesystem only loses
+  the disk cache.
+
+## Open work
+
+Optional or deferred; priorities live in the [roadmap](README.md#roadmap).
+
+- Gemini ("Nano Banana") and OpenAI image adapters, when a paid tier is wanted (steps in
+  [CONFIGURATION](../guides/CONFIGURATION.md) → *Provider adapters*; callers do not change).
+- Pexels stock fallback and background removal (self-hosted `rembg`).
+- Canva (or Creatomate) as an optional composer behind the same interface.
+- A job queue instead of `after()` + polling, and a shared store for quota and key-pool state (both per process today).
+- A separate `BrandProfile` table (brand data stays as `Workspace` columns until it hurts).
+- Business photos on their own are not vision-reviewed; composed-frame review only warns.
+- Generator polish: image-level before/after compare, deleting posts.
+
+## Implementation record
 
 ### ✅ Step 1 — Data model, repositories, brand profile (done)
 - `Workspace` brand columns, `Asset`, `ContentGeneration` tables; migration
@@ -67,7 +122,7 @@ Regeneration creates a new version (`parentId`) and restarts from any stage.
   filter, edit and delete. Read-only for demo and viewers.
 - Logo picker in Settings → Business & brand (sets `logoAssetId`, verified to belong to the workspace).
 - Tests: `tests/asset-storage.test.ts`.
-- Video clips upload straight to storage and play as scenes in videos (see VIDEO_PIPELINE_PLAN.md, phase 3a); image posts use stills only.
+- Video clips upload straight to storage and play as scenes in videos (see VIDEO_PIPELINE.md, phase 3a); image posts use stills only.
   Stored dimensions are pre-EXIF-rotation; the composer rotates and converts WebP itself (Step 5).
 
 ### ✅ Step 3 — Script and storyboard stages (done)
@@ -236,43 +291,16 @@ model had painted the misspelt topic ("Why gums bleed whle brushhg") into the ph
 line with camera motion and reading-speed timing, a closing brand card, per-scene photos or
 generated pictures (drawn in parallel, vision-reviewed), text overlays from the same composer, and
 an MP4 rendered by ffmpeg or Shotstack behind `src/lib/video`. QC adds per-scene, length and
-closing-card checks. Details and consequences are in [VIDEO_PIPELINE_PLAN.md](VIDEO_PIPELINE_PLAN.md).
+closing-card checks. Details and consequences are in [VIDEO_PIPELINE.md](VIDEO_PIPELINE.md).
 
 ### ✅ Short video, phase 2 (2026-10-08)
 A voiceover (one spoken line per scene and for the closing card, Gemini TTS behind
 `src/lib/ai/speech`) is mixed into the MP4, scenes are timed to it, and WebVTT subtitles are offered
 for download. A failed voice leaves the video silent with a QC warning. See
-[VIDEO_PIPELINE_PLAN.md](VIDEO_PIPELINE_PLAN.md) → *Phase 2*.
+[VIDEO_PIPELINE.md](VIDEO_PIPELINE.md) → *Phase 2*.
 
 ### ✅ AI quotas and model chains (2026-10-08)
 Per-key, per-model request budgets (`src/lib/ai/quota.ts`, Gemini free-tier limits built in,
 `AI_RATE_LIMITS` to override), round-robin key rotation, Gemini 429 details respected, and model
 chains that fall back through other Flash models and then Flash-Lite; frequent tasks start on
 Flash-Lite. TTS uses the same budgets. See CONFIGURATION.md → *Rate limits and key rotation*.
-
-## Risks
-
-- Real images need a free Cloudflare account (`CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_API_TOKEN`);
-  without them the mock gradient is used. FLUX.2 klein 4B is below Gemini/OpenAI in quality; if
-  backgrounds are not good enough, try `flux-2-klein-9b` (~$0.015/image) or add the Gemini adapter.
-- The free allocation (10k neurons/day) is per Cloudflare account and shared by all workspaces.
-- Generation + QC can take 30–60 s; fine on a long-running server, may hit serverless limits.
-- Demo mode is read-only, so generating requires sign-in (or a demo-only exception).
-- Vision review covers generated backgrounds and, as warnings only, the composed frames (text over a face, awkward crops, hard-to-read text); business photos are not reviewed on their own.
-- Gemini's free tier allows ~20 requests per Flash model per day and 500 per Flash-Lite model. Calls
-  now walk a chain of Flash models and then Flash-Lite, image checks start on Flash-Lite, and keys
-  from several projects rotate within per-model budgets (CONFIGURATION.md → *Rate limits and key
-  rotation*). A paid key is still the way to keep every post on Flash.
-- Videos need a renderer: ffmpeg on the server, or Shotstack with Supabase storage on serverless
-  hosts. A video makes 3–5 pictures and as many vision reviews, so it uses 3–4× the image and LLM
-  quota of a post, and takes ~1–3 minutes (mostly waiting on the image model).
-- `sharp` is a native dependency; the deploy target must support its prebuilt binaries
-  (Linux/macOS/Windows x64 and arm64 are covered).
-- Brand fonts need outbound access to Google Fonts on first use; a read-only filesystem only loses
-  the disk cache.
-
-## Later (out of MVP scope)
-
-Background music and video phase 3 (business video clips, AI hero clips, editable output; see
-VIDEO_PIPELINE_PLAN.md), Pexels stock fallback, background removal (self-hosted `rembg`), Canva
-composer, publishing APIs, job queue, `BrandProfile` table.

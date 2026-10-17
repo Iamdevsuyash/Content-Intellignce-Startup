@@ -1,4 +1,14 @@
-# Retention — assisted WhatsApp follow-ups (flag `retention`)
+# Retention — assisted WhatsApp follow-ups — plan
+
+| | |
+|---|---|
+| Status | **Phase 0 built; phase 1 foundation built, not run against a live account**; phases 2–3 not started |
+| Lane | D Distribution & Learning |
+| Flag | `retention` |
+| Updated | 2026-10-17 |
+| Related | [CONFIGURATION](../guides/CONFIGURATION.md) (*WhatsApp Business API*) · [API](../reference/API.md) · [DATA_MODEL](../reference/DATA_MODEL.md) · [ONBOARDING](ONBOARDING.md) (compliance ruleset) |
+
+## Goal
 
 Clinics and local businesses keep customers by getting back to them: an appointment reminder, a follow-up
 that is due, a check-in after months of silence. This module prepares that list and the message; the owner
@@ -43,7 +53,7 @@ send, one person at a time. Its purpose is to find out whether clinics want this
 - **Opt-out is absolute.** An opted-out person is excluded from the list, from import updates and from
   recording new outreach (the API returns 409). Delete removes the person and their history.
 - **Templates stay plain.** No offers, discounts, claims about results or comparisons. For doctors these are
-  advertising under the NMC 2026 notice (see `src/lib/compliance` on `feature/onboarding`); reminders and
+  advertising under the NMC 2026 notice (see `src/lib/compliance`); reminders and
   follow-ups to existing patients are service messages. A test asserts the templates avoid such words. When
   phase 2 sends promotional content, run it through the same compliance check.
 - **Consent is recorded, not enforced, for assisted (wa.me) sends.** The owner is messaging their own patients
@@ -55,7 +65,7 @@ send, one person at a time. Its purpose is to find out whether clinics want this
 
 ## Phase 1 foundation: sending through the WhatsApp Business API
 
-Optional and off by default. Setting `WHATSAPP_PROVIDER` (see docs/CONFIGURATION.md) adds a **Send via API** button
+Optional and off by default. Setting `WHATSAPP_PROVIDER` (see docs/guides/CONFIGURATION.md) adds a **Send via API** button
 beside "Open in WhatsApp" on each Today card; without it the page is exactly phase 0. It is behind the same
 `retention` flag, and the assisted flow is unchanged and still the default path.
 
@@ -111,7 +121,7 @@ someone looks (they are visible in the outreach log). There is no cost tracking 
 | `src/lib/retention/` | Pure logic: `phone`, `dates`, `validate`, `csv`, `messages`, `queue`, `status` (delivery-status rules); `store` (interface), `memory-store`, `prisma-store`; `index.ts` picks the store; `api.ts` shared route setup; `demo.ts` sample patients |
 | `src/lib/retention/providers/` | WhatsApp Business API layer: `types` (the `WhatsAppProvider` contract), `mock`, `twilio`, `keywords` (opt-out words), `index` (config from env, registry, templates) |
 | `src/lib/retention/send.ts`, `webhook.ts` | `sendViaApi` (consent, opt-out, cooldown, compliance, logging) and `applyWebhookEvents` (status updates, STOP) |
-| `src/app/api/retention/` | `contacts`, `contacts/[id]`, `import`, `due`, `outreach`, `send`, `webhook` — see docs/API.md |
+| `src/app/api/retention/` | `contacts`, `contacts/[id]`, `import`, `due`, `outreach`, `send`, `webhook` — see docs/reference/API.md |
 | `src/app/(app)/retention/` and `src/components/retention/` | The page: Today and Patients tabs, patient dialog, CSV import |
 | `tests/retention.test.ts` | Phone and date handling, CSV, templates, list rules, store isolation |
 | `tests/retention-whatsapp.test.ts` | Providers (mock, Twilio against stubbed fetch), signatures, opt-out words, status rules, send rules, webhook handling |
@@ -130,7 +140,7 @@ in-process store (the demo workspace always uses it, seeded with made-up patient
   (`status`, `provider`, `providerMessageId`, `error`, `updatedAt`) to `RetentionOutreach` and a phone index.
   Run `npm run db:deploy` before using the page against Postgres.
 
-## Not built (deliberately)
+## Open work and non-goals
 
 - A live-verified WhatsApp provider integration; template submission; cost tracking; a patient opt-in capture flow (phase 1 remainder).
 - Appointment booking, a calendar, or clinic software integration. Sitare does not become a clinic CRM; dates
@@ -139,7 +149,6 @@ in-process store (the demo workspace always uses it, seeded with made-up patient
 - Medical content in messages. Templates mention a treatment name only.
 - Server-written text in Hindi: API and CSV-import error messages stay English (the page's own labels, dialogs and
   toasts are in the catalogs; see below).
-  `feature/onboarding`).
 
 ## Navigation and Hindi
 

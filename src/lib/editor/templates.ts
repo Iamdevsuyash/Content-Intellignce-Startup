@@ -111,7 +111,7 @@ export function missingFields(templateId: string, fields: Record<string, string>
   return tpl.fields.filter((fd) => fd.required && !clean(fields?.[fd.key])).map((fd) => fd.key);
 }
 
-/** Words fixed by the template, per language. Hindi is listed for native review (see docs/VIDEO_EDITOR.md). */
+/** Words fixed by the template, per language. Hindi is listed for native review (see docs/plans/VIDEO_EDITOR.md). */
 const WORDS = {
   en: {
     justIn: (item: string) => `Just in: ${item}`,

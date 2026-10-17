@@ -1,6 +1,6 @@
 /**
  * Vertical packs: industry-level knowledge (suggested services, post types, seasons, photo
- * checklist) used by onboarding, the generator and Ideas. See `docs/ONBOARDING_PLAN.md` §6.
+ * checklist) used by onboarding, the generator and Ideas. See `docs/plans/ONBOARDING.md` §6.
  */
 import type { ContentCategory, Industry } from "@/lib/types";
 import { GENERAL_PHYSICIAN } from "./general-physician";

@@ -1,11 +1,32 @@
-# Manual video editor — plan and status
+# Manual video editor — plan
 
-Goal: a user who has never edited video can cut their own videos and photos into short chunks, fix the
+| | |
+|---|---|
+| Status | **In progress**: chunks 1–4b built; tips, memes and polish remain |
+| Flag | `videoEditor` in `src/lib/features.ts` |
+| Updated | 2026-10-17 |
+| Related | [VIDEO_PIPELINE](VIDEO_PIPELINE.md) · [API](../reference/API.md) (`POST /api/editor/render`) |
+
+## Goal
+
+A user who has never edited video can cut their own videos and photos into short chunks, fix the
 lighting, add a hook, transitions, a meme and a follow-up card, and export an MP4. **No AI reads the
 video and no outside API key is needed.** The only "context" is what the user types at upload; meme and
 tip suggestions are plain keyword matching on it.
 
-Behind the `videoEditor` flag in `src/lib/features.ts` (off in commits until the editor ships). Related: [VIDEO_PIPELINE_PLAN.md](VIDEO_PIPELINE_PLAN.md).
+## Status
+
+| # | Chunk | Status |
+|---|---|---|
+| 1 | Seam: `EditPlan` schema (videos, photos, look), plan → timeline, `videoEditor` flag | done (`gen/video-editor-seam`) |
+| 2 | Render: per-join transitions and lighting in the ffmpeg renderer, `renderEditPlan`, `POST /api/editor/render` | done (`gen/video-editor-render`) |
+| 3a | `/editor` page: entry question, pick or upload videos and photos, context, parts list, Make my video | done (`gen/video-editor-ui`) |
+| 3b | Cutting tools: preview, filmstrip, two handles, frame steps, split into chunks | done (`gen/video-editor-cut`) |
+| 4a | Light tool (presets, sliders, faithful preview) and the transition picker between parts | done (`gen/video-editor-look`) |
+| 4b | Hook and follow-up templates drawn into the video, including the four local-retail hooks (stock drop, sensory demo, local alternative, secret counter); stock and offers typed by the owner, never invented | done |
+| 4c | Tips strip | not started |
+| 5 | Memes: library with licence field, keyword matching, placement | not started |
+| 6 | Polish: motion and empty states, i18n (`en.ts` and `hi.ts`), docs | not started |
 
 ## User flow
 
@@ -33,7 +54,7 @@ Behind the `videoEditor` flag in `src/lib/features.ts` (off in commits until the
 
 ```
 browser editor ──► EditPlan (JSON, Zod)  ──► planToTimeline ──► VideoTimeline ──► ffmpeg renderer ──► MP4
- preview only       src/lib/editor/types.ts    src/lib/editor/plan.ts   src/lib/video (Lane C)
+ preview only       src/lib/editor/types.ts    src/lib/editor/plan.ts   src/lib/video
 ```
 
 - `EditPlan` (`src/lib/editor/types.ts`):
@@ -56,7 +77,7 @@ browser editor ──► EditPlan (JSON, Zod)  ──► planToTimeline ──�
 
 ## Rendering
 
-`VideoTimeline` (`src/lib/video/types.ts`, Lane C) gained two optional, additive fields that old timelines
+`VideoTimeline` (`src/lib/video/types.ts`) gained two optional, additive fields that old timelines
 never set: `TimelineScene.transitionIn` (a join kind and length per scene; no value means a cut) and
 `VideoTimeline.look` (brightness, contrast, saturation, warmth). When any scene sets `transitionIn` the
 timeline is in per-join mode: ffmpeg uses `xfade` for fades (`fade`, `slide`, `wipe`, `zoom`, `whip`) and
@@ -132,7 +153,7 @@ cutter and its frames. Measured:
 - `src/lib/editor/`: `default-plan.ts` (starting plan, reorder, remove, photo time), `cut.ts` (range, split,
   frame steps, filmstrip timing, transitions: `setJoin`, `joinRoom`), `looks.ts` (presets, sliders, preview
   matrix), `client.ts` (posts the plan to `/api/editor/render`). All pure except `client.ts`, and tested.
-- Uploads reuse the Brand Assets endpoints, so a video over 60 s is refused until Lane A's change below lands.
+- Uploads reuse the Brand Assets endpoints, so a video over 60 s is refused until the upload limit is raised (see *One-minute limit* below).
 - **Cutter**: select a video part with the scissors button and a preview, a frame strip and two handles
   appear. Drag a handle, or focus it and use the arrow keys (0.1 s, Shift 1 s, Alt one frame). Back and
   forward buttons step one frame, Play plays only the kept part, and **Split here** cuts the part into two
@@ -148,30 +169,22 @@ cutter and its frames. Measured:
   (14 checks: thumbnails, both handles, keyboard, handles cannot cross, frame steps, playing the selection,
   click to seek, split, refused sliver) and the light and transition tools (17 checks: presets, preview
   colours, sliders by keyboard, reset, picking transitions and lengths, removing them). No console errors,
-  no horizontal scroll at 390 px. Still to click through by hand: uploading files and the export step on a
-  signed-in workspace (local demo mode is read-only).
+  no horizontal scroll at 390 px.
+- Verified signed in (2026-10-17, headless Chromium against the dev server, real Supabase Auth and Storage,
+  a throwaway user and workspace that were deleted afterwards): sign in with email and password, upload a
+  video (direct to storage, then `/api/assets/video/complete`) and a photo, choose both, Make my video.
+  Three runs passed; the finished file was 1080×1920 H.264, 9 s for a 6 s clip plus a 3 s photo. On the very
+  first run `/api/assets/video/complete` answered 500 once (cause not captured) and did not recur in the next
+  three runs. Not covered: a viewer-role account (the routes refuse it in code, `requireWrite`) and the
+  phone layout while signed in.
 
-## Chunks
-
-| # | Chunk | Status |
-|---|---|---|
-| 1 | Seam: `EditPlan` schema (videos, photos, look), plan → timeline, `videoEditor` flag | done (`gen/video-editor-seam`) |
-| 2 | Render: per-join transitions and lighting in the ffmpeg renderer, `renderEditPlan`, `POST /api/editor/render` | done (`gen/video-editor-render`) |
-| 3a | `/editor` page: entry question, pick or upload videos and photos, context, parts list, Make my video | done (`gen/video-editor-ui`) |
-| 3b | Cutting tools: preview, filmstrip, two handles, frame steps, split into chunks | done (`gen/video-editor-cut`) |
-| 4a | Light tool (presets, sliders, faithful preview) and the transition picker between parts | done (`gen/video-editor-look`) |
-| 4b | Hook and follow-up templates drawn into the video, including the four local-retail hooks (stock drop, sensory demo, local alternative, secret counter); stock and offers typed by the owner, never invented | done |
-| 4c | Tips strip | |
-| 5 | Memes: library with licence field, keyword matching, placement | |
-| 6 | Polish: motion and empty states, i18n (`en.ts` and `hi.ts`), docs | |
-
-## Known gaps
+## Open work
 
 - **Memes are not drawn yet.** Hooks and follow-up cards are; the render service skips any other overlay and
   reports it in `skippedOverlays` (also when a card's required blank is empty).
 - **No facts strip.** The generator adds the doctor and contact strip that regulated businesses must show;
   the editor does not, because the footage is the owner's own. A clinic should add a follow-up card with its
-  details until this is decided with Lane C.
+  details until this is decided.
 - **Hindi wording** of the templates and the editor's other new text is listed for native review.
 - **Transitions are not previewed.** The picker names them; the finished video shows them.
 - **Renders run inside the request.** `POST /api/editor/render` is synchronous (`maxDuration` 300, about a
@@ -180,18 +193,18 @@ cutter and its frames. Measured:
 - **ffmpeg only.** Shotstack ignores per-join kinds and the look, so the editor refuses to render without
   ffmpeg (503).
 - **Source audio** is not used, as with clip scenes today.
-- **One-minute limit.** Uploaded clips are capped at 60 s (`MAX_CLIP_SEC`, Lane A), so the editor uses the
+- **One-minute limit.** Uploaded clips are capped at 60 s (`MAX_CLIP_SEC`), so the editor uses the
   same limit for a source video and for the finished video (`EDITOR_MAX_SEC`); a test keeps the two equal.
-  Raising the editor's limit later needs a Lane A change first (an optional length argument on
+  Raising the editor's limit later needs the upload limit raised first (an optional length argument on
   `validateVideoMeta`).
 - **Entry question** is on `/editor`; its AI card links to the generator. Asking it inside the generator
-  itself (`app/(app)/generator`, Lane C) needs Lane C's agreement.
+  itself (`app/(app)/generator`) needs agreement from whoever is working on the generator.
 - **Meme licensing.** Ship only memes we may use: our own text and sticker cards, or CC0 clips. Each meme
   stores its licence.
-- **Hosting.** The ffmpeg renderer needs an ffmpeg binary on the server (see VIDEO_PIPELINE_PLAN.md).
+- **Hosting.** The ffmpeg renderer needs an ffmpeg binary on the server (see VIDEO_PIPELINE.md).
 
 ## Shared-core change (chunk 4a)
 
 `src/components/ui/slider.tsx` now puts `aria-label` on the thumb (the element with `role="slider"`) instead
 of the wrapper, so screen readers and tests can find each slider by name. No other component used the slider,
-and its look is unchanged. Needs review from a lane lead other than the author, as for any `ui/` change.
+and its look is unchanged. It is a shared-core change, so the PR review covers it (see [TEAM](../TEAM.md)).

@@ -77,7 +77,7 @@ rates, even when usage is within the free allocation.
 ### Video rendering
 
 Short videos are composed by Sitare (scenes, timing, text overlays) and rendered to MP4 by a
-renderer behind `src/lib/video/`. See [VIDEO_PIPELINE_PLAN.md](VIDEO_PIPELINE_PLAN.md).
+renderer behind `src/lib/video/`. See [VIDEO_PIPELINE.md](../plans/VIDEO_PIPELINE.md).
 
 | Variable | Default | Description |
 |---|---|---|
@@ -116,7 +116,7 @@ brand tone. The voice list is `src/lib/ai/speech/voices.ts`; the choice is store
 ### WhatsApp Business API for patient follow-ups (flag `retention`, opt-in)
 
 Patient Follow-ups works without any of this: the owner taps "Open in WhatsApp". When a provider is
-configured, a clearly labelled **Send via API** button appears next to it. See docs/RETENTION.md for the rules
+configured, a clearly labelled **Send via API** button appears next to it. See docs/plans/RETENTION.md for the rules
 it enforces. One adapter exists (Twilio WhatsApp) plus a `mock`; others (Meta Cloud API, Gupshup, WATI) can be added
 behind `WhatsAppProvider` in `src/lib/retention/providers`.
 
@@ -138,7 +138,7 @@ behind `WhatsAppProvider` in `src/lib/retention/providers`.
 - All workspaces on a deployment share one sender number, so a STOP sent to it opts that phone number out in every workspace.
 - Needs `npm run db:deploy` for migration `20261014090000_add_retention_whatsapp_api` when using PostgreSQL.
 
-### Publishing (branch `feature/publishing`, flag `publishing`)
+### Publishing (flag `publishing`)
 
 Finished posts and videos can be published to social platforms through a provider layer
 (`src/lib/publish/`, provider-agnostic like the AI layers). Ayrshare (an aggregator) is the default;
@@ -287,7 +287,7 @@ Every LLM and TTS call goes through a budget per provider, key and model (`src/l
 
 ### Trend fetcher
 
-See `docs/ARCHITECTURE.md` → *Trend ingestion*.
+See `docs/reference/ARCHITECTURE.md` → *Trend ingestion*.
 
 | Variable | Default | Description |
 |---|---|---|
