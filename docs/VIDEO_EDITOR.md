@@ -5,7 +5,7 @@ lighting, add a hook, transitions, a meme and a follow-up card, and export an MP
 video and no outside API key is needed.** The only "context" is what the user types at upload; meme and
 tip suggestions are plain keyword matching on it.
 
-Behind the `videoEditor` flag in `src/lib/features.ts` (off). Related: [VIDEO_PIPELINE_PLAN.md](VIDEO_PIPELINE_PLAN.md).
+Behind the `videoEditor` flag in `src/lib/features.ts` (off in commits until the editor ships). Related: [VIDEO_PIPELINE_PLAN.md](VIDEO_PIPELINE_PLAN.md).
 
 ## User flow
 
@@ -20,8 +20,11 @@ Behind the `videoEditor` flag in `src/lib/features.ts` (off). Related: [VIDEO_PI
      colour and warmth sliders, previewed live. Manual: nothing measures the footage.
    - **Parts list** below the tools: every chunk in order (reorder, remove, photo time on screen), with a
      chip between each pair to pick its transition (cut, fade, slide, wipe, zoom, whip) and its length.
-   - Still to come: hook and follow-up templates (business name and Instagram handle from the Business
-     Profile), memes suggested from the context, and a **tips strip** with short, saved advice that
+   - **Hook & card** tool: an opening hook (first seconds) and a closing card (last seconds). The owner
+     picks a template, types its blanks (what is in stock, the offer) and sees the card drawn exactly as the
+     export will draw it, over a frame of the first or last part. Business name, Instagram handle and place
+     come from the Business Profile.
+   - Still to come: memes suggested from the context, and a **tips strip** with short, saved advice that
      follows what the user is doing ("Open with your hook in the first 2 seconds", "No cut for 8 s here").
      Tips come from saved text and the user's own cut points, not from analysing the picture.
 4. Export an MP4.
@@ -38,7 +41,9 @@ browser editor ──► EditPlan (JSON, Zod)  ──► planToTimeline ──�
   - `segments`: kept pieces, each from one source, with an optional `transitionIn` per join. A photo
     piece starts at 0 and stays on screen 0.5–8 s.
   - `look`: lighting sliders, -1..1, applied to the whole video.
-  - `overlays`: `hook` | `meme` | `followup`, placed on the output timeline.
+  - `overlays`: `hook` | `meme` | `followup`, placed on the output timeline. A card carries `templateId`, the
+    owner's typed `fields` (at most 4 blanks of 60 characters) and an `anchor` (`start` or `end`) that keeps
+    it at the start or the end of the video when the cut changes.
   - `context`: what the user typed at upload.
   - Checks: videos ≤ 78 s, parts ≥ 0.5 s and inside their source, no transition on the first part, a
     transition shorter than the parts it joins, unique ids, overlays inside the finished video, finished
@@ -63,6 +68,36 @@ layers, so overlays keep their colours. Timelines without `transitionIn` render 
 and is long enough, prepares stills (photos at 1.5× the frame so the slow zoom stays sharp), renders and
 saves a `generated` MP4 asset. Tests: `tests/editor-render.test.ts` (graph maths, plus real renders that read
 pixels) and `tests/editor-service.test.ts`.
+
+## Hook and follow-up cards
+
+Templates are a few words with blanks (`src/lib/editor/templates.ts`, pure). The words around the blanks are
+fixed per language (English and Hindi, from the brand's language); stock counts, items and offers are only what
+the owner typed. A card with an empty required blank is not drawn, and a count left empty means no stock claim.
+
+| Template | Kind | Blanks (required first) | Says |
+|---|---|---|---|
+| `hook-text` | hook | line | the owner's line |
+| `hook-stock-drop` | hook | item, count? | "Just in: {item}" and, if a count is typed, "Only {count} left" |
+| `hook-sensory` | hook | item, detail? | "Wait for it…" over "{item} · {detail}" |
+| `hook-local-alternative` | hook | item | "No need to go far", "{item} is right here in {place}" |
+| `hook-secret-counter` | hook | item | "Our secret counter", "Ask for {item}" |
+| `followup-follow` | follow-up | line? | "Follow @handle" (the name if there is no handle) |
+| `followup-visit` | follow-up | line? | "Visit {name}", place and the owner's timings |
+| `followup-offer` | follow-up | offer, until? | the owner's offer, "Till {until}" |
+
+- `overlays.ts` places the cards: the hook from the first frame (it doubles as the cover), the closing card
+  ending with the video, 3 s by default and at most 6 s. `setCard` replaces a card of the same kind, and
+  `fitOverlays` re-places both after every cut so the plan always passes validation.
+- `overlay-draw.ts` draws a card as a frame-sized transparent PNG: a dark tint of the brand colour behind
+  the words, the accent as a bar, text typeset by sharp/Pango (shapes Hindi, falls back to the system font if
+  a brand font cannot load). The hook sits below the top 15 % and the closing card above the bottom 24 %, clear
+  of the platform's buttons. `overlay-service.ts` joins the words, the profile and the drawing, and
+  `renderEditPlan` lays the cards over the footage as timeline layers (above the lighting, which keeps their colours).
+- `POST /api/editor/overlay` draws one card with the same code for the editor's preview, so the preview and
+  the export cannot drift apart. Read-only, so it works in demo mode too.
+- Tests: `tests/editor-templates.test.ts` (words, required blanks, placement), `tests/editor-overlay-draw.test.ts`
+  (PNG layout, Hindi, a real ffmpeg render that checks the cards appear and disappear on time).
 
 ## Lighting preview
 
@@ -89,8 +124,8 @@ cutter and its frames. Measured:
 - `/editor` (`src/app/(app)/editor/`), listed in the sidebar as **Video Studio** while `videoEditor` is on.
   Without the flag the page is a 404, like the render route.
 - `src/components/editor/`: `editor-studio` (the guided flow), `entry-choice`, `media-step`, `context-step`,
-  `edit-step` (Cut and Light tabs over the parts list), `cutter`, `use-filmstrip`, `light-panel`,
-  `look-filter`, `parts-list`, `join-picker`. Text lives under `editor.*` in `en.ts` and `hi.ts` (Hindi is
+  `edit-step` (Cut, Light and Hook & card tabs over the parts list), `cutter`, `use-filmstrip`, `light-panel`,
+  `cards-panel`, `use-card-preview`, `look-filter`, `parts-list`, `join-picker`. Text lives under `editor.*` in `en.ts` and `hi.ts` (Hindi is
   listed for native review).
 - The first card, *AI-made trending video*, links to `/generator?contentType=video`, so the existing
   generator is untouched.
@@ -125,15 +160,19 @@ cutter and its frames. Measured:
 | 3a | `/editor` page: entry question, pick or upload videos and photos, context, parts list, Make my video | done (`gen/video-editor-ui`) |
 | 3b | Cutting tools: preview, filmstrip, two handles, frame steps, split into chunks | done (`gen/video-editor-cut`) |
 | 4a | Light tool (presets, sliders, faithful preview) and the transition picker between parts | done (`gen/video-editor-look`) |
-| 4b | Hook and follow-up templates drawn into the video, including the four local-retail hooks (stock drop, sensory demo, local alternative, secret counter); stock and offers typed by the owner, never invented | next |
+| 4b | Hook and follow-up templates drawn into the video, including the four local-retail hooks (stock drop, sensory demo, local alternative, secret counter); stock and offers typed by the owner, never invented | done |
 | 4c | Tips strip | |
 | 5 | Memes: library with licence field, keyword matching, placement | |
 | 6 | Polish: motion and empty states, i18n (`en.ts` and `hi.ts`), docs | |
 
 ## Known gaps
 
-- **Overlays are not drawn yet.** The render service skips hook, meme and follow-up overlays (the response
-  reports `skippedOverlays`) until the template libraries of chunks 4b and 5 exist.
+- **Memes are not drawn yet.** Hooks and follow-up cards are; the render service skips any other overlay and
+  reports it in `skippedOverlays` (also when a card's required blank is empty).
+- **No facts strip.** The generator adds the doctor and contact strip that regulated businesses must show;
+  the editor does not, because the footage is the owner's own. A clinic should add a follow-up card with its
+  details until this is decided with Lane C.
+- **Hindi wording** of the templates and the editor's other new text is listed for native review.
 - **Transitions are not previewed.** The picker names them; the finished video shows them.
 - **Renders run inside the request.** `POST /api/editor/render` is synchronous (`maxDuration` 300, about a
   minute for a minute of footage on one core). Move it to a job like generations if renders get longer or

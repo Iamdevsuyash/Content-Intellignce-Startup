@@ -17,6 +17,9 @@ export const PHOTO_MAX_SEC = 8;
 export const MAX_SOURCES = 12;
 export const MAX_SEGMENTS = 30;
 export const MAX_OVERLAYS = 30;
+/** Blanks a template can have, and the longest thing the owner can type into one. */
+export const MAX_FIELDS = 4;
+export const FIELD_MAX_CHARS = 60;
 
 /** "cut" is a hard join; the rest overlap the two pieces for `durationSec`. */
 export const TRANSITION_KINDS = ["cut", "fade", "slide", "wipe", "zoom", "whip"] as const;
@@ -83,6 +86,13 @@ export const overlaySchema = z.object({
   durationSec: finite.min(0.5).max(EDITOR_MAX_SEC),
   /** Words the template shows (a hook line, a meme caption). Never business data baked into code. */
   text: z.string().trim().max(120).optional(),
+  /** What the owner typed into the template's blanks (stock left, an offer). Never invented by the app. */
+  fields: z
+    .record(z.string().min(1).max(40), z.string().trim().max(FIELD_MAX_CHARS))
+    .refine((f) => Object.keys(f).length <= MAX_FIELDS, `At most ${MAX_FIELDS} blanks per template.`)
+    .optional(),
+  /** Keeps the overlay at the start or the end of the video when the cut changes (see `fitOverlays`). */
+  anchor: z.enum(["start", "end"]).optional(),
 });
 export type Overlay = z.infer<typeof overlaySchema>;
 

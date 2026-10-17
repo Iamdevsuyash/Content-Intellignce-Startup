@@ -11,6 +11,7 @@ import { getRepository } from "@/lib/data";
 import { VIDEO_SIZE } from "@/lib/pipeline/schemas";
 import type { Asset } from "@/lib/types";
 import { describeVideoRenderer, renderVideo, type TimelineImage } from "@/lib/video";
+import { drawOverlay } from "./overlay-service";
 import { planToTimeline, type PlanSourceMedia } from "./plan";
 import { planDuration, type EditPlan } from "./types";
 
@@ -28,7 +29,7 @@ export class EditorRenderError extends Error {
 export interface EditRenderResult {
   asset: Asset;
   durationSec: number;
-  /** Overlays the plan asked for that were not drawn (templates arrive with the template libraries). */
+  /** Overlays the plan asked for that were not drawn (an unknown template or an empty blank). */
   skippedOverlays: number;
 }
 
@@ -65,7 +66,17 @@ export async function renderEditPlan(workspaceId: string, plan: EditPlan): Promi
     }
   }
 
-  const timeline = planToTimeline({ plan, media, renderOverlay: () => null });
+  // Cards are drawn before the (synchronous) plan conversion; an unknown template or empty blank is skipped.
+  const cards = new Map<string, TimelineImage>();
+  if (plan.overlays.length) {
+    const workspace = await repo.getWorkspace(workspaceId);
+    if (!workspace) throw new EditorRenderError("This workspace could not be found.", 404);
+    for (const o of plan.overlays) {
+      const image = await drawOverlay(workspace, o);
+      if (image) cards.set(o.id, image);
+    }
+  }
+  const timeline = planToTimeline({ plan, media, renderOverlay: (o) => cards.get(o.id) ?? null });
   const stamp = `${Date.now()}-${randomUUID().slice(0, 8)}`;
   const folder = `${workspaceId}/editor`;
   const video = await renderVideo(timeline, { publishFolder: `${folder}/render-${stamp}` });
@@ -76,5 +87,5 @@ export async function renderEditPlan(workspaceId: string, plan: EditPlan): Promi
     { bytes: video.bytes, mimeType: video.mimeType, width: video.width, height: video.height },
     { description: plan.context.description || "Edited video", tags: ["edited", ...plan.context.tags.slice(0, 8)] },
   );
-  return { asset, durationSec: planDuration(plan), skippedOverlays: plan.overlays.length };
+  return { asset, durationSec: planDuration(plan), skippedOverlays: plan.overlays.length - cards.size };
 }
