@@ -21,7 +21,7 @@ import { rankConfigFromEnv, rankSignals, rankSignalsV2, selectCandidates, select
 import { getTrendStore } from "./store";
 import { recordClusters, recordObservations } from "./observe";
 import { hashId } from "./text";
-import { loadRankWeights, STATIC_WEIGHTS_VERSION, type RankWeights } from "./weights";
+import { loadRankWeights, staticWeights, STATIC_WEIGHTS_VERSION, type RankWeights } from "./weights";
 import type { RankedTrend, TrendMatch, TrendScanContent, TrendSignal } from "./types";
 import { buildTrendQuery, businessKeywords } from "./vocabulary";
 
@@ -72,7 +72,8 @@ export async function scanTrendsDetailed(workspace: Workspace, opts: ScanOptions
 
   // v1 is the reference; v2 runs when served or in shadow mode. Both are pure functions of the same signals.
   const cfg = opts.rankConfig ?? rankConfigFromEnv(process.env);
-  const weights = await loadRankWeights();
+  // Weights only matter to v2; v1 keeps its constants, so a v1-only scan records the static prior.
+  const weights = cfg.serve === "v2" || cfg.shadow ? await loadRankWeights({ industry: workspace.industry, stateCode: location.regionCode, seed: scanSeed(workspace.id, now) }) : staticWeights();
   const runV1 = () => {
     const ranked = rankSignals(signals, rankOpts);
     return { ranked, candidates: selectCandidates(ranked, maxCandidates) };

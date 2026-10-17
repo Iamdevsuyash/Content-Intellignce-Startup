@@ -91,6 +91,8 @@ export interface LearningStore {
   listObservations(q: { source?: string; geoKeys?: string[]; sinceMs: number }): Promise<ObservationRow[]>;
   addClusters(rows: ClusterRow[]): Promise<void>;
   listClusters(workspaceId: string, sinceMs: number): Promise<ClusterRow[]>;
+  /** Across all workspaces (nightly weights job). */
+  listAllClusters(sinceMs: number): Promise<ClusterRow[]>;
   addFeedback(rows: FeedbackRow[]): Promise<void>;
   listFeedback(q: { workspaceId?: string; sinceMs?: number; events?: FeedbackEvent[] }): Promise<FeedbackRow[]>;
   putPostLink(row: PostLinkRow): Promise<void>;
@@ -132,6 +134,9 @@ class MemoryLearningStore implements LearningStore {
   }
   async listClusters(workspaceId: string, sinceMs: number) {
     return mem().clusters.filter((c) => c.workspaceId === workspaceId && t(c.createdAt) >= sinceMs);
+  }
+  async listAllClusters(sinceMs: number) {
+    return mem().clusters.filter((c) => t(c.createdAt) >= sinceMs);
   }
   async addFeedback(rows: FeedbackRow[]) {
     mem().feedback.push(...rows);
@@ -193,7 +198,12 @@ class PrismaLearningStore implements LearningStore {
     await this.db.trendCluster.createMany({ data: rows.map((r) => ({ ...r, createdAt: new Date(r.createdAt) })) });
   }
   async listClusters(workspaceId: string, sinceMs: number) {
-    const rows = await this.db.trendCluster.findMany({ where: { workspaceId, createdAt: { gte: new Date(sinceMs) } } });
+    return this.clusterRows(await this.db.trendCluster.findMany({ where: { workspaceId, createdAt: { gte: new Date(sinceMs) } } }));
+  }
+  async listAllClusters(sinceMs: number) {
+    return this.clusterRows(await this.db.trendCluster.findMany({ where: { createdAt: { gte: new Date(sinceMs) } }, take: 200_000 }));
+  }
+  private clusterRows(rows: Awaited<ReturnType<Db["trendCluster"]["findMany"]>>): ClusterRow[] {
     return rows.map((r) => ({ workspaceId: r.workspaceId, scanId: r.scanId, clusterKey: r.clusterKey, trendId: r.trendId, title: r.title, kind: r.kind, score: r.score, momentum: r.momentum, geoLevel: r.geoLevel ?? undefined, sources: r.sources, safetyLabel: r.safetyLabel ?? undefined, safe: r.safe, createdAt: r.createdAt.toISOString() }));
   }
   async addFeedback(rows: FeedbackRow[]) {
