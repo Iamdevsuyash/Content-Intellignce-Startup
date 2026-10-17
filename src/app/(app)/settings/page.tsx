@@ -3,6 +3,8 @@ import { AIProviderSettings } from "@/components/settings/ai-provider-settings";
 import { AppearanceSettings } from "@/components/settings/appearance-settings";
 import { DataSettings } from "@/components/settings/data-settings";
 import { WorkspaceSettings } from "@/components/settings/workspace-settings";
+import { LocationSettings } from "@/components/location/location-settings";
+import { initialLocationFor } from "@/lib/trend-intel/picker-value";
 import Link from "next/link";
 import { PageHeader } from "@/components/shared/page-header";
 import { normalizePlan, PLANS } from "@/lib/plans";
@@ -27,6 +29,7 @@ export default async function SettingsPage() {
     workspace.brand.logoAssetId ? repo.getAsset(workspace.id, workspace.brand.logoAssetId) : null,
   ]);
   // Keep the current logo selectable even if its asset type was later changed.
+  const area = await initialLocationFor(workspace);
   const logos = currentLogo && !logoAssets.some((a) => a.id === currentLogo.id) ? [currentLogo, ...logoAssets] : logoAssets;
 
   return (
@@ -40,6 +43,7 @@ export default async function SettingsPage() {
       </Link>
       <div className="mx-auto max-w-3xl space-y-6">
         <WorkspaceSettings workspace={workspace} logos={logos} lockedReason={lockedReason} />
+        <LocationSettings initial={area.value} confirmed={area.confirmed} lockedReason={lockedReason} />
         <AIProviderSettings />
         <DataSettings
           workspaceName={workspace.name}

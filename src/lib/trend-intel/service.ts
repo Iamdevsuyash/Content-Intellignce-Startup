@@ -12,7 +12,7 @@ import type { AIRequestOverrides } from "@/lib/ai/config";
 import { getRepository } from "@/lib/data";
 import type { GenerationInput, Platform, TrendScan, Workspace } from "@/lib/types";
 import { collectSignals, type CollectOptions } from "./collect";
-import { resolveLocation } from "./location";
+import { resolveWorkspaceGeo } from "./location";
 import { matchTrendsToBusiness } from "./match";
 import { festivalAllowlist, mergeEvents } from "./events";
 import { rankSignals, selectCandidates } from "./rank";
@@ -36,7 +36,8 @@ export interface ScanOptions extends CollectOptions {
 
 export async function scanTrends(workspace: Workspace, opts: ScanOptions = {}): Promise<TrendScanContent> {
   const started = Date.now();
-  const location = await resolveLocation(workspace.location, opts.signal);
+  const stored = await (await getTrendStore()).getPrimaryLocation(workspace.id).catch(() => null);
+  const location = await resolveWorkspaceGeo(workspace, stored, opts.signal);
   const now = opts.now ?? Date.now();
   const query = { ...buildTrendQuery(workspace, location), now, signal: opts.signal };
   const { signals, reports } = await collectSignals(query, opts);

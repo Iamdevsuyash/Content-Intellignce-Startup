@@ -8,6 +8,7 @@
  */
 import "server-only";
 import type { LocalEvent } from "./events";
+import type { WorkspaceLocation, WorkspaceLocationInput } from "./types";
 
 export interface SourceCacheKey {
   source: string;
@@ -52,6 +53,9 @@ export interface TrendStore {
   /** Events stored in the database (the bundled calendar is merged in by the caller). */
   listLocalEvents(): Promise<LocalEvent[]>;
   putLocalEvents(events: LocalEvent[]): Promise<void>;
+  /** Workspace-scoped: callers authorise the workspace before calling. */
+  getPrimaryLocation(workspaceId: string): Promise<WorkspaceLocation | null>;
+  upsertPrimaryLocation(workspaceId: string, input: WorkspaceLocationInput): Promise<WorkspaceLocation>;
 }
 
 export const cacheKeyString = (k: SourceCacheKey) => `${k.source}|${k.geoKey}|${k.lang}|${k.queryHash}`;
@@ -62,6 +66,7 @@ interface MemState {
   cache: Map<string, SourceCacheRow>;
   health: Map<string, HealthRow>;
   events: Map<string, LocalEvent>;
+  locations: Map<string, WorkspaceLocation>;
 }
 
 const g = globalThis as unknown as {
@@ -73,7 +78,7 @@ const g = globalThis as unknown as {
 class MemoryTrendStore implements TrendStore {
   readonly kind = "memory" as const;
   private get state(): MemState {
-    return (g.__sitareTrendStoreMem ??= { cache: new Map(), health: new Map(), events: new Map() });
+    return (g.__sitareTrendStoreMem ??= { cache: new Map(), health: new Map(), events: new Map(), locations: new Map() });
   }
 
   async getSourceCache(key: SourceCacheKey) {
@@ -120,6 +125,15 @@ class MemoryTrendStore implements TrendStore {
   }
   async putLocalEvents(events: LocalEvent[]) {
     for (const e of events) this.state.events.set(e.id, e);
+  }
+  async getPrimaryLocation(workspaceId: string) {
+    return this.state.locations.get(workspaceId) ?? null;
+  }
+  async upsertPrimaryLocation(workspaceId: string, input: WorkspaceLocationInput) {
+    const prev = this.state.locations.get(workspaceId);
+    const row: WorkspaceLocation = { ...input, id: prev?.id ?? `loc_${workspaceId}`, workspaceId, isPrimary: true };
+    this.state.locations.set(workspaceId, row);
+    return row;
   }
 }
 
@@ -207,6 +221,43 @@ class PrismaTrendStore implements TrendStore {
       await this.db.localEvent.upsert({ where: { id: e.id }, create: data, update: data });
     }
   }
+  async getPrimaryLocation(workspaceId: string) {
+    const r = await this.db.workspaceLocation.findFirst({ where: { workspaceId, isPrimary: true }, orderBy: { updatedAt: "desc" } });
+    return r ? toLocation(r) : null;
+  }
+  async upsertPrimaryLocation(workspaceId: string, input: WorkspaceLocationInput) {
+    const { confirmedAt, ...rest } = input;
+    const data = { ...rest, isPrimary: true, confirmedAt: confirmedAt ? new Date(confirmedAt) : null };
+    const existing = await this.db.workspaceLocation.findFirst({ where: { workspaceId, isPrimary: true } });
+    const row = existing
+      ? await this.db.workspaceLocation.update({ where: { id: existing.id }, data })
+      : await this.db.workspaceLocation.create({ data: { ...data, workspaceId } });
+    return toLocation(row);
+  }
+}
+
+function toLocation(r: import("@prisma/client").WorkspaceLocation): WorkspaceLocation {
+  return {
+    id: r.id,
+    workspaceId: r.workspaceId,
+    isPrimary: r.isPrimary,
+    countryCode: r.countryCode,
+    stateCode: r.stateCode,
+    stateName: r.stateName,
+    district: r.district ?? undefined,
+    city: r.city,
+    cityCanonical: r.cityCanonical,
+    locality: r.locality ?? undefined,
+    pincode: r.pincode ?? undefined,
+    lat: r.lat ?? undefined,
+    lng: r.lng ?? undefined,
+    geoSource: r.geoSource,
+    customerLanguages: r.customerLanguages,
+    serviceRadiusKm: r.serviceRadiusKm,
+    metroCluster: r.metroCluster ?? undefined,
+    xWoeid: r.xWoeid ?? undefined,
+    confirmedAt: r.confirmedAt?.toISOString() ?? null,
+  };
 }
 
 function toHealth(r: import("@prisma/client").SourceHealthDaily): HealthRow {

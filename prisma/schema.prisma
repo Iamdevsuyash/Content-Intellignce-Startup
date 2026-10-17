@@ -49,6 +49,7 @@ model Workspace {
   generations      ContentGeneration[]
   briefs           CoworkerBrief[]
   trendScans       TrendScan[]
+  locations        WorkspaceLocation[]
   customers        Customer[]
   customerMessages CustomerMessage[]
   assistant        AssistantSettings?
@@ -474,4 +475,33 @@ model LocalEvent {
   updatedAt        DateTime @updatedAt
 
   @@index([year, startDate])
+}
+
+/// Confirmed service area of a workspace (hyper-local trend targeting). `Workspace.location`
+/// stays as the free-text original.
+model WorkspaceLocation {
+  id                String    @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  isPrimary         Boolean   @default(true)
+  countryCode       String    @default("IN")
+  stateCode         String
+  stateName         String
+  district          String?
+  city              String
+  cityCanonical     String
+  locality          String?
+  pincode           String?
+  lat               Float?
+  lng               Float?
+  geoSource         String    @default("manual")
+  customerLanguages String[]
+  serviceRadiusKm   Int       @default(10)
+  metroCluster      String?
+  xWoeid            Int?
+  confirmedAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([workspaceId, isPrimary])
 }

@@ -4,6 +4,8 @@
  * workspace in `buildTrendQuery`, so nothing here is tied to one business.
  */
 import type { Industry, Workspace } from "@/lib/types";
+import { slug } from "./geo";
+import { CITY_ALIASES, NATIVE_CITY_NAMES } from "./pincode";
 import type { ResolvedLocation, TrendQuery } from "./types";
 
 interface IndustryVocabulary {
@@ -165,6 +167,16 @@ export function buildTrendQuery(workspace: Workspace, location: ResolvedLocation
     keywords: [...new Set([...workspace.brand.services.slice(0, 2).map((s) => s.toLowerCase()), ...vocab.searchTerms])].slice(0, 4),
     seedHashtags: seedHashtagsFor(workspace),
     subreddits: vocab.subreddits,
+    languages: location.languages,
+    placeAliases: placeAliases(location),
     limit,
   };
+}
+
+/** City, locality and their alternative spellings (including native script). De-duplicated, lowercase for Latin text. */
+export function placeAliases(location: ResolvedLocation): string[] {
+  const city = slug(location.city);
+  const all = [location.locality, location.city, ...(CITY_ALIASES[city] ?? []), ...(NATIVE_CITY_NAMES[city] ?? [])].filter((x): x is string => Boolean(x));
+  const seen = new Set<string>();
+  return all.filter((a) => (seen.has(a.toLowerCase()) ? false : (seen.add(a.toLowerCase()), true)));
 }

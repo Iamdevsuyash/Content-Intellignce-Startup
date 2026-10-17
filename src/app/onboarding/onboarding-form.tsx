@@ -1,12 +1,13 @@
 "use client";
 
 import { useActionState } from "react";
-import { Building2, MapPin, Sparkles } from "lucide-react";
+import { Building2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { LocationPicker } from "@/components/location/location-picker";
 import { Logo } from "@/components/shared/logo";
 import { createWorkspaceAction, type AuthActionResult } from "@/lib/auth/actions";
 import { INDUSTRIES, PLATFORMS, PLATFORM_META, type User } from "@/lib/types";
@@ -55,8 +56,7 @@ export function OnboardingForm({ user }: OnboardingFormProps) {
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
+          <div className="space-y-2">
               <Label htmlFor="industry">Industry</Label>
               <select
                 id="industry"
@@ -70,22 +70,12 @@ export function OnboardingForm({ user }: OnboardingFormProps) {
                   </option>
                 ))}
               </select>
-            </div>
+          </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="location">Location / City</Label>
-              <div className="relative">
-                <MapPin className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
-                <Input
-                  id="location"
-                  name="location"
-                  placeholder="e.g. Mumbai, India"
-                  defaultValue="India"
-                  required
-                  className="pl-9"
-                />
-              </div>
-            </div>
+          <div className="space-y-2">
+            <Label>Where are your customers?</Label>
+            <p className="text-muted-foreground text-xs">Start with your PIN code. We use it to find what is trending in your area and the festivals your customers celebrate.</p>
+            <LocationPicker asFormFields />
           </div>
 
           <div className="space-y-2">

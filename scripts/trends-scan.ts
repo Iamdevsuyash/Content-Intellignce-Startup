@@ -2,7 +2,8 @@
  * Live check of every trend source and the full scan → rank → match pipeline (reads .env).
  *
  *   npm run trends:scan -- --industry dermatologist --city "Kolkata, West Bengal" --name "Glow Skin Clinic"
- *   npm run trends:scan -- --sources reddit,x          (only some sources)
+ *   npm run trends:scan -- --sources google-news,calendar   (only some sources)
+ * Sources that scrape or need approval are off by default; opt in with TREND_SOURCES_ENABLED=reddit,x
  * In PowerShell quote the separator: npm run trends:scan '--' --industry … (see cli-args.ts).
  * --industry takes an id (healthcare-clinic) or an everyday name (dermatologist, gym, salon, cafe…).
  *
@@ -39,7 +40,7 @@ async function main() {
   console.log(`Location: ${result.location.city}, ${result.location.region} (${result.location.regionCode ?? "no region code"}), ${result.location.countryName} @ ${result.location.latitude ?? "?"},${result.location.longitude ?? "?"}`);
   console.log("\nSOURCES");
   for (const r of result.reports) {
-    console.log(`  ${r.status === "ok" ? "OK   " : r.status === "empty" ? "EMPTY" : "FAIL "} ${r.label.padEnd(24)} ${String(r.count).padStart(3)} signals  ${String(r.latencyMs).padStart(6)} ms  ${r.via ?? ""}${r.error ? `  — ${r.error}` : ""}`);
+    console.log(`  ${r.status === "ok" ? "OK   " : r.status === "empty" ? "EMPTY" : r.status === "skipped" ? "OFF  " : "FAIL "} ${r.label.padEnd(24)} ${String(r.count).padStart(3)} signals  ${String(r.latencyMs).padStart(6)} ms  ${r.via ?? ""}${r.cached ? " (cached)" : ""}${r.error ? `  — ${r.error}` : ""}${r.note ? `  — ${r.note}` : ""}`);
   }
 
   console.log(`\nTOP TRENDS (${result.totalSignals} signals → ${result.trends.length} clusters)`);
@@ -57,8 +58,10 @@ async function main() {
   mkdirSync(".data", { recursive: true });
   writeFileSync(".data/trend-scan.json", JSON.stringify(result, null, 2));
   console.log(`\nDone in ${result.durationMs} ms. Full result: .data/trend-scan.json`);
-  const ok = result.reports.filter((r) => r.status === "ok").length;
-  if (ok < Math.ceil(result.reports.length / 2)) process.exit(1);
+  // Sources that are off by default (or lack a key) do not count against the run.
+  const ran = result.reports.filter((r) => r.status !== "skipped");
+  const ok = ran.filter((r) => r.status === "ok").length;
+  if (ok < Math.ceil(ran.length / 2)) process.exit(1);
 }
 
 main().catch((err) => {

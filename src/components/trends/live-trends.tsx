@@ -28,6 +28,7 @@ const SOURCE_SHORT: Record<string, string> = {
   linkedin: "LinkedIn",
   memes: "Memes",
   "local-conditions": "Weather/AQI",
+  calendar: "Festivals",
 };
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
@@ -40,14 +41,14 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
 function SourceChip({ r }: { r: SourceReport }) {
   return (
     <span
-      title={r.error ?? `${r.count} signals via ${r.via ?? "?"} in ${(r.latencyMs / 1000).toFixed(1)} s`}
+      title={r.error ?? r.note ?? `${r.count} signals via ${r.via ?? "?"} in ${(r.latencyMs / 1000).toFixed(1)} s${r.cached ? " (cached)" : ""}`}
       className={cn(
         "inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium",
-        r.status === "ok" ? "border-success/30 bg-success/10 text-success" : r.status === "empty" ? "border-border text-muted-foreground" : "border-destructive/30 bg-destructive/10 text-destructive",
+        r.status === "ok" ? "border-success/30 bg-success/10 text-success" : r.status === "empty" || r.status === "skipped" ? "border-border text-muted-foreground" : "border-destructive/30 bg-destructive/10 text-destructive",
       )}
     >
       {SOURCE_SHORT[r.source] ?? r.label}
-      <span className="tabular opacity-80">{r.status === "error" ? "!" : r.count}</span>
+      <span className="tabular opacity-80">{r.status === "error" ? "!" : r.status === "skipped" ? "off" : r.count}</span>
     </span>
   );
 }

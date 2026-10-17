@@ -104,7 +104,69 @@ export interface ResolvedLocation {
   latitude?: number;
   longitude?: number;
   timezone?: string;
+  /** Additive (v2) hyper-local fields, set when the workspace has a confirmed `WorkspaceLocation`. */
+  district?: string;
+  locality?: string;
+  pincode?: string;
+  /** ISO 639-1 codes of the customers' languages, most important first. */
+  languages?: string[];
+  serviceRadiusKm?: number;
+  /** Hierarchical keys, general to specific: `["IN", "IN-MH", "IN-MH:pune", "IN-MH:pune:411038"]`. */
+  geoKeys?: string[];
+  /** Where each source should look; built by `resolveWorkspaceGeo`. */
+  targets?: SourceTargets;
 }
+
+export interface NewsTarget {
+  hl: string;
+  gl: string;
+  ceid: string;
+  /** ISO 639-1 language of this edition. */
+  lang: string;
+  /** Search query for the edition (city, locality, native-script aliases). */
+  query: string;
+}
+
+export interface SourceTargets {
+  googleNews: NewsTarget[];
+  /** Tried in order until one yields enough items: state, then country. */
+  trendsRss: { geo: string; level: "state" | "country" }[];
+  suggest: { gl: string; hl: string; place: string; extraPlaces: string[] };
+  weather: { latitude: number; longitude: number } | null;
+  /** Static, validated city subreddits (Reddit is opt-in). */
+  reddit: string[];
+  /** X WOEID for the city or country. Unverified table. */
+  xWoeid?: { id: number; verified: false };
+}
+
+/** A business's confirmed service area (a workspace can have several; one is primary). */
+export interface WorkspaceLocation {
+  id: string;
+  workspaceId: string;
+  isPrimary: boolean;
+  countryCode: string;
+  /** ISO 3166-2, e.g. IN-MH. */
+  stateCode: string;
+  stateName: string;
+  district?: string;
+  city: string;
+  /** Canonical spelling of the city (Bengaluru, not Bangalore). */
+  cityCanonical: string;
+  locality?: string;
+  pincode?: string;
+  lat?: number;
+  lng?: number;
+  /** "pincode" | "geocode" | "manual" | "backfill" */
+  geoSource: string;
+  customerLanguages: string[];
+  serviceRadiusKm: number;
+  metroCluster?: string;
+  xWoeid?: number;
+  /** Set when the owner confirmed the area; backfilled rows stay unconfirmed. */
+  confirmedAt?: string | null;
+}
+
+export type WorkspaceLocationInput = Omit<WorkspaceLocation, "id" | "workspaceId">;
 
 /** Input to every source adapter. Built once per scan from the business profile. */
 export interface TrendQuery {
@@ -116,6 +178,10 @@ export interface TrendQuery {
   seedHashtags: string[];
   /** Industry subreddits (without r/). */
   subreddits: string[];
+  /** Customers' languages (ISO 639-1), most important first. */
+  languages?: string[];
+  /** The place under every spelling and script (Banaras, बनारस, Lanka…), for queries and relevance. */
+  placeAliases?: string[];
   /** Max signals each source should return. */
   limit: number;
   /** Clock for date-based sources (calendar); defaults to now. Passed in so scans are reproducible. */

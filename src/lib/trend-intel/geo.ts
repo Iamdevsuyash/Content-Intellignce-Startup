@@ -42,3 +42,36 @@ export function geoKeyForLocality(level: LocalityLevel, location: ResolvedLocati
   if (level === "region") return location.regionCode ?? chain[0];
   return chain[0];
 }
+
+export interface FallbackLevel<L = string> {
+  level: L;
+  key: string;
+}
+
+export interface FallbackResult<T, L = string> {
+  items: T[];
+  /** The level that produced `items`; null when every level was empty. */
+  levelUsed: L | null;
+  tried: { level: L; key: string; count: number; error?: string }[];
+}
+
+/**
+ * Hierarchical fallback: tries `levels` in order (most local first) until one returns at least
+ * `minItems`. A level that throws counts as empty and is recorded in `tried`. If none reaches the
+ * minimum, the largest non-empty answer is returned. The helper does no I/O itself.
+ */
+export async function fetchWithFallback<T, L = string>(levels: FallbackLevel<L>[], fetcher: (level: FallbackLevel<L>) => Promise<T[]>, minItems = 3): Promise<FallbackResult<T, L>> {
+  const tried: FallbackResult<T, L>["tried"] = [];
+  let best: { items: T[]; level: L } | null = null;
+  for (const level of levels) {
+    try {
+      const items = await fetcher(level);
+      tried.push({ level: level.level, key: level.key, count: items.length });
+      if (items.length >= minItems) return { items, levelUsed: level.level, tried };
+      if (items.length && (!best || items.length > best.items.length)) best = { items, level: level.level };
+    } catch (err) {
+      tried.push({ level: level.level, key: level.key, count: 0, error: err instanceof Error ? err.message : String(err) });
+    }
+  }
+  return { items: best?.items ?? [], levelUsed: best?.level ?? null, tried };
+}

@@ -139,10 +139,10 @@ export const redditSource: TrendSource = {
   label: "Reddit",
   platform: "Reddit",
   async fetch(q: TrendQuery) {
-    const city = citySubreddit(q.location.city);
+    const city = q.location.targets?.reddit[0] ?? (q.location.targets ? "" : citySubreddit(q.location.city));
     const country = COUNTRY_SUBS[q.location.country];
     const subs = [city, country, ...q.subreddits].filter(Boolean) as string[];
-    const locality: RedditFetchOptions["locality"] = { [city]: { level: "city", name: q.location.city } };
+    const locality: RedditFetchOptions["locality"] = city ? { [city]: { level: "city", name: q.location.city } } : {};
     if (country) locality[country] = { level: "country", name: q.location.countryName };
     return fetchSubreddits({ subreddits: subs, locality, window: "week", limit: Math.min(50, q.limit * 2), kind: "topic", signal: q.signal });
   },

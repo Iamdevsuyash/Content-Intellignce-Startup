@@ -1,5 +1,7 @@
 "use server";
 
+import { getTrendStore } from "@/lib/trend-intel/store";
+import { buildWorkspaceLocation } from "@/lib/trend-intel/workspace-location";
 import { after } from "next/server";
 import { buildCoworkerBrief } from "@/lib/coworker/service";
 import { cookies } from "next/headers";
@@ -173,6 +175,9 @@ export async function createWorkspaceAction(prevState: unknown, formData: FormDa
       plan: "growth",
     });
 
+    // Hyper-local service area (PIN, city, languages…) when the form collected it.
+    await saveOnboardingLocation(ws.id, formData);
+
     // Start the business co-worker right away: its first brief is ready by the time they look.
     after(() => buildCoworkerBrief(ws.id).catch((e) => console.error("[sitare/coworker]", e)));
 
@@ -188,4 +193,30 @@ export async function createWorkspaceAction(prevState: unknown, formData: FormDa
   }
 
   redirect("/coworker?welcome=1");
+}
+
+/** Reads the `loc_*` fields from the onboarding form and stores a confirmed service area. Never fails onboarding. */
+async function saveOnboardingLocation(workspaceId: string, formData: FormData) {
+  try {
+    const num = (k: string) => {
+      const v = formData.get(k);
+      return typeof v === "string" && v !== "" && Number.isFinite(Number(v)) ? Number(v) : undefined;
+    };
+    const str = (k: string) => (typeof formData.get(k) === "string" ? (formData.get(k) as string).trim() : "");
+    const input = buildWorkspaceLocation({
+      pincode: str("loc_pincode") || undefined,
+      stateCode: str("loc_stateCode") || undefined,
+      city: str("loc_city") || undefined,
+      district: str("loc_district") || undefined,
+      locality: str("loc_locality") || undefined,
+      languages: formData.getAll("loc_languages").map(String),
+      serviceRadiusKm: num("loc_radius"),
+      lat: num("loc_lat"),
+      lng: num("loc_lng"),
+      confirm: true,
+    });
+    if (input) await (await getTrendStore()).upsertPrimaryLocation(workspaceId, input);
+  } catch (err) {
+    console.warn("[sitare/onboarding] could not save the service area:", err instanceof Error ? err.message : err);
+  }
 }

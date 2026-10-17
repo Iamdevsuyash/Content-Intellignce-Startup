@@ -1,12 +1,15 @@
 /**
  * Google sources (no key needed):
- *  - Trends: the public "Trending now" RSS, for the country and — when known — the state
- *    (geo=IN-UP). Each item carries approximate search volume, a picture and news links.
- *  - News: Google News RSS search for the city (what is happening locally this week).
- *  - Suggest: autocomplete for "<service> <city>" — real local search demand.
+ *  - Trends: the public "Trending now" RSS for the state (geo=IN-UP), falling back to the country
+ *    when the state feed is empty (sub-national support is unverified). Each item carries
+ *    approximate search volume, a picture and news links.
+ *  - News: Google News RSS search for the city in English and the customers' regional language,
+ *    plus the locality when known.
+ *  - Suggest: autocomplete for "<service> <locality or city>" in the customers' language.
  */
+import { fetchWithFallback } from "../geo";
 import { decodeEntities, fetchJson, fetchText, parseCount, signalId, stripTags, xmlBlocks, xmlText } from "../http";
-import type { TrendQuery, TrendSignal, TrendSource } from "../types";
+import type { ResolvedLocation, TrendQuery, TrendSignal, TrendSource } from "../types";
 
 /* ---------------------------------- Google Trends ---------------------------------- */
 
@@ -39,6 +42,17 @@ export function parseTrendsRss(xml: string, locality: TrendSignal["locality"], f
   });
 }
 
+/** The feed levels to try, most local first. Sub-national feeds are unverified, so empty ones fall back. */
+export function trendsLevels(location: ResolvedLocation) {
+  const t = location.targets?.trendsRss ?? [
+    ...(location.regionCode ? [{ geo: location.regionCode, level: "state" as const }] : []),
+    { geo: location.country, level: "country" as const },
+  ];
+  return t.map((x) => ({ level: x.level, key: x.geo }));
+}
+
+const MIN_TREND_ITEMS = 3;
+
 export const googleTrendsSource: TrendSource = {
   id: "google-trends",
   label: "Google Trends",
@@ -46,28 +60,19 @@ export const googleTrendsSource: TrendSource = {
   async fetch(q: TrendQuery) {
     const fetchedAt = new Date().toISOString();
     const { location } = q;
-    const feeds: Promise<TrendSignal[]>[] = [
-      fetchText(`https://trends.google.com/trending/rss?geo=${location.country}`, { signal: q.signal }).then((xml) =>
-        parseTrendsRss(xml, { level: "country", name: location.countryName }, fetchedAt),
-      ),
-    ];
-    if (location.regionCode) {
-      feeds.push(
-        fetchText(`https://trends.google.com/trending/rss?geo=${location.regionCode}`, { signal: q.signal }).then((xml) =>
-          parseTrendsRss(xml, { level: "region", name: location.region }, fetchedAt),
-        ),
-      );
+    const result = await fetchWithFallback(trendsLevels(location), async ({ level, key }) => {
+      const xml = await fetchText(`https://trends.google.com/trending/rss?geo=${key}`, { signal: q.signal });
+      return parseTrendsRss(xml, level === "state" ? { level: "region", name: location.region } : { level: "country", name: location.countryName }, fetchedAt);
+    }, MIN_TREND_ITEMS);
+    const failed = result.tried.filter((t) => t.error);
+    if (!result.items.length && failed.length === result.tried.length && failed.length) throw new Error(failed[0].error);
+    const used = result.tried.find((t) => t.level === result.levelUsed);
+    if (result.tried.length > 1 || !result.levelUsed) {
+      console.info(`[sitare/trends] google-trends levels: ${result.tried.map((t) => `${t.key}=${t.error ? "error" : t.count}`).join(", ")} -> ${result.levelUsed ?? "none"}`);
     }
-    const settled = await Promise.allSettled(feeds);
-    const ok = settled.filter((s) => s.status === "fulfilled").flatMap((s) => (s as PromiseFulfilledResult<TrendSignal[]>).value);
-    if (!ok.length && settled.every((s) => s.status === "rejected")) throw (settled[0] as PromiseRejectedResult).reason;
-    // Region first so the more local copy of a shared trend survives de-duplication.
     const seen = new Set<string>();
-    const signals = ok
-      .sort((a, b) => Number(b.locality.level === "region") - Number(a.locality.level === "region"))
-      .filter((s) => (seen.has(s.id) ? false : (seen.add(s.id), true)))
-      .slice(0, q.limit * 2);
-    return { signals, via: "rss" };
+    const signals = result.items.filter((s) => (seen.has(s.id) ? false : (seen.add(s.id), true))).slice(0, q.limit * 2);
+    return { signals, via: used ? `rss:${used.key}` : "rss" };
   },
 };
 
@@ -111,8 +116,22 @@ export const googleNewsSource: TrendSource = {
   async fetch(q: TrendQuery) {
     const { location } = q;
     const fetchedAt = new Date().toISOString();
-    const xml = await fetchText(googleNewsUrl(`${location.city} when:3d`, location.hl, location.country), { signal: q.signal });
-    return { signals: parseNewsRss(xml, "google-news", { level: "city", name: location.city }, fetchedAt).slice(0, q.limit), via: "rss" };
+    const targets = location.targets?.googleNews ?? [{ hl: location.hl, gl: location.country, ceid: `${location.country}:${location.hl.split("-")[0]}`, lang: location.hl.split("-")[0], query: `${location.city} when:3d` }];
+    const settled = await Promise.allSettled(
+      targets.map(async (t): Promise<TrendSignal[]> => {
+        const url = `https://news.google.com/rss/search?q=${encodeURIComponent(t.query)}&hl=${t.hl}&gl=${t.gl}&ceid=${t.ceid}`;
+        const xml = await fetchText(url, { signal: q.signal });
+        return parseNewsRss(xml, "google-news", { level: "city", name: location.city }, fetchedAt).map((s) => ({ ...s, lang: t.lang }));
+      }),
+    );
+    const ok = settled.filter((s): s is PromiseFulfilledResult<TrendSignal[]> => s.status === "fulfilled");
+    if (!ok.length) throw (settled[0] as PromiseRejectedResult).reason;
+    const seen = new Set<string>();
+    const signals = ok
+      .flatMap((s) => s.value)
+      .filter((s) => (seen.has(s.id) ? false : (seen.add(s.id), true)))
+      .slice(0, q.limit * Math.min(2, targets.length));
+    return { signals, via: targets.length > 1 ? `rss:${targets.map((t) => t.lang).join("+")}` : "rss" };
   },
 };
 
@@ -129,11 +148,15 @@ export const googleSuggestSource: TrendSource = {
   async fetch(q: TrendQuery) {
     const { location } = q;
     const fetchedAt = new Date().toISOString();
-    const seeds = q.keywords.slice(0, 3).map((k) => `${k} ${location.city.toLowerCase()}`);
+    const t = location.targets?.suggest;
+    const place = t?.place ?? location.city.toLowerCase();
+    const seeds = q.keywords.slice(0, 3).map((k) => `${k} ${place}`);
+    // Native-script and alternative spellings of the place, for the main service only.
+    for (const alt of t?.extraPlaces ?? []) if (q.keywords[0]) seeds.push(`${q.keywords[0]} ${alt}`);
     const lists = await Promise.all(
       seeds.map((seed) =>
         fetchJson<unknown>(
-          `https://suggestqueries.google.com/complete/search?client=firefox&hl=${location.hl.split("-")[0]}&gl=${location.country.toLowerCase()}&q=${encodeURIComponent(seed)}`,
+          `https://suggestqueries.google.com/complete/search?client=firefox&hl=${t?.hl ?? location.hl.split("-")[0]}&gl=${t?.gl ?? location.country.toLowerCase()}&q=${encodeURIComponent(seed)}`,
           { signal: q.signal, ttlMs: 6 * 3600_000 },
         )
           .then(parseSuggest)
