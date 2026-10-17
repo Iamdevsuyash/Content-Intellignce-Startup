@@ -17,11 +17,15 @@ import { matchTrendsToBusiness } from "./match";
 import { festivalAllowlist, mergeEvents } from "./events";
 import { rankSignals, selectCandidates } from "./rank";
 import { getTrendStore } from "./store";
-import type { TrendMatch, TrendScanContent } from "./types";
+import { recordClusters, recordObservations } from "./observe";
+import { priorWeights } from "./registry";
+import type { RankedTrend, TrendMatch, TrendScanContent, TrendSignal } from "./types";
 import { buildTrendQuery, businessKeywords } from "./vocabulary";
 
 /** Ranked trends kept in a scan (the UI shows them; the rest is noise). */
 const KEEP_TRENDS = 60;
+/** Version id of the static prior weights (what scans use until adaptive weights exist). */
+export const STATIC_WEIGHTS_VERSION = "static-v1";
 /** A running scan not updated for this long is treated as dead. */
 export const STALE_SCAN_MS = 4 * 60_000;
 
@@ -34,7 +38,21 @@ export interface ScanOptions extends CollectOptions {
   signal?: AbortSignal;
 }
 
+export interface DetailedScan {
+  content: TrendScanContent;
+  /** Every cleaned signal collected (all sources, with geography), before ranking. */
+  signals: TrendSignal[];
+  /** Every ranked cluster with full member signals (content.trends keeps only the top ones). */
+  ranked: RankedTrend[];
+  now: number;
+}
+
 export async function scanTrends(workspace: Workspace, opts: ScanOptions = {}): Promise<TrendScanContent> {
+  return (await scanTrendsDetailed(workspace, opts)).content;
+}
+
+/** `scanTrends` plus the raw material the persisted path logs (observations, clusters). */
+export async function scanTrendsDetailed(workspace: Workspace, opts: ScanOptions = {}): Promise<DetailedScan> {
   const started = Date.now();
   const stored = await (await getTrendStore()).getPrimaryLocation(workspace.id).catch(() => null);
   const location = await resolveWorkspaceGeo(workspace, stored, opts.signal);
@@ -53,7 +71,7 @@ export async function scanTrends(workspace: Workspace, opts: ScanOptions = {}): 
   const matchedIds = new Set(match.data.matches.map((m) => m.trendId));
   const trends = ranked.filter((t, i) => i < KEEP_TRENDS || matchedIds.has(t.id)).map((t) => ({ ...t, signals: t.signals.slice(0, 5) }));
 
-  return {
+  const content: TrendScanContent = {
     location,
     reports,
     trends,
@@ -64,6 +82,7 @@ export async function scanTrends(workspace: Workspace, opts: ScanOptions = {}): 
     totalSignals: signals.length,
     durationMs: Date.now() - started,
   };
+  return { content, signals, ranked, now };
 }
 
 /** Creates a TrendScan row; run `runTrendScan` afterwards (e.g. in `after()`). */
@@ -79,8 +98,11 @@ export async function runTrendScan(workspaceId: string, scanId: string, opts: Sc
   try {
     const workspace = await repo.getWorkspace(workspaceId);
     if (!workspace) throw new Error("Workspace not found");
-    const content = await scanTrends(workspace, { ...opts, signal: opts.signal ?? AbortSignal.timeout(STALE_SCAN_MS - 30_000) });
-    return repo.updateTrendScan(workspaceId, scanId, { status: "ready", content, provider: content.provider, error: null });
+    const { content, signals, now } = await scanTrendsDetailed(workspace, { ...opts, signal: opts.signal ?? AbortSignal.timeout(STALE_SCAN_MS - 30_000) });
+    // Learning data: best effort, never fails the scan.
+    await recordObservations(signals, content.reports, now);
+    await recordClusters(content.trends, workspaceId, scanId, now);
+    return repo.updateTrendScan(workspaceId, scanId, { status: "ready", content, provider: content.provider, error: null, rankVersion: "v1", weightsVersion: STATIC_WEIGHTS_VERSION, weightsSnapshot: priorWeights() });
   } catch (err) {
     console.error("[sitare/trends] scan failed:", err);
     return repo.updateTrendScan(workspaceId, scanId, { status: "failed", error: err instanceof Error ? err.message : String(err) });

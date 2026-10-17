@@ -5,6 +5,7 @@ import { ApiError, fail, ok, parseBody, resolveWorkspaceFromRequest } from "@/li
 import { getRepository } from "@/lib/data";
 import { createGenerationJob, runGeneration } from "@/lib/pipeline";
 import { matchToGenerationInput, type TrendScanContent } from "@/lib/trend-intel";
+import { recordTrendGeneration } from "@/lib/trend-intel/feedback";
 import { PLATFORMS } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +34,9 @@ export async function POST(req: Request) {
     if (!match) throw new ApiError("Trend not found in this scan", 404);
 
     const job = await createGenerationJob(workspaceId, userId, matchToGenerationInput(match, { platform, notes }));
+    // Learning loop: log "generated" and link the post to its trend (best effort).
+    const content = scan.content as TrendScanContent;
+    await recordTrendGeneration({ workspaceId, userId, scanId, trend: content.trends.find((t) => t.id === trendId), trendId, title: match.title, generationId: job.id });
     const overrides = overridesFromHeaders(req.headers);
     after(() => runGeneration(workspaceId, job.id, { overrides }).catch((e) => console.error("[sitare/pipeline]", e)));
     return ok(job, undefined, { status: 202 });

@@ -297,6 +297,10 @@ model TrendScan {
   content     Json?
   provider    String?
   error       String?
+  /// Ranking algorithm used ("v1" | "v2") and the source weights it ran with (audit + shadow mode).
+  rankVersion     String    @default("v1")
+  weightsVersion  String?
+  weightsSnapshot Json?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
@@ -504,4 +508,109 @@ model WorkspaceLocation {
   updatedAt         DateTime  @updatedAt
 
   @@index([workspaceId, isPrimary])
+}
+
+/// One collected signal, logged when a source was actually fetched (not when served from cache).
+/// Basis for per-source popularity baselines. Never stores authors or handles (DPDP).
+model TrendObservation {
+  id         String   @id @default(cuid())
+  source     String
+  geoKey     String
+  signalId   String
+  kind       String
+  title      String
+  /// Raw popularity (views / searches / posts), null when the source has none.
+  rawVolume  Float?
+  sourceRank Int?
+  intensity  Float?
+  observedAt DateTime @default(now())
+
+  @@index([source, geoKey, observedAt])
+  @@index([signalId])
+}
+
+/// A ranked trend (cluster of signals) as one workspace saw it in one scan.
+model TrendCluster {
+  id          String   @id @default(cuid())
+  workspaceId String
+  scanId      String
+  /// Stable across scans: hash of the normalised title.
+  clusterKey  String
+  trendId     String
+  title       String
+  kind        String
+  score       Float
+  momentum    Float
+  geoLevel    String?
+  sources     String[]
+  /// Safety label from the classifier (tragedy | crime | ... | safe), when one ran.
+  safetyLabel String?
+  safe        Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, scanId])
+  @@index([workspaceId, clusterKey, createdAt])
+}
+
+/// What a workspace did with a trend: shown, dismissed, accepted, generated, approved, published.
+model TrendFeedback {
+  id                  String   @id @default(cuid())
+  workspaceId         String
+  scanId              String
+  clusterKey          String
+  trendId             String
+  event               String
+  position            Int?
+  /// { source: rrfShare } - how much each source contributed to this trend (sums to 1).
+  contributingSources Json
+  generationId        String?
+  userId              String?
+  createdAt           DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([clusterKey, event])
+  @@index([generationId])
+}
+
+/// Per source and scope: reliability statistics and the resulting ranking weight (phase 6).
+model SourceReliability {
+  id                 String   @id @default(cuid())
+  weightsVersion     String
+  source             String
+  /// "global" | "industry:<id>" | "state:<code>" | "industry-state:<id>:<code>"
+  scope              String
+  geoKey             String   @default("")
+  okRateEwma         Float?
+  healthScore        Float?
+  agreementRbo       Float?
+  corroborationRate  Float?
+  leadLagHours       Float?
+  uniqueContribution Float?
+  alpha              Float    @default(1)
+  beta               Float    @default(1)
+  n                  Int      @default(0)
+  priorWeight        Float
+  weight             Float
+  computedAt         DateTime @default(now())
+
+  @@unique([weightsVersion, source, scope, geoKey])
+  @@index([computedAt])
+}
+
+/// Links a generated post back to the trend that inspired it, so performance can feed back.
+model TrendPostLink {
+  id                  String    @id @default(cuid())
+  workspaceId         String
+  generationId        String    @unique
+  scanId              String
+  clusterKey          String
+  trendId             String
+  contributingSources Json
+  postId              String?
+  publishedAt         DateTime?
+  /// Engagement relative to the workspace median once the post has data (null until then).
+  engagementRatio     Float?
+  createdAt           DateTime  @default(now())
+
+  @@index([workspaceId, clusterKey])
 }

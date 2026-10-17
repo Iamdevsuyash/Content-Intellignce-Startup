@@ -73,6 +73,7 @@ const g = globalThis as unknown as {
   __sitareTrendStoreMem?: MemState;
   __sitareTrendStore?: Promise<TrendStore>;
   __sitareTrendStoreFailed?: boolean;
+  __sitareLearningMem?: unknown;
 };
 
 class MemoryTrendStore implements TrendStore {
@@ -147,7 +148,7 @@ const uniqueWhere = (k: SourceCacheKey) => ({
 
 class PrismaTrendStore implements TrendStore {
   readonly kind = "postgres" as const;
-  constructor(private readonly db: PrismaLike) {}
+  constructor(readonly db: PrismaLike) {}
 
   async getSourceCache(key: SourceCacheKey) {
     const r = await this.db.sourceCache.findUnique({ where: uniqueWhere(key) });
@@ -297,8 +298,14 @@ export function getTrendStore(): Promise<TrendStore> {
   })());
 }
 
-/** Test helper: drops all in-memory cache/health and the chosen store, so the next call re-selects. */
+/** The Prisma client behind a Postgres store, or null for the in-memory store. */
+export function prismaOf(store: TrendStore): PrismaLike | null {
+  return store instanceof PrismaTrendStore ? store.db : null;
+}
+
+/** Test helper: drops all in-memory cache/health/learning data and the chosen store, so the next call re-selects. */
 export function resetTrendStore() {
+  g.__sitareLearningMem = undefined;
   g.__sitareTrendStoreMem = undefined;
   g.__sitareTrendStore = undefined;
   g.__sitareTrendStoreFailed = false;

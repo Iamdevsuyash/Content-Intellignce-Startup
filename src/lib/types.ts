@@ -533,11 +533,16 @@ export interface TrendScan {
   content: unknown;
   provider: string | null;
   error: string | null;
+  /** Ranking algorithm that produced the shown results ("v1" | "v2"). */
+  rankVersion?: string;
+  /** Version id and values of the source weights the scan ran with (audit + shadow mode). */
+  weightsVersion?: string | null;
+  weightsSnapshot?: unknown;
   createdAt: string;
   updatedAt: string;
 }
 
-export type TrendScanUpdate = Partial<Pick<TrendScan, "status" | "content" | "provider" | "error">>;
+export type TrendScanUpdate = Partial<Pick<TrendScan, "status" | "content" | "provider" | "error" | "rankVersion" | "weightsVersion" | "weightsSnapshot">>;
 
 /* ---------------------------------------------------------------------------------------------- */
 /* Customers / patients and the per-business assistant                                             */

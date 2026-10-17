@@ -38,6 +38,12 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return json.data;
 }
 
+/** Fire-and-forget: feedback must never get in the way of the user. */
+function sendFeedback(scanId: string, events: { trendId: string; event: "shown" | "dismissed" | "accepted"; position?: number }[]) {
+  if (!events.length) return;
+  void fetch("/api/trends/feedback", { method: "POST", headers: { "content-type": "application/json", ...aiHeaders() }, body: JSON.stringify({ scanId, events }), keepalive: true }).catch(() => undefined);
+}
+
 function SourceChip({ r }: { r: SourceReport }) {
   return (
     <span
@@ -53,7 +59,7 @@ function SourceChip({ r }: { r: SourceReport }) {
   );
 }
 
-function MatchCard({ m, onCreate, creating }: { m: TrendMatch; onCreate: () => void; creating: boolean }) {
+function MatchCard({ m, onCreate, onDismiss, creating }: { m: TrendMatch; onCreate: () => void; onDismiss: () => void; creating: boolean }) {
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
       <div className="flex items-start justify-between gap-3">
@@ -103,9 +109,14 @@ function MatchCard({ m, onCreate, creating }: { m: TrendMatch; onCreate: () => v
           </a>
         )}
       </div>
-      <Button onClick={onCreate} disabled={creating} size="sm" className="gap-1.5">
-        {creating ? <Loader2 className="size-3.5 animate-spin" /> : <ImageIcon className="size-3.5" />} Create post from this trend
-      </Button>
+      <div className="flex items-center gap-2">
+        <Button onClick={onCreate} disabled={creating} size="sm" className="flex-1 gap-1.5">
+          {creating ? <Loader2 className="size-3.5 animate-spin" /> : <ImageIcon className="size-3.5" />} Create post from this trend
+        </Button>
+        <Button onClick={onDismiss} disabled={creating} size="sm" variant="ghost" title="Hide this suggestion">
+          Not for me
+        </Button>
+      </div>
     </div>
   );
 }
@@ -142,6 +153,8 @@ export function LiveTrendsPanel() {
   const [creating, setCreating] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [showUnsafe, setShowUnsafe] = useState(false);
+  const [dismissed, setDismissed] = useState<Set<string>>(new Set());
+  const shownFor = useRef<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const poll = useCallback(() => {
@@ -188,6 +201,7 @@ export function LiveTrendsPanel() {
   const createPost = async (m: TrendMatch) => {
     if (!scan) return;
     setCreating(m.trendId);
+    sendFeedback(scan.id, [{ trendId: m.trendId, event: "accepted", position: content?.matches.findIndex((x) => x.trendId === m.trendId) }]);
     try {
       await api("/api/trends/generate", { method: "POST", body: JSON.stringify({ scanId: scan.id, trendId: m.trendId }) });
       toast.success("Creating your post…");
@@ -199,6 +213,20 @@ export function LiveTrendsPanel() {
   };
 
   const content = scan?.status === "ready" ? (scan.content as TrendScanContent) : null;
+
+  // "shown" once per scan, with each suggestion's position in the list.
+  useEffect(() => {
+    if (!scan || !content || shownFor.current === scan.id) return;
+    shownFor.current = scan.id;
+    sendFeedback(scan.id, content.matches.map((m, position) => ({ trendId: m.trendId, event: "shown" as const, position })));
+  }, [scan, content]);
+
+  const dismiss = (m: TrendMatch) => {
+    if (!scan) return;
+    setDismissed((d) => new Set(d).add(m.trendId));
+    sendFeedback(scan.id, [{ trendId: m.trendId, event: "dismissed", position: content?.matches.findIndex((x) => x.trendId === m.trendId) }]);
+  };
+
   const running = scan?.status === "running" || starting;
   const listed = content ? content.trends.filter((t) => showUnsafe || t.safety.safe).slice(0, showAll ? 60 : 15) : [];
   const unsafeCount = content?.trends.filter((t) => !t.safety.safe).length ?? 0;
@@ -244,9 +272,11 @@ export function LiveTrendsPanel() {
           </p>
           {content.matches.length > 0 && (
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {content.matches.map((m) => (
-                <MatchCard key={m.trendId} m={m} creating={creating === m.trendId} onCreate={() => createPost(m)} />
-              ))}
+              {content.matches
+                .filter((m) => !dismissed.has(m.trendId))
+                .map((m) => (
+                  <MatchCard key={m.trendId} m={m} creating={creating === m.trendId} onCreate={() => createPost(m)} onDismiss={() => dismiss(m)} />
+                ))}
             </div>
           )}
           <div>

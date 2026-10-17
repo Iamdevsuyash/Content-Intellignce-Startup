@@ -500,6 +500,9 @@ export class PrismaRepository implements Repository {
         ...(data.content !== undefined ? { content: data.content as Prisma.InputJsonValue } : {}),
         ...(data.provider !== undefined ? { provider: data.provider } : {}),
         ...(data.error !== undefined ? { error: data.error } : {}),
+        ...(data.rankVersion !== undefined ? { rankVersion: data.rankVersion } : {}),
+        ...(data.weightsVersion !== undefined ? { weightsVersion: data.weightsVersion } : {}),
+        ...(data.weightsSnapshot !== undefined ? { weightsSnapshot: data.weightsSnapshot as Prisma.InputJsonValue } : {}),
       },
     });
     if (!count) return null;
@@ -789,6 +792,9 @@ function toTrendScan(s: TrendScanRow): TrendScan {
     content: s.content ?? null,
     provider: s.provider,
     error: s.error,
+    rankVersion: s.rankVersion,
+    weightsVersion: s.weightsVersion,
+    weightsSnapshot: s.weightsSnapshot ?? null,
     createdAt: s.createdAt.toISOString(),
     updatedAt: s.updatedAt.toISOString(),
   };
