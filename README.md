@@ -21,13 +21,14 @@ Business Context → Content Intelligence → Recommendation → Content Creatio
 | **Brand Assets** (`/assets`) | Done. Upload logos and real photos (PNG/JPEG/WebP, up to 8 MB) with type, description and tags; private Supabase Storage or local disk |
 | **Content Ideas** (`/ideas`) | Done. Trend-backed and AI-recommended ideas; a background trend fetcher (Google Trends RSS, GDELT news, Calendarific holidays) adds **Live** trends matched to each business |
 | **AI Generator** (`/generator`, home after sign-in) | **Image posts** (1080×1350) and **short videos** (15–30 s, 1080×1920) with a voiceover and WebVTT subtitles. Also the Reel script and Optimize tools |
+| **Video Studio** (`/editor`) | In progress. Cut and polish the owner's own videos and photos (light, transitions, hook and follow-up cards) and export an MP4 on ffmpeg; tips strip, memes and polish still to build ([plan](docs/plans/VIDEO_EDITOR.md)) |
 
 How a post or video is made: **script → storyboard → asset selection → image generation → composition → quality check**. The business's own photos are preferred; missing pictures are drawn by an image model and checked by a vision review; text is typeset by Sitare in the brand fonts (the image model never writes text); quality-check failures go back to the stage that caused them. Every change makes a new version, and a single scene's words can be changed without paying for new pictures.
 
 **Done recently**
 - Short video phase 2: narration per scene (Gemini TTS) mixed into the MP4, timed to the voice, plus downloadable subtitles.
 - AI quotas: per-key, per-model request budgets (Gemini free-tier limits built in), rotation across keys, and model chains that fall back to other models when one runs out.
-- Publishing and learning loop (on `main`, flags `publishing` and `performance`): publish or schedule finished posts through an aggregator provider (Ayrshare adapter, mock for demos), see each attempt in the generator, and a cron reads post numbers back so Content Ideas and the AI learn from the account's own results. Built and tested against stubs; not yet run against a live account.
+- Publishing and learning loop (on `main`, off for the MVP behind flags `publishing` and `performance`): publish or schedule finished posts through an aggregator provider (Ayrshare adapter, mock for demos), see each attempt in the generator, and a cron reads post numbers back so Content Ideas and the AI learn from the account's own results. Built and tested against stubs; not yet run against a live account.
 - Business video clips as scenes: upload MP4/MOV/WebM straight to storage (up to 100 MB, 60 s), pick them in the generator, and they play (muted, cover-cropped to 9:16) as scene backgrounds.
 - Vision review of composed frames (text over a face, awkward crops, hard-to-read text), shown as quality-check warnings.
 - Per-brand narrator voice, and background music that ducks under the voice (ElevenLabs Music behind a provider layer, cached per tone).
@@ -36,9 +37,9 @@ How a post or video is made: **script → storyboard → asset selection → ima
 **Next**
 - Prove publishing live: run the Ayrshare adapter against a real account and try the Publish panel in a browser; direct Instagram/YouTube adapters; calibrate the predictor from outcomes.
 
-**Optional modules** — Overview dashboard, Analytics, Trends, Predict Performance, Competitors, Content Calendar and AI Strategist are built but kept off `main`. Each lives on its own `feature/*` branch behind a flag in `src/lib/features.ts` and merges back cleanly; see [docs/MVP_SCOPE.md](docs/MVP_SCOPE.md).
+**Optional modules** — Patient Follow-ups, publishing and the performance sync are built on `main` but off for the MVP (flags `retention`, `publishing`, `performance` in `src/lib/features.ts`). Overview dashboard, Analytics, Trends, Predict Performance, Competitors, Content Calendar and AI Strategist are kept off `main`: each lives on its own `feature/*` branch behind a flag and merges back cleanly; see [docs/MVP_SCOPE.md](docs/MVP_SCOPE.md).
 
-Verification: typecheck, lint and **491 tests in 140 suites** pass (`npm run check`), including real ffmpeg video renders; live runs on Gemini + Cloudflare FLUX.2 klein. Details in [docs/guides/TESTING.md](docs/guides/TESTING.md); known gaps in [docs/reference/LIMITATIONS.md](docs/reference/LIMITATIONS.md).
+Verification: typecheck, lint and **656 tests in 185 suites** pass (`npm run check`), including real ffmpeg video renders; live runs on Gemini + Cloudflare FLUX.2 klein. Details in [docs/guides/TESTING.md](docs/guides/TESTING.md); known gaps in [docs/reference/LIMITATIONS.md](docs/reference/LIMITATIONS.md).
 
 ---
 

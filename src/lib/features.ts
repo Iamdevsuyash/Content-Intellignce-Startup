@@ -1,7 +1,8 @@
 /**
- * Optional product modules. The MVP ships with these off; each one lives on its own
+ * Product module flags. The MVP ships with the optional ones off; most live on their own
  * `feature/<key>` branch, which restores the module's pages, components and API routes
- * and flips its flag here. Kept pages check these flags instead of linking to the
+ * and flips its flag here. `publishing`, `performance` and `retention` are built on `main`
+ * and only need their flag. `videoEditor` is part of the MVP and is on. Kept pages check these flags instead of linking to the
  * module directly, so the branches merge independently and without conflicts.
  *
  * Keep one flag per line with a comment line in between: git then merges flag flips
@@ -22,13 +23,13 @@ export const FEATURES: Record<FeatureKey, boolean> = {
   calendar: false,
   /** AI strategist chat (/strategist) — branch feature/strategist */
   strategist: false,
-  /** Publish finished posts to social platforms (generator, settings) — branch feature/publishing */
+  /** Publish finished posts to social platforms (generator, settings) — built on main, off for the MVP */
   publishing: false,
-  /** Sync post performance back into recommendations (cron, ideas) — branch feature/publishing */
+  /** Sync post performance back into recommendations (cron, ideas) — built on main, off for the MVP */
   performance: false,
   /** Patient/customer retention: assisted WhatsApp follow-ups (/retention) — see docs/plans/RETENTION.md */
   retention: false,
-  /** Manual video editor: cut, transitions, hook/meme/follow-up templates (/editor) — see docs/plans/VIDEO_EDITOR.md */
+  /** Manual video editor: cut, transitions, hook/meme/follow-up templates (/editor) — part of the MVP, kept as a kill switch; see docs/plans/VIDEO_EDITOR.md */
   videoEditor: true,
 };
 

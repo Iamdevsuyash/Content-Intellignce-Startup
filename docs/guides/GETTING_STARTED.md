@@ -33,7 +33,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. Click **Try Demo**; it lands on the AI Generator (`/generator`). The demo workspace is *SmileCare Dental Clinic, Varanasi* with six months of data. `main` ships Business Profile, Brand Assets, Content Ideas and the Generator; the other modules are on `feature/*` branches ([MVP_SCOPE.md](../MVP_SCOPE.md)).
+Open http://localhost:3000. Click **Try Demo**; it lands on the AI Generator (`/generator`). The demo workspace is *SmileCare Dental Clinic, Varanasi* with six months of data. `main` ships Business Profile, Brand Assets, Content Ideas, the Generator and the Video Studio; the other modules are off, either flagged on `main` or on `feature/*` branches ([MVP_SCOPE.md](../MVP_SCOPE.md)).
 
 What "Demo Mode" means:
 
