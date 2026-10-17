@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { FRAME_SEC, formatTime, joinRoom, setJoin, setRange, splitPart, stepFrames, thumbCount, thumbTimes, videoSourceOf } from "../src/lib/editor/cut";
 import { defaultPlan } from "../src/lib/editor/default-plan";
-import { editPlanSchema, planDuration, type EditPlan } from "../src/lib/editor/types";
+import { EDITOR_MAX_SEC, editPlanSchema, planDuration, type EditPlan } from "../src/lib/editor/types";
 
 const one = () => defaultPlan([{ assetId: "a", kind: "video", durationSec: 20 }]);
 const withJoin = (): EditPlan => {
@@ -47,10 +47,10 @@ describe("setRange", () => {
   });
 
   it("refuses a change that would pass the length limit", () => {
-    const long = defaultPlan([{ assetId: "a", kind: "video", durationSec: 60 }, { assetId: "b", kind: "video", durationSec: 60 }]);
-    const trimmed = setRange(long, "p1", 0, 18);
-    assert.equal(planDuration(trimmed), 78);
-    assert.equal(setRange(trimmed, "p1", 0, 30), trimmed, "extending past 78 s is refused");
+    const long = defaultPlan([{ assetId: "a", kind: "video", durationSec: 40 }, { assetId: "b", kind: "video", durationSec: 40 }]);
+    assert.equal(planDuration(long), EDITOR_MAX_SEC, "the second video is shortened to fit");
+    assert.equal(setRange(long, "p1", 0, 30), long, "extending past the limit is refused");
+    assert.equal(planDuration(setRange(long, "p1", 0, 10)), 50, "shortening is fine");
   });
 });
 

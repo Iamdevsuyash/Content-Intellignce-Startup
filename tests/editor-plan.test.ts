@@ -1,6 +1,7 @@
 /** Manual video editor seam: plan validation, duration maths and the plan → VideoTimeline conversion. */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { MAX_CLIP_SEC } from "../src/lib/assets/video-upload";
 import { describePlan, planToTimeline } from "../src/lib/editor/plan";
 import { EDITOR_MAX_SEC, NEUTRAL_LOOK, PHOTO_MAX_SEC, editPlanSchema, planDuration, type EditPlan } from "../src/lib/editor/types";
 import { timelineDuration, type TimelineImage } from "../src/lib/video/types";
@@ -30,6 +31,12 @@ const issues = (p: unknown) => {
   return r.success ? [] : r.error.issues.map((i) => i.message);
 };
 
+describe("Length limit", () => {
+  it("is the same minute the upload path allows, so every uploaded clip can be edited", () => {
+    assert.equal(EDITOR_MAX_SEC, MAX_CLIP_SEC);
+  });
+});
+
 describe("EditPlan validation", () => {
   it("accepts a valid plan and normalises context", () => {
     const r = parse(plan());
@@ -48,8 +55,8 @@ describe("EditPlan validation", () => {
 
   it("rejects a source video longer than the limit and accepts exactly the limit", () => {
     const long = plan({ sources: [{ id: "v1", assetId: "a", kind: "video", durationSec: EDITOR_MAX_SEC + 1 }] });
-    assert.ok(issues(long).some((m) => m.includes("78 seconds")));
-    const exact = plan({ sources: [{ id: "v1", assetId: "a", kind: "video", durationSec: EDITOR_MAX_SEC }], segments: [{ id: "a", sourceId: "v1", startSec: 0, endSec: 78 }], overlays: [] });
+    assert.ok(issues(long).some((m) => m.includes(`${EDITOR_MAX_SEC} seconds`)));
+    const exact = plan({ sources: [{ id: "v1", assetId: "a", kind: "video", durationSec: EDITOR_MAX_SEC }], segments: [{ id: "a", sourceId: "v1", startSec: 0, endSec: EDITOR_MAX_SEC }], overlays: [] });
     assert.ok(parse(exact).success);
   });
 
@@ -80,7 +87,7 @@ describe("EditPlan validation", () => {
 
   it("rejects a finished video over the limit even when each part is fine", () => {
     const segments = Array.from({ length: 5 }, (_, i) => ({ id: `s${i}`, sourceId: "v1", startSec: 0, endSec: 20 }));
-    assert.ok(issues(plan({ segments, overlays: [] })).some((m) => m.includes("at most 78")));
+    assert.ok(issues(plan({ segments, overlays: [] })).some((m) => m.includes(`at most ${EDITOR_MAX_SEC}`)));
   });
 
   it("validates photo parts: start at 0, limited time on screen, no video-length check", () => {

@@ -17,9 +17,9 @@ describe("defaultPlan", () => {
   });
 
   it("shortens the last part and drops the rest when the files run past the limit", () => {
-    const plan = defaultPlan([video("a", 60), video("b", 60), photo("c")]);
+    const plan = defaultPlan([video("a", 40), video("b", 40), photo("c")]);
     assert.equal(lengthOf(plan), EDITOR_MAX_SEC);
-    assert.deepEqual(plan.segments.map((s) => s.endSec), [60, 18]);
+    assert.deepEqual(plan.segments.map((s) => s.endSec), [40, 20]);
     assert.equal(plan.sources.length, 2);
   });
 

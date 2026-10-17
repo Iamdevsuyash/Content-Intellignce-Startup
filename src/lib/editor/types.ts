@@ -8,8 +8,8 @@
  */
 import { z } from "zod";
 
-/** Longest single source video the editor accepts, and the longest finished video: 1 min 18 s. */
-export const EDITOR_MAX_SEC = 78;
+/** Longest single source video the editor accepts, and the longest finished video: one minute. Matches the upload limit (`MAX_CLIP_SEC`, Lane A); a test keeps the two equal. */
+export const EDITOR_MAX_SEC = 60;
 /** Shortest piece worth keeping; shorter ranges are an accidental drag. */
 export const MIN_SEGMENT_SEC = 0.5;
 /** A photo is shown for 0.5–8 s. */

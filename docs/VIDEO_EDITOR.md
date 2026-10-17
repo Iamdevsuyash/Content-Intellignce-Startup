@@ -11,7 +11,7 @@ Behind the `videoEditor` flag in `src/lib/features.ts` (off in commits until the
 
 1. **Entry question** when the user starts a video: *AI-generated trending video* (the existing
    generator), *my own video*, or *my own photos*.
-2. Own video or photos: pick files (videos up to 78 s each) and answer a short **context** box: what it
+2. Own video or photos: pick files (videos up to 60 s each) and answer a short **context** box: what it
    is about, plus tags.
 3. They land on the **editing page**, which is the product. Minimal, one screen:
    - **Cut** tool: preview on top, **filmstrip timeline** below it. Drag two handles to pick a part; the
@@ -45,9 +45,9 @@ browser editor ──► EditPlan (JSON, Zod)  ──► planToTimeline ──�
     owner's typed `fields` (at most 4 blanks of 60 characters) and an `anchor` (`start` or `end`) that keeps
     it at the start or the end of the video when the cut changes.
   - `context`: what the user typed at upload.
-  - Checks: videos ≤ 78 s, parts ≥ 0.5 s and inside their source, no transition on the first part, a
+  - Checks: videos ≤ 60 s, parts ≥ 0.5 s and inside their source, no transition on the first part, a
     transition shorter than the parts it joins, unique ids, overlays inside the finished video, finished
-    video ≤ 78 s.
+    video ≤ 60 s.
 - `planToTimeline` (`src/lib/editor/plan.ts`) converts a plan to the renderer-neutral `VideoTimeline`. The
   caller supplies each source's storage key and still and a function that draws each overlay, so the
   seam needs no files. Photos become still scenes with a slow zoom; videos become trimmed clip scenes.
@@ -137,7 +137,7 @@ cutter and its frames. Measured:
   appear. Drag a handle, or focus it and use the arrow keys (0.1 s, Shift 1 s, Alt one frame). Back and
   forward buttons step one frame, Play plays only the kept part, and **Split here** cuts the part into two
   chunks at the playhead (the second follows with a hard cut; every chunk of the same video stays outlined on
-  the strip). Pieces shorter than 0.5 s and anything that would pass 78 s are refused.
+  the strip). Pieces shorter than 0.5 s and anything that would pass 60 s are refused.
 - The strip's thumbnails are made in the browser (`use-filmstrip.ts`: a hidden video seeks and a canvas
   grabs frames). If the browser cannot read frames (storage without CORS headers) the strip shows a message
   and the handles still work.
@@ -180,8 +180,10 @@ cutter and its frames. Measured:
 - **ffmpeg only.** Shotstack ignores per-join kinds and the look, so the editor refuses to render without
   ffmpeg (503).
 - **Source audio** is not used, as with clip scenes today.
-- **Upload limit.** The asset upload path caps clips at 60 s (`MAX_CLIP_SEC`, Lane A). The editor's limit
-  is 78 s (`EDITOR_MAX_SEC`). See the request below.
+- **One-minute limit.** Uploaded clips are capped at 60 s (`MAX_CLIP_SEC`, Lane A), so the editor uses the
+  same limit for a source video and for the finished video (`EDITOR_MAX_SEC`); a test keeps the two equal.
+  Raising the editor's limit later needs a Lane A change first (an optional length argument on
+  `validateVideoMeta`).
 - **Entry question** is on `/editor`; its AI card links to the generator. Asking it inside the generator
   itself (`app/(app)/generator`, Lane C) needs Lane C's agreement.
 - **Meme licensing.** Ship only memes we may use: our own text and sticker cards, or CC0 clips. Each meme
@@ -193,11 +195,3 @@ cutter and its frames. Measured:
 `src/components/ui/slider.tsx` now puts `aria-label` on the thumb (the element with `role="slider"`) instead
 of the wrapper, so screen readers and tests can find each slider by name. No other component used the slider,
 and its look is unchanged. Needs review from a lane lead other than the author, as for any `ui/` change.
-
-## Request to Lane A (`@chiranjeetbiswas`): editor uploads up to 78 s
-
-`validateVideoMeta` in `src/lib/assets/video-upload.ts` rejects clips over `MAX_CLIP_SEC` (60 s), and that
-constant also bounds the generator's clip scenes. The editor needs 78 s. Smallest change that leaves
-generator behaviour as it is: add an optional second argument,
-`validateVideoMeta(meta, { maxDurationSec = MAX_CLIP_SEC } = {})`, and let the editor's upload route pass
-`EDITOR_MAX_SEC`. No change to existing callers. Needed for videos between 60 and 78 s.
