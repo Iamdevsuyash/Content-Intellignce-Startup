@@ -29,7 +29,7 @@ export const FEATURES: Record<FeatureKey, boolean> = {
   /** Patient/customer retention: assisted WhatsApp follow-ups (/retention) — see docs/plans/RETENTION.md */
   retention: false,
   /** Manual video editor: cut, transitions, hook/meme/follow-up templates (/editor) — see docs/plans/VIDEO_EDITOR.md */
-  videoEditor: false,
+  videoEditor: true,
 };
 
 export type FeatureKey =

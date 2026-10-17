@@ -12,10 +12,12 @@ branch, ready to merge back.
 | Brand Assets | `/assets`, `/api/assets/*` |
 | Content Ideas | `/ideas`, `/api/ai/trends`, trend fetcher `/api/cron/trends/*` |
 | AI Generator (home after sign-in) | `/generator`, `/api/ai/generate`, `/api/ai/optimize` |
+| Video Studio (manual editor for the owner's own footage) | `/editor`, `/api/editor/*` (flag `videoEditor`, [plan](plans/VIDEO_EDITOR.md)) |
 
 Plus the landing page, login/auth, demo mode and `/api/ai/config`.
 
-Modules built on `main` since the split are **off** for the MVP (flags `false` in `src/lib/features.ts`).
+Video Studio is built and **on** (`videoEditor: true`). Other modules built on `main` since the split are **off**
+for the MVP (flags `false` in `src/lib/features.ts`).
 Their code, routes and migrations are on `main` and every entry point checks the flag (pages 404, API routes
 return 404 or skip), so turning a module on is a one-line flag change:
 
@@ -23,7 +25,6 @@ return 404 or skip), so turning a module on is a one-line flag change:
 |---|---|---|---|
 | Patient Follow-ups (assisted WhatsApp reminders and recalls) | `/retention`, `/api/retention/*` | `retention` | [RETENTION](plans/RETENTION.md) |
 | Publishing and learning (publish or schedule posts, read results back into recommendations) | `/api/publish`, `/api/social/connection`, the Publish panel in the generator, the Connections card in Settings, the insights cron | `publishing`, `performance` | [ARCHITECTURE](reference/ARCHITECTURE.md) |
-| Video Studio (manual editor for the owner's own footage) | `/editor`, `/api/editor/*` | `videoEditor` | [VIDEO_EDITOR](plans/VIDEO_EDITOR.md) |
 
 Onboarding, the Hindi/English interface and clinic compliance are part of the Business Profile module, not
 flagged. `src/lib/features.ts` is the source of truth for the live values.

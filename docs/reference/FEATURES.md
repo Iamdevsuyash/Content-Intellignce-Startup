@@ -1,6 +1,6 @@
 # Sitare — Feature Reference
 
-> **MVP scope:** `main` ships `/onboarding`, `/settings`, `/assets`, `/ideas` and `/generator`. `/retention`, `/editor`
+> **MVP scope:** `main` ships `/onboarding`, `/settings`, `/assets`, `/ideas`, `/generator` and `/editor`. `/retention`
 > and publishing are built on `main` but off behind their flags. The Overview, Analytics, Trends, Predict, Competitors,
 > Calendar and Strategist routes below live on `feature/*` branches; see [MVP_SCOPE.md](../MVP_SCOPE.md).
 > Retention and the video editor are described in their plans ([RETENTION](../plans/RETENTION.md), [VIDEO_EDITOR](../plans/VIDEO_EDITOR.md)), not in this page.
