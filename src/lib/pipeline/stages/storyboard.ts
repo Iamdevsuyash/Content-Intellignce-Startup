@@ -6,7 +6,7 @@
  * typeset words are always exactly the approved copy.
  */
 import { runAITask, type AITaskResult } from "@/lib/ai/client";
-import { SYSTEM_PERSONA, summarizeBusiness } from "@/lib/ai/context";
+import { systemPersona, summarizeBusiness } from "@/lib/ai/context";
 import type { Asset, GenerationInput, Workspace } from "@/lib/types";
 import {
   IMAGE_POST_SIZE,
@@ -47,7 +47,7 @@ export async function runStoryboardStage(args: StoryboardStageInput, opts: Stage
     temperature: 0.6,
     maxTokens: 1000,
     messages: [
-      { role: "system", content: SYSTEM_PERSONA },
+      { role: "system", content: systemPersona(workspace) },
       {
         role: "user",
         content: [

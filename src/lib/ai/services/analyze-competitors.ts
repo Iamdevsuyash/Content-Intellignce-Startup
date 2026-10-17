@@ -1,6 +1,6 @@
 import type { AIRequestOverrides } from "../config";
 import { runAITask } from "../client";
-import { SYSTEM_PERSONA, summarizeContext, type WorkspaceContext } from "../context";
+import { systemPersona, summarizeContext, type WorkspaceContext } from "../context";
 import { competitorAnalysisSchema, type CompetitorAnalysis } from "../schemas";
 import { byCategory } from "@/lib/analytics/aggregate";
 import { CATEGORY_META, type ContentCategory } from "@/lib/types";
@@ -12,7 +12,7 @@ export async function analyzeCompetitors(ctx: WorkspaceContext, overrides?: AIRe
     overrides,
     temperature: 0.5,
     messages: [
-      { role: "system", content: SYSTEM_PERSONA },
+      { role: "system", content: systemPersona(ctx.workspace) },
       {
         role: "user",
         content: `Compare this brand against its competitors and produce a content gap analysis. Return JSON {summary, yourPosition, gaps:[{topic, description, opportunity:"high|medium|low", competitorsDoingIt:[names], suggestedContent}], threats:[2-3], advantages:[2-3], recommendations:[4]}.\n\nCOMPETITOR DETAIL:\n${ctx.competitors.map((c) => `- ${c.name} (${c.platform}, ${c.location}): ${c.followers} followers, ${c.postsPerWeek} posts/wk, ${c.avgEngagementRate}% ER, avg reach ${c.avgReach}, trend adoption ${c.trendAdoption}/100. Topics: ${c.topTopics.join(", ")}. Category mix: ${Object.entries(c.categoryMix).map(([k, v]) => `${k} ${v}%`).join(", ")}. Format mix: reel ${c.formatMix.reel}% carousel ${c.formatMix.carousel}% image ${c.formatMix.image}% video ${c.formatMix.video}%.`).join("\n")}\n\nACCOUNT CONTEXT:\n${summarizeContext(ctx)}`,

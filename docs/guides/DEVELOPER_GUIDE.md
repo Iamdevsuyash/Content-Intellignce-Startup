@@ -110,7 +110,7 @@ directory itself; for the docs folders, see [docs/README.md](../README.md).
    export async function myService(ctx: WorkspaceContext, input: MyInput, overrides?: AIRequestOverrides) {
      return runAITask<MyOutput>({
        task: "myService", schema: myOutputSchema, overrides, temperature: 0.6,
-       messages: [{ role: "system", content: SYSTEM_PERSONA }, { role: "user", content: `… ${summarizeContext(ctx)}` }],
+       messages: [{ role: "system", content: systemPersona(ctx.workspace) }, { role: "user", content: `… ${summarizeContext(ctx)}` }],
        mock: () => ({ /* deterministic result derived from ctx */ }),
      });
    }

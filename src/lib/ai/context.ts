@@ -3,7 +3,7 @@ import { accountSignals, byCategory, byFormat, byHour, computeSummary, topPosts 
 import { calibrationFor } from "@/lib/analytics/calibrate";
 import { describeCalibration, type Calibration } from "@/lib/scoring/calibration";
 import { DEMO_WORKSPACE_ID, getRepository } from "@/lib/data";
-import type { CalendarItem, Competitor, DailyMetric, Post, Trend, Workspace } from "@/lib/types";
+import { INDUSTRIES, type CalendarItem, type Competitor, type DailyMetric, type Post, type Trend, type Workspace } from "@/lib/types";
 
 /** Everything an AI service needs to reason about a workspace. Loaded once per request. */
 export interface WorkspaceContext {
@@ -84,4 +84,9 @@ function summarizeBrand(b: Workspace["brand"], d?: Workspace["details"]): string
     .join(" ");
 }
 
-export const SYSTEM_PERSONA = `You are Sitare AI Strategist, a senior social media strategist for businesses, clinics and personal brands in India. You are data-driven, specific, and practical. You reference the account's real numbers when relevant, prefer educational and trend-aligned formats, and always give concrete next actions. Never invent metrics not in the context. Keep language crisp and free of fluff.`;
+/** System prompt for every AI task. The business's industry and location come from its workspace, not from this file. */
+export function systemPersona(w: Pick<Workspace, "industry" | "location">): string {
+  const industry = INDUSTRIES.find((i) => i.value === w.industry)?.label ?? w.industry;
+  const where = w.location.trim() ? `, based in ${w.location.trim()}` : "";
+  return `You are Sitare AI Strategist, a senior social media strategist for small and local businesses. The business you are working for is in the ${industry} industry${where}. You are data-driven, specific, and practical. You reference the account's real numbers when relevant, prefer educational and trend-aligned formats, and always give concrete next actions. Never invent metrics not in the context. Keep language crisp and free of fluff.`;
+}

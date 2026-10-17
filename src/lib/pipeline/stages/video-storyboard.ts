@@ -7,7 +7,7 @@
  * inside the 15–30 s window.
  */
 import { runAITask, type AITaskResult } from "@/lib/ai/client";
-import { SYSTEM_PERSONA, summarizeBusiness } from "@/lib/ai/context";
+import { systemPersona, summarizeBusiness } from "@/lib/ai/context";
 import type { Asset, GenerationInput, Workspace } from "@/lib/types";
 import {
   MOTIONS,
@@ -57,7 +57,7 @@ export async function runVideoStoryboardStage(args: VideoStoryboardStageInput, o
     temperature: 0.6,
     maxTokens: 1800,
     messages: [
-      { role: "system", content: SYSTEM_PERSONA },
+      { role: "system", content: systemPersona(workspace) },
       {
         role: "user",
         content: [

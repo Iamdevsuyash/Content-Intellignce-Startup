@@ -8,7 +8,7 @@ import { describe, it } from "node:test";
 import { getDemoDataset } from "../src/lib/demo/seed";
 import { accountSignals } from "../src/lib/analytics/aggregate";
 import type { WorkspaceContext } from "../src/lib/ai/context";
-import { summarizeContext } from "../src/lib/ai/context";
+import { summarizeContext, systemPersona } from "../src/lib/ai/context";
 import { analyzeContent, analyzePost } from "../src/lib/ai/services/analyze-content";
 import { discoverTrends } from "../src/lib/ai/services/discover-trends";
 import { generateContentIdeas } from "../src/lib/ai/services/generate-content";
@@ -96,5 +96,18 @@ describe("AI services (offline mock mode, small sample)", () => {
       assert.ok(r.data.length > 80, `answer for "${q}" is substantive`);
       assert.ok(r.data.includes("**"), "markdown formatting present");
     }
+  });
+});
+
+describe("systemPersona", () => {
+  it("takes industry and location from the workspace instead of hard-coding them", () => {
+    const text = systemPersona({ industry: "real-estate", location: "Lisbon, Portugal" });
+    assert.match(text, /Real Estate/);
+    assert.match(text, /Lisbon, Portugal/);
+    assert.doesNotMatch(text, /India|clinic/i);
+  });
+
+  it("omits the location when the workspace has none", () => {
+    assert.doesNotMatch(systemPersona({ industry: "fitness", location: " " }), /based in/);
   });
 });

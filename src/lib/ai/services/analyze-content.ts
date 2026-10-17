@@ -1,7 +1,7 @@
 import { byCategory, byFormat, computeSummary, deriveActions, deriveInsights } from "@/lib/analytics/aggregate";
 import type { AIRequestOverrides } from "../config";
 import { runAITask } from "../client";
-import { SYSTEM_PERSONA, summarizeContext, type WorkspaceContext } from "../context";
+import { systemPersona, summarizeContext, type WorkspaceContext } from "../context";
 import { contentAnalysisSchema, postAnalysisSchema, type ContentAnalysis, type PostAnalysis } from "../schemas";
 import { CATEGORY_META, FORMAT_META, type Post } from "@/lib/types";
 
@@ -14,7 +14,7 @@ export async function analyzeContent(ctx: WorkspaceContext, overrides?: AIReques
     overrides,
     temperature: 0.4,
     messages: [
-      { role: "system", content: SYSTEM_PERSONA },
+      { role: "system", content: systemPersona(ctx.workspace) },
       {
         role: "user",
         content: `Analyse this account and return JSON with keys: summary (2 sentences), insights (5 items: {id,title,body,impact:"high|medium|low",metric,delta:number,category:"performance|timing|format|audience|trend|competitor"}), actions (5 items: {id,title,description,effort:"low|medium|high",expectedLift,href one of "/generator","/trends","/analytics","/calendar","/competitors","/predict"}), contentScore (0-100), strengths (3), weaknesses (3). Titles must contain a concrete number derived from the data, e.g. "Educational reels perform 42% better than promotional content".\n\n${summarizeContext(ctx)}`,
@@ -56,7 +56,7 @@ export async function analyzePost(ctx: WorkspaceContext, post: Post, overrides?:
     overrides,
     temperature: 0.5,
     messages: [
-      { role: "system", content: SYSTEM_PERSONA },
+      { role: "system", content: systemPersona(ctx.workspace) },
       {
         role: "user",
         content: `Analyse this post and return JSON {verdict, whyItWorked:[3], whatToImprove:[3], repurposeIdeas:[3], score:0-100}.\nPOST: "${post.title}" on ${post.platform} (${post.format}, ${post.category}). Reach ${post.reach} (${rel >= 0 ? "+" : ""}${rel}% vs account avg), likes ${post.likes}, comments ${post.comments}, shares ${post.shares}, saves ${post.saves}, ER ${post.engagementRate}%, posted ${post.hour}:00. Caption: ${post.caption}\n\nACCOUNT CONTEXT:\n${summarizeContext(ctx)}`,

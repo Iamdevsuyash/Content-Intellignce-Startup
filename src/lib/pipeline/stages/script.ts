@@ -5,7 +5,7 @@
 import { compliancePromptLines } from "@/lib/compliance";
 import { languageInstruction } from "@/lib/workspace/language";
 import { runAITask, type AITaskResult } from "@/lib/ai/client";
-import { SYSTEM_PERSONA, summarizeContext, type WorkspaceContext } from "@/lib/ai/context";
+import { systemPersona, summarizeContext, type WorkspaceContext } from "@/lib/ai/context";
 import type { GenerationInput, Tone, Workspace } from "@/lib/types";
 import { COPY_TARGETS, postScriptSchema, type PostScript } from "../schemas";
 import { capitalize, cityOf, clampWords, industryPhrase } from "../text";
@@ -25,7 +25,7 @@ export async function runScriptStage(
     temperature: 0.8,
     maxTokens: 1200,
     messages: [
-      { role: "system", content: SYSTEM_PERSONA },
+      { role: "system", content: systemPersona(workspace) },
       {
         role: "user",
         content: [

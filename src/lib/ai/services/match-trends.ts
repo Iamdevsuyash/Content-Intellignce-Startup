@@ -1,7 +1,7 @@
 import { ideaRules } from "./discover-trends";
 import type { AIRequestOverrides } from "../config";
 import { runAITask } from "../client";
-import { SYSTEM_PERSONA, summarizeContext, type WorkspaceContext } from "../context";
+import { systemPersona, summarizeContext, type WorkspaceContext } from "../context";
 import { trendMatchSchema, type TrendMatch } from "../schemas";
 import { tokens } from "@/lib/trends/normalise";
 import { isObviouslyUnsafe } from "@/lib/trends/safety";
@@ -31,7 +31,7 @@ export async function matchTrends(ctx: WorkspaceContext, candidates: TrendCandid
     temperature: 0.4,
     maxTokens: 4000,
     messages: [
-      { role: "system", content: SYSTEM_PERSONA },
+      { role: "system", content: systemPersona(ctx.workspace) },
       {
         role: "user",
         content: `These are things trending right now. Decide which ones THIS business can post about naturally, and propose content for those.

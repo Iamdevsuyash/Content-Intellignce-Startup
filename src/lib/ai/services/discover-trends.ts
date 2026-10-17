@@ -1,7 +1,7 @@
 import { compliancePromptLines } from "@/lib/compliance";
 import type { AIRequestOverrides } from "../config";
 import { runAITask } from "../client";
-import { SYSTEM_PERSONA, summarizeContext, type WorkspaceContext } from "../context";
+import { systemPersona, summarizeContext, type WorkspaceContext } from "../context";
 import { trendDiscoverySchema, type TrendDiscovery } from "../schemas";
 import type { ContentFormat, Trend } from "@/lib/types";
 
@@ -14,7 +14,7 @@ export async function discoverTrends(ctx: WorkspaceContext, trendIds?: string[],
     overrides,
     temperature: 0.8,
     messages: [
-      { role: "system", content: SYSTEM_PERSONA },
+      { role: "system", content: systemPersona(ctx.workspace) },
       {
         role: "user",
         content: `For each trend below, propose 3 content ideas tailored to this brand. Return JSON {headline, recommendations:[{trendId, ideas:[{title, hook, format:"reel|carousel|image|story|video|text", whyNow}]}]}.\n\nTRENDS:\n${selected.map((t) => `- ${t.id}: ${t.name} (${t.type}, ${t.label}, opportunity ${t.opportunityScore}, growth ${t.growthRate}%, competition ${t.competition}). ${t.description}`).join("\n")}\n\nACCOUNT CONTEXT:\n${summarizeContext(ctx)}${ideaRules(ctx)}`,

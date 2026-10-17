@@ -1,6 +1,6 @@
 import type { AIRequestOverrides } from "../config";
 import { runAITask } from "../client";
-import { SYSTEM_PERSONA, summarizeContext, type WorkspaceContext } from "../context";
+import { systemPersona, summarizeContext, type WorkspaceContext } from "../context";
 import { optimizedContentSchema, type OptimizedContent } from "../schemas";
 import { scoreHook } from "@/lib/scoring/performance-score";
 import type { z } from "zod";
@@ -13,7 +13,7 @@ export async function optimizeContent(ctx: WorkspaceContext, input: z.infer<type
     overrides,
     temperature: 0.7,
     messages: [
-      { role: "system", content: SYSTEM_PERSONA },
+      { role: "system", content: systemPersona(ctx.workspace) },
       {
         role: "user",
         content: `Rewrite this ${input.platform} content to maximise ${input.goal}. Keep the meaning, sharpen the hook, add structure and a CTA. Return JSON {optimized, changes:[{what,why}], hookOptions:[3], hashtags:[8-10 without #], scoreBefore:0-100, scoreAfter:0-100}.\n\nCONTENT:\n${input.content}\n\nACCOUNT CONTEXT:\n${summarizeContext(ctx)}`,

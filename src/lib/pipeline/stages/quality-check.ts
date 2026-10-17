@@ -15,7 +15,7 @@
 import { runAITask, type AITaskResult } from "@/lib/ai/client";
 import { checkCompliance } from "@/lib/compliance";
 import { contentLanguageOf, devanagariShare } from "@/lib/workspace/language";
-import { SYSTEM_PERSONA, summarizeBusiness } from "@/lib/ai/context";
+import { systemPersona, summarizeBusiness } from "@/lib/ai/context";
 import type { GenerationInput, Workspace } from "@/lib/types";
 import { TEXT_RULES } from "../compose/layout";
 import {
@@ -447,7 +447,7 @@ async function reviewCopy({ workspace, input, script, storyboard }: QualityCheck
     temperature: 0.1,
     maxTokens: 900,
     messages: [
-      { role: "system", content: SYSTEM_PERSONA },
+      { role: "system", content: systemPersona(workspace) },
       {
         role: "user",
         content: [

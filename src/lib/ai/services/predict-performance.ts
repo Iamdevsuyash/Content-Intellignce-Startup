@@ -1,6 +1,6 @@
 import type { AIRequestOverrides } from "../config";
 import { runAITask } from "../client";
-import { SYSTEM_PERSONA, summarizeContext, type WorkspaceContext } from "../context";
+import { systemPersona, summarizeContext, type WorkspaceContext } from "../context";
 import { predictionNarrativeSchema, type PredictInput, type PredictionNarrative } from "../schemas";
 import { computePerformanceScore, type ScoreResult } from "@/lib/scoring/performance-score";
 import type { ContentCategory, ContentFormat, Platform } from "@/lib/types";
@@ -35,7 +35,7 @@ export async function predictPerformance(ctx: WorkspaceContext, input: PredictIn
     overrides,
     temperature: 0.6,
     messages: [
-      { role: "system", content: SYSTEM_PERSONA },
+      { role: "system", content: systemPersona(ctx.workspace) },
       {
         role: "user",
         content: `A heuristic model scored this idea ${score.score}/100 (grade ${score.grade})${score.calibration ? `, after calibration against this account's own results (${score.calibration.delta >= 0 ? "+" : ""}${score.calibration.delta} points from the raw ${score.rawScore})` : ""}. Factor scores: ${score.factors.map((f) => `${f.label} ${f.score}`).join(", ")}. Expected reach ~${score.expectedReach.mid}, virality ${score.viralityProbability}%.\nIDEA: ${input.idea}\nHOOK: ${input.hook ?? "(none)"}\nPLATFORM/FORMAT: ${input.platform}/${input.format}\n\nReturn JSON {summary (2 sentences explaining the score in plain language), improvedHook (one rewritten hook under 12 words), improvements:[3-4 specific edits], risks:[1-2]}.\n\nACCOUNT CONTEXT:\n${summarizeContext(ctx)}`,

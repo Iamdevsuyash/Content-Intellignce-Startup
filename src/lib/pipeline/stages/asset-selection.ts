@@ -9,7 +9,7 @@
  */
 import { z } from "zod";
 import { runAITask, type AITaskResult } from "@/lib/ai/client";
-import { SYSTEM_PERSONA } from "@/lib/ai/context";
+import { systemPersona } from "@/lib/ai/context";
 import { ACCEPTED_IMAGE_TYPES } from "@/lib/assets/upload";
 import type { Asset, GenerationInput, Workspace } from "@/lib/types";
 import {
@@ -220,7 +220,7 @@ async function chooseWithLLM(workspace: Workspace, input: GenerationInput, scene
     temperature: 0.2,
     maxTokens: 300,
     messages: [
-      { role: "system", content: SYSTEM_PERSONA },
+      { role: "system", content: systemPersona(workspace) },
       {
         role: "user",
         content: [

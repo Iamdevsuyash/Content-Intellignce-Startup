@@ -1,6 +1,6 @@
 import type { AIRequestOverrides } from "../config";
 import { runAITask } from "../client";
-import { SYSTEM_PERSONA, summarizeContext, type WorkspaceContext } from "../context";
+import { systemPersona, summarizeContext, type WorkspaceContext } from "../context";
 import { generatedContentSchema, type GenerateInput, type GeneratedContent } from "../schemas";
 import { computePerformanceScore, inferCategory } from "@/lib/scoring/performance-score";
 import { INDUSTRIES, type ContentFormat, type Industry, type Platform } from "@/lib/types";
@@ -14,7 +14,7 @@ export async function generateContentIdeas(ctx: WorkspaceContext, input: Generat
     temperature: 0.9,
     maxTokens: 2500,
     messages: [
-      { role: "system", content: SYSTEM_PERSONA },
+      { role: "system", content: systemPersona(ctx.workspace) },
       {
         role: "user",
         content: `Create one ready-to-shoot piece of content. Return JSON {hook, idea, script, scenes:[{scene:number,duration:"0-3s",visual,audio}], caption, hashtags:[8-12 without #], cta, predictedScore:0-100, alternativeHooks:[3]}.\nINDUSTRY: ${industryLabel}\nPLATFORM: ${input.platform}\nCONTENT TYPE: ${input.contentType}\nAUDIENCE: ${input.audience}\nTONE: ${input.tone}\n${input.topic ? `TOPIC: ${input.topic}\n` : ""}BRAND: ${input.brandName ?? ctx.workspace.name}, ${input.location ?? ctx.workspace.location}\n\nScript should be 45–60 seconds for reels/videos, or slide-by-slide for carousels. Use Indian English and local references where natural.\n\nACCOUNT CONTEXT:\n${summarizeContext(ctx)}`,

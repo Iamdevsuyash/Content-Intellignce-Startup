@@ -1,6 +1,6 @@
 import type { AIRequestOverrides } from "../config";
 import { runAIText } from "../client";
-import { SYSTEM_PERSONA, summarizeContext, type WorkspaceContext } from "../context";
+import { systemPersona, summarizeContext, type WorkspaceContext } from "../context";
 import type { ChatInput } from "../schemas";
 import { byCategory, byFormat, byHour, computeSummary, fmtNum, topPosts } from "@/lib/analytics/aggregate";
 import { CATEGORY_META } from "@/lib/types";
@@ -22,7 +22,7 @@ export async function strategistChat(ctx: WorkspaceContext, input: ChatInput, ov
     temperature: 0.7,
     maxTokens: 1200,
     messages: [
-      { role: "system", content: `${SYSTEM_PERSONA}\n\nAnswer in Markdown: a short direct answer first, then bullets or a numbered plan. Cite the account's numbers. Keep under 220 words unless asked for a plan.\n\nACCOUNT CONTEXT:\n${summarizeContext(ctx)}` },
+      { role: "system", content: `${systemPersona(ctx.workspace)}\n\nAnswer in Markdown: a short direct answer first, then bullets or a numbered plan. Cite the account's numbers. Keep under 220 words unless asked for a plan.\n\nACCOUNT CONTEXT:\n${summarizeContext(ctx)}` },
       ...history.map((m) => ({ role: m.role, content: m.content })),
     ],
     mock: () => mockReply(ctx, history[history.length - 1]?.content ?? ""),

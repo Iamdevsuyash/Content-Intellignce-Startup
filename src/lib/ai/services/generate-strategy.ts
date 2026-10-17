@@ -1,6 +1,6 @@
 import type { AIRequestOverrides } from "../config";
 import { runAITask } from "../client";
-import { SYSTEM_PERSONA, summarizeContext, type WorkspaceContext } from "../context";
+import { systemPersona, summarizeContext, type WorkspaceContext } from "../context";
 import { strategyPlanSchema, type StrategyInput, type StrategyPlan } from "../schemas";
 import { createRng } from "@/lib/demo/rng";
 import { computePerformanceScore } from "@/lib/scoring/performance-score";
@@ -14,7 +14,7 @@ export async function generateContentStrategy(ctx: WorkspaceContext, input: Stra
     temperature: 0.8,
     maxTokens: 6000,
     messages: [
-      { role: "system", content: SYSTEM_PERSONA },
+      { role: "system", content: systemPersona(ctx.workspace) },
       {
         role: "user",
         content: `Create a ${input.days}-day content plan starting ${input.startDate} with about ${input.postsPerWeek} posts per week${input.goals?.length ? ` focused on: ${input.goals.join(", ")}` : ""}${input.platforms?.length ? ` on ${input.platforms.join(", ")}` : ""}. Return JSON {theme, pillars:[{name, share:percent, why}], weeklyCadence, items:[{date:"YYYY-MM-DD", time:"HH:mm", title, platform, format, category, hook, notes, predictedScore:0-100, source:"ai"|"trend"}]}. Use the best posting hours, weight toward the top-performing categories/formats and include 4–6 trend-aligned posts. Every date must be within the range.\n\nACCOUNT CONTEXT:\n${summarizeContext(ctx)}`,
