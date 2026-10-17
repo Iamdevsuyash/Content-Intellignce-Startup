@@ -7,10 +7,10 @@ import { toast } from "sonner";
 import { AssetThumb } from "@/components/assets/asset-thumb";
 import { PlatformBadge } from "@/components/shared/badges";
 import { SectionCard } from "@/components/shared/section-card";
+import { SettingsPane, useSettingsSection } from "./settings-layout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
 import { Textarea } from "@/components/ui/textarea";
 import { SPEECH_VOICES } from "@/lib/ai/speech/voices";
 import { updateWorkspaceProfileAction, type ProfileActionResult } from "@/lib/workspace/actions";
@@ -46,21 +46,20 @@ export function WorkspaceSettings({ workspace, logos, lockedReason }: WorkspaceS
     else if (state.error) toast.error(state.error);
   }, [state]);
 
+  const section = useSettingsSection().active;
+  const [colors, setColors] = useState<string[]>(() => COLOR_SLOTS.map((slot, i) => brand.colors[i] ?? slot.fallback));
+  const lock = readOnly ? (
+    <span className="inline-flex items-center gap-1.5 rounded-xl bg-surface px-2 py-1 text-xs text-muted-foreground">
+      <Lock className="size-3" /> {lockedReason}
+    </span>
+  ) : undefined;
+
   return (
-    <SectionCard
-      title="Business & brand"
-      description="Your business profile and brand kit. Every recommendation and generated post uses it."
-      actions={
-        readOnly ? (
-          <span className="inline-flex items-center gap-1.5 rounded-xl bg-surface px-2 py-1 text-xs text-muted-foreground">
-            <Lock className="size-3" /> {lockedReason}
-          </span>
-        ) : undefined
-      }
-    >
-      <form action={formAction}>
-        <fieldset disabled={readOnly || isPending} className="space-y-5">
-          <div className="grid gap-4 sm:grid-cols-2">
+    <form action={formAction}>
+      <fieldset disabled={readOnly || isPending} className="space-y-6">
+        <SettingsPane id="profile">
+          <SectionCard title="Business profile" description="Who you are, what you offer and who you serve. Every recommendation and post uses it." actions={lock}>
+            <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Business name" name="name" defaultValue={workspace.name} required />
             <Field label="Handle" name="handle" defaultValue={workspace.handle} />
             <div className="space-y-1.5">
@@ -86,10 +85,11 @@ export function WorkspaceSettings({ workspace, logos, lockedReason }: WorkspaceS
             <Area label="Target audience" name="targetAudience" defaultValue={brand.targetAudience} rows={2} />
             <Area label="What makes you different (USP)" name="usp" defaultValue={brand.usp} rows={2} />
           </div>
-
-          <Separator />
-
-          <div className="grid gap-4 sm:grid-cols-2">
+          </SectionCard>
+        </SettingsPane>
+        <SettingsPane id="brand">
+          <SectionCard title="Brand look" description="Colours, logo, fonts and tone, so every post looks like yours." actions={lock}>
+            <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="tone">Default tone</Label>
               <select id="tone" name="tone" defaultValue={brand.tone} className={`${SELECT_CLASS} capitalize`}>
@@ -124,13 +124,14 @@ export function WorkspaceSettings({ workspace, logos, lockedReason }: WorkspaceS
             <LogoPicker className="sm:col-span-2" logos={logos} defaultValue={brand.logoAssetId} readOnly={readOnly} />
             <FontSelect label="Heading font" name="headingFont" defaultValue={brand.headingFont} />
             <FontSelect label="Body font" name="bodyFont" defaultValue={brand.bodyFont} />
-            <div className="space-y-1.5 sm:col-span-2">
+            <div className="space-y-3 sm:col-span-2">
               <Label>Brand colours</Label>
               <div className="flex flex-wrap gap-3">
                 {COLOR_SLOTS.map((slot, i) => (
-                  <ColorInput key={slot.label} label={slot.label} defaultValue={brand.colors[i] ?? slot.fallback} />
+                  <ColorInput key={slot.label} label={slot.label} value={colors[i]} onChange={(v) => setColors((cs) => cs.map((x, j) => (j === i ? v : x)))} />
                 ))}
               </div>
+              <BrandPreview name={workspace.name} colors={colors} />
             </div>
             <Area
               className="sm:col-span-2"
@@ -149,18 +150,19 @@ export function WorkspaceSettings({ workspace, logos, lockedReason }: WorkspaceS
               </div>
             </div>
           </div>
+          </SectionCard>
+        </SettingsPane>
 
-          {!readOnly && (
-            <div className="flex justify-end">
-              <Button type="submit" size="lg" className="gap-2 shadow-lg shadow-primary/25">
-                <Save className="size-4" />
-                {isPending ? "Saving…" : "Save profile"}
-              </Button>
-            </div>
-          )}
-        </fieldset>
-      </form>
-    </SectionCard>
+        {!readOnly && (
+          <div hidden={section !== "profile" && section !== "brand"} className="sticky bottom-24 z-10 flex justify-end lg:bottom-6">
+            <Button type="submit" size="lg" className="gap-2 shadow-xl shadow-primary/30">
+              <Save className="size-4" />
+              {isPending ? "Saving…" : "Save profile"}
+            </Button>
+          </div>
+        )}
+      </fieldset>
+    </form>
   );
 }
 
@@ -269,20 +271,35 @@ function LogoOption({ selected, onSelect, label, children }: { selected: boolean
   );
 }
 
-function ColorInput({ label, defaultValue }: { label: string; defaultValue: string }) {
-  const [value, setValue] = useState(defaultValue);
+function ColorInput({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
   return (
     <label className="flex items-center gap-2.5 rounded-full border border-border bg-card px-3.5 py-2 text-sm">
-      <input
-        type="color"
-        name="colors"
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        className="size-7 cursor-pointer rounded-full border-0 bg-transparent p-0"
-      />
+      <input type="color" name="colors" value={value} onChange={(e) => onChange(e.target.value)} className="size-7 cursor-pointer rounded-full border-0 bg-transparent p-0" />
       <span className="font-medium">{label}</span>
       <span className="font-mono text-muted-foreground">{value}</span>
     </label>
+  );
+}
+
+/** Black or white, whichever reads better on the colour. */
+function readableOn(hex: string): string {
+  const n = Number.parseInt(hex.slice(1), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? "#10201d" : "#ffffff";
+}
+
+/** A small stand-in for a post, so the colours can be judged as they are picked. */
+function BrandPreview({ name, colors }: { name: string; colors: string[] }) {
+  const [primary, , accent] = colors;
+  return (
+    <div className="relative flex min-h-36 flex-col justify-between overflow-hidden rounded-3xl p-6" style={{ background: primary, color: readableOn(primary) }} aria-hidden>
+      <span className="text-sm font-semibold opacity-90">{name}</span>
+      <span className="max-w-[16rem] text-2xl font-semibold leading-tight tracking-tight">Your posts will look like this</span>
+      <span className="absolute bottom-5 right-5 size-12 rounded-full" style={{ background: accent }} />
+    </div>
   );
 }
 

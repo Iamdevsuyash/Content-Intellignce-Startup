@@ -250,6 +250,33 @@ export const en = {
     panelChip3: "Made for local businesses",
   },
   settings: {
+    description: "Your business details, brand look, contact and account, in one place.",
+    nav: {
+      label: "Settings sections",
+      profile: "Business profile",
+      brand: "Brand look",
+      contact: "Contact & doctors",
+      publishing: "Publishing",
+      account: "My account",
+      advanced: "Advanced",
+    },
+    completeness: {
+      title: "Your profile is {n}% complete",
+      done: "Your profile is complete",
+      doneBody: "Your posts have everything they need.",
+    },
+    advanced: {
+      note: "These are for whoever sets up the app. Most clinics never need to change anything here.",
+    },
+    account: {
+      title: "My account",
+      description: "Who is signed in and how the app speaks to you.",
+      guest: "Guest",
+      language: "App language",
+      languageHint: "Switch between English and Hindi.",
+      signOut: "Sign out",
+      signIn: "Sign in",
+    },
     details: {
       title: "Contact, hours & doctors",
       description: "Shown exactly as written on your posts. Leave a field empty to keep it off.",
@@ -302,6 +329,9 @@ export const en = {
     },
   },
   retention: {
+    statDue: "Due today",
+    statPatients: "Patients",
+    statOptedOut: "Opted out",
     description: "Who to message today — appointment reminders, follow-ups and check-in nudges — with the message written for you. You send it from your own WhatsApp.",
     lockedDemo: "Demo workspace — sign in to add your own patients",
     lockedViewer: "Viewers can't change the patient list",

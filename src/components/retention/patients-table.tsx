@@ -99,7 +99,7 @@ export function PatientsTable({ contacts, settings, onChanged, onEdit, onAdd, on
       ) : visible.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">{t("retention.noMatch", { query })}</p>
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-border">
+        <div className="hidden overflow-x-auto rounded-2xl border border-border md:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -141,6 +141,43 @@ export function PatientsTable({ contacts, settings, onChanged, onEdit, onAdd, on
             </TableBody>
           </Table>
         </div>
+      )}
+
+      {contacts.length > 0 && visible.length > 0 && (
+        <ul className="space-y-3 md:hidden">
+          {visible.map((c) => (
+            <li key={c.id} className={`rounded-3xl border border-border bg-card p-4 ${c.optedOutAt ? "opacity-60" : ""}`}>
+              <div className="flex items-start gap-3">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-semibold text-accent-foreground" aria-hidden>
+                  {c.name.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase()}
+                </span>
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <div className="text-base font-semibold">{c.name}</div>
+                  <div className="text-sm text-muted-foreground">{formatPhone(c.phone)}</div>
+                  {c.treatment && <div className="text-sm">{c.treatment}</div>}
+                  <div className="pt-1 text-sm text-muted-foreground">{nextUp(c, settings.timeZone, locale, t)}</div>
+                  <div className="flex flex-wrap gap-1 pt-1">
+                    {c.optedOutAt && <Badge variant="destructive">{t("retention.optedOut")}</Badge>}
+                    {!c.optedOutAt && c.consent === "unknown" && <Badge variant="outline">{t("retention.consentUnknown")}</Badge>}
+                  </div>
+                </div>
+              </div>
+              {!settings.readOnly && (
+                <div className="mt-3 flex justify-end gap-1 border-t border-border pt-3">
+                  <Button variant="ghost" size="icon" onClick={() => onEdit(c)} aria-label={t("retention.editLabel", { name: c.name })}>
+                    <Pencil />
+                  </Button>
+                  <Button variant="ghost" size="icon" onClick={() => toggleOptOut(c)} aria-label={c.optedOutAt ? t("retention.listAgainLabel", { name: c.name }) : t("retention.optOutLabel", { name: c.name })}>
+                    {c.optedOutAt ? <BellRing /> : <BellOff />}
+                  </Button>
+                  <Button variant="ghost" size="icon" onClick={() => setDeleting(c)} aria-label={t("retention.deleteLabel", { name: c.name })}>
+                    <Trash2 />
+                  </Button>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
       )}
 
       <Dialog open={Boolean(deleting)} onOpenChange={(open) => !open && setDeleting(null)}>

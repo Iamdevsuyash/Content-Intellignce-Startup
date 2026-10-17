@@ -71,7 +71,7 @@ export function LookStep({ defaults, progress }: { defaults: LookDefaults; progr
         <div className="space-y-3">
           <SectionLabel hint={t("onboarding.look.noLogo")}>{t("onboarding.look.logo")}</SectionLabel>
           <div className="flex items-center gap-4">
-            <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-border bg-muted/40">
+            <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed border-border bg-muted/40">
               {logoId ? (
                 // eslint-disable-next-line @next/next/no-img-element -- a private asset served by our own API
                 <img src={`/api/assets/${logoId}/file`} alt="" className="size-full object-contain" />
@@ -95,7 +95,7 @@ export function LookStep({ defaults, progress }: { defaults: LookDefaults; progr
                 {uploading ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}
                 {uploading ? t("onboarding.look.logoUploading") : logoId ? t("onboarding.look.changeLogo") : t("onboarding.look.uploadLogo")}
               </Button>
-              {logoError && <p className="text-xs text-destructive">{t("onboarding.look.logoFailed")}</p>}
+              {logoError && <p className="text-sm text-destructive">{t("onboarding.look.logoFailed")}</p>}
             </div>
           </div>
           <input type="hidden" name="logoAssetId" value={logoId ?? ""} />

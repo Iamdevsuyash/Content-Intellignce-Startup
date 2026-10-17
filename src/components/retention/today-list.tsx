@@ -139,6 +139,9 @@ function DueCard({ item, settings, onChanged }: { item: DueItem; settings: Board
   return (
     <div className="rounded-3xl border border-border bg-card p-5 sm:p-6">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="mr-1 flex size-11 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-semibold text-accent-foreground" aria-hidden>
+          {contact.name.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase()}
+        </span>
         <span className="text-base font-semibold">{contact.name}</span>
         <span className="text-sm text-muted-foreground">{formatPhone(contact.phone)}</span>
         <Badge variant={kind === "followup" && item.overdueDays > 0 ? "destructive" : "secondary"}>{t(KIND_LABEL[kind])}</Badge>

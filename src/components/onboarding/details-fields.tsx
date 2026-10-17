@@ -38,7 +38,7 @@ export function HoursEditor({ defaultHours }: { defaultHours: OpeningHours[] }) 
         ))}
       </div>
       {hours.map((row, i) => (
-        <div key={i} className="space-y-3 rounded-xl border border-border p-3">
+        <div key={i} className="space-y-4 rounded-2xl border border-border p-4">
           <div className="flex flex-wrap gap-1.5" role="group">
             {WEEKDAYS.map((d) => (
               <button
@@ -46,7 +46,7 @@ export function HoursEditor({ defaultHours }: { defaultHours: OpeningHours[] }) 
                 type="button"
                 aria-pressed={row.days.includes(d)}
                 onClick={() => toggleDay(i, d)}
-                className={cn("min-w-11 rounded-lg border px-2.5 py-2 text-sm transition-colors", row.days.includes(d) ? "border-primary bg-primary/10 font-medium text-primary" : "border-border text-muted-foreground")}
+                className={cn("min-h-11 min-w-12 rounded-full border px-3 py-2 text-sm font-medium transition-colors", row.days.includes(d) ? "border-primary bg-primary/10 font-medium text-primary" : "border-border text-muted-foreground")}
               >
                 {t(`days.${d}`)}
               </button>
@@ -54,11 +54,11 @@ export function HoursEditor({ defaultHours }: { defaultHours: OpeningHours[] }) 
           </div>
           <div className="flex flex-wrap items-end gap-3">
             <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">{t("onboarding.contact.open")}</Label>
+              <Label className="text-sm text-muted-foreground">{t("onboarding.contact.open")}</Label>
               <Input type="time" value={row.open} onChange={(e) => update(i, { open: e.target.value })} className="h-11 w-40 text-base" />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">{t("onboarding.contact.close")}</Label>
+              <Label className="text-sm text-muted-foreground">{t("onboarding.contact.close")}</Label>
               <Input type="time" value={row.close} onChange={(e) => update(i, { close: e.target.value })} className="h-11 w-40 text-base" />
             </div>
             <Button type="button" variant="ghost" onClick={() => setHours((rows) => rows.filter((_, j) => j !== i))} aria-label={t("common.remove")} className="h-11 gap-1.5 text-muted-foreground">
@@ -110,7 +110,7 @@ export function DoctorRows({ defaults, minimum = 1 }: { defaults: DoctorDefault[
   return (
     <div className="space-y-4">
       {rows.map((row) => (
-        <div key={row.key} className="space-y-4 rounded-xl border border-border p-4">
+        <div key={row.key} className="space-y-4 rounded-2xl border border-border p-5">
           <div className="space-y-2">
             <Label htmlFor={`doctor-name-${row.key}`} className="text-sm font-semibold">{t("onboarding.doctors.name")}</Label>
             <Input id={`doctor-name-${row.key}`} name="doctorName" value={row.name} onChange={(e) => patch(row.key, { name: e.target.value })} placeholder={t("onboarding.doctors.namePlaceholder")} maxLength={120} className="h-11 text-base" />
@@ -129,11 +129,11 @@ export function DoctorRows({ defaults, minimum = 1 }: { defaults: DoctorDefault[
           <input type="hidden" name="doctorShow" value={row.show ? "1" : "0"} />
           <div className="flex items-center justify-between gap-3">
             <label className="flex cursor-pointer items-center gap-2 text-sm">
-              <input type="checkbox" checked={row.show} onChange={(e) => patch(row.key, { show: e.target.checked })} className="size-4 accent-[var(--primary)]" />
+              <input type="checkbox" checked={row.show} onChange={(e) => patch(row.key, { show: e.target.checked })} className="size-5 accent-[var(--primary)]" />
               {t("onboarding.doctors.showOnPosts")}
             </label>
             {rows.length > minimum && (
-              <Button type="button" variant="ghost" onClick={() => remove(row.key)} className="h-9 gap-1.5 text-muted-foreground">
+              <Button type="button" variant="ghost" onClick={() => remove(row.key)} className="h-10 gap-1.5 text-muted-foreground">
                 <Trash2 className="size-4" /> {t("onboarding.doctors.removeDoctor")}
               </Button>
             )}
@@ -151,23 +151,23 @@ export function DoctorRows({ defaults, minimum = 1 }: { defaults: DoctorDefault[
 export function ComplianceFields({ aiMark, doctorFooter, showRules = true }: { aiMark: boolean; doctorFooter: boolean; showRules?: boolean }) {
   const t = useT();
   return (
-    <div className="space-y-4 rounded-xl border border-primary/30 bg-primary/5 p-4">
+    <div className="space-y-4 rounded-2xl border border-primary/30 bg-primary/5 p-5">
       <div className="flex items-center gap-2 font-semibold">
         <ShieldCheck className="size-5 text-primary" /> {t("onboarding.doctors.rulesTitle")}
       </div>
       {showRules && <p className="text-sm leading-relaxed text-muted-foreground">{t("onboarding.doctors.rulesBody")}</p>}
       <label className="flex cursor-pointer items-start gap-3">
-        <input type="checkbox" name="doctorFooter" defaultChecked={doctorFooter} className="mt-1 size-4 accent-[var(--primary)]" />
+        <input type="checkbox" name="doctorFooter" defaultChecked={doctorFooter} className="mt-1 size-5 accent-[var(--primary)]" />
         <span>
           <span className="block text-sm font-medium">{t("onboarding.doctors.doctorFooter")}</span>
-          <span className="block text-xs text-muted-foreground">{t("onboarding.doctors.doctorFooterHint")}</span>
+          <span className="block text-[13px] text-muted-foreground">{t("onboarding.doctors.doctorFooterHint")}</span>
         </span>
       </label>
       <label className="flex cursor-pointer items-start gap-3">
-        <input type="checkbox" name="aiMark" defaultChecked={aiMark} className="mt-1 size-4 accent-[var(--primary)]" />
+        <input type="checkbox" name="aiMark" defaultChecked={aiMark} className="mt-1 size-5 accent-[var(--primary)]" />
         <span>
           <span className="block text-sm font-medium">{t("onboarding.doctors.aiMark")}</span>
-          <span className="block text-xs text-muted-foreground">{t("onboarding.doctors.aiMarkHint")}</span>
+          <span className="block text-[13px] text-muted-foreground">{t("onboarding.doctors.aiMarkHint")}</span>
         </span>
       </label>
     </div>

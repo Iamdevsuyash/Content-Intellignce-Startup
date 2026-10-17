@@ -40,6 +40,8 @@ export function AssetLibrary({ initialAssets, lockedReason }: AssetLibraryProps)
   const [filter, setFilter] = useState<AssetType | "all">("all");
   const [editing, setEditing] = useState<Asset | null>(null);
   const [deleting, setDeleting] = useState<Asset | null>(null);
+  // The uploader opens on request; a library with nothing in it starts with it open.
+  const [uploadOpen, setUploadOpen] = useState(initialAssets.length === 0);
   const readOnly = Boolean(lockedReason);
 
   const counts = assets.reduce<Partial<Record<AssetType, number>>>((acc, a) => ({ ...acc, [a.type]: (acc[a.type] ?? 0) + 1 }), {});
@@ -48,6 +50,7 @@ export function AssetLibrary({ initialAssets, lockedReason }: AssetLibraryProps)
 
   const onUploaded = (created: Asset[]) => {
     setAssets((list) => [...created, ...list]);
+    setUploadOpen(false);
     router.refresh();
   };
 
@@ -73,13 +76,20 @@ export function AssetLibrary({ initialAssets, lockedReason }: AssetLibraryProps)
         <div className="inline-flex items-center gap-1.5 rounded-xl bg-surface px-2 py-1 text-xs text-muted-foreground">
           <Lock className="size-3" /> {lockedReason}
         </div>
-      ) : (
-        <UploadPanel onUploaded={onUploaded} />
-      )}
+      ) : uploadOpen ? (
+        <UploadPanel onUploaded={onUploaded} onClose={() => setUploadOpen(false)} />
+      ) : null}
 
       <SectionCard
         title={t("assets.libraryTitle")}
         description={assets.length === 1 ? t("assets.countOne") : t("assets.countMany", { n: assets.length })}
+        actions={
+          !readOnly && !uploadOpen ? (
+            <Button size="lg" className="gap-2 shadow-lg shadow-primary/25" onClick={() => setUploadOpen(true)}>
+              <Upload className="size-4" /> {t("generator.form.addPhotos")}
+            </Button>
+          ) : undefined
+        }
       >
         {assets.length === 0 ? (
           <EmptyState
@@ -154,7 +164,7 @@ export function AssetLibrary({ initialAssets, lockedReason }: AssetLibraryProps)
   );
 }
 
-function UploadPanel({ onUploaded }: { onUploaded: (assets: Asset[]) => void }) {
+function UploadPanel({ onUploaded, onClose }: { onUploaded: (assets: Asset[]) => void; onClose: () => void }) {
   const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
@@ -219,7 +229,15 @@ function UploadPanel({ onUploaded }: { onUploaded: (assets: Asset[]) => void }) 
   };
 
   return (
-    <SectionCard title={t("assets.uploadTitle")} description={t("assets.uploadDescription", { imageMb: IMAGE_MB, videoMb: VIDEO_MB })}>
+    <SectionCard
+      title={t("assets.uploadTitle")}
+      description={t("assets.uploadDescription", { imageMb: IMAGE_MB, videoMb: VIDEO_MB })}
+      actions={
+        <Button type="button" variant="ghost" onClick={onClose}>
+          {t("common.cancel")}
+        </Button>
+      }
+    >
       <form onSubmit={upload} className="grid gap-6 md:grid-cols-[1fr_1fr]">
         <label
           onDragOver={(e) => {
@@ -302,9 +320,15 @@ function AssetCard({ asset, readOnly, onEdit, onDelete }: { asset: Asset; readOn
   return (
     <div className="group overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
       <div className="relative">
-        <AssetThumb asset={asset} className="aspect-square" />
+        {readOnly ? (
+          <AssetThumb asset={asset} className="aspect-square" />
+        ) : (
+          <button type="button" onClick={onEdit} aria-label={t("assets.editLabel")} className="block w-full cursor-pointer">
+            <AssetThumb asset={asset} className="aspect-square" />
+          </button>
+        )}
         {!readOnly && (
-          <div className="absolute right-2 top-2 flex gap-1.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+          <div className="absolute right-2 top-2 flex gap-1.5 transition-opacity sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100">
             <Button size="icon" variant="secondary" className="size-9" onClick={onEdit} aria-label={t("assets.editLabel")}>
               <Pencil className="size-4" />
             </Button>

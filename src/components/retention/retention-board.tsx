@@ -34,6 +34,16 @@ interface RetentionBoardProps {
   apiProvider?: string | null;
 }
 
+/** One number at a glance: how many are due, how many patients, how many have opted out. */
+function StatTile({ label, value, highlight = false }: { label: string; value: number; highlight?: boolean }) {
+  return (
+    <div className={`rounded-3xl border p-4 sm:p-5 ${highlight ? "border-transparent bg-accent text-accent-foreground" : "border-border bg-card"}`}>
+      <div className="text-3xl font-semibold tabular-nums tracking-tight sm:text-4xl">{value}</div>
+      <div className={`mt-1 text-sm ${highlight ? "" : "text-muted-foreground"}`}>{label}</div>
+    </div>
+  );
+}
+
 export function RetentionBoard({ initialContacts, initialDue, clinic, timeZone, defaultLanguage, lockedReason, apiProvider = null }: RetentionBoardProps) {
   const t = useT();
   const [contacts, setContacts] = useState(initialContacts);
@@ -62,6 +72,12 @@ export function RetentionBoard({ initialContacts, initialDue, clinic, timeZone, 
         <p>
           {t("retention.rulesLead")} <b>{t("retention.optOut")}</b> {t("retention.rulesTail")}
         </p>
+      </div>
+
+      <div className="grid grid-cols-3 gap-3 sm:gap-4">
+        <StatTile label={t("retention.statDue")} value={due.length} highlight />
+        <StatTile label={t("retention.statPatients")} value={contacts.length} />
+        <StatTile label={t("retention.statOptedOut")} value={contacts.filter((c) => c.optedOutAt).length} />
       </div>
 
       <Tabs defaultValue={contacts.length === 0 ? "patients" : "today"}>
