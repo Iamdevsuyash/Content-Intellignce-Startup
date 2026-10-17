@@ -15,17 +15,19 @@ import { collectSignals, type CollectOptions } from "./collect";
 import { resolveWorkspaceGeo } from "./location";
 import { matchTrendsToBusiness } from "./match";
 import { festivalAllowlist, mergeEvents } from "./events";
-import { rankSignals, selectCandidates } from "./rank";
+import { loadBaselines } from "./baselines";
+import { utcDay } from "./health";
+import { rankConfigFromEnv, rankSignals, rankSignalsV2, selectCandidates, selectCandidatesV2, topKOverlap, type RankConfig, type RankVersion } from "./rank";
 import { getTrendStore } from "./store";
 import { recordClusters, recordObservations } from "./observe";
-import { priorWeights } from "./registry";
+import { hashId } from "./text";
+import { loadRankWeights, STATIC_WEIGHTS_VERSION, type RankWeights } from "./weights";
 import type { RankedTrend, TrendMatch, TrendScanContent, TrendSignal } from "./types";
 import { buildTrendQuery, businessKeywords } from "./vocabulary";
 
 /** Ranked trends kept in a scan (the UI shows them; the rest is noise). */
 const KEEP_TRENDS = 60;
-/** Version id of the static prior weights (what scans use until adaptive weights exist). */
-export const STATIC_WEIGHTS_VERSION = "static-v1";
+export { STATIC_WEIGHTS_VERSION };
 /** A running scan not updated for this long is treated as dead. */
 export const STALE_SCAN_MS = 4 * 60_000;
 
@@ -35,6 +37,8 @@ export interface ScanOptions extends CollectOptions {
   maxCandidates?: number;
   /** Clock for the whole scan (default: now). */
   now?: number;
+  /** Override `TREND_RANK_V2` / `TREND_SHADOW_MODE` (tests, CLI). */
+  rankConfig?: RankConfig;
   signal?: AbortSignal;
 }
 
@@ -45,6 +49,8 @@ export interface DetailedScan {
   /** Every ranked cluster with full member signals (content.trends keeps only the top ones). */
   ranked: RankedTrend[];
   now: number;
+  rankVersion: RankVersion;
+  weights: RankWeights;
 }
 
 export async function scanTrends(workspace: Workspace, opts: ScanOptions = {}): Promise<TrendScanContent> {
@@ -61,8 +67,25 @@ export async function scanTrendsDetailed(workspace: Workspace, opts: ScanOptions
   const { signals, reports } = await collectSignals(query, opts);
 
   const events = mergeEvents(await (await getTrendStore()).listLocalEvents().catch(() => []));
-  const ranked = rankSignals(signals, { keywords: businessKeywords(workspace), industry: workspace.industry, now, festivalAllowlist: festivalAllowlist(events) });
-  const candidates = selectCandidates(ranked, opts.maxCandidates ?? 30);
+  const rankOpts = { keywords: businessKeywords(workspace), industry: workspace.industry, now, festivalAllowlist: festivalAllowlist(events) };
+  const maxCandidates = opts.maxCandidates ?? 30;
+
+  // v1 is the reference; v2 runs when served or in shadow mode. Both are pure functions of the same signals.
+  const cfg = opts.rankConfig ?? rankConfigFromEnv(process.env);
+  const weights = await loadRankWeights();
+  const runV1 = () => {
+    const ranked = rankSignals(signals, rankOpts);
+    return { ranked, candidates: selectCandidates(ranked, maxCandidates) };
+  };
+  const runV2 = async () => {
+    const baselines = await loadBaselines(signals, location, now);
+    const ranked = rankSignalsV2(signals, { ...rankOpts, weights: weights.weights, baselines });
+    return { ranked, candidates: selectCandidatesV2(ranked, { max: maxCandidates, seed: scanSeed(workspace.id, now) }) };
+  };
+  const served = cfg.serve === "v2" ? await runV2() : runV1();
+  const other = cfg.shadow ? (cfg.serve === "v2" ? runV1() : await runV2()) : null;
+  const { ranked, candidates } = served;
+
   const match = candidates.length
     ? await matchTrendsToBusiness(workspace, location, candidates, { overrides: opts.overrides })
     : { data: { summary: "No trend sources answered; try again in a few minutes.", matches: [] }, meta: { provider: "none", mock: true } };
@@ -81,8 +104,25 @@ export async function scanTrendsDetailed(workspace: Workspace, opts: ScanOptions
     mock: Boolean(match.meta.mock),
     totalSignals: signals.length,
     durationMs: Date.now() - started,
+    rankVersion: cfg.serve,
+    ...(other
+      ? {
+          shadow: {
+            rankVersion: cfg.serve === "v2" ? ("v1" as const) : ("v2" as const),
+            weightsVersion: weights.version,
+            trends: other.ranked.slice(0, 30).map((t) => ({ ...t, signals: [] })),
+            candidateIds: other.candidates.map((t) => t.id),
+            overlapTop10: topKOverlap(ranked.map((t) => t.id), other.ranked.map((t) => t.id), 10),
+          },
+        }
+      : {}),
   };
-  return { content, signals, ranked, now };
+  return { content, signals, ranked, now, rankVersion: cfg.serve, weights };
+}
+
+/** Deterministic exploration seed: the same workspace on the same day explores the same way. */
+export function scanSeed(workspaceId: string, now: number): number {
+  return parseInt(hashId(`${workspaceId}|${utcDay(now)}`), 36) >>> 0;
 }
 
 /** Creates a TrendScan row; run `runTrendScan` afterwards (e.g. in `after()`). */
@@ -98,11 +138,11 @@ export async function runTrendScan(workspaceId: string, scanId: string, opts: Sc
   try {
     const workspace = await repo.getWorkspace(workspaceId);
     if (!workspace) throw new Error("Workspace not found");
-    const { content, signals, now } = await scanTrendsDetailed(workspace, { ...opts, signal: opts.signal ?? AbortSignal.timeout(STALE_SCAN_MS - 30_000) });
+    const { content, signals, now, rankVersion, weights } = await scanTrendsDetailed(workspace, { ...opts, signal: opts.signal ?? AbortSignal.timeout(STALE_SCAN_MS - 30_000) });
     // Learning data: best effort, never fails the scan.
     await recordObservations(signals, content.reports, now);
     await recordClusters(content.trends, workspaceId, scanId, now);
-    return repo.updateTrendScan(workspaceId, scanId, { status: "ready", content, provider: content.provider, error: null, rankVersion: "v1", weightsVersion: STATIC_WEIGHTS_VERSION, weightsSnapshot: priorWeights() });
+    return repo.updateTrendScan(workspaceId, scanId, { status: "ready", content, provider: content.provider, error: null, rankVersion, weightsVersion: weights.version, weightsSnapshot: weights.weights });
   } catch (err) {
     console.error("[sitare/trends] scan failed:", err);
     return repo.updateTrendScan(workspaceId, scanId, { status: "failed", error: err instanceof Error ? err.message : String(err) });

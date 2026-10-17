@@ -239,6 +239,10 @@ export interface RankedTrend {
   sensitivity?: Sensitivity;
   /** Highest industry affinity (0–1) among the cluster's calendar signals. */
   affinity?: number;
+  /** Rank v2: weighted reciprocal-rank-fusion score before normalisation. */
+  fused?: number;
+  /** Rank v2: 0–100 popularity against the source baseline (or within the scan). */
+  popularity?: number;
   /** Deterministic keyword relevance to the business, 0–100. */
   relevance: number;
   signals: TrendSignal[];
@@ -271,6 +275,17 @@ export interface TrendMatch {
   imageCredit?: string;
 }
 
+/** The ranking that was computed beside the served one (TREND_SHADOW_MODE). */
+export interface ShadowRank {
+  rankVersion: "v1" | "v2";
+  weightsVersion: string;
+  /** Top ranked trends of that version (member signals dropped). */
+  trends: RankedTrend[];
+  candidateIds: string[];
+  /** Overlap of the two rankings' top 10 (1 = identical set). */
+  overlapTop10: number;
+}
+
 export interface TrendScanContent {
   location: ResolvedLocation;
   /** Sources queried, with health — makes scraper breakage visible. */
@@ -283,4 +298,7 @@ export interface TrendScanContent {
   mock: boolean;
   totalSignals: number;
   durationMs: number;
+  /** Which ranking produced `trends` and `matches` ("v1" when absent). */
+  rankVersion?: "v1" | "v2";
+  shadow?: ShadowRank;
 }
