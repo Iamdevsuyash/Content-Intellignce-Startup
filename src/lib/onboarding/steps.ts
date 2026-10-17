@@ -66,6 +66,8 @@ export interface OfferingValues {
   services: string[];
   audience: string[];
   goals: string[];
+  /** "What makes you different" (optional). */
+  usp: string;
 }
 
 export const MIN_SERVICES = 2;
@@ -80,6 +82,7 @@ export function parseOffering(formData: FormData): StepResult<OfferingValues> {
       services,
       audience: unique(all(formData, "audience"), 8),
       goals: unique(all(formData, "goals"), 6),
+      usp: text(formData, "usp").slice(0, 500),
     },
   };
 }
@@ -185,6 +188,8 @@ export interface LookValues {
   colors: string[];
   tone: Tone;
   language: ContentLanguage;
+  /** Brand guidelines in the owner's words (optional). */
+  guidelines: string;
   /** Absent = leave unchanged. */
   logoAssetId?: string | null;
 }
@@ -201,6 +206,6 @@ export function parseLook(formData: FormData): StepResult<LookValues> {
   const colors = palette ? palette.colors : all(formData, "colors").filter((c) => HEX.test(c)).slice(0, 3);
   if (!(TONE_CHOICES as readonly string[]).includes(tone) || !CONTENT_LANGUAGE_CODES.includes(language)) return fail("onboarding.saveError");
   const logo = formData.get("logoAssetId");
-  return { ok: true, value: { colors: colors.map((c) => c.toLowerCase()), tone, language, ...(typeof logo === "string" ? { logoAssetId: logo.trim() || null } : {}) } };
+  return { ok: true, value: { colors: colors.map((c) => c.toLowerCase()), tone, language, guidelines: text(formData, "guidelines").slice(0, 1000), ...(typeof logo === "string" ? { logoAssetId: logo.trim() || null } : {}) } };
 }
 

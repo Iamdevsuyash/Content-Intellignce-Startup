@@ -86,7 +86,7 @@ function StepFor({ workspace, locale }: { workspace: Workspace; locale: Locale }
       return (
         <OfferingStep
           options={{ specialties: pickAll(pack.specialties), services: pickAll(pack.services), audiences: pickAll(pack.audiences), goals: pickAll(pack.goals) }}
-          defaults={{ specialties: details.specialties, services: brand.services, audience: brand.targetAudience ? brand.targetAudience.split(", ").filter(Boolean) : [], goals: brand.goals }}
+          defaults={{ specialties: details.specialties, services: brand.services, audience: brand.targetAudience ? brand.targetAudience.split(", ").filter(Boolean) : [], goals: brand.goals, usp: brand.usp }}
           progress={progress}
         />
       );
@@ -112,7 +112,7 @@ function StepFor({ workspace, locale }: { workspace: Workspace; locale: Locale }
       const palette = BRAND_PALETTES.find((p) => p.colors.join() === brand.colors.join());
       return (
         <LookStep
-          defaults={{ paletteId: palette?.id ?? BRAND_PALETTES[0].id, colors: brand.colors, tone: brand.tone, language: contentLanguageOf(brand.language) ?? locale, logoAssetId: brand.logoAssetId }}
+          defaults={{ paletteId: palette?.id ?? BRAND_PALETTES[0].id, colors: brand.colors, tone: brand.tone, language: contentLanguageOf(brand.language) ?? locale, logoAssetId: brand.logoAssetId, guidelines: brand.guidelines }}
           progress={progress}
         />
       );

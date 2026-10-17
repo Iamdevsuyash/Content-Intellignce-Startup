@@ -93,7 +93,7 @@ export async function applyOffering(repo: Repository, workspace: Workspace, v: O
   const focus = v.specialties.slice(0, 4).join(", ");
   return repo.updateWorkspace(workspace.id, {
     description: `${pack.label.en} in ${where}.${focus ? ` ${focus}.` : ""}`,
-    brand: { services: v.services, targetAudience: v.audience.join(", "), goals: v.goals },
+    brand: { services: v.services, targetAudience: v.audience.join(", "), goals: v.goals, usp: v.usp },
     details: { specialties: v.specialties, onboarding: { step: advance(workspace, "offering"), completedAt: null } },
   });
 }
@@ -153,7 +153,7 @@ export async function applyDetails(repo: Repository, workspace: Workspace, v: { 
 export async function applyLook(repo: Repository, workspace: Workspace, v: LookValues, now = new Date()): Promise<Workspace> {
   const others = workspace.details.customerLanguages.filter((l) => l !== v.language);
   return repo.updateWorkspace(workspace.id, {
-    brand: { colors: v.colors, tone: v.tone, language: languageName(v.language), ...(v.logoAssetId !== undefined ? { logoAssetId: v.logoAssetId } : {}) },
+    brand: { colors: v.colors, tone: v.tone, language: languageName(v.language), guidelines: v.guidelines, ...(v.logoAssetId !== undefined ? { logoAssetId: v.logoAssetId } : {}) },
     details: { customerLanguages: [v.language, ...others], onboarding: { step: ONBOARDING_STEPS.length, completedAt: now.toISOString() } },
   });
 }

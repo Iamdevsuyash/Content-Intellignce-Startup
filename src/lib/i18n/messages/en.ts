@@ -106,6 +106,10 @@ export const en = {
     step: "Step {n} of {total}",
     welcome: "Hi {name}!",
     saveError: "We could not save this step. Please check the details and try again.",
+    extra: {
+      title: "Additional Business Details",
+      hint: "Anything we might have missed. You can skip this.",
+    },
     language: {
       title: "Choose your language",
       subtitle: "You can change it any time. You can type in Hindi, English or Hinglish.",
@@ -134,6 +138,8 @@ export const en = {
       services: "Services you offer",
       audience: "Who comes to you?",
       goals: "What do you want from social media?",
+      usp: "What makes you different?",
+      uspPlaceholder: "e.g. Same-day appointments and clear pricing",
       addOwn: "Add your own",
       addPlaceholder: "Type and press Add",
       needServices: "Choose at least two services so posts can be about what you do.",
@@ -194,6 +200,8 @@ export const en = {
       coloursHint: "Pick a set that suits your brand.",
       writeIn: "Write posts in",
       writeInHint: "You can change the language for each post.",
+      guidelines: "Brand guidelines",
+      guidelinesPlaceholder: "e.g. Always use a warm, simple tone. Never use stock photos of doctors.",
     },
     finish: {
       title: "You are all set",

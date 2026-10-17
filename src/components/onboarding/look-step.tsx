@@ -3,6 +3,8 @@
 import { Check, ImagePlus, Loader2 } from "lucide-react";
 import { useActionState, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { lookAction, type StepState } from "@/app/onboarding/actions";
 import { useLocale, useT } from "@/lib/i18n/client";
 import { BRAND_PALETTES } from "@/lib/onboarding/palettes";
@@ -10,7 +12,7 @@ import { brandThemeCss } from "@/lib/theme/brand-theme";
 import { TONE_CHOICES } from "@/lib/onboarding/steps";
 import { CONTENT_LANGUAGES, type ContentLanguage, type Tone } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { ChoiceCard, SectionLabel } from "./fields";
+import { AdditionalDetails, ChoiceCard, SectionLabel } from "./fields";
 import { OnboardingShell, StepFooter } from "./shell";
 
 export interface LookDefaults {
@@ -19,6 +21,7 @@ export interface LookDefaults {
   tone: Tone;
   language: ContentLanguage;
   logoAssetId: string | null;
+  guidelines: string;
 }
 
 const SAMPLE: Record<(typeof TONE_CHOICES)[number], "sampleProfessional" | "sampleFriendly" | "sampleEducational"> = {
@@ -141,6 +144,12 @@ export function LookStep({ defaults, progress }: { defaults: LookDefaults; progr
           </div>
         </div>
 
+        <AdditionalDetails>
+          <div className="space-y-2">
+            <Label htmlFor="guidelines" className="text-sm font-semibold">{t("onboarding.look.guidelines")}</Label>
+            <Textarea id="guidelines" name="guidelines" defaultValue={defaults.guidelines} placeholder={t("onboarding.look.guidelinesPlaceholder")} maxLength={1000} rows={3} className="text-base" />
+          </div>
+        </AdditionalDetails>
         <StepFooter error={state.error ? t(state.error) : undefined} pending={pending || uploading} label={t("common.finish")} />
       </form>
     </OnboardingShell>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
+import { ChevronDown, Plus, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -113,6 +113,36 @@ export function SectionLabel({ children, hint }: { children: ReactNode; hint?: R
     <div className="space-y-0.5">
       <div className="text-sm font-semibold">{children}</div>
       {hint && <div className="text-xs text-muted-foreground">{hint}</div>}
+    </div>
+  );
+}
+
+/**
+ * A collapsed "Additional Business Details (Optional)" block for the bottom of a step's form. The
+ * fields stay mounted while it is closed, so anything already typed is still submitted.
+ */
+export function AdditionalDetails({ children }: { children: ReactNode }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="rounded-xl border border-border">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+      >
+        <span className="space-y-0.5">
+          <span className="block text-sm font-semibold">
+            {t("onboarding.extra.title")} <span className="font-normal text-muted-foreground">({t("common.optional")})</span>
+          </span>
+          <span className="block text-xs text-muted-foreground">{t("onboarding.extra.hint")}</span>
+        </span>
+        <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
+      </button>
+      <div hidden={!open} className="space-y-4 border-t border-border p-4">
+        {children}
+      </div>
     </div>
   );
 }
