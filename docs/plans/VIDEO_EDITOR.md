@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **In progress**: chunks 1–4b built; tips and memes (with image posts) are planned below, polish remains |
+| Status | **In progress**: chunks 1–4c built and meme cards with image posts (M1) built; the meme caption and video overlay (M2) and polish remain |
 | Flag | `videoEditor` in `src/lib/features.ts` |
 | Updated | 2026-10-18 |
 | Branch | `editor-memes-tips` (tips and memes), see [Memes and tips: implementation plan](#memes-and-tips-implementation-plan) |
@@ -27,8 +27,8 @@ step is optional: the caption for a meme **image post** comes from the generator
 | 3b | Cutting tools: preview, filmstrip, two handles, frame steps, split into chunks | done (`gen/video-editor-cut`) |
 | 4a | Light tool (presets, sliders, faithful preview) and the transition picker between parts | done (`gen/video-editor-look`) |
 | 4b | Hook and follow-up templates drawn into the video, including the four local-retail hooks (stock drop, sensory demo, local alternative, secret counter); stock and offers typed by the owner, never invented | done |
-| 4c | Tips strip: rule-based, saved EN and HI text, no model | planned (`editor-memes-tips`, task T) |
-| 5 | Memes: cards drawn by us (text cards, drawn formats, the owner's own images), keyword matching, an image post with a caption and a video overlay | planned (`editor-memes-tips`, tasks M1 and M2) |
+| 4c | Tips strip: rule-based, saved EN and HI text, no model | done, no model (`editor-memes-tips`, task T) |
+| 5 | Memes: cards drawn by us (text cards, drawn formats, the owner's own images), keyword matching, an image post with a caption and a video overlay | M1 done (cards, preview, image post without a caption); M2 (caption, video overlay) planned |
 | 6 | Polish: motion and empty states, i18n (`en.ts` and `hi.ts`), docs | not started |
 
 ## User flow
@@ -237,13 +237,54 @@ the caption). The upload step's wording ("We never analyse your footage") stays 
 - The caption stages are shared with the generator and have uncommitted edits elsewhere; M2 uses only their
   exported entry points.
 
+## Built: tips strip and meme cards
+
+Built on `editor-memes-tips` (tips `6ab1fd6`, memes `3995b2d`); the combined branch passes `npm run check`
+(695 tests). Not yet looked at in a browser.
+
+**Tips** (`src/lib/editor/tips.ts`, `tips-strip.tsx`): `tipsFor(plan)` returns tips in priority order (no hook,
+late hook, short video, long video, long shot, long photo, no closing card, heavy transition, busy memes); each
+rule gives at most one tip and every comparison is strictly "over" the limit. Thresholds are exported constants
+(`LATE_HOOK_SEC` 2, `LONG_SHOT_SEC` 8, `LONG_PHOTO_SEC` 4, `SHORT_VIDEO_SEC` 7, `LONG_VIDEO_SEC` 45,
+`HEAVY_TRANSITION_SHARE` and `BUSY_MEMES_SHARE` one third). The strip sits above the tabs, shows one tip with
+Next tip and Hide, and Hide is all-or-nothing per browser (`sitare.editor.tips.hidden` in localStorage, no way
+to bring it back yet). "First part slow to start" is not a rule because it would mean reading the footage. The
+busy-memes tip cannot fire until memes can be placed in the video (M2).
+
+**Memes (M1)**: `meme-templates.ts` (8 text cards: `pov`, `nobody-me`, `me-vs-me`, `when`, `unpopular`, `me-at`,
+`fun-fact`, `be-like`; 4 drawn formats: `this-vs-that`, `expectation-reality`, `top-bottom`, `caption-bar`; all
+`licence: "own"`; `matchMemes(context, industry?)`; sizes with portrait as the default), `meme-draw.ts`,
+`meme-service.ts`, `meme-route.ts` (logic, so tests can inject the flag and access check) with the thin route
+`/api/editor/meme`, `meme-client.ts` and the Memes tab (`memes-panel.tsx`, `use-meme-preview.ts`, preview
+debounced 400 ms and drawn on the server like the cards). Decisions made while building:
+
+- A card on a flat colour is a PNG; a card over a photo is a JPEG (quality 90), because photographic PNGs are
+  several MB. The asset's mime type follows.
+- The asset schema has no `source` field, so an uploaded picture is marked with the tag `source:uploaded` and in
+  the route's response. Revisit if the asset model gains a field.
+- A fresh upload goes through `POST /api/assets` (type `photo`), so it also appears in Brand Assets.
+- The Memes tab does not pass the profile industry to `matchMemes` yet (needs a small change in `page.tsx`,
+  `editor-studio` and `edit-step`).
+- Image posts are saved as assets only, not in generation history (still an open decision). No caption yet (M2).
+- The transparent video-frame variant of a card is not drawn yet (M2).
+
+## Review before shipping (flagged)
+
+- **Tip thresholds** above are proposals, and the wording of the nine tips, in English and Hindi.
+- **Starter meme content**: the 12 card labels, hints, fixed phrases ("POV:", "Nobody: / Me:", "Unpopular
+  opinion:", "Fun fact:", "X be like:", "This / That / VS", "Expectation / Reality"), the placeholder examples and
+  the tag keywords that drive suggestions.
+- **Hindi** under `editor.tips.*` and `editor.memes.*` is AI-written and needs native review (for example
+  "कल्पना कीजिए:" for "POV:", "मेरी अलग राय:", "का हाल:", "बनाम", "उम्मीद / हक़ीक़त", and हुक, क्लोज़िंग कार्ड, मीम).
+- **Licence notice** next to Upload: "Only use pictures you own or have the right to use."
+
 ## Where things are
 
 - `/editor` (`src/app/(app)/editor/`), listed in the sidebar as **Video Studio** while `videoEditor` is on.
   Without the flag the page is a 404, like the render route.
 - `src/components/editor/`: `editor-studio` (the guided flow), `entry-choice`, `media-step`, `context-step`,
   `edit-step` (Cut, Light and Hook & card tabs over the parts list), `cutter`, `use-filmstrip`, `light-panel`,
-  `cards-panel`, `use-card-preview`, `look-filter`, `parts-list`, `join-picker`. Text lives under `editor.*` in `en.ts` and `hi.ts` (Hindi is
+  `cards-panel`, `use-card-preview`, `memes-panel`, `use-meme-preview`, `tips-strip`, `look-filter`, `parts-list`, `join-picker`. Text lives under `editor.*` in `en.ts` and `hi.ts` (Hindi is
   listed for native review).
 - The first card, *AI-made trending video*, links to `/generator?contentType=video`, so the existing
   generator is untouched.
@@ -277,7 +318,7 @@ the caption). The upload step's wording ("We never analyse your footage") stays 
 
 ## Open work
 
-- **Memes are not drawn yet.** Hooks and follow-up cards are; the render service skips any other overlay and
+- **Memes are not in the video yet** (M2). Hooks and follow-up cards are, and meme cards can be exported as image posts; the render service skips any other overlay and
   reports it in `skippedOverlays` (also when a card's required blank is empty).
 - **No facts strip.** The generator adds the doctor and contact strip that regulated businesses must show;
   the editor does not, because the footage is the owner's own. A clinic should add a follow-up card with its
