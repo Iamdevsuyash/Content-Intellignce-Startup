@@ -12,9 +12,10 @@ read the header and the *Status* table and skip the rest unless you are working 
 | [Manual video editor](VIDEO_EDITOR.md) | C | `videoEditor` | **In progress**: chunks 1–4b done | Tips strip, memes, polish |
 | [Onboarding and local-business focus](ONBOARDING.md) | A | core | **Built**, phases 0–3 mostly | Smart prefill, PWA and share, pilot with clinics |
 | [Retention (WhatsApp follow-ups)](RETENTION.md) | D | `retention` | **Phase 0 built**, phase 1 foundation built | Run the Twilio adapter live; opt-in capture; phases 2–3 |
+| [Local trends for Content Ideas](TRENDS.md) | B | core | **Built**, not shipped | Release checklist; then trend → post, customer languages |
 
 `feature/live-trend-pipeline` was merged on 2026-10-18 as improvements to the trend fetcher (location model,
-festival calendar, source health; see [ARCHITECTURE](../reference/ARCHITECTURE.md#trend-ingestion)); its on-demand
+festival calendar, source health; see [TRENDS](TRENDS.md)); its on-demand
 scan, ranking v2 and learning loop stay on that branch, and its phase-0 audit is in
 [history/TREND_PIPELINE_AUDIT](../history/TREND_PIPELINE_AUDIT.md). The same branch brought the Business Co-worker,
 Customers / Patients, Appointments, Stock & Margins and plans, off behind flags ([MVP_SCOPE](../MVP_SCOPE.md)).
