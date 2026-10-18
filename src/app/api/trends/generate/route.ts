@@ -7,6 +7,7 @@ import { MAX_ACTIVE_PER_WORKSPACE, countActiveGenerations, runGeneration } from 
 import { matchToGenerationInput, type TrendScanContent } from "@/lib/trend-intel";
 import { recordTrendGeneration } from "@/lib/trend-intel/feedback";
 import { PLATFORMS } from "@/lib/types";
+import { FEATURES } from "@/lib/features";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -25,6 +26,7 @@ const schema = z.object({
  */
 export async function POST(req: Request) {
   try {
+    if (!FEATURES.trends) throw new ApiError("Not found", 404);
     const { workspaceId, userId } = await resolveWorkspaceFromRequest(req, { requireWrite: true, allowDemoWrite: true });
     const { scanId, trendId, platform, notes } = await parseBody(req, schema);
     const repo = await getRepository();

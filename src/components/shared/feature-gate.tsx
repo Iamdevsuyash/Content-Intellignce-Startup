@@ -1,13 +1,15 @@
 import { Lock } from "lucide-react";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { FEATURES, hasFeature, PLANS, requiredPlan, segmentOf, type FeatureKey } from "@/lib/plans";
+import { FEATURES, hasFeature, moduleEnabled, PLANS, requiredPlan, segmentOf, type FeatureKey } from "@/lib/plans";
 import type { Workspace } from "@/lib/types";
 
-/** Renders children when the workspace's plan includes `feature`, otherwise an upgrade card. */
+/** Renders children when the workspace's plan includes `feature`, otherwise an upgrade card; 404 while its module is off. */
 export function FeatureGate({ workspace, feature, children }: { workspace: Workspace; feature: FeatureKey; children: ReactNode }) {
+  if (!moduleEnabled(feature)) notFound();
   if (hasFeature(workspace, feature)) return <>{children}</>;
   const plan = requiredPlan(workspace.industry, feature);
   const def = FEATURES[feature];

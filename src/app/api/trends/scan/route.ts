@@ -1,9 +1,10 @@
 import { after } from "next/server";
 import { z } from "zod";
 import { overridesFromHeaders } from "@/lib/ai/config";
-import { fail, ok, parseBody, resolveWorkspaceFromRequest } from "@/lib/api";
+import { ApiError, fail, ok, parseBody, resolveWorkspaceFromRequest } from "@/lib/api";
 import { getRepository } from "@/lib/data";
 import { failIfStaleScan, runTrendScan, startTrendScan } from "@/lib/trend-intel";
+import { FEATURES } from "@/lib/features";
 
 export const dynamic = "force-dynamic";
 /** The scan runs after the response; scrapers + matching take ~20–60 s. */
@@ -15,6 +16,7 @@ const FRESH_MS = 15 * 60_000;
 /** Latest live trend scan for the workspace (null if none yet). Poll while status is "running". */
 export async function GET(req: Request) {
   try {
+    if (!FEATURES.trends) throw new ApiError("Not found", 404);
     const { workspaceId } = await resolveWorkspaceFromRequest(req);
     const scan = await (await getRepository()).getLatestTrendScan(workspaceId);
     return ok(scan ? await failIfStaleScan(scan) : null);
@@ -28,6 +30,7 @@ const bodySchema = z.object({ force: z.boolean().optional() }).default({});
 /** Starts a scan in the background, or returns the running / still-fresh one. */
 export async function POST(req: Request) {
   try {
+    if (!FEATURES.trends) throw new ApiError("Not found", 404);
     const { workspaceId } = await resolveWorkspaceFromRequest(req, { requireWrite: true, allowDemoWrite: true });
     const { force } = await parseBody(req, bodySchema).catch(() => ({ force: false }));
     const repo = await getRepository();

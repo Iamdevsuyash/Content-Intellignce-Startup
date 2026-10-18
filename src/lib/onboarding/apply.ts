@@ -52,8 +52,6 @@ export async function startOnboarding(repo: Repository, userId: string, v: Busin
     followers: 0,
     platforms: pack.defaultPlatforms,
     timezone: "Asia/Kolkata",
-    // New businesses start on Growth so the co-worker and customer assistant work from day one.
-    plan: "growth",
     brand: { language: languageName(locale), tone: isHealthcare(v.industry) ? "educational" : "friendly" },
     details: {
       address: { line: "", locality: v.locality, city: v.city, state: "", pincode: "" },

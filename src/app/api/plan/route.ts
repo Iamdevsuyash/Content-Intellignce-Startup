@@ -2,11 +2,13 @@ import { z } from "zod";
 import { ApiError, fail, ok, parseBody, resolveWorkspaceFromRequest } from "@/lib/api";
 import { getRepository } from "@/lib/data";
 import { normalizePlan, PLAN_IDS, PLANS, segmentOf } from "@/lib/plans";
+import { FEATURES } from "@/lib/features";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   try {
+    if (!FEATURES.plans) throw new ApiError("Not found", 404);
     const { workspaceId } = await resolveWorkspaceFromRequest(req);
     const ws = await (await getRepository()).getWorkspace(workspaceId);
     if (!ws) throw new ApiError("Workspace not found", 404);
@@ -22,6 +24,7 @@ export async function GET(req: Request) {
  */
 export async function PUT(req: Request) {
   try {
+    if (!FEATURES.plans) throw new ApiError("Not found", 404);
     const { workspaceId, role } = await resolveWorkspaceFromRequest(req, { requireWrite: true, allowDemoWrite: true });
     if (role !== "OWNER" && role !== "VIEWER") throw new ApiError("Only the workspace owner can change the plan", 403);
     const { plan } = await parseBody(req, z.object({ plan: z.enum(PLAN_IDS) }));

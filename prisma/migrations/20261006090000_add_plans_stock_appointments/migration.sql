@@ -96,6 +96,3 @@ CREATE POLICY "workspace_members_can_access_supplierquote" ON "SupplierQuote"
 ALTER TABLE "Appointment" ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "workspace_members_can_access_appointment" ON "Appointment"
   FOR ALL USING (EXISTS (SELECT 1 FROM "WorkspaceMembership" wm WHERE wm."workspaceId" = "Appointment"."workspaceId" AND wm."userId" = auth.uid()::text));
-
--- Existing workspaces keep the features they had before plans existed.
-UPDATE "Workspace" SET "plan" = 'growth';

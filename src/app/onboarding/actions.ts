@@ -67,8 +67,8 @@ export async function offeringAction(_prev: StepState, formData: FormData): Prom
 
 export async function contactAction(_prev: StepState, formData: FormData): Promise<StepState> {
   return onWorkspace(formData, parseContact, async ({ repo, workspace }, v) => {
-    await applyContact(repo, workspace, v);
-    await seedServiceArea(workspace, v.pincode);
+    const updated = await applyContact(repo, workspace, v);
+    await seedServiceArea(updated, v.pincode);
   });
 }
 

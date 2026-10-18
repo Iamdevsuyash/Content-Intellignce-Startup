@@ -30,6 +30,8 @@ interface LocalStore {
 }
 
 export function localAuthEnabled(): boolean {
+  // Accounts live in a local file, so a real deployment with Supabase configured never uses it.
+  if (process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_SUPABASE_URL) return false;
   if (process.env.LOCAL_AUTH === "true") return true;
   if (process.env.LOCAL_AUTH === "false") return false;
   return !process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NODE_ENV !== "production";

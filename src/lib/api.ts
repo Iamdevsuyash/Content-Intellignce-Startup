@@ -8,7 +8,7 @@ import { loadWorkspaceContext, type WorkspaceContext } from "@/lib/ai/context";
 import { DEMO_WORKSPACE_ID, getRepository } from "@/lib/data";
 import { getCurrentUser, WORKSPACE_COOKIE } from "@/lib/auth/session";
 import { getSessionMode } from "@/lib/demo/mode";
-import { FEATURES, hasFeature, PLANS, requiredPlan, type FeatureKey } from "@/lib/plans";
+import { FEATURES, hasFeature, moduleEnabled, PLANS, requiredPlan, type FeatureKey } from "@/lib/plans";
 import type { WorkspaceRole } from "@/lib/types";
 
 export class ApiError extends Error {
@@ -147,6 +147,7 @@ export async function withAI<T>(req: Request, fn: (ctx: WorkspaceContext, overri
  * not include the feature (or 404 when the feature is not offered to its segment).
  */
 export async function requireFeature(workspaceId: string, key: FeatureKey) {
+  if (!moduleEnabled(key)) throw new ApiError("Not found", 404);
   const workspace = await (await getRepository()).getWorkspace(workspaceId);
   if (!workspace) throw new ApiError("Workspace not found", 404);
   if (hasFeature(workspace, key)) return workspace;

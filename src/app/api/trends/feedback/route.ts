@@ -4,6 +4,7 @@ import { getRepository } from "@/lib/data";
 import { logTrendFeedback } from "@/lib/trend-intel/feedback";
 import { FEEDBACK_EVENTS } from "@/lib/trend-intel/learning-store";
 import type { TrendScanContent } from "@/lib/trend-intel/types";
+import { FEATURES } from "@/lib/features";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,7 @@ const schema = z.object({
  */
 export async function POST(req: Request) {
   try {
+    if (!FEATURES.trends) throw new ApiError("Not found", 404);
     const { workspaceId, userId } = await resolveWorkspaceFromRequest(req, { requireWrite: true, allowDemoWrite: true });
     const { scanId, events } = await parseBody(req, schema);
     const scan = await (await getRepository()).getLatestTrendScan(workspaceId);

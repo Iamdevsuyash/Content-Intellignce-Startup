@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { before, describe, it } from "node:test";
 import { appointmentStats, followUpsDue, reminderText, whatsappLink } from "../src/lib/appointments/service";
-import { hasFeature, offeredTo, planFeatures, requiredPlan, segmentOf } from "../src/lib/plans";
+import { FEATURES as MODULES } from "../src/lib/features";
+import { hasFeature, moduleEnabled, offeredTo, planFeatures, requiredPlan, segmentOf } from "../src/lib/plans";
 import { analyzeProduct, creditAdjustedCost, effectiveCost, orderMessage, summarize } from "../src/lib/stock/margins";
 import type { Appointment, Customer, Product, SupplierQuote } from "../src/lib/types";
 
@@ -63,6 +64,13 @@ describe("plans", () => {
     assert.equal(requiredPlan("ecommerce", "appointments"), "pro");
     assert.equal(hasFeature({ industry: "fitness", plan: "bogus" }, "coworker"), false, "unknown plan = starter");
     assert.ok(planFeatures("clinic", "pro").length > planFeatures("clinic", "starter").length);
+  });
+
+  it("ties each plan feature to its module flag", () => {
+    for (const [plan, mod] of [["coworker", "coworker"], ["customers", "customers"], ["prescriptions", "customers"], ["appointments", "appointments"], ["stock", "stock"]] as const) {
+      assert.equal(moduleEnabled(plan), MODULES[mod], plan);
+    }
+    assert.equal(moduleEnabled("content"), true, "the MVP has no module flag");
   });
 });
 

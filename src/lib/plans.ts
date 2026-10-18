@@ -8,6 +8,7 @@
  * Billing is not integrated yet: the plan is a column on Workspace, changed by the owner in
  * Settings → Plan (or by an admin). Prices are list prices shown in the UI.
  */
+import { FEATURES as MODULES, type FeatureKey as ModuleKey } from "@/lib/features";
 import type { Industry } from "@/lib/types";
 
 export type Segment = "clinic" | "business";
@@ -139,6 +140,24 @@ export function hasFeature(ws: { industry: Industry; plan?: string | null }, key
   const min = FEATURES[key].minPlan[segmentOf(ws.industry)];
   if (!min) return false;
   return PLAN_IDS.indexOf(normalizePlan(ws.plan)) >= PLAN_IDS.indexOf(min);
+}
+
+/** Product module (src/lib/features.ts) each plan feature belongs to; while its flag is off the feature does not exist. */
+const MODULE_OF: Partial<Record<FeatureKey, ModuleKey>> = {
+  analytics: "analytics",
+  predict: "predict",
+  competitors: "competitors",
+  strategist: "strategist",
+  coworker: "coworker",
+  customers: "customers",
+  prescriptions: "customers",
+  appointments: "appointments",
+  stock: "stock",
+};
+
+export function moduleEnabled(key: FeatureKey): boolean {
+  const mod = MODULE_OF[key];
+  return !mod || MODULES[mod];
 }
 
 /** Whether the feature exists for this segment at any plan (else it is hidden, not locked). */

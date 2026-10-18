@@ -35,6 +35,14 @@ and the `/api/cron/insights/sync` schedule in `vercel.json`, which returns `skip
 |---|---|---|---|
 | Patient Follow-ups (assisted WhatsApp reminders and recalls) | `/retention`, `/api/retention/*` | `retention` | [RETENTION](plans/RETENTION.md) |
 | Publishing and learning (publish or schedule posts, read results back into recommendations) | `/api/publish`, `/api/social/connection`, the Publish panel in the generator, the Connections card in Settings, the insights cron | `publishing`, `performance` | [ARCHITECTURE](reference/ARCHITECTURE.md) |
+| Business Co-worker (weekly brief and chat) | `/coworker`, `/api/coworker/*` | `coworker` | — |
+| Customers (customer list, tips, the public customer page and its assistant) | `/customers`, `/c/[token]`, `/api/customers/*`, `/api/portal/*`, `/api/assistant/settings` | `customers` | — |
+| Appointments | `/appointments`, `/api/appointments/*` | `appointments` | — |
+| Stock & Margins | `/stock`, `/api/stock/*` | `stock` | — |
+| Paid plans (plan page, plan switch, the plan line in Settings). Every workspace is on `starter` until billing exists; the plan gates only the modules above | `/plan`, `/api/plan` | `plans` | `src/lib/plans.ts` |
+
+Pages of these modules 404 through `FeatureGate` and their API routes through `requireFeature` while the
+module's flag is off (`moduleEnabled` in `src/lib/plans.ts`).
 
 Onboarding, the Hindi/English interface and clinic compliance are part of the Business Profile module, not
 flagged. `src/lib/features.ts` is the source of truth for the live values.

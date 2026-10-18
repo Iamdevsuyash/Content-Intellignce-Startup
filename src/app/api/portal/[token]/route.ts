@@ -2,6 +2,7 @@ import { ApiError, fail, ok, parseBody } from "@/lib/api";
 import { loadPortal, publicPortal } from "@/lib/customers/portal";
 import { portalChatSchema } from "@/lib/customers/schemas";
 import { answerCustomer } from "@/lib/customers/service";
+import { FEATURES } from "@/lib/features";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ token: string }> };
@@ -9,6 +10,7 @@ type Ctx = { params: Promise<{ token: string }> };
 /** Public, token-authenticated: the customer's own messages and assistant thread. */
 export async function GET(_req: Request, { params }: Ctx) {
   try {
+    if (!FEATURES.customers) throw new ApiError("Not found", 404);
     const { token } = await params;
     const view = await loadPortal(token, { markRead: true });
     if (!view) throw new ApiError("This link is no longer valid. Ask the business for a new one.", 404);
@@ -21,6 +23,7 @@ export async function GET(_req: Request, { params }: Ctx) {
 /** Customer asks the assistant a question. Rate-limited per link. */
 export async function POST(req: Request, { params }: Ctx) {
   try {
+    if (!FEATURES.customers) throw new ApiError("Not found", 404);
     const { token } = await params;
     const { message } = await parseBody(req, portalChatSchema);
     const view = await loadPortal(token);

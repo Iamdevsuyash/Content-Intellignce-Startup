@@ -14,7 +14,7 @@ export const FEATURES: Record<FeatureKey, boolean> = {
   /** Content analytics (/analytics) — branch feature/analytics */
   analytics: false,
   /** Trend discovery page (/trends) — branch feature/trends */
-  trends: true,
+  trends: false,
   /** Performance predictor (/predict) — branch feature/predict */
   predict: false,
   /** Competitor benchmarking (/competitors) — branch feature/competitors */
@@ -31,6 +31,16 @@ export const FEATURES: Record<FeatureKey, boolean> = {
   retention: false,
   /** Manual video editor: cut, transitions, hook/meme/follow-up templates (/editor) — part of the MVP, kept as a kill switch; see docs/plans/VIDEO_EDITOR.md */
   videoEditor: true,
+  /** Business co-worker: weekly brief and chat (/coworker) — built on main, off for the MVP */
+  coworker: false,
+  /** Customer list, tips and the public customer portal + assistant (/customers, /c/[token]) — built on main, off for the MVP */
+  customers: false,
+  /** Appointments for clinics (/appointments) — built on main, off for the MVP */
+  appointments: false,
+  /** Stock & margins (/stock) — built on main, off for the MVP */
+  stock: false,
+  /** Paid plans: plan page, plan switch, upgrade prompts (/plan) — built on main, off until billing exists */
+  plans: false,
 };
 
 export type FeatureKey =
@@ -44,7 +54,12 @@ export type FeatureKey =
   | "publishing"
   | "performance"
   | "retention"
-  | "videoEditor";
+  | "videoEditor"
+  | "coworker"
+  | "customers"
+  | "appointments"
+  | "stock"
+  | "plans";
 
 /** Where sign-in, onboarding and the demo entry land. */
 export const HOME_PATH = FEATURES.dashboard ? "/dashboard" : "/generator";
