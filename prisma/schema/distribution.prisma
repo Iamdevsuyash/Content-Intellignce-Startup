@@ -155,3 +155,169 @@ model RetentionOutreach {
   @@index([workspaceId, createdAt])
   @@index([contactId, kind, createdAt])
 }
+
+// ---------------------------------------------------------------------------------------------
+// WhatsApp marketing campaigns (Meta Cloud API). See docs/WHATSAPP_MARKETING.md.
+// Every row carries workspaceId; the application scopes every query by it.
+// ---------------------------------------------------------------------------------------------
+
+/// A workspace's connected WhatsApp Business Account. The access token is encrypted (AES-256-GCM,
+/// bound to the workspace) and never sent to the browser.
+model WaAccount {
+  id                String    @id @default(cuid())
+  workspaceId       String    @unique
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// "meta" | "mock"
+  provider          String
+  wabaId            String
+  /// Webhooks identify the receiving number by this id, which is how an event finds its workspace.
+  phoneNumberId     String    @unique
+  displayPhone      String    @default("")
+  verifiedName      String    @default("")
+  qualityRating     String?
+  secretEnc         String
+  /// "connected" | "invalid" (token rejected by Meta) | "disconnected"
+  status            String    @default("connected")
+  templatesSyncedAt DateTime?
+  connectedAt       DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+/// A customer who may receive marketing messages. Consent is explicit and recorded.
+model WaContact {
+  id            String    @id @default(cuid())
+  workspaceId   String
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name          String
+  /// Digits only with country code.
+  phone         String
+  /// "manual" | "import" | "form" | "whatsapp" ... free text up to 60 chars.
+  source        String    @default("manual")
+  tags          String[]  @default([])
+  /// Business-specific fields, e.g. {"city":"Pune"}. Values are strings.
+  metadata      Json      @default("{}")
+  /// "opted_in" | "unknown" | "opted_out"
+  consentStatus String    @default("unknown")
+  consentAt     DateTime?
+  consentSource String    @default("")
+  optedOutAt    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  recipients WaCampaignRecipient[]
+
+  @@unique([workspaceId, phone])
+  @@index([workspaceId, consentStatus])
+}
+
+/// A message template as approved (or not) by Meta; synced from the WhatsApp Business Account.
+model WaTemplate {
+  id            String    @id @default(cuid())
+  workspaceId   String
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// Meta's template name and language code identify it when sending.
+  name          String
+  language      String
+  /// "MARKETING" | "UTILITY" | "AUTHENTICATION"
+  category      String
+  /// "APPROVED" | "PENDING" | "REJECTED" | "PAUSED" | "DISABLED" ...
+  status        String
+  /// "NONE" | "IMAGE" | "VIDEO" | "DOCUMENT" | "TEXT"
+  headerFormat  String    @default("NONE")
+  headerText    String    @default("")
+  body          String
+  footer        String    @default("")
+  /// Number of {{n}} placeholders in the body.
+  bodyVariables Int       @default(0)
+  syncedAt      DateTime  @default(now())
+
+  campaigns WaCampaign[]
+
+  @@unique([workspaceId, name, language])
+  @@index([workspaceId, status])
+}
+
+/// One marketing campaign: which approved template, what fills its variables, who receives it, when.
+model WaCampaign {
+  id            String     @id @default(cuid())
+  workspaceId   String
+  workspace     Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  title         String
+  templateId    String
+  template      WaTemplate @relation(fields: [templateId], references: [id], onDelete: Restrict)
+  /// [{ "source": "contact.name" | "literal", "value": "..." }] in placeholder order.
+  variables     Json       @default("[]")
+  /// Public https URL of the header image/video when the template has one.
+  mediaUrl      String?
+  /// { "type": "all" } | { "type": "tags", "tags": [...] }
+  audience      Json       @default("{\"type\":\"all\"}")
+  /// "draft" | "scheduled" | "queued" | "sending" | "completed" | "cancelled" | "failed"
+  status        String     @default("draft")
+  scheduledFor  DateTime?
+  launchedAt    DateTime?
+  completedAt   DateTime?
+  /// Estimate shown at confirmation (null when pricing is not configured).
+  estimatedCost Float?
+  costCurrency  String?
+  createdById   String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  recipients WaCampaignRecipient[]
+
+  @@index([workspaceId, createdAt])
+  @@index([status, scheduledFor])
+}
+
+/// One recipient of one campaign. These rows are the send queue: a worker claims `queued` rows.
+model WaCampaignRecipient {
+  id                String     @id @default(cuid())
+  workspaceId       String
+  campaignId        String
+  campaign          WaCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  contactId         String
+  contact           WaContact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  /// Snapshot at enqueue time.
+  phone             String
+  /// "queued" | "sending" | "submitted" | "sent" | "delivered" | "read" | "failed" | "skipped"
+  status            String     @default("queued")
+  attempts          Int        @default(0)
+  nextAttemptAt     DateTime   @default(now())
+  /// Meta's wamid; delivery webhooks are matched on it.
+  providerMessageId String?    @unique
+  /// Raw provider response (token-free), kept for support and audit.
+  providerResponse  Json?
+  errorCode         String?
+  error             String?
+  /// True when a send may or may not have reached Meta (timeout); never retried automatically.
+  outcomeUnknown    Boolean    @default(false)
+  /// From delivery webhooks: whether Meta bills this message and under which category.
+  billable          Boolean?
+  pricingCategory   String?
+  submittedAt       DateTime?
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  readAt            DateTime?
+  failedAt          DateTime?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  @@unique([campaignId, contactId])
+  @@index([workspaceId, campaignId, status])
+  @@index([status, nextAttemptAt])
+}
+
+/// Who did what: account, contact and campaign actions.
+model WaAuditLog {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actorId     String?
+  action      String
+  entityType  String
+  entityId    String?
+  detail      Json      @default("{}")
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, createdAt])
+}

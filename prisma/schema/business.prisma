@@ -46,6 +46,11 @@ model Workspace {
   publications Publication[]
 
   retentionContacts RetentionContact[]
+  waAccount         WaAccount?
+  waContacts        WaContact[]
+  waTemplates       WaTemplate[]
+  waCampaigns       WaCampaign[]
+  waAuditLogs       WaAuditLog[]
 }
 
 enum WorkspaceRole {
