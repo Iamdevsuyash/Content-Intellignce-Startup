@@ -37,6 +37,7 @@ export const en = {
     strategist: "AI Strategist",
     assets: "Brand Assets",
     retention: "Patient Follow-ups",
+    whatsapp: "WhatsApp Campaigns",
     settings: "Settings",
     descDashboard: "Reach, engagement, growth and AI insights",
     descAnalytics: "Every post, filtered, sorted and explained",
@@ -49,6 +50,7 @@ export const en = {
     descStrategist: "Chat with your content strategist",
     descAssets: "Logo, photos and generated images",
     descRetention: "Reminders and recalls to send on WhatsApp",
+    descWhatsapp: "Send offers and updates to opted-in customers",
     descSettings: "Workspace and AI provider",
   },
   workspace: {

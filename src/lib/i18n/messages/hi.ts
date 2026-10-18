@@ -46,6 +46,7 @@ export const hi: Messages = {
     strategist: "AI स्ट्रैटेजिस्ट",
     assets: "ब्रांड फ़ोटो और लोगो",
     retention: "मरीज़ों से संपर्क",
+    whatsapp: "WhatsApp कैंपेन",
     settings: "सेटिंग्स",
     descDashboard: "रीच, एंगेजमेंट, ग्रोथ और AI की सलाह",
     descAnalytics: "हर पोस्ट का हिसाब और उसकी वजह",
@@ -58,6 +59,7 @@ export const hi: Messages = {
     descStrategist: "अपने कंटेंट स्ट्रैटेजिस्ट से बात करें",
     descAssets: "लोगो, फ़ोटो और बनाई गई तस्वीरें",
     descRetention: "WhatsApp पर भेजने के लिए रिमाइंडर और फ़ॉलो-अप",
+    descWhatsapp: "ऑप्ट-इन ग्राहकों को ऑफ़र और अपडेट भेजें",
     descSettings: "वर्कस्पेस और AI की सेटिंग",
   },
   workspace: {

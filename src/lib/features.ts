@@ -28,9 +28,11 @@ export const FEATURES: Record<FeatureKey, boolean> = {
   performance: true,
   /** Patient/customer retention: assisted WhatsApp follow-ups (/retention) — see docs/RETENTION.md */
   retention: true,
+  /** Bulk WhatsApp marketing campaigns through the Meta Cloud API (/whatsapp) — see docs/WHATSAPP_MARKETING.md */
+  whatsappMarketing: true,
 };
 
-export type FeatureKey = "dashboard" | "analytics" | "trends" | "predict" | "competitors" | "calendar" | "strategist" | "publishing" | "performance" | "retention";
+export type FeatureKey = "dashboard" | "analytics" | "trends" | "predict" | "competitors" | "calendar" | "strategist" | "publishing" | "performance" | "retention" | "whatsappMarketing";
 
 /** Where sign-in, onboarding and the demo entry land. */
 export const HOME_PATH = FEATURES.dashboard ? "/dashboard" : "/generator";
