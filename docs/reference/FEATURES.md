@@ -1,9 +1,9 @@
 # Sitare — Feature Reference
 
 > **MVP scope:** `main` ships `/onboarding`, `/settings`, `/assets`, `/ideas`, `/generator` and `/editor`. `/retention`
-> and publishing are built on `main` but off behind their flags. This tree also turns on `/trends` (flag `trends`, with
-> the live trend pipeline) and carries `/coworker`, `/customers`, `/appointments`, `/stock` and `/plan`, gated by plan
-> (`src/lib/plans.ts`). The Overview, Analytics, Predict, Competitors, Calendar and Strategist routes below live on
+> and publishing are built on `main` but off behind their flags, and so are `/coworker`, `/customers`, `/appointments`,
+> `/stock` and `/plan` (flags `coworker`, `customers`, `appointments`, `stock`, `plans`; inside them, access also
+> depends on the plan, `src/lib/plans.ts`). The Overview, Analytics, Predict, Competitors, Calendar and Strategist routes below live on
 > `feature/*` branches; see [MVP_SCOPE.md](../MVP_SCOPE.md).
 > Retention and the video editor are described in their plans ([RETENTION](../plans/RETENTION.md), [VIDEO_EDITOR](../plans/VIDEO_EDITOR.md)), not in this page.
 
@@ -40,8 +40,6 @@ Route handler that sets the `sitare_mode=demo` cookie and redirects to `/dashboa
 - Trend cards with 12-week sparkline and animated meters for Trend Score, Growth Rate, Competition, Industry Relevance, Opportunity Score; platforms, peak window, related hashtags.
 - Detail sheet (also opened by `?trend=<id>`) auto-loads AI content ideas (`POST /api/ai/trends {trendIds}`) with Script it / Predict / Add to calendar actions.
 - "Generate ideas for top 5" panel.
-- **Live trends for your business** (`src/components/trends/live-trends.tsx`, the live trend pipeline; see [TREND_PIPELINE.md](TREND_PIPELINE.md)): *Scan live trends* runs `POST /api/trends/scan` and polls it; shows what is trending around the business with per-source health chips (Google Trends, Google search, news, YouTube Shorts, weather/AQI, festivals, and opt-in sources), ranked trends with their safety verdict, and matched ideas for this business. *Create post from this trend* starts `POST /api/trends/generate` and opens the Generator (`/generator?tab=post`), which shows the running job; *Hide this suggestion* records a dismissal (`POST /api/trends/feedback`).
-- **Confirm your area** banner while the service area seeded at onboarding (PIN code and city) is unconfirmed; confirming saves it through `PUT /api/workspace/location`.
 
 ## `/predict` — Content Performance Predictor
 - Form: idea, optional hook, platform, format, category (auto-detect), posting hour slider, weekday. Prefills from `?idea=&format=` and auto-runs.
@@ -95,9 +93,6 @@ Route handler that sets the `sitare_mode=demo` cookie and redirects to `/dashboa
 ## `/plan` — Plans
 - Three plan cards per segment with included features; `?feature=` highlights the plan that unlocks it. Locked sidebar items and gated pages link here.
 
-## `/admin/trends/sources` — Trend source reliability
-- For `TREND_ADMIN_EMAILS` (any signed-in user in development): per source and area ok / empty / error / 429 rates, latency, item counts against the 7-day median, freshness, agreement and lead-lag between sources, the feedback funnel, weight against prior with history, drift and suggested alerts. The same report: `npm run trends:report`.
-
 ## `/strategist` — Sitare AI Strategist
 - Chat UI with markdown rendering (safe React renderer), typing indicator, suggestion chips for the core questions, `?q=` auto-send, localStorage-persisted conversation, New chat.
 - Context panel with 30-day stats and top trend; every reply shows the provider badge. Backed by `POST /api/ai/chat`.
@@ -105,7 +100,7 @@ Route handler that sets the `sitare_mode=demo` cookie and redirects to `/dashboa
 ## `/settings`
 - Workspace profile (read-only in demo).
 - **AI Provider**: choose auto / Claude / OpenAI / Gemini / mock, model, API key(s) (comma-separated pool for rotation), base URL; saved in the browser and sent per request; "Test connection"; live view of the server-side configuration (`GET /api/ai/config`, keys masked).
-- **Service area** (live trends): PIN code, city, locality, customer languages and radius; shows whether it is confirmed (`GET|PUT /api/workspace/location`).
+- **Service area** (local trends for Content Ideas): PIN code, city, locality, customer languages and radius, seeded from onboarding; shows whether it is confirmed (`GET|PUT /api/workspace/location`).
 - Data: dataset summary and "Reset local data" (dialog-confirmed).
 - Appearance: dark/light toggle (dark default).
 
@@ -125,12 +120,9 @@ Route handler that sets the `sitare_mode=demo` cookie and redirects to `/dashboa
 | `/api/ai/config` | GET/POST | — | config description / connection test |
 | `/api/calendar` | GET/POST/DELETE | CalendarItem \| CalendarItem[] / `{id}` | items |
 | `/api/competitors` | GET/POST/DELETE | add input / `{id}` | competitors |
-| `/api/generations` | GET/POST | — / `{format?, topic, platform?, tone?, notes?, assetIds?, trend?}` | ContentGeneration[] / queued ContentGeneration (202) |
+| `/api/generations` | GET/POST | — / `{format?, topic, platform?, tone?, notes?, assetIds?}` | ContentGeneration[] / queued ContentGeneration (202) |
 | `/api/generations/[id]` | GET | — | ContentGeneration (poll) |
 | `/api/generations/[id]/regenerate` | POST | `{fromStage?, feedback?, edits?, differentPhoto?}` | new version (202) |
-| `/api/trends/scan` | GET/POST | — / `{force?}` | latest TrendScan / scan (202) |
-| `/api/trends/generate` | POST | `{scanId, trendId, platform?, notes?}` | queued ContentGeneration (202) |
-| `/api/trends/feedback` | POST | `{scanId, events[]}` | logged events |
 | `/api/workspace/location` | GET/PUT | — / service area | `{location, confirmed}` |
 | `/api/coworker/brief`, `/api/coworker/chat` | GET/POST | — / `{messages, web?}` | CoworkerBrief / `{reply, sources}` |
 | `/api/customers/*`, `/api/assistant/settings`, `/api/portal/[token]` | various | see [API.md](API.md) | customers, messages, portal |

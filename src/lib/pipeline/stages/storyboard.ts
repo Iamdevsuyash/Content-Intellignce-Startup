@@ -21,7 +21,6 @@ import {
   type TextRole,
 } from "../schemas";
 import { capitalize, cityOf, industryPhrase } from "../text";
-import { trendVisualBrief } from "../trend";
 import { isSceneClip } from "./asset-selection";
 import type { StageOptions } from "./options";
 
@@ -54,7 +53,6 @@ export async function runStoryboardStage(args: StoryboardStageInput, opts: Stage
         content: [
           `You are art-directing ONE branded single-image ${input.platform} post (${IMAGE_POST_SIZE.width}×${IMAGE_POST_SIZE.height}). The copy is final; plan the visual.`,
           `TOPIC: ${input.topic}`,
-          input.trend ? trendVisualBrief(input.trend) : "",
           input.notes ? `EXTRA DIRECTION FROM THE BUSINESS: ${input.notes}` : "",
           `COPY: headline "${script.headline}"; supporting line "${script.supportingLine}"; CTA "${script.cta}".`,
           "",
@@ -207,9 +205,7 @@ export function mockStoryboardDraft(workspace: Workspace, input: GenerationInput
           description: `${capitalize(input.topic.trim())} — shown at ${workspace.name}, a ${industry} business in ${city}.`,
           preferredAssetTypes,
           // The topic is a theme, not words to show: quoted or caption-like phrases get drawn as lettering.
-          imagePrompt: input.trend
-            ? `${input.trend.visualIdea.replace(/[.\s]+$/, "")}, for a ${industry} business in ${workspace.location}, one clear subject, soft natural light, modern and clean`
-            : `Candid photo at a ${industry} business in ${workspace.location}, on the theme of ${input.topic.trim().replace(/["“”«»?!.]/g, "").toLowerCase()}: a friendly, real-looking local setting with one clear subject, soft window light, shallow depth of field, modern and clean`,
+          imagePrompt: `Candid photo at a ${industry} business in ${workspace.location}, on the theme of ${input.topic.trim().replace(/["“”«»?!.]/g, "").toLowerCase()}: a friendly, real-looking local setting with one clear subject, soft window light, shallow depth of field, modern and clean`,
         },
         textPosition: "bottom",
         colorScheme: workspace.brand.colors.length ? "brand" : "dark",

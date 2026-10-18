@@ -13,14 +13,11 @@ read the header and the *Status* table and skip the rest unless you are working 
 | [Onboarding and local-business focus](ONBOARDING.md) | A | core | **Built**, phases 0–3 mostly | Smart prefill, PWA and share, pilot with clinics |
 | [Retention (WhatsApp follow-ups)](RETENTION.md) | D | `retention` | **Phase 0 built**, phase 1 foundation built | Run the Twilio adapter live; opt-in capture; phases 2–3 |
 
-The **live trend pipeline** (Trends page, flag `trends`; merged from `feature/live-trend-pipeline`) is built
-through its phases 0–9 and has no plan file: the design, flags and rollout runbook are in
-[TREND_PIPELINE](../reference/TREND_PIPELINE.md) and the phase-0 audit in
-[history/TREND_PIPELINE_AUDIT](../history/TREND_PIPELINE_AUDIT.md). Open: schedule `/api/cron/trend-weights`
-in `vercel.json`, roll out ranking v2 through shadow mode, have a person review the golden-set labels, and wire
-`approved` / `published` feedback from the publishing screens. The same branch brought the Business Co-worker,
-Customers / Patients, Appointments, Stock & Margins and plans, described in
-[ARCHITECTURE](../reference/ARCHITECTURE.md).
+`feature/live-trend-pipeline` was merged on 2026-10-18 as improvements to the trend fetcher (location model,
+festival calendar, source health; see [ARCHITECTURE](../reference/ARCHITECTURE.md#trend-ingestion)); its on-demand
+scan, ranking v2 and learning loop stay on that branch, and its phase-0 audit is in
+[history/TREND_PIPELINE_AUDIT](../history/TREND_PIPELINE_AUDIT.md). The same branch brought the Business Co-worker,
+Customers / Patients, Appointments, Stock & Margins and plans, off behind flags ([MVP_SCOPE](../MVP_SCOPE.md)).
 
 Publishing and the learning loop are built and off by default (`publishing`, `performance`) but have no plan
 file of their own: the design is in [ARCHITECTURE](../reference/ARCHITECTURE.md) (*Publishing and the learning loop*)
@@ -77,9 +74,6 @@ Moved here from the old *Limitations and roadmap* page; items that belong to one
 ### Milestone 3: competitor and trend intelligence
 - Competitor tracking via YouTube Data API and Instagram Business Discovery; scheduled refresh.
 - Hashtag Search for competition scores; cross-workspace anonymised aggregates as Sitare's own trend index.
-- Bring the two trend systems together: the cron fetcher (`src/lib/trends`, Content Ideas) and the per-business
-  live trend pipeline (`src/lib/trend-intel`, Trends page) fetch some of the same feeds separately; share a
-  source layer and cache before adding more sources ([TREND_PIPELINE](../reference/TREND_PIPELINE.md)).
 
 ### Milestone 4: richer creation
 - An AI clip for one hero shot behind a video-generation abstraction ([VIDEO_PIPELINE](VIDEO_PIPELINE.md), phase 3b).

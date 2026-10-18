@@ -28,7 +28,6 @@ ownership, shared files, database and PR workflow) and [MVP_SCOPE](MVP_SCOPE.md)
 - [API](reference/API.md): HTTP routes with examples
 - [Features](reference/FEATURES.md): route-by-route reference
 - [Limitations](reference/LIMITATIONS.md): what is real, simulated or unproven
-- [Live trend pipeline](reference/TREND_PIPELINE.md): local trend scrapers, ranking, safety, business matching, trend → post, learning loop
 
 ## Plans — `plans/`
 See the [status board and roadmap](plans/README.md).
@@ -36,10 +35,10 @@ See the [status board and roadmap](plans/README.md).
 - [Onboarding and local-business focus](plans/ONBOARDING.md) · [Retention (WhatsApp follow-ups)](plans/RETENTION.md)
 
 ## Research — `research/`
-[Generation tooling](research/GENERATION_TOOLING.md) · [Trend sources](research/TREND_SOURCES.md) · [Live trend scraping status](research/TREND_SCRAPING_STATUS.md) · [Platform data sources](research/DATA_SOURCES.md)
+[Generation tooling](research/GENERATION_TOOLING.md) · [Trend sources](research/TREND_SOURCES.md) · [Platform data sources](research/DATA_SOURCES.md)
 
 ## History — `history/`
-[Build log](history/BUILD_LOG.md) · [Trend pipeline audit](history/TREND_PIPELINE_AUDIT.md) (phase 0 of the live trend pipeline)
+[Build log](history/BUILD_LOG.md) · [Trend pipeline audit](history/TREND_PIPELINE_AUDIT.md) (the teammate branch's starting point; its pipeline stays on `feature/live-trend-pipeline`)
 
 ## Sales — `sales/`
 - [Sitare for Clinics](sales/CLINICS.md): pitch, plans, feature status, demo script

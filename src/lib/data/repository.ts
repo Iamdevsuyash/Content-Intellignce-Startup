@@ -26,6 +26,7 @@ import type {
   GenerationCreate,
   GenerationUpdate,
   LiveTrendInput,
+  LocalEvent,
   Post,
   Publication,
   PublicationCreate,
@@ -35,13 +36,13 @@ import type {
   WorkspaceAiSecret,
   WorkspaceAiSecretRecord,
   Trend,
-  TrendScan,
-  TrendScanUpdate,
   TrendSignal,
   TrendSignalInput,
   TrendSignalSource,
   User,
   Workspace,
+  WorkspaceLocation,
+  WorkspaceLocationInput,
   WorkspaceInput,
   WorkspaceRole,
   WorkspaceUpdate,
@@ -100,11 +101,6 @@ export interface Repository {
   updateBrief(workspaceId: string, briefId: string, data: CoworkerBriefUpdate): Promise<CoworkerBrief | null>;
   getLatestBrief(workspaceId: string): Promise<CoworkerBrief | null>;
 
-  // Live trend scans (newest first)
-  createTrendScan(workspaceId: string, location: string): Promise<TrendScan>;
-  updateTrendScan(workspaceId: string, scanId: string, data: TrendScanUpdate): Promise<TrendScan | null>;
-  getLatestTrendScan(workspaceId: string): Promise<TrendScan | null>;
-
   // Customers / patients — workspace-scoped, except the portal lookup by secret token.
   listCustomers(workspaceId: string): Promise<Customer[]>;
   getCustomer(workspaceId: string, customerId: string): Promise<Customer | null>;
@@ -148,6 +144,15 @@ export interface Repository {
   listAllWorkspaces(): Promise<Workspace[]>;
   /** Replaces the workspace's live trends with a freshly matched set. */
   replaceLiveTrends(workspaceId: string, trends: LiveTrendInput[]): Promise<void>;
+  /** The workspace's primary service area (where its customers are), or null when never set. */
+  getWorkspaceLocation(workspaceId: string): Promise<WorkspaceLocation | null>;
+  saveWorkspaceLocation(workspaceId: string, input: WorkspaceLocationInput): Promise<WorkspaceLocation>;
+  /** Every workspace's primary service area, for the trend fetcher. */
+  listWorkspaceLocations(): Promise<WorkspaceLocation[]>;
+  /** Festivals and local events stored in the database (the bundled calendar is merged in by src/lib/trends/events.ts). */
+  listLocalEvents(): Promise<LocalEvent[]>;
+  /** Upserts by id. */
+  saveLocalEvents(events: LocalEvent[]): Promise<void>;
 
   // Publishing — scoped to the workspace like assets.
   listPublications(workspaceId: string, filter?: { generationId?: string; limit?: number }): Promise<Publication[]>;

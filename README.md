@@ -39,7 +39,7 @@ How a post or video is made: **script → storyboard → asset selection → ima
 
 **Optional modules** — Patient Follow-ups, publishing and the performance sync are built on `main` but off for the MVP (flags `retention`, `publishing`, `performance` in `src/lib/features.ts`). Overview dashboard, Analytics, Predict Performance, Competitors, Content Calendar and AI Strategist are kept off `main`: each lives on its own `feature/*` branch behind a flag and merges back cleanly; see [docs/MVP_SCOPE.md](docs/MVP_SCOPE.md).
 
-**From `feature/live-trend-pipeline`** — the Trends page is on (`trends` flag) with **Live trends for your business**: a per-business trend scan (`src/lib/trend-intel`) that reads local search, news, weather/air and festival signals for the business's PIN code and city, filters unsafe topics, matches trends to the business and turns one into a branded post; it learns source weights from what owners use ([docs/reference/TREND_PIPELINE.md](docs/reference/TREND_PIPELINE.md)). This is separate from the background trend fetcher behind Content Ideas (`src/lib/trends`). The same branch adds the Business Co-worker (`/coworker`), Customers / Patients with a private portal and assistant (`/customers`, `/c/<token>`), Appointments, Stock & Margins and Starter / Growth / Pro plans (`/plan`), a Hugging Face image provider and a local sign-in for development without Supabase.
+**From `feature/live-trend-pipeline`** (merged 2026-10-18) — local trends for Content Ideas: a confirmed service area per business (PIN code → state, city, customer languages, set in onboarding and Settings), and the festival calendar, local weather, state-level search trends and source health added to the trend fetcher (`src/lib/trends`). The same branch brought the Business Co-worker, Customers / Patients with a private portal and assistant, Appointments, Stock & Margins and Starter / Growth / Pro plans, all off for the MVP (flags `coworker`, `customers`, `appointments`, `stock`, `plans`), a Hugging Face image provider and a local sign-in for development without Supabase.
 
 Verification: typecheck, lint and **656 tests in 185 suites** pass (`npm run check`), including real ffmpeg video renders; live runs on Gemini + Cloudflare FLUX.2 klein. Details in [docs/guides/TESTING.md](docs/guides/TESTING.md); known gaps in [docs/reference/LIMITATIONS.md](docs/reference/LIMITATIONS.md).
 
@@ -88,7 +88,6 @@ Without a model key every AI step uses a deterministic offline mock, so the whol
 | [docs/reference/API.md](docs/reference/API.md) | Call the HTTP API (all routes with request/response examples) |
 | [docs/reference/DATA_MODEL.md](docs/reference/DATA_MODEL.md) | Understand the domain types, Prisma schema and demo dataset |
 | [docs/reference/LIMITATIONS.md](docs/reference/LIMITATIONS.md) | Know what is real, what is simulated, and what is unproven |
-| [docs/reference/TREND_PIPELINE.md](docs/reference/TREND_PIPELINE.md) | Understand the live trend scrapers, ranking, safety filter and trend → post pipeline |
 | [docs/plans/README.md](docs/plans/README.md) | See every plan's status and the roadmap (generation, video, editor, onboarding, retention) |
 | [docs/research/](docs/research) | Read the research behind the tool, data-source and trend-source choices |
 | [docs/history/BUILD_LOG.md](docs/history/BUILD_LOG.md) | See how the product was built, step by step |
@@ -130,7 +129,6 @@ Next.js 16 (App Router, React 19) · TypeScript · Tailwind CSS v4 · shadcn/ui 
 | `npm run check` | Typecheck + lint + tests (run before every commit) |
 | `npm run typecheck`, `npm run lint`, `npm run test` | Individual checks |
 | `npm run db:deploy` / `db:push` / `db:migrate` / `db:seed` / `db:studio` / `db:generate` | Prisma / PostgreSQL |
-| `npm run trends:scan` / `trends:pipeline` / `trends:eval` / `trends:report` / `trends:weights` | Live trend pipeline: live scan, end to end to a post, golden-set evaluation, reliability report, nightly weights ([details](docs/reference/TREND_PIPELINE.md#commands)) |
 
 ## Project structure (short)
 
@@ -141,7 +139,6 @@ src/lib/ai         LLM, image and speech abstractions, quotas, AI services
 src/lib/pipeline   Generation stages, orchestrator, composer
 src/lib/video      VideoTimeline renderers (ffmpeg, Shotstack), subtitles
 src/lib/trends     Trend fetcher (cron): sources, ingestion, scoring, matching for Content Ideas
-src/lib/trend-intel Live trend pipeline: per-business scans, ranking, safety, matching, learning loop
 src/lib            also: auth, data repositories, storage, analytics, scoring, demo data
 prisma             Schema, migrations, seed
 tests              Unit and offline end-to-end tests (Node test runner)

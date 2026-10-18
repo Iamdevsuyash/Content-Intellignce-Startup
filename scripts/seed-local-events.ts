@@ -7,8 +7,9 @@
  * Without DATABASE_URL it only validates the bundled files (the app reads them directly anyway).
  */
 import "dotenv/config";
-import { BUNDLED_EVENTS, eventEndMs, eventStartMs, type LocalEvent } from "../src/lib/trend-intel/events";
-import { getTrendStore } from "../src/lib/trend-intel/store";
+import { getRepository } from "../src/lib/data";
+import { BUNDLED_EVENTS, eventEndMs, eventStartMs } from "../src/lib/trends/events";
+import type { LocalEvent } from "../src/lib/types";
 
 export function validateEvents(events: LocalEvent[]): string[] {
   const problems: string[] = [];
@@ -30,12 +31,12 @@ async function main() {
     console.error(problems.join("\n"));
     process.exit(1);
   }
-  const store = await getTrendStore();
-  if (store.kind === "memory") {
+  const repo = await getRepository();
+  if (repo.kind !== "prisma") {
     console.log(`Validated ${BUNDLED_EVENTS.length} bundled events. No database configured, nothing to seed.`);
     return;
   }
-  await store.putLocalEvents(BUNDLED_EVENTS);
+  await repo.saveLocalEvents(BUNDLED_EVENTS);
   console.log(`Seeded ${BUNDLED_EVENTS.length} events into LocalEvent.`);
 }
 

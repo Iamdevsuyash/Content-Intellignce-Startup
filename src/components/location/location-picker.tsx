@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { INDIAN_REGIONS } from "@/lib/trend-intel/regions";
+import { INDIAN_REGIONS } from "@/lib/trends/location/states";
 import { cn } from "@/lib/utils";
 
 export const LANGUAGE_LABELS: Record<string, string> = {

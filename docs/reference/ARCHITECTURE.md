@@ -31,8 +31,7 @@ Browser ── page (RSC) ──► getRepository() ──► StaticRepository |
 | Generation pipeline | `src/lib/pipeline/*` | Stages, orchestrator and composer for image posts and short videos |
 | Video rendering | `src/lib/video/*` | Provider-neutral `VideoTimeline` → MP4; ffmpeg (local) and Shotstack (hosted) renderers; WebVTT subtitles |
 | Speech and music | `src/lib/ai/speech/*`, `src/lib/ai/music/*`, `src/lib/audio/*` | Text-to-speech (Gemini) and background-music (ElevenLabs) abstractions, and PCM/WAV helpers for the narration track and the ducked music bed |
-| Live trend pipeline | `src/lib/trend-intel/*` | On-demand, per-business trend scans: sources, ranking, safety, matching, learning loop (see [TREND_PIPELINE.md](TREND_PIPELINE.md)) |
-| Trend fetcher | `src/lib/trends/*` | Cron-driven global trend signals that become live `Trend` rows for Content Ideas |
+| Trend fetcher | `src/lib/trends/*` | Cron-driven trend signals per region (country, state, city) that become live `Trend` rows for Content Ideas; service areas in `src/lib/trends/location` |
 | Co-worker and customers | `src/lib/coworker/*`, `src/lib/customers/*`, `src/lib/web/*` | Owner's brief and chat; customer/patient portal and assistant; web search abstraction |
 | Plans, stock, appointments | `src/lib/plans.ts`, `src/lib/stock/*`, `src/lib/appointments/*` | Plan/segment feature gating, margin engine, appointment reminders |
 | API | `src/app/api/*` | Zod-validated route handlers; `withAI()` wrapper |
@@ -146,31 +145,6 @@ Vercel Cron, 6-hourly ─► GET /api/cron/trends/match ─► per workspace: ca
 - The cron routes require `Authorization: Bearer $CRON_SECRET` and do nothing in demo mode (no database).
 
 - Asset files sit behind a storage interface (`src/lib/storage/`: private Supabase Storage bucket, or the local filesystem in development). The browser never gets a storage URL directly; `/api/assets/[id]/file` checks workspace access first.
-
-## Live trend pipeline (flag `trends`)
-
-A second, separate trend system: where the trend fetcher above runs on a schedule for everyone and
-feeds Content Ideas, the live trend pipeline (`src/lib/trend-intel/`) scans on demand for **one
-business and its service area**, filters what a brand must not touch, matches trends to the
-business and turns one into a post. It powers the *Live trends for your business* panel on the
-Trends page (`/trends`, restored on this branch with the `trends` flag on; see
-[MVP_SCOPE](../MVP_SCOPE.md)). The two share no tables: the fetcher owns `TrendSignal` /
-`TrendObservation` / `Trend`, the pipeline owns `TrendScan`, `SourceObservation` and the other
-tables in [TREND_PIPELINE.md](TREND_PIPELINE.md#data-model-prisma-all-additive).
-
-```
-Trends page ──POST /api/trends/scan──► TrendScan (running) ──► after(): src/lib/trend-intel
-     │        location (PIN → state, city, languages) → registry sources (parallel, shared cache)
-     │        → rank v1 | v2 + safety → match (LLM or playbook)
-     └── poll GET ◄──────── TrendScan (ready: reports, trends, matches)
-"Create post" ──POST /api/trends/generate──► GenerationInput.trend ──► content generation pipeline
-feedback (shown, dismissed, accepted, generated…) ──► nightly /api/cron/trend-weights ──► SourceReliability
-```
-
-- One adapter per source behind a registry with a legal status per source; only official or public, low-risk sources are on by default (`TREND_SOURCES_ENABLED` opts others in). A failing source is a report row, never a failed scan.
-- **Location**: `WorkspaceLocation` is the confirmed service area. Onboarding's contact step seeds an unconfirmed one from the PIN code and city; the Trends page banner and Settings ask the owner to confirm it (`/api/workspace/location`).
-- Matching uses `runAITask`, so it follows the configured LLM provider; the rules playbook covers the no-key case. Ranking v2, shadow mode and the model safety review are behind env flags.
-- The trend reaches the script and storyboard prompts (`src/lib/pipeline/trend.ts`), and healthcare trend rules are a QC check; the image is always original (trend pictures are references).
 
 ## Business Co-worker
 

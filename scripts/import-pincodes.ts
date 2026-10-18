@@ -12,8 +12,7 @@
 import "dotenv/config";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { INDIAN_REGIONS } from "../src/lib/trend-intel/regions";
-import { arg } from "./cli-args";
+import { INDIAN_REGIONS } from "../src/lib/trends/location/states";
 
 export interface PinRow {
   pincode: string;
@@ -67,7 +66,8 @@ export function buildPins(rows: PinRow[]): Record<string, Entry> {
 }
 
 function main() {
-  const csv = arg("csv");
+  const i = process.argv.indexOf("--csv");
+  const csv = i >= 0 ? process.argv[i + 1] : process.env.npm_config_csv;
   if (!csv) throw new Error("Pass --csv <path>");
   const file = path.resolve("data/india-pincodes.json");
   const data = JSON.parse(readFileSync(file, "utf-8")) as { _note: string; prefixes: unknown; pins: Record<string, unknown> };

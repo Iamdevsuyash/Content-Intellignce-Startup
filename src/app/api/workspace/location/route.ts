@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { ApiError, fail, ok, parseBody, resolveWorkspaceFromRequest } from "@/lib/api";
 import { getRepository } from "@/lib/data";
-import { getTrendStore } from "@/lib/trend-intel/store";
-import { buildWorkspaceLocation, locationFromFreeText, SERVICE_RADIUS_OPTIONS } from "@/lib/trend-intel/workspace-location";
+import { buildWorkspaceLocation, locationFromFreeText, SERVICE_RADIUS_OPTIONS } from "@/lib/trends/location/workspace-location";
 
 export const dynamic = "force-dynamic";
 
@@ -10,10 +9,10 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   try {
     const { workspaceId } = await resolveWorkspaceFromRequest(req);
-    const store = await getTrendStore();
-    const stored = await store.getPrimaryLocation(workspaceId);
+    const repo = await getRepository();
+    const stored = await repo.getWorkspaceLocation(workspaceId);
     if (stored) return ok({ location: stored, confirmed: Boolean(stored.confirmedAt) });
-    const workspace = await (await getRepository()).getWorkspace(workspaceId);
+    const workspace = await repo.getWorkspace(workspaceId);
     const draft = workspace ? locationFromFreeText(workspace.location) : null;
     return ok({ location: draft, confirmed: false });
   } catch (err) {
@@ -40,8 +39,9 @@ export async function PUT(req: Request) {
     const body = await parseBody(req, schema);
     const input = buildWorkspaceLocation({ ...body, confirm: true });
     if (!input) throw new ApiError("Add a PIN code or a city and state.", 400);
-    const saved = await (await getTrendStore()).upsertPrimaryLocation(workspaceId, input);
-    await (await getRepository()).updateWorkspace(workspaceId, { location: `${saved.cityCanonical}, ${saved.stateName}` });
+    const repo = await getRepository();
+    const saved = await repo.saveWorkspaceLocation(workspaceId, input);
+    await repo.updateWorkspace(workspaceId, { location: `${saved.cityCanonical}, ${saved.stateName}` });
     return ok({ location: saved, confirmed: true });
   } catch (err) {
     return fail(err);

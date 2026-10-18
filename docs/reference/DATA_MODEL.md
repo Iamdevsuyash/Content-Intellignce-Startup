@@ -70,13 +70,12 @@ One row per workspace per day: `date`, `reach`, `impressions`, `engagement`, `fo
 ### TrendSignal and TrendObservation
 Raw trending keywords collected by the trend fetcher (`src/lib/trends`), global — not tied to a workspace. `source` (google_trends · gdelt · calendar), normalised `key`, `title`, `kind` (topic · news · seasonal), `region` (`IN`, `IN-UP`), `language`, `traffic` (Google's approximate searches, 0 when unknown), `newsItems[]` ({title, url, source}), `imageUrl?`, `eventDate?` (calendar), `topic?` (the industry a news query was for), `firstSeenAt`, `lastSeenAt`, `seenCount`. Unique on (`source`, `key`, `region`). Each fetch appends a `TrendObservation` (`observedAt`, `traffic`) used for velocity. RLS is enabled with no client policies: only the server reads and writes these tables.
 
-### Live trend pipeline tables (`src/lib/trend-intel`)
-Separate from the trend fetcher's tables above; details in [TREND_PIPELINE.md](TREND_PIPELINE.md#data-model-prisma-all-additive). All in `intelligence.prisma`.
+### WorkspaceLocation, LocalEvent and SourceHealthDaily
+Also used by the trend fetcher; all in `intelligence.prisma`.
 
-- **TrendScan**: one run of the live trend pipeline per workspace (newest first): `status` (`running`/`ready`/`failed`), `location` at scan time, `content` (`TrendScanContent`: resolved location, per-source reports, ranked trends with safety and relevance, business matches, summary, optional `shadow` ranking), `provider`, `error`, `rankVersion` (`v1`/`v2`), `weightsVersion`, `weightsSnapshot`. The in-memory repository keeps the last five per workspace. Migration `20261007120000_add_trend_scans`.
-- **SourceObservation** (table `"SourceObservation"`): one collected signal per fresh fetch (not cache hits): `source`, `geoKey`, `signalId`, `kind`, `title`, `rawVolume?`, `sourceRank?`, `intensity?`, `observedAt`. Basis for per-source popularity baselines; never stores authors or handles. (Called `TrendObservation` on the feature branch before the merge; renamed because the trend fetcher's `TrendObservation` above has the name.)
-- **SourceCache**, **SourceHealthDaily**, **LocalEvent**, **SourceReliability**: global, server-only (RLS on, no policy): the shared per-source answer cache, daily health counters, the festival / local-event calendar, and per-source reliability statistics with the resulting ranking weight per `weightsVersion` and scope.
-- **WorkspaceLocation**, **TrendCluster**, **TrendFeedback**, **TrendPostLink**: per workspace (workspace-membership RLS): the confirmed service area (PIN, state code, city, locality, coordinates, customer languages, radius, `confirmedAt`), the ranked trends a workspace saw per scan, what it did with them (shown, dismissed, accepted, generated, approved, published, with each source's contribution) and generation → trend → post links.
+- **WorkspaceLocation**: a workspace's service area (one primary row): `countryCode`, `stateCode` (`IN-MH`), `stateName`, `district?`, `city`, `cityCanonical` (Bengaluru, not Bangalore), `locality?`, `pincode?`, `lat?`/`lng?`, `geoSource` (`pincode` · `manual` · `backfill`), `customerLanguages[]`, `serviceRadiusKm`, `confirmedAt?`. Seeded unconfirmed by onboarding (or `npm run trends:backfill-locations`), confirmed in Settings. Workspace-membership RLS. `Workspace.location` stays as the free-text original.
+- **LocalEvent**: festivals and local events that extend or override the bundled calendar in `data/local-events/<year>.json`: `name`, `aliases[]`, `kind`, `states[]` (ISO codes), `cities[]` (slugs), `startDate`/`endDate` (IST dates), `leadDays`, `peakDays`, `industryAffinity`, `sensitivity` (`celebration` · `solemn`), `source`. Global, server-only (RLS on, no policy).
+- **SourceHealthDaily**: per trend source, region and day: attempts, ok / empty / error / 429 counts, latency p50/p95 (with the last samples), item count and the newest item's age. Global, server-only.
 
 Migrations `20261018100000_source_cache_health`, `20261018110000_local_events`, `20261018120000_workspace_locations`, `20261018130000_trend_observation_feedback`.
 
@@ -130,15 +129,15 @@ listCalendar · upsertCalendarItem · upsertCalendarItems · deleteCalendarItem
 upsertUser · getUser · createWorkspace · updateWorkspace · getUserWorkspaces · getUserMembership
 listAssets · getAsset · createAsset · updateAsset · deleteAsset · markAssetsUsed
 createGeneration · getGeneration · listGenerations · updateGeneration
-createBrief · updateBrief · getLatestBrief · createTrendScan · updateTrendScan · getLatestTrendScan
+createBrief · updateBrief · getLatestBrief
 listCustomers · getCustomer · getCustomerByToken · createCustomer · updateCustomer · deleteCustomer
 listCustomerMessages · addCustomerMessage · markCustomerMessagesRead · getAssistantSettings · saveAssistantSettings
 listProducts · getProduct · createProduct · updateProduct · deleteProduct · listSupplierQuotes · upsertSupplierQuote · deleteSupplierQuote
 listAppointments · createAppointment · updateAppointment · deleteAppointment
 listTrendSignals · recordTrendSignals · pruneTrendSignals · listAllWorkspaces · replaceLiveTrends
+getWorkspaceLocation · saveWorkspaceLocation · listWorkspaceLocations · listLocalEvents · saveLocalEvents
 ```
 
-The live trend pipeline's location, cache, observation and learning tables sit behind their own store (`src/lib/trend-intel/store.ts`, memory or Postgres), like retention's.
 
 Asset and generation methods are always scoped by `workspaceId`; an id from another workspace behaves as not found. Both tables have RLS policies matching the other workspace-scoped tables.
 

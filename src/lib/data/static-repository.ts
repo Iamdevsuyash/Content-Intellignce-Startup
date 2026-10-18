@@ -13,8 +13,6 @@ import {
   type AssistantSettingsUpdate,
   type CoworkerBrief,
   type CoworkerBriefUpdate,
-  type TrendScan,
-  type TrendScanUpdate,
   type Customer,
   type CustomerInput,
   type CustomerMessage,
@@ -32,6 +30,7 @@ import {
   type GenerationCreate,
   type GenerationUpdate,
   type LiveTrendInput,
+  type LocalEvent,
   type Post,
   type Publication,
   type PublicationCreate,
@@ -47,6 +46,8 @@ import {
   type User,
   type Workspace,
   type WorkspaceInput,
+  type WorkspaceLocation,
+  type WorkspaceLocationInput,
   type WorkspaceRole,
   type WorkspaceUpdate,
 } from "@/lib/types";
@@ -77,7 +78,8 @@ export class StaticRepository implements Repository {
   private liveTrends = new Map<string, Trend[]>();
   private idCounter = 0;
   private briefs = new Map<string, CoworkerBrief[]>();
-  private trendScans = new Map<string, TrendScan[]>();
+  private workspaceLocations = new Map<string, WorkspaceLocation>();
+  private localEvents = new Map<string, LocalEvent>();
   private customers = new Map<string, Customer[]>();
   private customerMessages = new Map<string, CustomerMessage[]>();
   private assistant = new Map<string, AssistantSettings>();
@@ -323,29 +325,6 @@ export class StaticRepository implements Repository {
     return this.briefs.get(workspaceId)?.[0] ?? null;
   }
 
-  /* ---------------------------------- trend scans ---------------------------------- */
-
-  async createTrendScan(workspaceId: string, location: string): Promise<TrendScan> {
-    const now = new Date().toISOString();
-    const scan: TrendScan = { id: `scan_${Date.now()}_${++this.idCounter}`, workspaceId, status: "running", location, content: null, provider: null, error: null, createdAt: now, updatedAt: now };
-    // Keep the last few scans per workspace; older ones are only history.
-    this.trendScans.set(workspaceId, [scan, ...(this.trendScans.get(workspaceId) ?? [])].slice(0, 5));
-    return scan;
-  }
-
-  async updateTrendScan(workspaceId: string, scanId: string, data: TrendScanUpdate): Promise<TrendScan | null> {
-    const list = this.trendScans.get(workspaceId) ?? [];
-    const existing = list.find((s) => s.id === scanId);
-    if (!existing) return null;
-    const updated = { ...existing, ...data, updatedAt: new Date().toISOString() };
-    this.trendScans.set(workspaceId, list.map((s) => (s.id === scanId ? updated : s)));
-    return updated;
-  }
-
-  async getLatestTrendScan(workspaceId: string) {
-    return this.trendScans.get(workspaceId)?.[0] ?? null;
-  }
-
   /* ---------------------------------- customers ---------------------------------- */
 
   async listCustomers(workspaceId: string) {
@@ -570,6 +549,28 @@ export class StaticRepository implements Repository {
       workspaceId,
       trends.map((t) => ({ ...t, id: `live_${Date.now()}_${++this.idCounter}`, origin: "live" as const })),
     );
+  }
+
+  async getWorkspaceLocation(workspaceId: string) {
+    return this.workspaceLocations.get(workspaceId) ?? null;
+  }
+
+  async saveWorkspaceLocation(workspaceId: string, input: WorkspaceLocationInput) {
+    const row: WorkspaceLocation = { ...input, id: this.workspaceLocations.get(workspaceId)?.id ?? `loc_${++this.idCounter}`, workspaceId, isPrimary: true };
+    this.workspaceLocations.set(workspaceId, row);
+    return row;
+  }
+
+  async listWorkspaceLocations() {
+    return [...this.workspaceLocations.values()];
+  }
+
+  async listLocalEvents() {
+    return [...this.localEvents.values()];
+  }
+
+  async saveLocalEvents(events: LocalEvent[]) {
+    for (const e of events) this.localEvents.set(e.id, e);
   }
 
   /* ---------------------------------- publishing ---------------------------------- */

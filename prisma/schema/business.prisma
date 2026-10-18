@@ -50,7 +50,6 @@ model Workspace {
   retentionContacts RetentionContact[]
 
   briefs           CoworkerBrief[]
-  trendScans       TrendScan[]
   locations        WorkspaceLocation[]
   customers        Customer[]
   customerMessages CustomerMessage[]

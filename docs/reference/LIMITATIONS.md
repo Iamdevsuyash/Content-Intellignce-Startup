@@ -1,8 +1,8 @@
 # Limitations
 
-An honest map of what is real, what is simulated, and what is unproven. What comes next is in the [roadmap](../plans/README.md#roadmap). Updated 2026-10-18 (live trend pipeline, co-worker, customers, stock and appointments merged); this page's roadmap moved on 2026-10-17.
+An honest map of what is real, what is simulated, and what is unproven. What comes next is in the [roadmap](../plans/README.md#roadmap). Updated 2026-10-18 (`feature/live-trend-pipeline` merged: location model and festival calendar for the trend fetcher; co-worker, customers, stock, appointments and plans behind flags); this page's roadmap moved on 2026-10-17.
 
-`main` ships the MVP loop (Business Profile, Brand Assets, Content Ideas, the AI Generator) plus the modules whose flags are on in `src/lib/features.ts`; see [MVP_SCOPE.md](../MVP_SCOPE.md). The Trends page is on in this tree (`trends: true`, with the live trend pipeline). The Overview, Analytics, Predict, Competitors, Calendar and Strategist modules are built and live on `feature/*` branches; the rows about them below describe those branches.
+`main` ships the MVP loop (Business Profile, Brand Assets, Content Ideas, the AI Generator) plus the modules whose flags are on in `src/lib/features.ts`; see [MVP_SCOPE.md](../MVP_SCOPE.md). The Overview, Analytics, Predict, Competitors, Calendar and Strategist modules are built and live on `feature/*` branches; the rows about them below describe those branches.
 
 ## What is real today
 
@@ -18,8 +18,7 @@ An honest map of what is real, what is simulated, and what is unproven. What com
 | Cost and provider tracking per stage | Real; list prices in `src/lib/ai/pricing.ts` (models without a published price count as $0) |
 | Provider-agnostic LLM, image and speech layers with key rotation, per-key per-model quotas and model chains | Real (Claude, OpenAI, Gemini; Cloudflare Workers AI; Gemini TTS) |
 | Live trends in Content Ideas (Google Trends RSS, GDELT, Calendarific) matched to each business by one LLM call | Real; runs on Vercel Cron |
-| Live trend pipeline on the Trends page (`src/lib/trend-intel`): local sources by PIN and city, ranking, safety filter, business matching, trend → post, feedback and nightly source weights | Real; default sources need no keys; ranking v2 and the model safety review are behind flags (see [TREND_PIPELINE](TREND_PIPELINE.md)) |
-| Business Co-worker brief and chat | Real; curated playbooks offline, LLM + optional web search when configured |
+| Business Co-worker brief and chat (flag `coworker`, off) | Real; curated playbooks offline, LLM + optional web search when configured |
 | Customer/patient portal with tips, reminders, prescriptions and an assistant | Real; delivery by link + WhatsApp/SMS deep links |
 | Plans (Starter / Growth / Pro), Stock & Margins, Appointments | Real; no payment integration for plans |
 | Local email/password sign-in for development without Supabase (`LOCAL_AUTH`) | Real for development only |
@@ -57,9 +56,8 @@ An honest map of what is real, what is simulated, and what is unproven. What com
 - **Portal tokens are stored as-is** (like a share link) so the business can re-copy the link. Rotate a link if it was sent to the wrong person. Hashing tokens would mean links can be shown only once.
 - **The portal rate limit is per process.** Multi-instance deployments need a shared store.
 - **Prescriptions are delivered, not signed.** They are records of what the practitioner wrote; a digitally signed e-prescription (and ABDM integration) is a follow-up.
-- **Plans have no payments.** Owners switch plans freely in `/plan`.
-- **Live trend pipeline data is partly approximate.** The 2026/27 festival dates, the X WOEID table and the PIN prefix table are from memory or approximate; scraped sources (off by default) can break without notice; embedding clustering has no embedding provider yet; the nightly weights job and the reliability report assume Postgres and the job is not yet in `vercel.json`; `approved` / `published` feedback needs the approving and publishing screens to call `recordGenerationEvent`. The golden-set labels are unreviewed, and on that set ranking v2 is not better than v1, so v1 stays the default. Details: [TREND_PIPELINE](TREND_PIPELINE.md#limitations-and-next-steps).
-- **Two trend systems.** The cron trend fetcher (`src/lib/trends`, Content Ideas) and the live trend pipeline (`src/lib/trend-intel`, Trends page) fetch some of the same sources independently and do not share caches or tables yet.
+- **Plans have no payments.** With the `plans` flag on, owners could switch plans freely in `/plan`; it stays off until billing exists.
+- **Trend location and calendar data are partly approximate.** The 2026/27 festival dates in `data/local-events` were curated by hand and should be checked against a panchang or an official holiday list; the PIN table is prefix-level (most PINs resolve to their state and about 65 metro prefixes to a city) until the official directory is imported (`npm run trends:import-pincodes`).
 - **Predictor is heuristic** (`feature/predict`). Directionally right and explainable, but not trained on outcomes yet.
 - **Not visually regression-tested.** Verification covers typecheck, lint, unit and offline end-to-end tests, builds and live runs, not screenshots.
 

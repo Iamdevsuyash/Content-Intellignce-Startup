@@ -1,4 +1,5 @@
--- Phase 3: hyper-local service area per workspace. Additive; Workspace.location is untouched.
+-- Service area per workspace (PIN, state, city, locality, customer languages) for local trends.
+-- Additive; Workspace.location is untouched.
 CREATE TABLE "WorkspaceLocation" (
     "id" TEXT NOT NULL,
     "workspaceId" TEXT NOT NULL,
@@ -16,8 +17,6 @@ CREATE TABLE "WorkspaceLocation" (
     "geoSource" TEXT NOT NULL DEFAULT 'manual',
     "customerLanguages" TEXT[],
     "serviceRadiusKm" INTEGER NOT NULL DEFAULT 10,
-    "metroCluster" TEXT,
-    "xWoeid" INTEGER,
     "confirmedAt" TIMESTAMP(3),
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP(3) NOT NULL,

@@ -6,7 +6,7 @@ import { DetailsSettings } from "@/components/settings/details-settings";
 import { ConnectionsSettings } from "@/components/settings/connections-settings";
 import { WorkspaceSettings } from "@/components/settings/workspace-settings";
 import { LocationSettings } from "@/components/location/location-settings";
-import { initialLocationFor } from "@/lib/trend-intel/picker-value";
+import { initialLocationFor } from "@/lib/trends/location/picker-value";
 import Link from "next/link";
 import { PageHeader } from "@/components/shared/page-header";
 import { normalizePlan, PLANS } from "@/lib/plans";

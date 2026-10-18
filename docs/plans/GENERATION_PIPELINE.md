@@ -33,7 +33,7 @@ Business Profile → Content Topic → Script → Storyboard → Asset Selection
 | — | Image quality pass: Gemini thinking headroom, JSON repair round, vision review of backgrounds (2026-10-07) | ✅ |
 | — | Short video phases 1, 2, 2b, 2c, 3a (2026-10-07 → 10-12) | ✅ see [VIDEO_PIPELINE](VIDEO_PIPELINE.md) |
 | — | AI quotas and model chains (2026-10-08) | ✅ |
-| — | Posts from a live trend; Hugging Face image provider (2026-10-07, merged from `feature/live-trend-pipeline` 2026-10-18) | ✅ |
+| — | Hugging Face image provider (2026-10-07, merged from `feature/live-trend-pipeline` 2026-10-18) | ✅ |
 
 ## Decisions
 
@@ -158,7 +158,7 @@ Optional or deferred; priorities live in the [roadmap](README.md#roadmap).
   `/infer` endpoint (submit → stream → download), FLUX-friendly sizes, WebP converted to PNG with
   sharp. Works without `HF_TOKEN` inside a small anonymous ZeroGPU quota; a refused Space falls
   back to the mock with the quota reason. Chosen automatically after Cloudflare when `HF_TOKEN` is
-  set (`HF_IMAGE_SPACE` picks another Space). Tests: `tests/trend-platform.test.ts`.
+  set (`HF_IMAGE_SPACE` picks another Space). Tests: `tests/hf-image-local-auth.test.ts`.
 - ✅ Config: `IMAGE_PROVIDER`, `IMAGE_MODEL`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`,
   `CLOUDFLARE_AI_BASE_URL`, `IMAGE_FALLBACK_TO_MOCK` (see CONFIGURATION.md).
 - ✅ Tests: `tests/image-providers.test.ts` (fetch stubbed, no network).
@@ -310,16 +310,3 @@ Per-key, per-model request budgets (`src/lib/ai/quota.ts`, Gemini free-tier limi
 `AI_RATE_LIMITS` to override), round-robin key rotation, Gemini 429 details respected, and model
 chains that fall back through other Flash models and then Flash-Lite; frequent tasks start on
 Flash-Lite. TTS uses the same budgets. See CONFIGURATION.md → *Rate limits and key rotation*.
-
-### ✅ Posts from a live trend (2026-10-07, merged 2026-10-18)
-Built on `feature/live-trend-pipeline` and merged into this structure. `GenerationInput.trend`
-(`src/lib/pipeline/input.ts`, `trend.ts`: title, angle, hook, local connection, format and visual
-notes, hashtags, sources) carries a matched trend into the `script` and `storyboard` prompts; the
-image is always original (trend pictures are only references), and solemn occasions carry a "no
-promotional tone" rule. For healthcare workspaces a QC rule (`healthcare_trend_claim`) rejects cure
-claims, fear, before/after and medicine names or doses in trend posts. Posts are started from the
-Trends page through `POST /api/trends/generate`, which rebuilds the trend from the stored scan (the
-browser never supplies it) and logs a `generated` feedback event. Video formats are matched (reel
-beats, meme layouts) but the trend → post button currently starts an image post. See
-[TREND_PIPELINE](../reference/TREND_PIPELINE.md). Tests: `tests/trend-safety-match.test.ts` (the
-`healthcare_trend_claim` rule through `trendClaimChecks`) and `tests/trend-intel.test.ts`.

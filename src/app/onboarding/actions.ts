@@ -3,13 +3,12 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentUser, WORKSPACE_COOKIE } from "@/lib/auth/session";
-import { getRepository } from "@/lib/data";
+import { getRepository, type Repository } from "@/lib/data";
 import { getLocale } from "@/lib/i18n/server";
 import type { MessageKey } from "@/lib/i18n";
 import { applyContact, applyDoctors, applyLook, applyOffering, findInProgress, goBack, startOnboarding, updateBusiness } from "@/lib/onboarding/apply";
 import { parseBusiness, parseContact, parseDoctors, parseLook, parseOffering, type StepResult } from "@/lib/onboarding/steps";
-import { getTrendStore } from "@/lib/trend-intel/store";
-import { buildWorkspaceLocation } from "@/lib/trend-intel/workspace-location";
+import { buildWorkspaceLocation } from "@/lib/trends/location/workspace-location";
 import type { Workspace } from "@/lib/types";
 
 export interface StepState {
@@ -68,22 +67,21 @@ export async function offeringAction(_prev: StepState, formData: FormData): Prom
 export async function contactAction(_prev: StepState, formData: FormData): Promise<StepState> {
   return onWorkspace(formData, parseContact, async ({ repo, workspace }, v) => {
     const updated = await applyContact(repo, workspace, v);
-    await seedServiceArea(updated, v.pincode);
+    await seedServiceArea(repo, updated, v.pincode);
   });
 }
 
 /**
- * Places the business for local trends from its PIN code and city. Saved unconfirmed: the Trends
- * page asks the owner to confirm it and pick customer languages. Keeps an area the owner already
+ * Places the business for local trends from its PIN code and city. Saved unconfirmed: the owner
+ * confirms it and picks customer languages in Settings. Keeps an area the owner already
  * confirmed, and never fails onboarding.
  */
-async function seedServiceArea(workspace: Workspace, pincode: string) {
+async function seedServiceArea(repo: Repository, workspace: Workspace, pincode: string) {
   try {
-    const store = await getTrendStore();
-    if ((await store.getPrimaryLocation(workspace.id))?.confirmedAt) return;
+    if ((await repo.getWorkspaceLocation(workspace.id))?.confirmedAt) return;
     const { city, locality } = workspace.details.address;
     const input = buildWorkspaceLocation({ pincode: pincode || undefined, city: city || undefined, locality: locality || undefined });
-    if (input) await store.upsertPrimaryLocation(workspace.id, input);
+    if (input) await repo.saveWorkspaceLocation(workspace.id, input);
   } catch (err) {
     console.warn("[sitare/onboarding] could not save the service area:", err instanceof Error ? err.message : err);
   }

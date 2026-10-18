@@ -1,6 +1,6 @@
 # Sitare — Verification & Testing
 
-Verification is offline: static analysis plus unit and end-to-end tests that exercise the data generator, the scoring heuristic, the AI provider, image and speech layers, every AI service in mock mode, the trend fetcher, the live trend pipeline, and the whole generation pipeline for image posts and videos (with `fetch` stubbed and real ffmpeg renders). No dev server, database or external API is required. Live runs against real providers are recorded per date below.
+Verification is offline: static analysis plus unit and end-to-end tests that exercise the data generator, the scoring heuristic, the AI provider, image and speech layers, every AI service in mock mode, the trend fetcher and its location model, and the whole generation pipeline for image posts and videos (with `fetch` stubbed and real ffmpeg renders). No dev server, database or external API is required. Live runs against real providers are recorded per date below.
 
 ## Commands
 
@@ -10,13 +10,9 @@ Verification is offline: static analysis plus unit and end-to-end tests that exe
 | `npm run lint` | ESLint (Next.js core-web-vitals + TypeScript rules) |
 | `npm run test` | Node's built-in test runner via `tsx` over `tests/*.test.ts` |
 | `npm run check` | All three, in order |
-| `npm run trends:scan` | **Live** scrape of every enabled live-trend source for a business/location: source health, top trends, matches (needs network; `-- --industry dermatologist --city "Kolkata, West Bengal"`) |
-| `npm run trends:pipeline` | **Live** end to end: business → scan → match → generate a branded post into `.data/` (needs network) |
-| `npm run trends:eval` | Golden-set evaluation of ranking v1 and v2 (offline; also run by `tests/golden-eval.test.ts`) |
-| `npm run trends:report` | Source reliability report (same as `/admin/trends/sources`; needs Postgres for real data) |
 | `node scripts/smoke-demo.mjs http://localhost:3000` | Demo-mode smoke check against a running server (co-worker, customers, stock, appointments, plans). Written on `feature/live-trend-pipeline` before `main`'s read-only demo and flags; not re-run since the merge |
 
-The live-trend data jobs (`trends:weights`, `trends:seed-events`, `trends:import-events`, `trends:backfill-locations`, `trends:import-pincodes`) are described in [TREND_PIPELINE.md](../reference/TREND_PIPELINE.md#commands).
+The trend data jobs (`trends:seed-events`, `trends:backfill-locations`, `trends:import-pincodes`) are described in [ARCHITECTURE](../reference/ARCHITECTURE.md#trend-ingestion).
 
 `npm run test` passes `--conditions=react-server` to Node so the `server-only` guard used by server modules resolves to a no-op outside React (the same condition React itself uses for Server Components).
 
@@ -122,22 +118,11 @@ Vision review of composed frames: one request for all frames, scene stills (over
 ### `tests/trend-sources.test.ts`, `tests/trend-ingest.test.ts`, `tests/trend-match.test.ts`
 Trend fetcher: a real Google Trends *Trending Now* feed parsed, traffic buckets, GDELT articles turned into industry-tagged news signals (plain-text errors, rate limits and deadlines handled); normalised keys, near-duplicate merging, Indian states from a location, the unsafe-topic prefilter; log-scale traffic, velocity, decay and the seasonal ramp; `runTrendFetch` storing and updating signals with failing sources isolated and the time budget respected; `runTrendMatch` storing relevant, safe trends as the workspace's live trends; the cron routes requiring the `CRON_SECRET` bearer token.
 
-`tests/trend-sources.test.ts` belongs to this trend fetcher (`src/lib/trends`); the live trend pipeline's source tests are in `tests/trend-intel-sources.test.ts` (renamed from the feature branch's `trend-sources.test.ts` when the two met).
+### `tests/trend-location.test.ts`, `tests/trend-calendar.test.ts`
+Service areas: PIN codes (shape, state from range, prefix and exact tables), state → customer languages, building and backfilling a `WorkspaceLocation`, PIN resolution offline and with the geocoder stubbed, and the PIN importer. The festival calendar: the bundled files are valid, lead-time windows, which trend region (country, state, city) an event belongs to, database rows overriding bundled ones.
 
-### Live trend pipeline (`src/lib/trend-intel`)
-All offline (fixtures and stubbed `fetch`); see [TREND_PIPELINE.md](../reference/TREND_PIPELINE.md#commands).
-- `tests/trend-intel.test.ts`: helpers (Indian number formats, hashtags, offline city → state, industry aliases) and every source parser (Google Trends and News RSS, autocomplete, X, YouTube, Instagram, Reddit, memes, weather/AQI).
-- `tests/trend-intel-sources.test.ts`: the source registry (risky sources off by default, `TREND_SOURCES_ENABLED` parsing, priors equal to the v1 weights, TTLs), geo keys, the shared source cache with single flight, and health counters.
-- `tests/trend-location.test.ts`: PIN codes (shape, state from range, prefix and exact tables), state → customer languages, the geo hierarchy and per-source targets.
-- `tests/trend-calendar.test.ts`: festival timing and geography (city beats state beats national) and festival-aware safety.
-- `tests/trend-rank.test.ts`: rank v1 pinned by a golden regression, `rank.ts` purity (no clock, no I/O), rank v2 maths (baselines, weighted RRF, locality, recency, candidates, exploration).
-- `tests/trend-safety-match.test.ts`: regex pre-block and the model safety review (fails closed), match v2 fit in code, diversity and no repeats, healthcare rules.
-- `tests/trend-shadow.test.ts`: rank versions through the scan service, shadow mode, flags from the environment.
-- `tests/trend-learning.test.ts`: privacy scrubbing of observations, cluster keys and source contribution shares, feedback logging.
-- `tests/trend-reliability.test.ts`, `tests/trend-weights-job.test.ts`: reliability maths (EWMA, freshness, agreement, lead-lag, posteriors) and the nightly weights job (priors with no data, ±20 % a day, per-scope weights, idempotent re-runs).
-- `tests/trend-report.test.ts`: report statistics (median, PSI) and `buildSourceReport`.
-- `tests/golden-eval.test.ts`: precision@6, nDCG@6, coverage and the safety false-negative rate (must be 0) for v1 and v2 on `tests/fixtures/golden-trends/`; fails on a safety miss or a drop of more than 0.05 from the baseline.
-- `tests/trend-platform.test.ts`: the Hugging Face Space image provider and local development auth.
+### `tests/hf-image-local-auth.test.ts`
+The Hugging Face Space image provider (submit → stream → download, quota fallback to the mock) and local development sign-in (never on in production with Supabase configured).
 
 ### `tests/coworker-customers.test.ts`, `tests/plans-stock-appointments.test.ts`
 Business co-worker brief and chat from the playbook in mock mode, web-search normalisation; the customer portal never exposing private notes, prescriptions restated exactly, emergencies escalated without a model call. Plan and segment gating; the margin engine (schemes, discounts, credit, minimum orders, verdicts, reorder and expiry).

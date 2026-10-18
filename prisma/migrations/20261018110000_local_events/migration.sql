@@ -1,4 +1,4 @@
--- Phase 2: festival / local event calendar. Global table; RLS on with no policy (server only).
+-- Festival and local event calendar for the trend fetcher. Global table; RLS on with no policy (server only).
 CREATE TABLE "LocalEvent" (
     "id" TEXT NOT NULL,
     "name" TEXT NOT NULL,

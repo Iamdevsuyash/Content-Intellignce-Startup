@@ -19,15 +19,9 @@
     "check": "npm run typecheck && npm run lint && npm run test",
     "postinstall": "prisma generate",
     "image:test": "tsx --conditions=react-server scripts/test-image.ts",
-    "trends:scan": "tsx --conditions=react-server scripts/trends-scan.ts",
-    "trends:pipeline": "tsx --conditions=react-server scripts/trend-pipeline.ts",
     "trends:seed-events": "tsx --conditions=react-server scripts/seed-local-events.ts",
-    "trends:import-events": "tsx --conditions=react-server scripts/import-calendarific.ts",
     "trends:backfill-locations": "tsx --conditions=react-server scripts/backfill-workspace-locations.ts",
-    "trends:import-pincodes": "tsx --conditions=react-server scripts/import-pincodes.ts",
-    "trends:weights": "tsx --conditions=react-server scripts/trends-weights.ts",
-    "trends:report": "tsx --conditions=react-server scripts/trends-report.ts",
-    "trends:eval": "tsx --conditions=react-server scripts/trends-eval.ts"
+    "trends:import-pincodes": "tsx --conditions=react-server scripts/import-pincodes.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^6.19.3",

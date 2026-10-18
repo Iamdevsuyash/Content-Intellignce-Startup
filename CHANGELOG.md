@@ -1,11 +1,11 @@
 # Changelog
 
-## Unreleased — live trend pipeline merged with `main` (2026-10-18)
+## Unreleased — `feature/live-trend-pipeline` merged with `main` (2026-10-18)
 
-- **Live trend pipeline phases 1–9** (`src/lib/trend-intel/`): source registry with legal status per source (scraping sources off by default, `TREND_SOURCES_ENABLED`), shared database source cache with single flight, source health; festival / local-event calendar source and festival-aware safety; hyper-local location model (PIN code → state, city, customer languages, per-source targets); observation and feedback logging and trend → post links; ranking v2 (baseline popularity, weighted RRF, exploration) with shadow mode; adaptive source weights from a nightly job (`/api/cron/trend-weights`); model safety review, matching v2, festival and meme templates, healthcare trend QC rule; reliability report (`/admin/trends/sources`, `npm run trends:report`); golden-set evaluation (`npm run trends:eval`). See `docs/reference/TREND_PIPELINE.md`.
-- Merged with `main`'s docs layout, split Prisma schema and modules: trend-intel models, `CoworkerBrief` and `TrendScan` in `prisma/schema/intelligence.prisma`; customers, assistant, stock and appointments in a new `prisma/schema/operations.prisma`; `Workspace.plan` in `business.prisma`. The branch's per-source observation model is now `SourceObservation` (`main` already has `TrendObservation` for the trend fetcher).
-- The Trends page is on (`trends` flag) with the live trends panel beside `main`'s trend discovery. Onboarding is `main`'s wizard; its contact step seeds an unconfirmed service area that the Trends page and Settings ask the owner to confirm. The branch's single-page onboarding form was removed.
-- `tests/trend-sources.test.ts` from the branch is now `tests/trend-intel-sources.test.ts`; `main`'s file of that name stays with the trend fetcher.
+- One trend engine: `main`'s background fetcher (`src/lib/trends`) feeding Content Ideas stays, and takes from the branch its location model (PIN code → state, city, customer languages; `WorkspaceLocation`, set in onboarding and Settings), festival calendar (`LocalEvent`, `data/local-events`), daily source health (`SourceHealthDaily`) and the other improvements listed in `docs/reference/ARCHITECTURE.md`. The branch's on-demand scan, Trends page, ranking v2, learning loop and nightly weights job were not merged; they remain on `feature/live-trend-pipeline`.
+- The Business Co-worker, Customers / Patients and portal, Appointments, Stock & Margins and plans are merged behind flags that are off (`coworker`, `customers`, `appointments`, `stock`, `plans`). Every workspace stays on the `starter` plan until billing exists.
+- Hugging Face Space image provider; local email/password sign-in for development without Supabase (never on in production with Supabase configured).
+- Merged with `main`'s docs layout and split Prisma schema: `CoworkerBrief` and the trend models in `prisma/schema/intelligence.prisma`; customers, assistant, stock and appointments in a new `prisma/schema/operations.prisma`; `Workspace.plan` in `business.prisma`.
 
 ## 0.5.0 — 2026-10-07
 

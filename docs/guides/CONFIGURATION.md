@@ -307,26 +307,6 @@ See `docs/reference/ARCHITECTURE.md` → *Trend ingestion*.
 | `TRENDS_GDELT_MAX_QUERIES` | `4` | News queries (one per industry) per fetch run. GDELT allows one request every 5 seconds, so each extra query adds ~5.5 s; queries that would run past the fetch run's 40 s budget are not started. |
 | `TRENDS_GOOGLE_DISABLED` / `TRENDS_GDELT_DISABLED` | unset | Set to `true` to switch a source off. |
 
-### Live trend pipeline (flag `trends`)
-
-The per-business live trend scans of `src/lib/trend-intel` (Trends page → *Live trends for your
-business*); separate from the trend fetcher above. Every default source works without keys. Details,
-source list and rollout runbook: [TREND_PIPELINE.md](../reference/TREND_PIPELINE.md).
-
-| Variable | Default | Description |
-|---|---|---|
-| `TREND_SOURCES_ENABLED` | defaults | Comma list: `reddit,x` adds, `-google-news` removes, `all` enables everything. Off by default: `reddit`, `x`, `instagram`, `memes`, `linkedin` (scraping or licence risk). |
-| `TREND_RANK_V2` | `false` | Serve ranking v2 and matching v2. |
-| `TREND_SHADOW_MODE` | `false` | Also compute the other ranking and store it in the scan (`content.shadow`); the served one is untouched. |
-| `TREND_SAFETY_LLM` | `false` | Model safety review of the served ranking. Fails closed. |
-| `TREND_THOMPSON` | `false` | v2 weights drawn from each source's posterior, seeded per scan. |
-| `TREND_ADMIN_EMAILS` | unset | Who may open `/admin/trends/sources` (without it: any signed-in user in development, nobody in production). |
-| `CRON_SECRET` | unset | Also required by the nightly `/api/cron/trend-weights` job. |
-| `YOUTUBE_API_KEY` | unset | Turns the YouTube Shorts source on (API only); also used by the trend fetcher. |
-| `IG_ACCESS_TOKEN`, `IG_USER_ID` | unset | Instagram Graph API (Business/Creator account linked to a Facebook Page, `instagram_basic`) for the opt-in `instagram` source. |
-| `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET` | unset | Reddit app (script type) for the opt-in `reddit` source: OAuth API instead of throttled RSS. Commercial use needs Reddit's written approval. |
-| `CALENDARIFIC_API_KEY` | unset | Also used by `npm run trends:import-events` to add festivals to the bundled calendar. |
-
 ### Co-worker, customers and demo writes
 
 | Variable | Default | Description |
@@ -335,7 +315,7 @@ source list and rollout runbook: [TREND_PIPELINE.md](../reference/TREND_PIPELINE
 | `TAVILY_API_KEY` | unset | Tavily search API key (free tier available). |
 | `BRAVE_SEARCH_API_KEY` | unset | Brave Search API subscription token. |
 | `NEXT_PUBLIC_SITE_URL` | request origin | Public base URL used in customer portal links (`/c/<token>`) sent over WhatsApp/SMS. Set it in production behind proxies. |
-| `SITARE_DEMO_GENERATION` | auto | `true`/`false`: whether demo visitors may use the write-type features that only touch in-memory data (trend scans and trend posts, co-worker, customers, stock, appointments, plan switching). Auto = allowed only while the in-memory dataset is active. |
+| `SITARE_DEMO_GENERATION` | auto | `true`/`false`: whether demo visitors may use the write-type features that only touch in-memory data (co-worker, customers, stock, appointments, plan switching; all behind flags that are off for the MVP). Auto = allowed only while the in-memory dataset is active. |
 
 ### Runtime
 

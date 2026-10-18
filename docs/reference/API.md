@@ -157,8 +157,6 @@ Generation history of the workspace (branded image posts and short videos), newe
 ### `POST /api/generations`
 Start a branded 1080×1350 image post or a 15–30 s 1080×1920 video (members and owners; `401` in demo mode, `403` for viewers). Body `{ "format"?: "image_post" | "video", "topic": "Why gums bleed while brushing", "platform"?: "instagram", "tone"?: "friendly", "notes"?: "20% off cleanings this week", "assetIds"?: ["ast_…"] }` (`format` defaults to `image_post`; `topic` 3–300 chars, `notes` ≤ 500, at most 5 assets, all from this workspace). Returns `202` with the queued `ContentGeneration`; the pipeline runs after the response. The `x-sitare-ai-*` headers apply to the LLM stages. At most 3 jobs may be queued or running per workspace (`429` otherwise). `format: "video"` returns `503` when the server has no video renderer (see `VIDEO_RENDERER` in CONFIGURATION.md).
 
-An optional `trend` object (`title`, `angle`, `hook`, `localConnection`, `format`, `formatNotes`, `visualIdea`, `hashtags`, `sources`, `url`) carries a live trend into the script and storyboard prompts; `POST /api/trends/generate` fills it from a stored scan so the browser never supplies it.
-
 ```bash
 curl -X POST http://localhost:3000/api/generations -H 'content-type: application/json' \
   -d '{"topic":"Why gums bleed while brushing"}'
@@ -191,24 +189,17 @@ All routes are scoped to the workspace; writes need a signed-in member or owner 
 - `POST /api/retention/send` `{contactId, kind, language, message}`: sends through the configured WhatsApp Business API provider (opt-in; `503` when `WHATSAPP_PROVIDER` is not set up). Needs a signed-in member or owner. Returns `201 {outreach, usedTemplate}`; `usedTemplate` means an approved template's wording was sent instead of `message`. Every attempt is recorded in `RetentionOutreach` (channel `whatsapp-api`), including the ones it refuses: `409` opted out or still in the cooldown for that kind, `422` consent not recorded or the text fails the workspace's compliance check (a blocked attempt is logged with status `blocked` and does not start a cooldown), `502` the provider rejected or could not send it (logged `failed` with the reason), `404` unknown contact.
 - `POST /api/retention/webhook`: called by the WhatsApp provider, not the browser; no session. The provider's signature (Twilio: `X-Twilio-Signature`, HMAC-SHA1 over the URL in `WHATSAPP_WEBHOOK_URL` plus the sorted form parameters) is verified before anything is read; a call that fails verification gets `403` and changes nothing. Delivery states (queued, sent, delivered, read, failed) update the row with that provider message id, moving only forward; an inbound STOP, UNSUBSCRIBE, CANCEL and similar (also Hindi) opts the sender's phone number out in every workspace. Answers `200` with an empty `<Response/>`; `404` when the flag or provider is off, `500` on a store error so the provider retries.
 
-## Live trends (flag `trends`)
+## Service area
 
-The live trend pipeline in `src/lib/trend-intel` (see [TREND_PIPELINE.md](TREND_PIPELINE.md)); distinct from the cron trend fetcher (`/api/cron/trends/*`, `src/lib/trends`).
+Where a business's customers are, for local trends in Content Ideas (`src/lib/trends/location`). Onboarding's contact step seeds an unconfirmed area from the PIN code and city; Settings confirms it.
 
 | Method | Path | Body | Notes |
 |---|---|---|---|
-| `GET` | `/api/trends/scan` | — | Latest `TrendScan` (`running` / `ready` / `failed`) or `null`; `content` holds source reports, ranked trends and business matches |
-| `POST` | `/api/trends/scan` | `{ force? }` | `202` and a new or running scan; a ready scan younger than 15 min is returned (`200`) unless `force` |
-| `POST` | `/api/trends/generate` | `{ scanId, trendId, platform?, notes? }` | `202` with a generation built from the stored match (`409` if the scan is no longer the latest); poll `/api/generations/[id]` |
-| `POST` | `/api/trends/feedback` | `{ scanId, events: [{ trendId?, generationId?, event, position? }] }` | Logs `shown` (with list position), `dismissed`, `accepted` (1–100 events); `generated` is logged by `/api/trends/generate`. `409` when the scan is no longer the latest ready one |
 | `GET` | `/api/location/pincode?pin=411038` | — | PIN → state, district, city, coordinates, nearby localities, default customer languages. Needs a signed-in user (or demo), not a workspace, so onboarding can use it. `400` bad PIN, `404` unknown |
 | `GET` | `/api/workspace/location` | — | `{ location, confirmed }`: the stored service area, or an unconfirmed draft from `Workspace.location` |
 | `PUT` | `/api/workspace/location` | `{ pincode?, stateCode?, city?, district?, locality?, languages?, serviceRadiusKm?, lat?, lng? }` | Saves and confirms the service area and keeps `Workspace.location` in step. `400` without a PIN or a city and state |
-| `GET` | `/api/cron/trend-weights` | — | Nightly source-reliability and ranking-weights job. `Authorization: Bearer $CRON_SECRET`; skipped without a database |
 
-The admin reliability report is a page, `/admin/trends/sources` (`TREND_ADMIN_EMAILS`), not an API.
-
-## Business co-worker
+## Business co-worker (flag `coworker`)
 
 | Method | Path | Body | Notes |
 |---|---|---|---|

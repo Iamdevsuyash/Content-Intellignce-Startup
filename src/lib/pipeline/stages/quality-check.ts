@@ -18,7 +18,6 @@ import { contentLanguageOf, devanagariShare } from "@/lib/workspace/language";
 import { SYSTEM_PERSONA, summarizeBusiness } from "@/lib/ai/context";
 import type { GenerationInput, Workspace } from "@/lib/types";
 import { TEXT_RULES } from "../compose/layout";
-import { healthcareTrendIssues, isHealthcareIndustry } from "../trend";
 import {
   COPY_TARGETS,
   IMAGE_POST_SIZE,
@@ -93,7 +92,7 @@ export function ruleChecks(args: QualityCheckStageInput): QualityCheckItem[] {
   return args.storyboard.format === "video" ? videoRuleChecks(args) : postRuleChecks(args);
 }
 
-function postRuleChecks({ workspace, input, script, storyboard, selection, images, composition }: QualityCheckStageInput): QualityCheckItem[] {
+function postRuleChecks({ workspace, script, storyboard, selection, images, composition }: QualityCheckStageInput): QualityCheckItem[] {
   const { out, add } = collector();
 
   // Copy lengths: the prompts ask for these targets; longer copy crowds the layout.
@@ -160,7 +159,6 @@ function postRuleChecks({ workspace, input, script, storyboard, selection, image
 
   checkCaption(add, script);
   checkLanguageAndCompliance(add, workspace, [script.headline, script.supportingLine, script.cta, script.caption, ...script.hashtags]);
-  checkTrendClaims(add, workspace, input, [script.headline, script.supportingLine, script.cta, script.caption]);
   checkFooter(add, workspace, composition.report.footer);
 
   if (workspace.brand.logoAssetId) {
@@ -177,7 +175,7 @@ function postRuleChecks({ workspace, input, script, storyboard, selection, image
   return out;
 }
 
-function videoRuleChecks({ workspace, input, script, storyboard, selection, images, composition }: QualityCheckStageInput): QualityCheckItem[] {
+function videoRuleChecks({ workspace, script, storyboard, selection, images, composition }: QualityCheckStageInput): QualityCheckItem[] {
   const { out, add } = collector();
   const parsedVideo = videoScriptSchema.safeParse(script).data;
   const beats = parsedVideo?.beats ?? [];
@@ -276,7 +274,6 @@ function videoRuleChecks({ workspace, input, script, storyboard, selection, imag
 
   checkCaption(add, script);
   checkLanguageAndCompliance(add, workspace, [script.headline, ...beats, script.supportingLine, script.cta, ...(parsedVideo?.voiceover ?? []), script.caption, ...script.hashtags]);
-  checkTrendClaims(add, workspace, input, [script.headline, ...beats, script.supportingLine, script.cta, ...(parsedVideo?.voiceover ?? []), script.caption]);
   checkFooter(add, workspace, video.footer, "video");
   // The identity strip is on the closing card, so it needs to stay long enough to read.
   if (workspace.details.compliance.ruleset === "nmc-india" && video.footer.doctor) {
@@ -319,14 +316,6 @@ function checkLanguageAndCompliance(add: Add, workspace: Workspace, texts: strin
   for (const f of findings) add(`compliance_${f.ruleId}`, `Advertising rules: ${f.title.en}`, "warn", `"${f.matched}". ${f.advice.en} (${f.clause})`, "script");
 }
 
-/** A healthcare post riding a live trend gets the strictest copy rules (no cures, fear, before/after, medicines). */
-function checkTrendClaims(add: Add, workspace: Workspace, input: GenerationInput, texts: string[]) {
-  if (!input.trend || !isHealthcareIndustry(workspace.industry)) return;
-  const problems = healthcareTrendIssues(texts);
-  if (!problems.length) add("healthcare_trend_claim", "Healthcare trend post", "pass", "No medical claims tied to the trend.", "script");
-  for (const problem of problems) add("healthcare_trend_claim", "Healthcare trend post", "fail", `${problem}; rewrite it.`, "script");
-}
-
 /**
  * The facts strip under a post, or over a video's closing card. With a ruleset that requires the
  * practitioner's identity and an AI mark, say whether they are there (or why not). Warnings only,
@@ -355,12 +344,6 @@ export function footerChecks(workspace: Workspace, footer: CompositionOutput["re
 }
 
 /** The language and advertising-rule checks on their own (for tests and for callers that only have copy). */
-export function trendClaimChecks(workspace: Workspace, input: GenerationInput, texts: string[]): QualityCheckItem[] {
-  const { out, add } = collector();
-  checkTrendClaims(add, workspace, input, texts);
-  return out;
-}
-
 export function languageComplianceChecks(workspace: Workspace, texts: string[]): QualityCheckItem[] {
   const { out, add } = collector();
   checkLanguageAndCompliance(add, workspace, texts);

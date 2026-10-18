@@ -303,28 +303,6 @@ export interface GenerationInput {
   assetIds?: string[];
   /** Assets not to use (set when the business asks for a different photo on regeneration). */
   excludeAssetIds?: string[];
-  /** Live trend the post rides on (from trend intelligence, `@/lib/trend-intel`). */
-  trend?: GenerationTrend;
-}
-
-/** A matched live trend handed to the content pipeline. */
-export interface GenerationTrend {
-  title: string;
-  /** The business-specific take on the trend. */
-  angle: string;
-  hook: string;
-  localConnection: string;
-  format: "meme" | "reel" | "carousel" | "image" | "story";
-  /** Meme panel layout / video beat / carousel outline to reuse. */
-  formatNotes?: string;
-  /** Original image direction (never a copy of the trend picture). */
-  visualIdea: string;
-  hashtags: string[];
-  /** Platforms the trend was found on. */
-  sources: string[];
-  url?: string;
-  /** "solemn": a respectful message, no offers or promotional tone. */
-  tone?: "solemn";
 }
 
 export interface ContentGeneration {
@@ -536,6 +514,58 @@ export interface TrendSignal extends TrendSignalInput {
 /** A matched trend to store for one workspace (see Repository.replaceLiveTrends). */
 export type LiveTrendInput = Omit<Trend, "id" | "origin" | "signalId" | "expiresAt"> & { signalId: string; expiresAt: string };
 
+/** A business's service area: where its customers are, for local trends (src/lib/trends/location). One primary row per workspace. */
+export interface WorkspaceLocation {
+  id: string;
+  workspaceId: string;
+  isPrimary: boolean;
+  countryCode: string;
+  /** ISO 3166-2, e.g. IN-MH. */
+  stateCode: string;
+  stateName: string;
+  district?: string;
+  city: string;
+  /** Canonical spelling of the city (Bengaluru, not Bangalore). */
+  cityCanonical: string;
+  locality?: string;
+  pincode?: string;
+  lat?: number;
+  lng?: number;
+  /** "pincode" | "manual" | "backfill" */
+  geoSource: string;
+  /** ISO 639-1 codes of the customers' languages, most important first. */
+  customerLanguages: string[];
+  serviceRadiusKm: number;
+  /** Set when the owner confirmed the area; backfilled rows stay unconfirmed. */
+  confirmedAt?: string | null;
+}
+
+export type WorkspaceLocationInput = Omit<WorkspaceLocation, "id" | "workspaceId">;
+
+/** A festival or local event (data/local-events, extendable in the LocalEvent table) — see src/lib/trends/events.ts. */
+export interface LocalEvent {
+  id: string;
+  name: string;
+  aliases: string[];
+  kind: "festival" | "national" | "observance" | "local";
+  /** ISO 3166-2 codes (IN-WB). Empty together with `cities` = national. */
+  states: string[];
+  /** City slugs (kolkata). */
+  cities: string[];
+  /** YYYY-MM-DD, India time. */
+  startDate: string;
+  endDate: string;
+  year: number;
+  /** Start offering it this many days before `startDate`. */
+  leadDays: number;
+  peakDays: number;
+  /** Industry → 0..1: how naturally that kind of business can join in. */
+  industryAffinity: Record<string, number>;
+  /** "solemn": safe to mention, never promotional. */
+  sensitivity: "celebration" | "solemn";
+  source: string;
+}
+
 export interface CompetitorPost {
   id: string;
   title: string;
@@ -743,34 +773,6 @@ export interface CoworkerBrief {
 }
 
 export type CoworkerBriefUpdate = Partial<Pick<CoworkerBrief, "status" | "content" | "sources" | "provider" | "error">>;
-
-/* ---------------------------------------------------------------------------------------------- */
-/* Live trend scans                                                                                */
-/* ---------------------------------------------------------------------------------------------- */
-
-export type TrendScanStatus = "running" | "ready" | "failed";
-
-/** One run of the live trend pipeline for a workspace: scrape → rank → match. */
-export interface TrendScan {
-  id: string;
-  workspaceId: string;
-  status: TrendScanStatus;
-  /** Location the scan was run for (business location at the time). */
-  location: string;
-  /** `TrendScanContent` from `@/lib/trend-intel`; null while running. */
-  content: unknown;
-  provider: string | null;
-  error: string | null;
-  /** Ranking algorithm that produced the shown results ("v1" | "v2"). */
-  rankVersion?: string;
-  /** Version id and values of the source weights the scan ran with (audit + shadow mode). */
-  weightsVersion?: string | null;
-  weightsSnapshot?: unknown;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export type TrendScanUpdate = Partial<Pick<TrendScan, "status" | "content" | "provider" | "error" | "rankVersion" | "weightsVersion" | "weightsSnapshot">>;
 
 /* ---------------------------------------------------------------------------------------------- */
 /* Customers / patients and the per-business assistant                                             */
