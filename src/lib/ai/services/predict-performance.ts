@@ -26,6 +26,7 @@ export async function predictPerformance(ctx: WorkspaceContext, input: PredictIn
     postingDay: input.postingDay,
     trends: ctx.trends,
     accountSignals: ctx.signals,
+    calibration: ctx.calibration,
   });
 
   const narrative = await runAITask<PredictionNarrative>({
@@ -37,7 +38,7 @@ export async function predictPerformance(ctx: WorkspaceContext, input: PredictIn
       { role: "system", content: SYSTEM_PERSONA },
       {
         role: "user",
-        content: `A heuristic model scored this idea ${score.score}/100 (grade ${score.grade}). Factor scores: ${score.factors.map((f) => `${f.label} ${f.score}`).join(", ")}. Expected reach ~${score.expectedReach.mid}, virality ${score.viralityProbability}%.\nIDEA: ${input.idea}\nHOOK: ${input.hook ?? "(none)"}\nPLATFORM/FORMAT: ${input.platform}/${input.format}\n\nReturn JSON {summary (2 sentences explaining the score in plain language), improvedHook (one rewritten hook under 12 words), improvements:[3-4 specific edits], risks:[1-2]}.\n\nACCOUNT CONTEXT:\n${summarizeContext(ctx)}`,
+        content: `A heuristic model scored this idea ${score.score}/100 (grade ${score.grade})${score.calibration ? `, after calibration against this account's own results (${score.calibration.delta >= 0 ? "+" : ""}${score.calibration.delta} points from the raw ${score.rawScore})` : ""}. Factor scores: ${score.factors.map((f) => `${f.label} ${f.score}`).join(", ")}. Expected reach ~${score.expectedReach.mid}, virality ${score.viralityProbability}%.\nIDEA: ${input.idea}\nHOOK: ${input.hook ?? "(none)"}\nPLATFORM/FORMAT: ${input.platform}/${input.format}\n\nReturn JSON {summary (2 sentences explaining the score in plain language), improvedHook (one rewritten hook under 12 words), improvements:[3-4 specific edits], risks:[1-2]}.\n\nACCOUNT CONTEXT:\n${summarizeContext(ctx)}`,
       },
     ],
     mock: () => ({

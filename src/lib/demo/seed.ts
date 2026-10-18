@@ -1,4 +1,6 @@
+import { trendLabel, trendOpportunity } from "@/lib/scoring/trend-metrics";
 import { createRng } from "./rng";
+import { DEFAULT_DETAILS, type BusinessDetails } from "@/lib/types";
 import type {
   CalendarItem,
   Competitor,
@@ -9,7 +11,6 @@ import type {
   Platform,
   Post,
   Trend,
-  TrendLabel,
   Workspace,
 } from "@/lib/types";
 
@@ -35,6 +36,8 @@ export const demoWorkspace: Workspace = {
     usp: "Painless, transparent-priced dentistry with same-day appointments",
     goals: ["More appointment bookings", "Build trust through education"],
     tone: "friendly",
+    voice: "",
+    musicEnabled: true,
     language: "English",
     colors: ["#0f766e", "#f0fdfa", "#f59e0b"],
     headingFont: "Poppins",
@@ -42,6 +45,7 @@ export const demoWorkspace: Workspace = {
     guidelines: "Never promise guaranteed results or show graphic procedures. Prefer real clinic and team photos.",
     logoAssetId: null,
   },
+  details: structuredClone<BusinessDetails>(DEFAULT_DETAILS),
 };
 
 /* ---------------------------------------------------------------------------------------------- */
@@ -313,18 +317,6 @@ export function generateDailyMetrics(posts: Post[]): DailyMetric[] {
 /* Trends                                                                                           */
 /* ---------------------------------------------------------------------------------------------- */
 
-function labelFor(score: number, growth: number, competition: number): TrendLabel {
-  if (growth >= 60 && score >= 70) return "Exploding";
-  if (competition <= 35 && growth >= 25) return "Early Opportunity";
-  if (growth >= 30) return "Growing";
-  return "Rising";
-}
-
-function opportunity(score: number, growth: number, competition: number, relevance: number) {
-  const g = clamp(growth / 90, 0, 1) * 100;
-  return Math.round(clamp(score * 0.3 + g * 0.25 + (100 - competition) * 0.2 + relevance * 0.25, 0, 100));
-}
-
 function history(rng: ReturnType<typeof createRng>, end: number, growth: number) {
   const out: number[] = [];
   const v = end / (1 + growth / 100) ** 2.2;
@@ -357,8 +349,8 @@ export function generateTrends(): Trend[] {
   return raw.map((t, i) => ({
     ...t,
     id: `trend_${String(i + 1).padStart(2, "0")}`,
-    label: labelFor(t.trendScore, t.growthRate, t.competition),
-    opportunityScore: opportunity(t.trendScore, t.growthRate, t.competition, t.industryRelevance),
+    label: trendLabel(t.trendScore, t.growthRate, t.competition),
+    opportunityScore: trendOpportunity(t.trendScore, t.growthRate, t.competition, t.industryRelevance),
     history: history(rng, t.trendScore, t.growthRate),
   }));
 }

@@ -1,0 +1,26 @@
+name: Bug
+description: Something is broken
+body:
+  - type: input
+    id: route
+    attributes:
+      label: Route or module
+      placeholder: /generator
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Expected vs actual
+    validations:
+      required: true
+  - type: input
+    id: ai
+    attributes:
+      label: AI badge state
+      description: Offline mock, or which provider.
+  - type: dropdown
+    id: db
+    attributes:
+      label: DATABASE_URL set?
+      options: ["Yes", "No (demo mode)"]

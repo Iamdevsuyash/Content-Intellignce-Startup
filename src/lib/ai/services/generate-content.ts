@@ -42,6 +42,7 @@ function mockGenerate(ctx: WorkspaceContext, input: GenerateInput): GeneratedCon
     postingHour: 19,
     trends: ctx.trends,
     accountSignals: ctx.signals,
+    calibration: ctx.calibration,
   }).score;
 
   const ctas: Record<string, string> = {
@@ -75,6 +76,8 @@ function defaultTopic(industry: Industry) {
   const map: Partial<Record<Industry, string>> = {
     "healthcare-dental": "why gums bleed while brushing",
     "healthcare-clinic": "signs you should not ignore before a check-up",
+    "healthcare-skin": "why sunscreen matters even on cloudy days",
+    "healthcare-physician": "when a fever needs a doctor's visit",
     fitness: "the one warm-up mistake that stalls progress",
     beauty: "why your skincare routine stops working after 3 months",
     "real-estate": "hidden costs when buying your first flat",
@@ -87,7 +90,7 @@ function defaultTopic(industry: Industry) {
   return map[industry] ?? "the mistake most people make";
 }
 function industryNoun(industry: Industry) {
-  const map: Partial<Record<Industry, string>> = { "healthcare-dental": "dentist", "healthcare-clinic": "doctor", fitness: "trainer", beauty: "dermatologist", "real-estate": "agent", education: "teacher", restaurant: "chef", finance: "advisor" };
+  const map: Partial<Record<Industry, string>> = { "healthcare-dental": "dentist", "healthcare-clinic": "doctor", "healthcare-skin": "dermatologist", "healthcare-physician": "physician", fitness: "trainer", beauty: "dermatologist", "real-estate": "agent", education: "teacher", restaurant: "chef", finance: "advisor" };
   return map[industry] ?? "expert";
 }
 function topicNoun(topic: string) {
@@ -142,6 +145,8 @@ function buildHashtags(topic: string, industry: Industry, city: string) {
   const industryTags: Partial<Record<Industry, string[]>> = {
     "healthcare-dental": ["dentist", "dentaltips", "oralhealth", "smile", "dentalcare"],
     "healthcare-clinic": ["doctor", "healthtips", "clinic", "wellness"],
+    "healthcare-skin": ["skincare", "dermatologist", "haircare", "skinhealth"],
+    "healthcare-physician": ["healthtips", "generalphysician", "wellness", "preventivecare"],
     fitness: ["fitness", "workout", "gym", "fitindia"],
     beauty: ["skincare", "beauty", "glowingskin"],
     "real-estate": ["realestate", "homebuying", "property"],

@@ -4,7 +4,7 @@ import { ArrowUp, Briefcase, CalendarCheck, CheckCircle2, Circle, ExternalLink, 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Markdown } from "@/components/strategist/markdown";
+import { Markdown } from "@/components/shared/markdown";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

@@ -10,6 +10,9 @@ import { runWeightsJob } from "../src/lib/trend-intel/weights-job";
 import { loadRankWeights, staticWeights, STATIC_WEIGHTS_VERSION } from "../src/lib/trend-intel/weights";
 import { buildWorkspaceLocation } from "../src/lib/trend-intel/workspace-location";
 
+// Never touch a real database from tests, even when .env sets DATABASE_URL.
+process.env.SITARE_FORCE_STATIC = "true";
+
 const DAY = 86_400_000;
 const NOW = Date.parse("2026-10-18T12:00:00Z");
 const priors = priorWeights();

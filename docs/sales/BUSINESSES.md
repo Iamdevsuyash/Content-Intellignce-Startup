@@ -3,7 +3,13 @@
 For kirana and general stores, pharmacies, cosmetics and beauty shops, salons, gyms, restaurants,
 coaching centres, D2C sellers and other local businesses in India. This doc is for selling and
 onboarding. It lists what is built and tested, what works only partly, and what is planned.
-Engineering details are in `docs/ARCHITECTURE.md`.
+Engineering details are in `docs/reference/ARCHITECTURE.md`.
+
+> **Note (2026-10-18, merge with `main`):** in this tree the Overview, Analytics, Predict, Competitors, Calendar
+> and Strategist modules are off: they live on their own `feature/*` branches ([MVP_SCOPE](../MVP_SCOPE.md)), and
+> the demo workspace is read-only for generation. Rows below that mark them ✅ describe those branches. Trends are
+> now live (Trends page → *Live trends for your business*, see [TREND_PIPELINE](../reference/TREND_PIPELINE.md)), and
+> short videos are available. The verification line below predates the merge.
 
 _Last verified: 2026-10-06. Checks: 101 unit tests (`npm test`) and 62 end-to-end checks
 (`node scripts/smoke-demo.mjs <url>`), all passing. The live demo workspace is a clinic. The

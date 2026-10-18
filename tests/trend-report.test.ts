@@ -7,6 +7,9 @@ import { priorWeights } from "../src/lib/trend-intel/registry";
 import { buildSourceReport, consistencyOf, dailyLists, loadSourceReport, medianOf, psi, type ReportInput } from "../src/lib/trend-intel/report";
 import { resetTrendStore, type HealthRow } from "../src/lib/trend-intel/store";
 
+// Never touch a real database from tests, even when .env sets DATABASE_URL.
+process.env.SITARE_FORCE_STATIC = "true";
+
 const DAY = 86_400_000;
 const NOW = Date.parse("2026-10-18T12:00:00Z");
 const day = (offset: number) => new Date(NOW - offset * DAY).toISOString().slice(0, 10);

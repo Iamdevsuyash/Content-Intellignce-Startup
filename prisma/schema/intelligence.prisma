@@ -1,0 +1,369 @@
+// Content intelligence lane: trends, competitors, content calendar, strategist chat.
+// Owner: see docs/TEAM.md (Lane B).
+
+model Trend {
+  id                String     @id @default(cuid())
+  workspaceId       String?
+  workspace         Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name              String
+  type              String
+  description       String
+  trendScore        Int
+  growthRate        Int
+  competition       Int
+  industryRelevance Int
+  opportunityScore  Int
+  label             String
+  volume            Int
+  history           Int[]
+  platforms         String[]
+  peakWindow        String?
+  contentIdeas      String[]
+  relatedHashtags   String[]
+  // "seed" (demo/seeded) or "live" (matched from a TrendSignal by the trend fetcher)
+  origin            String     @default("seed")
+  signalId          String?
+  expiresAt         DateTime?
+  updatedAt         DateTime   @updatedAt
+
+  @@index([workspaceId, origin])
+}
+
+// Raw trending keywords collected by the background fetcher (src/lib/trends). Global: shared by
+// every workspace and matched to each one into Trend rows.
+model TrendSignal {
+  id          String    @id @default(cuid())
+  source      String
+  key         String
+  title       String
+  kind        String
+  region      String
+  language    String    @default("en")
+  traffic     Int       @default(0)
+  newsItems   Json      @default("[]")
+  imageUrl    String?
+  eventDate   DateTime? @db.Date
+  topic       String?
+  firstSeenAt DateTime  @default(now())
+  lastSeenAt  DateTime  @default(now())
+  seenCount   Int       @default(1)
+
+  observations TrendObservation[]
+
+  @@unique([source, key, region])
+  @@index([region, lastSeenAt])
+}
+
+model TrendObservation {
+  id         String      @id @default(cuid())
+  signalId   String
+  signal     TrendSignal @relation(fields: [signalId], references: [id], onDelete: Cascade)
+  observedAt DateTime    @default(now())
+  traffic    Int         @default(0)
+
+  @@index([signalId, observedAt])
+}
+
+model Competitor {
+  id                String    @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name              String
+  handle            String
+  platform          String
+  location          String
+  followers         Int
+  followerHistory   Int[]
+  postsPerWeek      Float
+  avgEngagementRate Float
+  avgReach          Int
+  topTopics         String[]
+  formatMix         Json
+  categoryMix       Json
+  trendAdoption     Int
+  color             String    @default("#a78bfa")
+  addedAt           DateTime  @default(now())
+
+  posts CompetitorPost[]
+}
+
+model CompetitorPost {
+  id             String     @id @default(cuid())
+  competitorId   String
+  competitor     Competitor @relation(fields: [competitorId], references: [id], onDelete: Cascade)
+  title          String
+  format         String
+  category       String
+  platform       String
+  publishedAt    DateTime
+  likes          Int
+  comments       Int
+  shares         Int
+  reach          Int
+  engagementRate Float
+}
+
+model CalendarItem {
+  id             String    @id @default(cuid())
+  workspaceId    String
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  title          String
+  date           DateTime  @db.Date
+  time           String?
+  platform       String
+  format         String
+  category       String
+  status         String    @default("idea")
+  notes          String?
+  predictedScore Int?
+  source         String    @default("manual")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([workspaceId, date])
+}
+
+model ChatMessage {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  role        String
+  content     String
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, createdAt])
+}
+
+// Live trend pipeline (src/lib/trend-intel): scans, shared source cache and health, festival
+// calendar, workspace service areas, and the logging behind adaptive source weights.
+
+model CoworkerBrief {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  status      String    @default("generating")
+  content     Json?
+  sources     Json      @default("[]")
+  provider    String?
+  error       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([workspaceId, createdAt])
+}
+
+/// One run of the live trend pipeline (scrape → rank → match) for a workspace.
+model TrendScan {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  status      String    @default("running")
+  location    String
+  content     Json?
+  provider    String?
+  error       String?
+  /// Ranking algorithm used ("v1" | "v2") and the source weights it ran with (audit + shadow mode).
+  rankVersion     String    @default("v1")
+  weightsVersion  String?
+  weightsSnapshot Json?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([workspaceId, createdAt])
+}
+
+/// Shared (not per-workspace) cache of one trend source's answer, keyed by source + geography +
+/// language + query hash. Lets every instance and every business in a city reuse one fetch.
+model SourceCache {
+  id         String   @id @default(cuid())
+  source     String
+  geoKey     String
+  lang       String
+  queryHash  String
+  payload    Json
+  fetchedAt  DateTime @default(now())
+  expiresAt  DateTime
+  /// Set while one instance is fetching; others wait for the row instead of fetching again.
+  leaseUntil DateTime?
+
+  @@unique([source, geoKey, lang, queryHash])
+  @@index([expiresAt])
+}
+
+/// Daily health counters per trend source and geography (see trend-intel/health.ts).
+model SourceHealthDaily {
+  id              String   @id @default(cuid())
+  source          String
+  geoKey          String
+  day             String
+  attempts        Int      @default(0)
+  ok              Int      @default(0)
+  empty           Int      @default(0)
+  error           Int      @default(0)
+  http429         Int      @default(0)
+  latencySamples  Json     @default("[]")
+  p50Ms           Int      @default(0)
+  p95Ms           Int      @default(0)
+  itemCount       Int      @default(0)
+  newestItemAgeH  Float?
+  updatedAt       DateTime @updatedAt
+
+  @@unique([source, geoKey, day])
+  @@index([day])
+}
+
+/// Festivals and local events (calendar trend source). Global data, curated + optional import.
+model LocalEvent {
+  id               String   @id
+  name             String
+  aliases          String[]
+  kind             String
+  states           String[]
+  cities           String[]
+  startDate        String
+  endDate          String
+  year             Int
+  leadDays         Int
+  peakDays         Int
+  industryAffinity Json
+  /// "celebration" | "solemn" (solemn: safe to mention, never promotional)
+  sensitivity      String   @default("celebration")
+  source           String
+  updatedAt        DateTime @updatedAt
+
+  @@index([year, startDate])
+}
+
+/// Confirmed service area of a workspace (hyper-local trend targeting). `Workspace.location`
+/// stays as the free-text original.
+model WorkspaceLocation {
+  id                String    @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  isPrimary         Boolean   @default(true)
+  countryCode       String    @default("IN")
+  stateCode         String
+  stateName         String
+  district          String?
+  city              String
+  cityCanonical     String
+  locality          String?
+  pincode           String?
+  lat               Float?
+  lng               Float?
+  geoSource         String    @default("manual")
+  customerLanguages String[]
+  serviceRadiusKm   Int       @default(10)
+  metroCluster      String?
+  xWoeid            Int?
+  confirmedAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([workspaceId, isPrimary])
+}
+
+/// One collected signal of the live trend pipeline (src/lib/trend-intel), logged when a source was actually fetched (not when served from cache).
+/// Basis for per-source popularity baselines. Never stores authors or handles (DPDP).
+model SourceObservation {
+  id         String   @id @default(cuid())
+  source     String
+  geoKey     String
+  signalId   String
+  kind       String
+  title      String
+  /// Raw popularity (views / searches / posts), null when the source has none.
+  rawVolume  Float?
+  sourceRank Int?
+  intensity  Float?
+  observedAt DateTime @default(now())
+
+  @@index([source, geoKey, observedAt])
+  @@index([signalId])
+}
+
+/// A ranked trend (cluster of signals) as one workspace saw it in one scan.
+model TrendCluster {
+  id          String   @id @default(cuid())
+  workspaceId String
+  scanId      String
+  /// Stable across scans: hash of the normalised title.
+  clusterKey  String
+  trendId     String
+  title       String
+  kind        String
+  score       Float
+  momentum    Float
+  geoLevel    String?
+  sources     String[]
+  /// Safety label from the classifier (tragedy | crime | ... | safe), when one ran.
+  safetyLabel String?
+  safe        Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, scanId])
+  @@index([workspaceId, clusterKey, createdAt])
+}
+
+/// What a workspace did with a trend: shown, dismissed, accepted, generated, approved, published.
+model TrendFeedback {
+  id                  String   @id @default(cuid())
+  workspaceId         String
+  scanId              String
+  clusterKey          String
+  trendId             String
+  event               String
+  position            Int?
+  /// { source: rrfShare } - how much each source contributed to this trend (sums to 1).
+  contributingSources Json
+  generationId        String?
+  userId              String?
+  createdAt           DateTime @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([clusterKey, event])
+  @@index([generationId])
+}
+
+/// Per source and scope: reliability statistics and the resulting ranking weight (phase 6).
+model SourceReliability {
+  id                 String   @id @default(cuid())
+  weightsVersion     String
+  source             String
+  /// "global" | "industry:<id>" | "state:<code>" | "industry-state:<id>:<code>"
+  scope              String
+  geoKey             String   @default("")
+  okRateEwma         Float?
+  healthScore        Float?
+  agreementRbo       Float?
+  corroborationRate  Float?
+  leadLagHours       Float?
+  uniqueContribution Float?
+  alpha              Float    @default(1)
+  beta               Float    @default(1)
+  n                  Int      @default(0)
+  priorWeight        Float
+  weight             Float
+  computedAt         DateTime @default(now())
+
+  @@unique([weightsVersion, source, scope, geoKey])
+  @@index([computedAt])
+}
+
+/// Links a generated post back to the trend that inspired it, so performance can feed back.
+model TrendPostLink {
+  id                  String    @id @default(cuid())
+  workspaceId         String
+  generationId        String    @unique
+  scanId              String
+  clusterKey          String
+  trendId             String
+  contributingSources Json
+  postId              String?
+  publishedAt         DateTime?
+  /// Engagement relative to the workspace median once the post has data (null until then).
+  engagementRatio     Float?
+  createdAt           DateTime  @default(now())
+
+  @@index([workspaceId, clusterKey])
+}

@@ -10,7 +10,10 @@ import { getTrendStore, resetTrendStore } from "../src/lib/trend-intel/store";
 import type { TrendQuery } from "../src/lib/trend-intel/types";
 import { buildTrendQuery, placeAliases } from "../src/lib/trend-intel/vocabulary";
 import { buildWorkspaceLocation, canonicalCity, locationFromFreeText } from "../src/lib/trend-intel/workspace-location";
-import { DEFAULT_BRAND, type Workspace } from "../src/lib/types";
+import { DEFAULT_BRAND, DEFAULT_DETAILS, type Workspace } from "../src/lib/types";
+
+// Never touch a real database from tests, even when .env sets DATABASE_URL.
+process.env.SITARE_FORCE_STATIC = "true";
 
 const workspace: Workspace = {
   id: "ws_loc",
@@ -24,6 +27,7 @@ const workspace: Workspace = {
   timezone: "Asia/Kolkata",
   plan: "growth",
   brand: { ...DEFAULT_BRAND, services: ["braces"] },
+  details: structuredClone(DEFAULT_DETAILS),
 };
 
 describe("PIN codes", () => {

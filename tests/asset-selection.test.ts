@@ -42,6 +42,8 @@ function asset(over: Partial<Asset>): Asset {
     width: 1600,
     height: 2000,
     bytes: 1,
+    durationSec: null,
+    posterPath: null,
     description: "",
     tags: [],
     attribution: null,
@@ -71,7 +73,7 @@ function scene(over: Partial<Scene> = {}): Scene {
   };
 }
 
-const storyboard = (s: Partial<Scene> = {}): Storyboard => ({ format: "image_post", width: 1080, height: 1350, scenes: [scene(s)], rationale: "" });
+const storyboard = (s: Partial<Scene> = {}): Storyboard => ({ format: "image_post", width: 1080, height: 1350, scenes: [scene(s)], endCard: null, rationale: "" });
 
 const brushing = asset({ id: "brush", description: "Dr. Mehta showing a patient how to brush", tags: ["gums", "brushing"] });
 const reception = asset({ id: "recep", description: "Our reception desk", tags: ["clinic"] });

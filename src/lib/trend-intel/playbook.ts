@@ -66,6 +66,8 @@ type Group = "dental" | "clinic" | "fitness" | "beauty" | "food" | "general";
 const GROUP: Record<Industry, Group> = {
   "healthcare-dental": "dental",
   "healthcare-clinic": "clinic",
+  "healthcare-skin": "clinic",
+  "healthcare-physician": "clinic",
   fitness: "fitness",
   beauty: "beauty",
   restaurant: "food",

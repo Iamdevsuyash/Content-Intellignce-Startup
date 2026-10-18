@@ -1,377 +1,425 @@
 /**
- * Generation Orchestrator — runs a `ContentGeneration` job through GENERATION_STAGES, persisting
- * every stage record (output, provider, model, cost, latency, attempts) as it goes, so the UI can
- * poll progress and any stage can be regenerated later.
+ * Generation orchestrator — runs the pipeline stages for one `ContentGeneration`, persisting every
+ * stage record as it goes so the UI can poll progress and any stage can be restarted later.
  *
- *  script → storyboard → asset_selection → image_generation → composition → quality_check
+ *   script → storyboard → asset_selection → image_generation → composition → quality_check
  *
- * Quality-check failures route back to the stage that owns the problem (with the error messages
- * as feedback) at most MAX_QC_RETRIES times; after that the best attempt is delivered with its
- * QC report so a human can decide. Regeneration creates a new version that copies the parent's
- * completed stages before `fromStage` and re-runs the rest.
+ * Both formats run the same stages. Script, storyboard and composition have a video variant
+ * (`format: "video"`: several scenes, a closing card and a rendered MP4); the others work per scene.
  *
- * Execution is in-process (`after()` in the route). A queue can replace that later without
- * changing this module: it only needs `runGeneration(workspaceId, generationId)`.
+ * Quality-check failures go back to the stage that owns them, with the reviewer's instructions as
+ * feedback, at most `MAX_QC_ROUNDS` times; after that the post is delivered with its report so the
+ * business can decide. Copy-only rewrites keep the layout and image (no new image is paid for).
+ *
+ * Runs in-process (`after()` in the route handlers). Nothing here depends on that: a job queue can
+ * call `runGeneration` instead without changing the API or UI. Saving progress retries network
+ * failures, so a dropped connection near the end does not lose a finished post.
  */
 import "server-only";
-import { randomUUID } from "node:crypto";
 import type { AIRequestOverrides } from "@/lib/ai/config";
 import { loadWorkspaceContext } from "@/lib/ai/context";
-import { generateImage } from "@/lib/ai/image";
-import { readImageInfo } from "@/lib/assets/image-info";
-import { FILE_EXTENSIONS } from "@/lib/assets/upload";
+import { languageName } from "@/lib/workspace/language";
+import { deleteAssetAndFile } from "@/lib/assets/service";
 import { getRepository } from "@/lib/data";
-import { getStorage } from "@/lib/storage";
-import {
-  GENERATION_STAGES,
-  type Asset,
-  type ContentGeneration,
-  type GenerationInput,
-  type GenerationStage,
-  type StageRecord,
-} from "@/lib/types";
-import { loadBrandFonts } from "./compose/fonts";
-import { composePost, composerSupports, type ComposerImage } from "./compose/render";
+import { retryOnNetworkError } from "@/lib/errors";
+import { GENERATION_STAGES, type ContentGeneration, type GenerationFormat, type GenerationStage, type StageRecord } from "@/lib/types";
+import type { ZodType } from "zod";
 import {
   assetSelectionSchema,
-  postScriptSchema,
+  compositionSchema,
+  imageGenerationSchema,
+  qualityReportSchema,
+  scriptSchemaFor,
   storyboardSchema,
-  TEMPLATE_IMAGE_SLOTS,
-  type AssetSelection,
+  videoScriptSchema,
   type PostScript,
   type Storyboard,
+  type VideoScript,
 } from "./schemas";
 import { runAssetSelectionStage } from "./stages/asset-selection";
-import { runQualityCheckStage, type QualityReport } from "./stages/quality-check";
+import { runCompositionStage } from "./stages/composition";
+import { runImageGenerationStage } from "./stages/image-generation";
+import { runQualityCheckStage } from "./stages/quality-check";
 import { runScriptStage } from "./stages/script";
-import { runStoryboardStage } from "./stages/storyboard";
+import { applyScriptToStoryboard, runStoryboardStage } from "./stages/storyboard";
+import { runVideoCompositionStage } from "./stages/video-composition";
+import { runVideoScriptStage } from "./stages/video-script";
+import { applyScriptToVideoStoryboard, runVideoStoryboardStage, syncVoiceover } from "./stages/video-storyboard";
 
-export const MAX_QC_RETRIES = 2;
-/** A running job not updated for this long is treated as dead (process restart, timeout). */
-export const STALE_JOB_MS = 5 * 60_000;
+/** Times quality check may send work back before the post is delivered with its report. */
+export const MAX_QC_ROUNDS = 2;
+/** A queued/running job not updated for this long is treated as dead (server restart, crash). */
+export const STALE_AFTER_MS = 10 * 60_000;
+/** Concurrent jobs per workspace; protects the shared free image quota. */
+export const MAX_ACTIVE_PER_WORKSPACE = 3;
 
-export interface ImageGenerationOutput {
-  source: "asset" | "generated";
-  /** The scene image to compose: the chosen business asset or the stored generated background. */
-  assetId: string;
-  mock: boolean;
-  fallbackReason?: string;
-}
-
-export interface CompositionOutput {
-  assetId: string;
-  width: number;
-  height: number;
-  contrast: number;
-  textColor: string;
-  backgroundColor: string;
-  fontsUsed: string[];
-}
-
-export interface RunOptions {
+export interface RunGenerationOptions {
+  /** Per-request AI settings from the browser. Held in memory only, never persisted. */
   overrides?: AIRequestOverrides;
-  /** Extra direction for the first re-run stage (e.g. "make the headline shorter"). */
-  feedback?: string;
+  /** Instructions for a stage (from the business on regeneration). */
+  feedback?: Partial<Record<GenerationStage, string>>;
 }
 
-/* ------------------------------------------------------------------------------------------ */
+type Stages = ContentGeneration["stages"];
 
-export async function createGenerationJob(workspaceId: string, userId: string | null, input: GenerationInput): Promise<ContentGeneration> {
+interface StageResult {
+  output: unknown;
+  status?: "completed" | "skipped";
+  provider?: string;
+  model?: string;
+  costUsd?: number;
+}
+
+/** Run (or resume) a generation from its first unfinished stage. Never throws; failures are persisted. */
+export async function runGeneration(workspaceId: string, generationId: string, opts: RunGenerationOptions = {}): Promise<ContentGeneration | null> {
   const repo = await getRepository();
-  const stages = Object.fromEntries(GENERATION_STAGES.map((s) => [s, pendingRecord()]));
-  return repo.createGeneration(workspaceId, { format: "image_post", input, createdById: userId, stages });
+  const gen = await repo.getGeneration(workspaceId, generationId);
+  if (!gen) return null;
+
+  const stages: Stages = structuredClone(gen.stages);
+  const feedback = { ...opts.feedback };
+  const video = gen.format === "video";
+  const scriptSchema = scriptSchemaFor(gen.format);
+  const persist = (patch: Parameters<typeof repo.updateGeneration>[2] = {}) =>
+    retryOnNetworkError(() => repo.updateGeneration(workspaceId, generationId, { stages: structuredClone(stages), costUsd: totalCost(stages), ...patch }));
+
+  let i = GENERATION_STAGES.findIndex((s) => !isDone(stages[s]));
+  if (i < 0) i = GENERATION_STAGES.length;
+  let qcRounds = 0;
+  let current: GenerationStage | null = null;
+
+  try {
+    await persist({ status: "running", error: null });
+    const loaded = await loadWorkspaceContext(workspaceId);
+    // A post written in another language than the business default: every stage sees that language.
+    const ctx = gen.input.language ? { ...loaded, workspace: { ...loaded.workspace, brand: { ...loaded.workspace.brand, language: languageName(gen.input.language) } } } : loaded;
+    const assets = await repo.listAssets(workspaceId);
+    const excluded = new Set(gen.input.excludeAssetIds ?? []);
+
+    while (i < GENERATION_STAGES.length) {
+      const stage = GENERATION_STAGES[i];
+      current = stage;
+      const prev = stages[stage];
+      stages[stage] = { status: "running", costUsd: prev?.costUsd ?? 0, latencyMs: 0, attempts: (prev?.attempts ?? 0) + 1, startedAt: new Date().toISOString() };
+      await persist({ currentStage: stage });
+
+      const started = Date.now();
+      const stageOpts = { overrides: opts.overrides, feedback: feedback[stage] };
+      let result: StageResult;
+
+      switch (stage) {
+        case "script": {
+          const r = await scriptStage(gen.format)(ctx, gen.input, stageOpts);
+          result = { output: r.data, ...aiMeta(r.meta) };
+          break;
+        }
+        case "storyboard": {
+          const r = video
+            ? await runVideoStoryboardStage({ workspace: ctx.workspace, input: gen.input, script: outputOf(stages, "script", videoScriptSchema), assets }, stageOpts)
+            : await runStoryboardStage({ workspace: ctx.workspace, input: gen.input, script: outputOf(stages, "script", scriptSchema), assets }, stageOpts);
+          result = { output: r.data, ...aiMeta(r.meta) };
+          break;
+        }
+        case "asset_selection": {
+          const r = await runAssetSelectionStage(
+            { workspace: ctx.workspace, input: gen.input, storyboard: outputOf(stages, "storyboard", storyboardSchema), assets: assets.filter((a) => !excluded.has(a.id)) },
+            stageOpts,
+          );
+          result = { output: r.data, ...(r.meta ? aiMeta(r.meta) : { provider: "rules", model: "sitare-rules", costUsd: 0 }) };
+          break;
+        }
+        case "image_generation": {
+          const out = await runImageGenerationStage({
+            workspace: ctx.workspace,
+            input: gen.input,
+            generationId,
+            overrides: opts.overrides,
+            storyboard: outputOf(stages, "storyboard", storyboardSchema),
+            selection: outputOf(stages, "asset_selection", assetSelectionSchema),
+          });
+          const generated = out.scenes.filter((s) => s.source === "generated");
+          // Report the real provider when only some scenes fell back to the placeholder.
+          const shown = generated.find((s) => !s.mock) ?? generated[0];
+          result = {
+            output: out,
+            status: generated.length ? "completed" : "skipped",
+            provider: shown?.provider ?? undefined,
+            model: shown?.model ?? undefined,
+            costUsd: generated.reduce((s, g) => s + g.costUsd, 0),
+          };
+          break;
+        }
+        case "composition": {
+          await discardOutput(workspaceId, prev); // a re-composed post replaces the superseded one
+          const args = {
+            workspace: ctx.workspace,
+            generationId,
+            script: outputOf(stages, "script", scriptSchema),
+            storyboard: outputOf(stages, "storyboard", storyboardSchema),
+            selection: outputOf(stages, "asset_selection", assetSelectionSchema),
+            images: outputOf(stages, "image_generation", imageGenerationSchema),
+          };
+          if (video) {
+            const r = await runVideoCompositionStage({ ...args, tone: gen.input.tone ?? ctx.workspace.brand.tone, topic: gen.input.topic, overrides: opts.overrides });
+            result = { output: r.output, provider: r.renderer, model: "satori overlays", costUsd: r.costUsd };
+          } else {
+            const r = await runCompositionStage({ ...args, topic: gen.input.topic, overrides: opts.overrides });
+            result = { output: r.output, provider: "next/og", model: "satori", costUsd: r.costUsd };
+          }
+          break;
+        }
+        case "quality_check": {
+          const r = await runQualityCheckStage(
+            {
+              workspace: ctx.workspace,
+              input: gen.input,
+              script: outputOf(stages, "script", scriptSchema),
+              storyboard: outputOf(stages, "storyboard", storyboardSchema),
+              selection: outputOf(stages, "asset_selection", assetSelectionSchema),
+              images: outputOf(stages, "image_generation", imageGenerationSchema),
+              composition: outputOf(stages, "composition", compositionSchema),
+            },
+            stageOpts,
+          );
+          result = { output: r.data, ...aiMeta(r.meta) };
+          break;
+        }
+      }
+
+      stages[stage] = finish(stages[stage]!, result, Date.now() - started);
+
+      if (stage === "quality_check") {
+        const report = qualityReportSchema.parse(result.output);
+        if (!report.passed && report.retryStage && qcRounds < MAX_QC_ROUNDS) {
+          qcRounds++;
+          feedback[report.retryStage] = report.feedback;
+          if (report.retryStage === "script" && hasVisuals(stages)) {
+            // Copy-only fix: rewrite the words, re-typeset the same layout and image.
+            resetFrom(stages, "composition");
+            current = "script";
+            await rewriteCopy(stages, gen.format, (fb) => scriptStage(gen.format)(ctx, gen.input, { overrides: opts.overrides, feedback: fb }), feedback.script, persist);
+            i = GENERATION_STAGES.indexOf("composition");
+          } else {
+            resetFrom(stages, report.retryStage);
+            i = GENERATION_STAGES.indexOf(report.retryStage);
+          }
+          await persist();
+          continue;
+        }
+      }
+      i++;
+    }
+
+    current = null;
+    const composition = outputOf(stages, "composition", compositionSchema);
+    const selection = outputOf(stages, "asset_selection", assetSelectionSchema);
+    const used = selection.scenes.map((s) => s.assetId).filter((id): id is string => Boolean(id));
+    if (used.length) await repo.markAssetsUsed(workspaceId, used);
+
+    return await persist({ status: "completed", currentStage: null, outputAssetId: composition.assetId, completedAt: new Date().toISOString(), error: null });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`[sitare/pipeline] generation ${generationId} failed at ${current ?? "setup"}:`, err);
+    if (current && stages[current]) stages[current] = { ...stages[current]!, status: "failed", error: message, completedAt: new Date().toISOString() };
+    return persist({ status: "failed", currentStage: current, error: message }).catch(() => null);
+  }
+}
+
+function hasVisuals(stages: Stages) {
+  return Boolean(stages.storyboard?.output) && isDone(stages.asset_selection) && isDone(stages.image_generation);
+}
+
+/** Script stage for a format. */
+function scriptStage(format: GenerationFormat): (...args: Parameters<typeof runScriptStage>) => Promise<{ data: PostScript; meta: Parameters<typeof aiMeta>[0] }> {
+  return format === "video" ? runVideoScriptStage : runScriptStage;
+}
+
+/** Put new words into an existing storyboard, keeping its layout and pictures (no LLM call). */
+export function applyScript(storyboard: Storyboard, script: PostScript): Storyboard {
+  return storyboard.format === "video" ? applyScriptToVideoStoryboard(storyboard, videoScriptSchema.parse(script)) : applyScriptToStoryboard(storyboard, script);
+}
+
+/** Re-run the script stage, then put the new words into the existing storyboard (no LLM call). */
+async function rewriteCopy(
+  stages: Stages,
+  format: GenerationFormat,
+  rerun: (feedback: string | undefined) => ReturnType<ReturnType<typeof scriptStage>>,
+  feedback: string | undefined,
+  persist: () => Promise<unknown>,
+) {
+  const prev = stages.script;
+  const storyboard = storyboardSchema.parse(stages.storyboard!.output);
+  // A video keeps its scenes and pictures, so the rewrite must keep one line per scene.
+  const beats = format === "video" ? storyboard.scenes.length - 1 : 0;
+  stages.script = { status: "running", costUsd: prev?.costUsd ?? 0, latencyMs: 0, attempts: (prev?.attempts ?? 0) + 1, startedAt: new Date().toISOString() };
+  await persist();
+  const started = Date.now();
+  const r = await rerun(beats ? [feedback, keepScenesInstruction(storyboard)].filter(Boolean).join(" ") : feedback);
+  const script = beats ? keepBeats(videoScriptSchema.parse(r.data), videoScriptSchema.safeParse(prev?.output).data, beats) : r.data;
+  stages.script = finish(stages.script, { output: script, ...aiMeta(r.meta) }, Date.now() - started);
+  stages.storyboard = { ...stages.storyboard!, output: applyScript(storyboard, script) };
 }
 
 /**
- * New version of `parentId` that keeps the parent's completed stages before `fromStage`.
- * The parent stays untouched; its assets are shared, never deleted by the child.
+ * What a video's copy-only rewrite must keep: the pictures stay, so each line has to stay on the
+ * scene drawn for it (a rewrite that reorders the lines puts them over the wrong pictures).
  */
-export async function createRegeneration(
-  workspaceId: string,
-  userId: string | null,
-  parentId: string,
-  fromStage: GenerationStage,
-  inputPatch: Partial<GenerationInput> = {},
-): Promise<ContentGeneration> {
+export function keepScenesInstruction(storyboard: Storyboard): string {
+  const [hook, ...rest] = storyboard.scenes;
+  const pictures = [`hook: ${hook.visual.description}`, ...rest.map((s, i) => `beat ${i + 1}: ${s.visual.description}`)];
+  return `Keep exactly ${rest.length} beats, in the same order, each about what its scene's picture shows (the pictures stay) — ${pictures.join(" | ")}`;
+}
+
+/** Exactly `count` beats: extra lines are dropped, missing ones keep the previous script's line. */
+function keepBeats(script: VideoScript, previous: VideoScript | undefined, count: number): VideoScript {
+  const beats = script.beats.slice(0, count);
+  for (let i = beats.length; i < count; i++) beats.push(previous?.beats[i] ?? beats[i - 1]);
+  return { ...script, beats };
+}
+
+/* ---------------------------------- regeneration ---------------------------------- */
+
+export interface RegenerateRequest {
+  /** Stage to restart from; earlier completed stages are copied from the source version. */
+  fromStage: GenerationStage;
+  /** Instructions for `fromStage` from the business ("warmer tone", "show the clinic"). */
+  feedback?: string;
+  /** Edited copy: re-typesets the existing layout and image (restarts from composition). */
+  edits?: Partial<Pick<VideoScript, "headline" | "supportingLine" | "cta" | "caption" | "hashtags" | "beats">>;
+  /** Exclude the photo the source version used (for "use a different photo"). */
+  differentPhoto?: boolean;
+  createdById?: string | null;
+}
+
+export class RegenerateError extends Error {}
+
+/**
+ * Create the next version of a generation. Nothing is overwritten: the new version copies the
+ * source's finished stages up to `fromStage` and runs the rest (call `runGeneration` next).
+ */
+export async function createRegeneration(workspaceId: string, sourceId: string, req: RegenerateRequest): Promise<ContentGeneration> {
   const repo = await getRepository();
-  const parent = await repo.getGeneration(workspaceId, parentId);
-  if (!parent) throw new Error("Generation not found");
-  const from = GENERATION_STAGES.indexOf(fromStage);
-  const stages: ContentGeneration["stages"] = {};
-  GENERATION_STAGES.forEach((s, i) => {
-    const prev = parent.stages[s];
-    stages[s] = i < from && prev && (prev.status === "completed" || prev.status === "skipped") ? { ...prev, attempts: 0, costUsd: 0, latencyMs: 0 } : pendingRecord();
-  });
-  const siblings = await repo.listGenerations(workspaceId, { limit: 200 });
-  const version = Math.max(parent.version, ...siblings.filter((g) => g.parentId === parent.id || g.id === parent.id).map((g) => g.version)) + 1;
+  const source = await repo.getGeneration(workspaceId, sourceId);
+  if (!source) throw new RegenerateError("Generation not found");
+  if (source.status === "queued" || source.status === "running") throw new RegenerateError("This version is still being generated.");
+
+  let fromStage = req.fromStage;
+  const stages: Stages = {};
+  let input = source.input;
+
+  if (req.edits) {
+    const script = source.stages.script?.output;
+    const storyboard = source.stages.storyboard?.output;
+    if (!script || !storyboard || !isDone(source.stages.image_generation)) throw new RegenerateError("Text can only be edited once the post has been composed.");
+    const parsed = scriptSchemaFor(source.format).safeParse({ ...(script as PostScript), ...req.edits });
+    if (!parsed.success) throw new RegenerateError(parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; "));
+    const board = storyboardSchema.parse(storyboard);
+    if (board.format === "video" && (parsed.data as VideoScript).beats.length !== board.scenes.length - 1) {
+      throw new RegenerateError(`Keep one line per scene (${board.scenes.length - 1}); to change the number of scenes, write the video again.`);
+    }
+    if (board.format === "video") parsed.data = syncVoiceover(videoScriptSchema.parse(script), parsed.data as VideoScript);
+    fromStage = "composition";
+    copyBefore(source.stages, stages, fromStage);
+    stages.script = { ...stages.script!, output: parsed.data, provider: "user", model: "edited", costUsd: 0, latencyMs: 0, attempts: 1 };
+    stages.storyboard = { ...stages.storyboard!, output: applyScript(board, parsed.data) };
+  } else {
+    // Restarting after a stage that never finished is a restart from that stage.
+    const firstUnfinished = GENERATION_STAGES.find((s) => !isDone(source.stages[s]));
+    if (firstUnfinished && GENERATION_STAGES.indexOf(firstUnfinished) < GENERATION_STAGES.indexOf(fromStage)) fromStage = firstUnfinished;
+    copyBefore(source.stages, stages, fromStage);
+  }
+
+  if (req.differentPhoto) {
+    const sel = assetSelectionSchema.safeParse(source.stages.asset_selection?.output);
+    const used = sel.success ? sel.data.scenes.map((s) => s.assetId).filter((id): id is string => Boolean(id)) : [];
+    input = {
+      ...input,
+      excludeAssetIds: [...new Set([...(input.excludeAssetIds ?? []), ...used])],
+      assetIds: (input.assetIds ?? []).filter((id) => !used.includes(id)),
+    };
+  }
+
   return repo.createGeneration(workspaceId, {
-    format: parent.format,
-    input: { ...parent.input, ...inputPatch },
-    createdById: userId,
-    parentId: parent.id,
-    version,
+    format: source.format,
+    input,
+    parentId: source.id,
+    version: source.version + 1,
     stages,
+    createdById: req.createdById ?? null,
   });
 }
 
-function pendingRecord(): StageRecord {
-  return { status: "pending", costUsd: 0, latencyMs: 0, attempts: 0 };
-}
+/* ---------------------------------- job health ---------------------------------- */
 
-/** Marks a job that stopped updating as failed so the UI does not poll forever. */
-export async function failIfStale(gen: ContentGeneration): Promise<ContentGeneration> {
-  if ((gen.status !== "running" && gen.status !== "queued") || Date.now() - Date.parse(gen.updatedAt) < STALE_JOB_MS) return gen;
+/** Marks a queued/running job that stopped updating as failed, so the UI never polls forever. */
+export async function failIfStale(gen: ContentGeneration, now = Date.now()): Promise<ContentGeneration> {
+  if (gen.status !== "queued" && gen.status !== "running") return gen;
+  if (now - new Date(gen.updatedAt).getTime() < STALE_AFTER_MS) return gen;
   const repo = await getRepository();
-  const stages = { ...gen.stages };
-  if (gen.currentStage && stages[gen.currentStage]) stages[gen.currentStage] = { ...stages[gen.currentStage]!, status: "failed", error: "Timed out" };
-  return (
-    (await repo.updateGeneration(gen.workspaceId, gen.id, {
-      status: "failed",
-      stages,
-      error: "The generation stopped responding (server restart or timeout). Regenerate to try again.",
-    })) ?? gen
-  );
+  const stages: Stages = structuredClone(gen.stages);
+  const message = "Generation stopped responding (the server may have restarted). Regenerate to try again.";
+  if (gen.currentStage && stages[gen.currentStage]) stages[gen.currentStage] = { ...stages[gen.currentStage]!, status: "failed", error: message };
+  return (await repo.updateGeneration(gen.workspaceId, gen.id, { status: "failed", error: message, stages })) ?? gen;
 }
 
-/* ------------------------------------------------------------------------------------------ */
-
-export async function runGeneration(workspaceId: string, generationId: string, opts: RunOptions = {}): Promise<ContentGeneration> {
+export async function countActiveGenerations(workspaceId: string): Promise<number> {
   const repo = await getRepository();
-  const storage = await getStorage();
-  const found = await repo.getGeneration(workspaceId, generationId);
-  if (!found) throw new Error("Generation not found");
-  const gen: ContentGeneration = found;
+  const recent = await repo.listGenerations(workspaceId, { limit: 20 });
+  const live = await Promise.all(recent.map((g) => failIfStale(g)));
+  return live.filter((g) => g.status === "queued" || g.status === "running").length;
+}
 
-  const ctx = await loadWorkspaceContext(workspaceId);
-  const { workspace } = ctx;
-  const stages: ContentGeneration["stages"] = { ...gen.stages };
-  const createdHere = new Set<string>(); // assets this run created — safe to replace on retry
-  let assets = await repo.listAssets(workspaceId);
-  let feedback = opts.feedback;
-  let qcRetries = 0;
+/* ---------------------------------- helpers ---------------------------------- */
 
-  const save = (patch: Parameters<typeof repo.updateGeneration>[2] = {}) =>
-    repo.updateGeneration(workspaceId, generationId, { stages, costUsd: totalCost(stages), ...patch });
+function isDone(r: StageRecord | undefined) {
+  return r?.status === "completed" || r?.status === "skipped";
+}
 
-  const out = <T>(stage: GenerationStage, parse: (v: unknown) => T): T => parse(stages[stage]?.output);
+function outputOf<T>(stages: Stages, stage: GenerationStage, schema: ZodType<T>): T {
+  const parsed = schema.safeParse(stages[stage]?.output);
+  if (!parsed.success) throw new Error(`The ${stage.replace("_", " ")} stage has no valid output; regenerate from that stage.`);
+  return parsed.data;
+}
 
-  async function storeImage(bytes: Uint8Array, mimeType: keyof typeof FILE_EXTENSIONS, meta: { description: string; tags: string[]; attribution?: string }): Promise<Asset> {
-    const info = readImageInfo(bytes);
-    const storagePath = `${workspaceId}/generated/${randomUUID()}.${FILE_EXTENSIONS[mimeType]}`;
-    await storage.put(storagePath, bytes, mimeType);
-    try {
-      const asset = await repo.createAsset(workspaceId, {
-        type: "generated",
-        source: "generated",
-        storagePath,
-        mimeType,
-        width: info?.width ?? null,
-        height: info?.height ?? null,
-        bytes: bytes.length,
-        description: meta.description,
-        tags: meta.tags,
-        attribution: meta.attribution ?? null,
-      });
-      createdHere.add(asset.id);
-      assets = [asset, ...assets];
-      return asset;
-    } catch (err) {
-      await storage.delete(storagePath).catch(() => undefined);
-      throw err;
-    }
-  }
+function aiMeta(meta: { provider: string; model: string; costUsd?: number }) {
+  return { provider: meta.provider, model: meta.model, costUsd: meta.costUsd ?? 0 };
+}
 
-  async function discard(assetId: string | undefined) {
-    if (!assetId || !createdHere.has(assetId)) return;
-    const asset = assets.find((a) => a.id === assetId);
-    await repo.deleteAsset(workspaceId, assetId);
-    if (asset) await storage.delete(asset.storagePath).catch(() => undefined);
-    createdHere.delete(assetId);
-    assets = assets.filter((a) => a.id !== assetId);
-  }
+/** Close a running record: cost accumulates across attempts, latency is this attempt's. */
+function finish(rec: StageRecord, result: StageResult, latencyMs: number): StageRecord {
+  return {
+    ...rec,
+    status: result.status ?? "completed",
+    output: result.output,
+    provider: result.provider,
+    model: result.model,
+    costUsd: rec.costUsd + (result.costUsd ?? 0),
+    latencyMs,
+    error: undefined,
+    completedAt: new Date().toISOString(),
+  };
+}
 
-  async function readAsset(assetId: string | null | undefined): Promise<ComposerImage | null> {
-    if (!assetId) return null;
-    const asset = assets.find((a) => a.id === assetId) ?? (await repo.getAsset(workspaceId, assetId));
-    if (!asset || !composerSupports(asset.mimeType)) return null;
-    const bytes = await storage.get(asset.storagePath);
-    return bytes ? { bytes, mimeType: asset.mimeType as ComposerImage["mimeType"] } : null;
-  }
-
-  /** Runs one stage, recording status, timing and attempts. */
-  async function step<T>(stage: GenerationStage, fn: () => Promise<{ output: T; provider?: string; model?: string; costUsd?: number; status?: "completed" | "skipped" }>) {
-    const prev = stages[stage];
-    const startedAt = new Date().toISOString();
-    stages[stage] = { ...pendingRecord(), status: "running", attempts: (prev?.attempts ?? 0) + 1, costUsd: prev?.costUsd ?? 0, startedAt };
-    await save({ status: "running", currentStage: stage, error: null });
-    const t0 = Date.now();
-    try {
-      const r = await fn();
-      stages[stage] = {
-        ...stages[stage]!,
-        status: r.status ?? "completed",
-        output: r.output,
-        provider: r.provider,
-        model: r.model,
-        costUsd: (stages[stage]!.costUsd ?? 0) + (r.costUsd ?? 0),
-        latencyMs: Date.now() - t0,
-        completedAt: new Date().toISOString(),
-      };
-      await save();
-      return r.output;
-    } catch (err) {
-      stages[stage] = { ...stages[stage]!, status: "failed", error: err instanceof Error ? err.message : String(err), latencyMs: Date.now() - t0 };
-      throw err;
-    }
-  }
-
-  const isDone = (s: GenerationStage) => stages[s]?.status === "completed" || stages[s]?.status === "skipped";
-  let startIndex = GENERATION_STAGES.findIndex((s) => !isDone(s));
-  if (startIndex < 0) startIndex = GENERATION_STAGES.length - 1;
-
-  try {
-    while (true) {
-      // Reset everything from the restart point so stale outputs are never read.
-      for (let i = startIndex; i < GENERATION_STAGES.length; i++) {
-        const s = GENERATION_STAGES[i];
-        if (stages[s]?.status !== "pending") stages[s] = { ...pendingRecord(), attempts: stages[s]?.attempts ?? 0, costUsd: stages[s]?.costUsd ?? 0, output: stages[s]?.output };
-      }
-
-      for (let i = startIndex; i < GENERATION_STAGES.length; i++) {
-        const stage = GENERATION_STAGES[i];
-        const stageFeedback = i === startIndex ? feedback : undefined;
-
-        if (stage === "script") {
-          await step("script", async () => {
-            const r = await runScriptStage(ctx, gen.input, { overrides: opts.overrides, feedback: stageFeedback });
-            return { output: r.data, provider: r.meta.provider, model: r.meta.model };
-          });
-        } else if (stage === "storyboard") {
-          const script = out("script", (v) => postScriptSchema.parse(v));
-          await step("storyboard", async () => {
-            const r = await runStoryboardStage({ workspace, input: gen.input, script, assets }, { overrides: opts.overrides, feedback: stageFeedback });
-            return { output: r.data, provider: r.meta.provider, model: r.meta.model };
-          });
-        } else if (stage === "asset_selection") {
-          const storyboard = out("storyboard", (v) => storyboardSchema.parse(v));
-          await step("asset_selection", async () => {
-            const r = await runAssetSelectionStage({ workspace, input: gen.input, storyboard, assets }, { overrides: opts.overrides });
-            return { output: r.data, provider: r.meta?.provider ?? "rules", model: r.meta?.model };
-          });
-        } else if (stage === "image_generation") {
-          const storyboard = out("storyboard", (v) => storyboardSchema.parse(v));
-          const selection = out("asset_selection", (v) => assetSelectionSchema.parse(v));
-          await discard((stages.image_generation?.output as ImageGenerationOutput | undefined)?.assetId);
-          await step("image_generation", () => runImageStage(storyboard, selection));
-        } else if (stage === "composition") {
-          await discard((stages.composition?.output as CompositionOutput | undefined)?.assetId);
-          await step("composition", () => runComposition());
-        } else if (stage === "quality_check") {
-          const script = out("script", (v) => postScriptSchema.parse(v));
-          const storyboard = out("storyboard", (v) => storyboardSchema.parse(v));
-          const composition = stages.composition?.output as CompositionOutput;
-          const report = await step("quality_check", async () => {
-            const r = await runQualityCheckStage({ workspace, input: gen.input, script, scene: storyboard.scenes[0], composition }, { overrides: opts.overrides });
-            return { output: r.data, provider: r.meta.provider, model: r.meta.model };
-          });
-          if (!report.passed && report.retryFrom && qcRetries < MAX_QC_RETRIES) {
-            qcRetries++;
-            feedback = report.feedback;
-            startIndex = GENERATION_STAGES.indexOf(report.retryFrom);
-            break;
-          }
-          return finish(report);
-        }
-      }
-    }
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    console.error(`[sitare/pipeline] generation ${generationId} failed:`, message);
-    return (await save({ status: "failed", error: message })) ?? gen;
-  }
-
-  type StepResult<T> = { output: T; provider?: string; model?: string; costUsd?: number; status?: "completed" | "skipped" };
-
-  async function runImageStage(storyboard: Storyboard, selection: AssetSelection): Promise<StepResult<ImageGenerationOutput>> {
-    const scene = storyboard.scenes[0];
-    const choice = selection.scenes.find((s) => s.sceneId === scene.id) ?? selection.scenes[0];
-    const chosen = choice.source === "asset" && choice.assetId ? assets.find((a) => a.id === choice.assetId) : undefined;
-    if (chosen && composerSupports(chosen.mimeType)) {
-      return { status: "skipped", output: { source: "asset", assetId: chosen.id, mock: false }, provider: "business-asset" };
-    }
-    const slot = TEMPLATE_IMAGE_SLOTS[scene.template];
-    const img = await generateImage({ prompt: scene.visual.backgroundPrompt, width: slot.width, height: slot.height, palette: workspace.brand.colors, task: "pipeline.image_generation" });
-    if (!composerSupports(img.mimeType)) throw new Error(`Image provider returned ${img.mimeType}, which the composer cannot read`);
-    const asset = await storeImage(img.bytes, img.mimeType, {
-      description: `Generated background: ${scene.visual.description}`.slice(0, 500),
-      tags: ["ai-background", gen.id],
-    });
-    const output: ImageGenerationOutput = {
-      source: "generated",
-      assetId: asset.id,
-      mock: img.mock,
-      ...(img.fallbackReason ? { fallbackReason: img.fallbackReason } : {}),
-      ...(chosen ? { fallbackReason: `Selected asset is ${chosen.mimeType}; generated a background instead` } : {}),
-    };
-    return { output, provider: img.provider, model: img.model, costUsd: img.costUsd ?? 0 };
-  }
-
-  async function runComposition() {
-    const storyboard = out("storyboard", (v) => storyboardSchema.parse(v));
-    const selection = out("asset_selection", (v) => assetSelectionSchema.parse(v));
-    const imageOut = stages.image_generation?.output as ImageGenerationOutput | undefined;
-    const [image, logo, fonts] = await Promise.all([
-      readAsset(imageOut?.assetId),
-      readAsset(selection.logoAssetId),
-      loadBrandFonts(workspace.brand.headingFont, workspace.brand.bodyFont),
-    ]);
-    const result = await composePost({
-      scene: storyboard.scenes[0],
-      image,
-      logo,
-      brand: { name: workspace.name, colors: workspace.brand.colors, headingFont: workspace.brand.headingFont, bodyFont: workspace.brand.bodyFont },
-      fonts,
-    });
-    const script = out("script", (v) => postScriptSchema.parse(v));
-    const asset = await storeImage(result.png, "image/png", {
-      description: `${script.headline} — ${gen.input.topic}`.slice(0, 500),
-      tags: ["post", gen.input.platform, gen.id],
-    });
-    const output: CompositionOutput = {
-      assetId: asset.id,
-      width: result.width,
-      height: result.height,
-      contrast: result.contrast,
-      textColor: result.textColor,
-      backgroundColor: result.backgroundColor,
-      fontsUsed: result.fontsUsed,
-    };
-    return { output, provider: "sitare-composer", model: `next/og:${storyboard.scenes[0].template}` };
-  }
-
-  async function finish(report: QualityReport) {
-    const composition = stages.composition?.output as CompositionOutput;
-    const selection = out("asset_selection", (v) => assetSelectionSchema.parse(v));
-    const used = [...selection.scenes.map((s) => (s.source === "asset" ? s.assetId : null)), selection.logoAssetId].filter((id): id is string => !!id);
-    if (used.length) await repo.markAssetsUsed(workspaceId, used).catch(() => undefined);
-    return (
-      (await save({
-        status: "completed",
-        currentStage: null,
-        outputAssetId: composition.assetId,
-        completedAt: new Date().toISOString(),
-        error: report.passed ? null : `Delivered after ${MAX_QC_RETRIES} retries with open quality issues: ${report.feedback}`,
-      })) ?? gen
-    );
+/** Mark `from` and every later stage pending again, keeping attempts and spent cost. */
+function resetFrom(stages: Stages, from: GenerationStage) {
+  for (const s of GENERATION_STAGES.slice(GENERATION_STAGES.indexOf(from))) {
+    const r = stages[s];
+    if (r) stages[s] = { ...r, status: "pending" };
   }
 }
 
-function totalCost(stages: ContentGeneration["stages"]) {
-  return Math.round(Object.values(stages).reduce((sum, s) => sum + (s?.costUsd ?? 0), 0) * 1e6) / 1e6;
+function copyBefore(from: Stages, to: Stages, stage: GenerationStage) {
+  for (const s of GENERATION_STAGES.slice(0, GENERATION_STAGES.indexOf(stage))) {
+    if (isDone(from[s])) to[s] = structuredClone(from[s]!);
+  }
 }
 
-/** Convenience accessor for the UI/API: the script of a generation, if it ran. */
-export function generationScript(gen: ContentGeneration): PostScript | null {
-  const r = postScriptSchema.safeParse(gen.stages.script?.output);
-  return r.success ? r.data : null;
+function totalCost(stages: Stages) {
+  return Object.values(stages).reduce((sum, r) => sum + (r?.costUsd ?? 0), 0);
+}
+
+/** Delete the post a previous composition attempt of this same generation produced. */
+async function discardOutput(workspaceId: string, prev: StageRecord | undefined) {
+  const parsed = compositionSchema.safeParse(prev?.output);
+  if (parsed.success) await deleteAssetAndFile(workspaceId, parsed.data.assetId).catch(() => undefined);
 }

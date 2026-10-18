@@ -46,6 +46,8 @@ function asset(over: Partial<Asset>): Asset {
     width: 1080,
     height: 1350,
     bytes: 1,
+    durationSec: null,
+    posterPath: null,
     description: "Dr. Mehta greeting a patient at reception",
     tags: ["reception", "team"],
     attribution: null,

@@ -128,7 +128,7 @@ export const FEATURES: Record<FeatureKey, FeatureDef> = {
 };
 
 export function segmentOf(industry: Industry): Segment {
-  return industry === "healthcare-dental" || industry === "healthcare-clinic" ? "clinic" : "business";
+  return industry.startsWith("healthcare") ? "clinic" : "business";
 }
 
 export function normalizePlan(plan: string | null | undefined): PlanId {

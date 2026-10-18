@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { FormatBadge } from "@/components/shared/badges";
 import { Button } from "@/components/ui/button";
 import type { TrendDiscovery } from "@/lib/ai/schemas";
+import { FEATURES } from "@/lib/features";
 import type { ContentFormat, Trend } from "@/lib/types";
 import { addToCalendar } from "@/components/predict/calendar-actions";
 
@@ -52,14 +53,18 @@ export function IdeaRow({ idea, trend }: { idea: Idea; trend: Trend }) {
             <Sparkles className="size-3" /> Script it
           </Link>
         </Button>
-        <Button asChild size="sm" variant="outline" className="h-7 gap-1 text-xs">
-          <Link href={`/predict?idea=${encodeURIComponent(`${idea.hook} ${idea.title}`)}`}>
-            <Gauge className="size-3" /> Predict
-          </Link>
-        </Button>
-        <Button size="sm" variant="secondary" className="h-7 gap-1 text-xs" onClick={add} disabled={adding}>
-          {adding ? <Loader2 className="size-3 animate-spin" /> : <CalendarPlus className="size-3" />} Add to calendar
-        </Button>
+        {FEATURES.predict && (
+          <Button asChild size="sm" variant="outline" className="h-7 gap-1 text-xs">
+            <Link href={`/predict?idea=${encodeURIComponent(`${idea.hook} ${idea.title}`)}`}>
+              <Gauge className="size-3" /> Predict
+            </Link>
+          </Button>
+        )}
+        {FEATURES.calendar && (
+          <Button size="sm" variant="secondary" className="h-7 gap-1 text-xs" onClick={add} disabled={adding}>
+            {adding ? <Loader2 className="size-3 animate-spin" /> : <CalendarPlus className="size-3" />} Add to calendar
+          </Button>
+        )}
       </div>
     </div>
   );

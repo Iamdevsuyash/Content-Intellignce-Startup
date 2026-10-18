@@ -9,8 +9,14 @@ import type {
   Customer as CustomerRow,
   CustomerMessage as CustomerMessageRow,
   TrendScan as TrendScanRow,
+  Post as PostRow,
   Prisma,
   PrismaClient,
+  Publication as PublicationRow,
+  SocialConnection as ConnectionRow,
+  WorkspaceAiSecret as AiSecretRow,
+  TrendObservation as ObservationRow,
+  TrendSignal as SignalRow,
   Workspace as WorkspaceRow,
 } from "@prisma/client";
 import type {
@@ -59,9 +65,24 @@ import type {
   Industry,
   Platform,
   Post,
+  Publication,
+  PublicationCreate,
+  PublicationStatus,
+  PublicationUpdate,
+  SocialConnection,
+  SocialConnectionRecord,
+  WorkspaceAiSecret,
+  WorkspaceAiSecretRecord,
   Tone,
+  LiveTrendInput,
   Trend,
   TrendLabel,
+  TrendNewsItem,
+  TrendOrigin,
+  TrendSignal,
+  TrendSignalInput,
+  TrendSignalKind,
+  TrendSignalSource,
   TrendType,
   User,
   Workspace,
@@ -69,6 +90,8 @@ import type {
   WorkspaceRole,
   WorkspaceUpdate,
 } from "@/lib/types";
+import { DEFAULT_DETAILS } from "@/lib/types";
+import { mergeDetails, normalizeDetails } from "@/lib/workspace/details";
 import type { Repository } from "./repository";
 
 /**
@@ -86,30 +109,7 @@ export class PrismaRepository implements Repository {
 
   async listPosts(workspaceId: string): Promise<Post[]> {
     const rows = await this.prisma.post.findMany({ where: { workspaceId }, orderBy: { publishedAt: "desc" } });
-    return rows.map((r) => ({
-      id: r.id,
-      workspaceId: r.workspaceId,
-      title: r.title,
-      caption: r.caption,
-      platform: r.platform as Platform,
-      format: r.format as ContentFormat,
-      category: r.category as ContentCategory,
-      thumbnailColor: r.thumbnailColor,
-      thumbnailEmoji: r.thumbnailEmoji,
-      hashtags: r.hashtags,
-      publishedAt: r.publishedAt.toISOString(),
-      hour: r.hour,
-      reach: r.reach,
-      impressions: r.impressions,
-      likes: r.likes,
-      comments: r.comments,
-      shares: r.shares,
-      saves: r.saves,
-      views: r.views ?? undefined,
-      engagementRate: r.engagementRate,
-      performanceScore: r.performanceScore,
-      hookStrength: r.hookStrength,
-    }));
+    return rows.map(toPost);
   }
 
   async getPost(workspaceId: string, postId: string) {
@@ -130,8 +130,23 @@ export class PrismaRepository implements Repository {
     }));
   }
 
+  async upsertDailyMetrics(workspaceId: string, rows: DailyMetric[]): Promise<number> {
+    if (!rows.length) return 0;
+    await this.prisma.$transaction(
+      rows.map((m) => {
+        const data = { reach: m.reach, impressions: m.impressions, engagement: m.engagement, followers: m.followers, followerDelta: m.followerDelta, posts: m.posts, profileVisits: m.profileVisits };
+        const date = new Date(`${m.date}T00:00:00.000Z`);
+        return this.prisma.dailyMetric.upsert({ where: { workspaceId_date: { workspaceId, date } }, create: { workspaceId, date, ...data }, update: data });
+      }),
+    );
+    return rows.length;
+  }
+
   async listTrends(workspaceId: string): Promise<Trend[]> {
-    const rows = await this.prisma.trend.findMany({ where: { OR: [{ workspaceId }, { workspaceId: null }] }, orderBy: { opportunityScore: "desc" } });
+    const rows = await this.prisma.trend.findMany({
+      where: { OR: [{ workspaceId }, { workspaceId: null }], AND: [{ OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }] },
+      orderBy: { opportunityScore: "desc" },
+    });
     return rows.map((r) => ({
       id: r.id,
       name: r.name,
@@ -149,6 +164,9 @@ export class PrismaRepository implements Repository {
       peakWindow: r.peakWindow ?? undefined,
       contentIdeas: r.contentIdeas,
       relatedHashtags: r.relatedHashtags,
+      origin: r.origin as TrendOrigin,
+      signalId: r.signalId ?? undefined,
+      expiresAt: r.expiresAt?.toISOString(),
     }));
   }
 
@@ -274,21 +292,22 @@ export class PrismaRepository implements Repository {
     await this.prisma.calendarItem.deleteMany({ where: { id: itemId, workspaceId } });
   }
 
-  async upsertUser(data: { id: string; email: string; fullName?: string | null; avatarUrl?: string | null }): Promise<User> {
-    const row = await this.prisma.user.upsert({
-      where: { id: data.id },
-      create: {
-        id: data.id,
-        email: data.email,
-        fullName: data.fullName ?? null,
-        avatarUrl: data.avatarUrl ?? null,
-      },
-      update: {
-        email: data.email,
-        ...(data.fullName !== undefined ? { fullName: data.fullName } : {}),
-        ...(data.avatarUrl !== undefined ? { avatarUrl: data.avatarUrl } : {}),
-      },
-    });
+  async upsertUser(data: { id: string; email: string; fullName?: string | null; avatarUrl?: string | null; emailVerified?: boolean }): Promise<User> {
+    const profile = {
+      ...(data.fullName !== undefined ? { fullName: data.fullName } : {}),
+      ...(data.avatarUrl !== undefined ? { avatarUrl: data.avatarUrl } : {}),
+    };
+    let row;
+    try {
+      row = await this.prisma.user.upsert({
+        where: { id: data.id },
+        create: { id: data.id, email: data.email, fullName: data.fullName ?? null, avatarUrl: data.avatarUrl ?? null },
+        update: { email: data.email, ...profile },
+      });
+    } catch (err) {
+      if ((err as { code?: string }).code !== "P2002") throw err;
+      row = await this.reclaimUserByEmail(data, profile);
+    }
     return {
       id: row.id,
       email: row.email,
@@ -297,6 +316,34 @@ export class PrismaRepository implements Repository {
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };
+  }
+
+  /**
+   * Another row already holds this email under a different id: the auth account was deleted and
+   * created again (Supabase issues a new id). Move that row, with its memberships (FK cascades on
+   * update) and the generations it created, to the new id — but only for a verified email, so
+   * signing up with someone else's address can't take over their workspaces.
+   */
+  private async reclaimUserByEmail(data: { id: string; email: string; emailVerified?: boolean }, profile: { fullName?: string | null; avatarUrl?: string | null }) {
+    const [byEmail, byId] = await Promise.all([
+      this.prisma.user.findUnique({ where: { email: data.email } }),
+      this.prisma.user.findUnique({ where: { id: data.id } }),
+    ]);
+    if (!byEmail || byEmail.id === data.id) throw new Error("Could not save the signed-in user; please try again.");
+    if (byId) {
+      // Both rows exist (the email moved between accounts): keep this account, leave its email as is.
+      console.warn(`[sitare/auth] user ${data.id} signed in with an email held by user ${byEmail.id}; email not updated.`);
+      return this.prisma.user.update({ where: { id: data.id }, data: profile });
+    }
+    if (!data.emailVerified) {
+      throw new Error("An account with this email already exists. Confirm your email address, then sign in again.");
+    }
+    const [row] = await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: byEmail.id }, data: { id: data.id, ...profile } }),
+      this.prisma.contentGeneration.updateMany({ where: { createdById: byEmail.id }, data: { createdById: data.id } }),
+    ]);
+    console.info(`[sitare/auth] moved user ${byEmail.id} to recreated auth id ${data.id}.`);
+    return row;
   }
 
   async getUser(userId: string): Promise<User | null> {
@@ -326,6 +373,7 @@ export class PrismaRepository implements Repository {
           timezone: data.timezone ?? "Asia/Kolkata",
           ...(data.plan ? { plan: data.plan } : {}),
           ...brandToColumns(data.brand ?? {}),
+          details: mergeDetails(structuredClone(DEFAULT_DETAILS), data.details) as unknown as Prisma.InputJsonValue,
         },
       });
       await tx.workspaceMembership.create({
@@ -342,6 +390,10 @@ export class PrismaRepository implements Repository {
   }
 
   async updateWorkspace(workspaceId: string, data: WorkspaceUpdate): Promise<Workspace> {
+    // Details are one JSON column updated as a partial: merge into what is stored.
+    const details = data.details
+      ? mergeDetails(normalizeDetails((await this.prisma.workspace.findUnique({ where: { id: workspaceId }, select: { details: true } }))?.details), data.details)
+      : null;
     const updated = await this.prisma.workspace.update({
       where: { id: workspaceId },
       data: {
@@ -355,6 +407,7 @@ export class PrismaRepository implements Repository {
         ...(data.timezone ? { timezone: data.timezone } : {}),
         ...(data.plan ? { plan: data.plan } : {}),
         ...(data.brand ? brandToColumns(data.brand) : {}),
+        ...(details ? { details: details as unknown as Prisma.InputJsonValue } : {}),
       },
     });
     return toWorkspace(updated);
@@ -681,6 +734,231 @@ export class PrismaRepository implements Repository {
   async deleteAppointment(workspaceId: string, appointmentId: string) {
     await this.prisma.appointment.deleteMany({ where: { id: appointmentId, workspaceId } });
   }
+
+  async listTrendSignals(filter: { regions?: string[]; source?: TrendSignalSource; seenSince?: Date }): Promise<TrendSignal[]> {
+    const rows = await this.prisma.trendSignal.findMany({
+      where: {
+        ...(filter.regions ? { region: { in: filter.regions } } : {}),
+        ...(filter.source ? { source: filter.source } : {}),
+        ...(filter.seenSince ? { lastSeenAt: { gte: filter.seenSince } } : {}),
+      },
+      include: { observations: { orderBy: { observedAt: "asc" } } },
+      orderBy: { lastSeenAt: "desc" },
+    });
+    return rows.map(toTrendSignal);
+  }
+
+  async recordTrendSignals(signals: TrendSignalInput[], observedAt: Date) {
+    let created = 0;
+    let updated = 0;
+    // A few upserts at a time: each is a round trip (or several) to the database, and one fetch
+    // run can store dozens of signals within the cron route's time limit.
+    const BATCH = 5;
+    for (let i = 0; i < signals.length; i += BATCH) {
+      const rows = await Promise.all(signals.slice(i, i + BATCH).map((input) => this.upsertTrendSignal(input, observedAt)));
+      for (const row of rows) {
+        if (row.firstSeenAt.getTime() === observedAt.getTime()) created++;
+        else updated++;
+      }
+    }
+    return { created, updated };
+  }
+
+  private upsertTrendSignal(input: TrendSignalInput, observedAt: Date) {
+    const fields = {
+      title: input.title,
+      kind: input.kind,
+      language: input.language,
+      traffic: input.traffic,
+      newsItems: input.newsItems as unknown as Prisma.InputJsonValue,
+      imageUrl: input.imageUrl ?? null,
+      eventDate: input.eventDate ? new Date(input.eventDate) : null,
+      topic: input.topic ?? null,
+    };
+    const observation = { create: { observedAt, traffic: input.traffic } };
+    return this.prisma.trendSignal.upsert({
+      where: { source_key_region: { source: input.source, key: input.key, region: input.region } },
+      create: { ...fields, source: input.source, key: input.key, region: input.region, firstSeenAt: observedAt, lastSeenAt: observedAt, observations: observation },
+      update: { ...fields, lastSeenAt: observedAt, seenCount: { increment: 1 }, observations: observation },
+      select: { firstSeenAt: true },
+    });
+  }
+
+  async pruneTrendSignals(cutoff: Date) {
+    const today = new Date(new Date().toISOString().slice(0, 10));
+    const [signals] = await this.prisma.$transaction([
+      this.prisma.trendSignal.deleteMany({ where: { lastSeenAt: { lt: cutoff }, OR: [{ eventDate: null }, { eventDate: { lt: today } }] } }),
+      this.prisma.trendObservation.deleteMany({ where: { observedAt: { lt: cutoff } } }),
+    ]);
+    return signals.count;
+  }
+
+  async listAllWorkspaces(): Promise<Workspace[]> {
+    const rows = await this.prisma.workspace.findMany({ orderBy: { createdAt: "asc" } });
+    return rows.map(toWorkspace);
+  }
+
+  async replaceLiveTrends(workspaceId: string, trends: LiveTrendInput[]) {
+    await this.prisma.$transaction([
+      this.prisma.trend.deleteMany({ where: { workspaceId, origin: "live" } }),
+      this.prisma.trend.createMany({
+        data: trends.map((t) => ({
+          workspaceId,
+          origin: "live",
+          signalId: t.signalId,
+          expiresAt: new Date(t.expiresAt),
+          name: t.name,
+          type: t.type,
+          description: t.description,
+          trendScore: t.trendScore,
+          growthRate: t.growthRate,
+          competition: t.competition,
+          industryRelevance: t.industryRelevance,
+          opportunityScore: t.opportunityScore,
+          label: t.label,
+          volume: t.volume,
+          history: t.history,
+          platforms: t.platforms,
+          peakWindow: t.peakWindow ?? null,
+          contentIdeas: t.contentIdeas,
+          relatedHashtags: t.relatedHashtags,
+        })),
+      }),
+    ]);
+  }
+
+  /* ---------------------------------- publishing ---------------------------------- */
+
+  async listPublications(workspaceId: string, filter: { generationId?: string; limit?: number } = {}): Promise<Publication[]> {
+    const rows = await this.prisma.publication.findMany({
+      where: { workspaceId, ...(filter.generationId ? { generationId: filter.generationId } : {}) },
+      orderBy: { createdAt: "desc" },
+      take: filter.limit ?? 100,
+    });
+    return rows.map(toPublication);
+  }
+
+  async getPublication(workspaceId: string, publicationId: string): Promise<Publication | null> {
+    const row = await this.prisma.publication.findFirst({ where: { id: publicationId, workspaceId } });
+    return row ? toPublication(row) : null;
+  }
+
+  async createPublication(workspaceId: string, data: PublicationCreate): Promise<Publication> {
+    const row = await this.prisma.publication.create({
+      data: {
+        workspaceId,
+        generationId: data.generationId,
+        assetId: data.assetId,
+        platform: data.platform,
+        provider: data.provider,
+        caption: data.caption,
+        hashtags: data.hashtags,
+        scheduledFor: data.scheduledFor ? new Date(data.scheduledFor) : null,
+        predictedScore: data.predictedScore ?? null,
+      },
+    });
+    return toPublication(row);
+  }
+
+  async updatePublication(workspaceId: string, publicationId: string, data: PublicationUpdate): Promise<Publication | null> {
+    const { publishedAt, scheduledFor, ...rest } = data;
+    const { count } = await this.prisma.publication.updateMany({
+      where: { id: publicationId, workspaceId },
+      data: {
+        ...rest,
+        ...(publishedAt !== undefined ? { publishedAt: publishedAt ? new Date(publishedAt) : null } : {}),
+        ...(scheduledFor !== undefined ? { scheduledFor: scheduledFor ? new Date(scheduledFor) : null } : {}),
+      },
+    });
+    return count ? this.getPublication(workspaceId, publicationId) : null;
+  }
+
+  async listPublicationsToSync(since: Date): Promise<Publication[]> {
+    const rows = await this.prisma.publication.findMany({
+      where: { status: { in: ["published", "scheduled"] }, externalId: { not: null }, createdAt: { gte: since } },
+      orderBy: { createdAt: "desc" },
+    });
+    return rows.map(toPublication);
+  }
+
+  async listSocialConnections(workspaceId: string): Promise<SocialConnection[]> {
+    const rows = await this.prisma.socialConnection.findMany({ where: { workspaceId }, orderBy: { createdAt: "desc" } });
+    return rows.map(toConnection);
+  }
+
+  async getSocialConnection(workspaceId: string, provider: string): Promise<SocialConnectionRecord | null> {
+    const row = await this.prisma.socialConnection.findUnique({ where: { workspaceId_provider: { workspaceId, provider } } });
+    return row ? { ...toConnection(row), secretEnc: row.secretEnc } : null;
+  }
+
+  async saveSocialConnection(workspaceId: string, data: { provider: string; label: string; secretEnc: string }): Promise<SocialConnection> {
+    const row = await this.prisma.socialConnection.upsert({
+      where: { workspaceId_provider: { workspaceId, provider: data.provider } },
+      create: { workspaceId, provider: data.provider, label: data.label, secretEnc: data.secretEnc },
+      update: { label: data.label, secretEnc: data.secretEnc, status: "active" },
+    });
+    return toConnection(row);
+  }
+
+  async deleteSocialConnection(workspaceId: string, provider: string): Promise<void> {
+    await this.prisma.socialConnection.deleteMany({ where: { workspaceId, provider } });
+  }
+
+  async listAiSecrets(workspaceId: string): Promise<WorkspaceAiSecret[]> {
+    const rows = await this.prisma.workspaceAiSecret.findMany({ where: { workspaceId }, orderBy: { provider: "asc" } });
+    return rows.map(toAiSecret);
+  }
+
+  async getAiSecretRecords(workspaceId: string): Promise<WorkspaceAiSecretRecord[]> {
+    const rows = await this.prisma.workspaceAiSecret.findMany({ where: { workspaceId }, orderBy: { provider: "asc" } });
+    return rows.map((r) => ({ ...toAiSecret(r), secretEnc: r.secretEnc }));
+  }
+
+  async saveAiSecret(workspaceId: string, data: { provider: WorkspaceAiSecret["provider"]; secretEnc: string; last4: string; updatedById?: string | null }): Promise<WorkspaceAiSecret> {
+    const row = await this.prisma.workspaceAiSecret.upsert({
+      where: { workspaceId_provider: { workspaceId, provider: data.provider } },
+      create: { workspaceId, provider: data.provider, secretEnc: data.secretEnc, last4: data.last4, updatedById: data.updatedById ?? null },
+      update: { secretEnc: data.secretEnc, last4: data.last4, updatedById: data.updatedById ?? null },
+    });
+    return toAiSecret(row);
+  }
+
+  async deleteAiSecret(workspaceId: string, provider: WorkspaceAiSecret["provider"]): Promise<void> {
+    await this.prisma.workspaceAiSecret.deleteMany({ where: { workspaceId, provider } });
+  }
+
+  async upsertPublishedPost(workspaceId: string, post: Omit<Post, "id" | "workspaceId"> & { externalId: string }): Promise<Post> {
+    const data = {
+      title: post.title,
+      caption: post.caption,
+      platform: post.platform,
+      format: post.format,
+      category: post.category,
+      thumbnailColor: post.thumbnailColor,
+      thumbnailEmoji: post.thumbnailEmoji,
+      hashtags: post.hashtags,
+      publishedAt: new Date(post.publishedAt),
+      hour: post.hour,
+      reach: post.reach,
+      impressions: post.impressions,
+      likes: post.likes,
+      comments: post.comments,
+      shares: post.shares,
+      saves: post.saves,
+      views: post.views ?? null,
+      engagementRate: post.engagementRate,
+      performanceScore: post.performanceScore,
+      hookStrength: post.hookStrength,
+      generationId: post.generationId ?? null,
+      metricsUpdatedAt: post.metricsUpdatedAt ? new Date(post.metricsUpdatedAt) : null,
+    };
+    const row = await this.prisma.post.upsert({
+      where: { workspaceId_externalId: { workspaceId, externalId: post.externalId } },
+      create: { workspaceId, externalId: post.externalId, ...data },
+      update: data,
+    });
+    return toPost(row);
+  }
 }
 
 function toWorkspace(w: WorkspaceRow): Workspace {
@@ -701,6 +979,8 @@ function toWorkspace(w: WorkspaceRow): Workspace {
       usp: w.usp,
       goals: w.goals,
       tone: w.tone as Tone,
+      voice: w.ttsVoice,
+      musicEnabled: w.musicEnabled,
       language: w.language,
       colors: w.brandColors,
       headingFont: w.headingFont as BrandFont,
@@ -708,6 +988,7 @@ function toWorkspace(w: WorkspaceRow): Workspace {
       guidelines: w.brandGuidelines,
       logoAssetId: w.logoAssetId,
     },
+    details: normalizeDetails(w.details),
   };
 }
 
@@ -719,6 +1000,8 @@ function brandToColumns(b: Partial<BrandProfile>) {
     ...(b.usp !== undefined ? { usp: b.usp } : {}),
     ...(b.goals !== undefined ? { goals: b.goals } : {}),
     ...(b.tone !== undefined ? { tone: b.tone } : {}),
+    ...(b.voice !== undefined ? { ttsVoice: b.voice } : {}),
+    ...(b.musicEnabled !== undefined ? { musicEnabled: b.musicEnabled } : {}),
     ...(b.language !== undefined ? { language: b.language } : {}),
     ...(b.colors !== undefined ? { brandColors: b.colors } : {}),
     ...(b.headingFont !== undefined ? { headingFont: b.headingFont } : {}),
@@ -739,6 +1022,8 @@ function toAsset(a: AssetRow): Asset {
     width: a.width,
     height: a.height,
     bytes: a.bytes,
+    durationSec: a.durationSec,
+    posterPath: a.posterPath,
     description: a.description,
     tags: a.tags,
     attribution: a.attribution,
@@ -855,4 +1140,86 @@ function toAppointment(a: AppointmentRow): Appointment {
     createdAt: a.createdAt.toISOString(),
     updatedAt: a.updatedAt.toISOString(),
   };
+}
+
+function toTrendSignal(r: SignalRow & { observations: ObservationRow[] }): TrendSignal {
+  return {
+    id: r.id,
+    source: r.source as TrendSignalSource,
+    key: r.key,
+    title: r.title,
+    kind: r.kind as TrendSignalKind,
+    region: r.region,
+    language: r.language,
+    traffic: r.traffic,
+    newsItems: (r.newsItems ?? []) as unknown as TrendNewsItem[],
+    imageUrl: r.imageUrl,
+    eventDate: r.eventDate?.toISOString().slice(0, 10) ?? null,
+    topic: r.topic,
+    firstSeenAt: r.firstSeenAt.toISOString(),
+    lastSeenAt: r.lastSeenAt.toISOString(),
+    seenCount: r.seenCount,
+    observations: r.observations.map((o) => ({ observedAt: o.observedAt.toISOString(), traffic: o.traffic })),
+  };
+}
+
+function toPost(r: PostRow): Post {
+  return {
+    id: r.id,
+    workspaceId: r.workspaceId,
+    title: r.title,
+    caption: r.caption,
+    platform: r.platform as Platform,
+    format: r.format as ContentFormat,
+    category: r.category as ContentCategory,
+    thumbnailColor: r.thumbnailColor,
+    thumbnailEmoji: r.thumbnailEmoji,
+    hashtags: r.hashtags,
+    publishedAt: r.publishedAt.toISOString(),
+    hour: r.hour,
+    reach: r.reach,
+    impressions: r.impressions,
+    likes: r.likes,
+    comments: r.comments,
+    shares: r.shares,
+    saves: r.saves,
+    views: r.views ?? undefined,
+    engagementRate: r.engagementRate,
+    performanceScore: r.performanceScore,
+    hookStrength: r.hookStrength,
+    generationId: r.generationId,
+    externalId: r.externalId,
+    metricsUpdatedAt: r.metricsUpdatedAt?.toISOString() ?? null,
+  };
+}
+
+function toPublication(r: PublicationRow): Publication {
+  return {
+    id: r.id,
+    workspaceId: r.workspaceId,
+    generationId: r.generationId,
+    assetId: r.assetId,
+    platform: r.platform as Platform,
+    provider: r.provider,
+    status: r.status as PublicationStatus,
+    caption: r.caption,
+    hashtags: r.hashtags,
+    scheduledFor: r.scheduledFor?.toISOString() ?? null,
+    externalId: r.externalId,
+    permalink: r.permalink,
+    attempts: r.attempts,
+    error: r.error,
+    predictedScore: r.predictedScore,
+    publishedAt: r.publishedAt?.toISOString() ?? null,
+    createdAt: r.createdAt.toISOString(),
+    updatedAt: r.updatedAt.toISOString(),
+  };
+}
+
+function toConnection(r: ConnectionRow): SocialConnection {
+  return { id: r.id, workspaceId: r.workspaceId, provider: r.provider, label: r.label, status: r.status === "error" ? "error" : "active", createdAt: r.createdAt.toISOString() };
+}
+
+function toAiSecret(r: AiSecretRow): WorkspaceAiSecret {
+  return { workspaceId: r.workspaceId, provider: r.provider as WorkspaceAiSecret["provider"], last4: r.last4, updatedAt: r.updatedAt.toISOString() };
 }

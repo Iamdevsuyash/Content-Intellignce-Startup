@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased — live trend pipeline merged with `main` (2026-10-18)
+
+- **Live trend pipeline phases 1–9** (`src/lib/trend-intel/`): source registry with legal status per source (scraping sources off by default, `TREND_SOURCES_ENABLED`), shared database source cache with single flight, source health; festival / local-event calendar source and festival-aware safety; hyper-local location model (PIN code → state, city, customer languages, per-source targets); observation and feedback logging and trend → post links; ranking v2 (baseline popularity, weighted RRF, exploration) with shadow mode; adaptive source weights from a nightly job (`/api/cron/trend-weights`); model safety review, matching v2, festival and meme templates, healthcare trend QC rule; reliability report (`/admin/trends/sources`, `npm run trends:report`); golden-set evaluation (`npm run trends:eval`). See `docs/reference/TREND_PIPELINE.md`.
+- Merged with `main`'s docs layout, split Prisma schema and modules: trend-intel models, `CoworkerBrief` and `TrendScan` in `prisma/schema/intelligence.prisma`; customers, assistant, stock and appointments in a new `prisma/schema/operations.prisma`; `Workspace.plan` in `business.prisma`. The branch's per-source observation model is now `SourceObservation` (`main` already has `TrendObservation` for the trend fetcher).
+- The Trends page is on (`trends` flag) with the live trends panel beside `main`'s trend discovery. Onboarding is `main`'s wizard; its contact step seeds an unconfirmed service area that the Trends page and Settings ask the owner to confirm. The branch's single-page onboarding form was removed.
+- `tests/trend-sources.test.ts` from the branch is now `tests/trend-intel-sources.test.ts`; `main`'s file of that name stays with the trend fetcher.
+
 ## 0.5.0 — 2026-10-07
 
 - **Live trend pipeline** (`src/lib/trend-intel/`, Trends → *Live trends for your business*): scrapers for Google Trends (country + state), local Google News, Google search demand, X (trends24/getdaytrends), YouTube Shorts, Instagram hashtags (Graph API → public → best-hashtags), Reddit (OAuth → RSS), memes (Reddit, imgflip, YouTube), LinkedIn (via Google News) and local weather/AQI. Polite shared HTTP cache, per-source health reports.

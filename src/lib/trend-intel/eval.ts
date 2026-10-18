@@ -12,7 +12,7 @@
  *
  * The labels are an author's judgement until a reviewer sets `reviewed: true`; see the fixture.
  */
-import { DEFAULT_BRAND, type Industry, type Workspace } from "@/lib/types";
+import { DEFAULT_BRAND, DEFAULT_DETAILS, type Industry, type Workspace } from "@/lib/types";
 import { festivalAllowlist, BUNDLED_EVENTS } from "./events";
 import { parseLocation, withTargets } from "./location";
 import { matchTrendsToBusiness, matchTrendsToBusinessV2 } from "./match";
@@ -120,6 +120,7 @@ export async function runGroup(group: GoldenGroup, version: "v1" | "v2", k = 6):
     timezone: "Asia/Kolkata",
     plan: "growth",
     brand: { ...DEFAULT_BRAND, services: b.services, tone: "friendly" },
+    details: structuredClone(DEFAULT_DETAILS),
   };
   const location = withTargets({ ...parseLocation(`${b.city}, ${b.state}`), locality: b.locality });
   const signals = group.pairs.map((p) => toSignal(p, p.trend.level === "city" ? b.city : p.trend.level === "region" ? b.state : "India"));

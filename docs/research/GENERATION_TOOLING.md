@@ -173,3 +173,10 @@ stay planned as optional adapters behind the same interface.
    external queue for now — zero cost, adequate for a handful of users, and portable to any host.
    Moving to a queue later only changes how the pipeline is started; the job table, API and UI
    stay the same. Revisit when the deployment target is chosen or volume grows.
+5. **Short video (2026-10-07):** asset-first, as the research recommended: business photos or
+   generated stills with camera motion, typeset overlays and a closing brand card, no AI video
+   clips (they would cost ~10–30× more). Rendering sits behind a provider-neutral timeline:
+   **ffmpeg** (free, default) and **Shotstack** (hosted, for serverless hosts) are implemented.
+   Remotion was not used: its licence needs a paid Company License once the team is 4+ people, and
+   the overlays already come from the existing Satori composer. Measured on this machine: an 18.5 s
+   1080×1920 render takes 16 s on one CPU core. See `docs/plans/VIDEO_PIPELINE.md`.

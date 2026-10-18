@@ -51,6 +51,23 @@ describe("Workspace brand profile", () => {
     assert.deepEqual(update.brand?.colors, ["#aa3300", "#ffffff"]);
   });
 
+  it("takes the video voice and music switch from the form", () => {
+    const defaults = parseWorkspaceProfileForm(profileForm());
+    assert.ok(defaults.success);
+    assert.equal(profileToWorkspaceUpdate(defaults.data).brand?.voice, "", "no voice chosen = match the tone");
+    assert.equal(profileToWorkspaceUpdate(defaults.data).brand?.musicEnabled, false, "an unticked checkbox posts nothing");
+
+    const chosen = profileForm({ voice: "Kore", musicEnabled: "on" });
+    const parsed = parseWorkspaceProfileForm(chosen);
+    assert.ok(parsed.success);
+    assert.equal(profileToWorkspaceUpdate(parsed.data).brand?.voice, "Kore");
+    assert.equal(profileToWorkspaceUpdate(parsed.data).brand?.musicEnabled, true);
+  });
+
+  it("rejects a voice that is not on the list", () => {
+    assert.equal(parseWorkspaceProfileForm(profileForm({ voice: "Morgan" })).success, false);
+  });
+
   it("rejects invalid colours and unknown fonts", () => {
     assert.equal(parseWorkspaceProfileForm(profileForm({ colors: ["red"] })).success, false);
     assert.equal(parseWorkspaceProfileForm(profileForm({ headingFont: "Comic Sans" })).success, false);

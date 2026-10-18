@@ -8,6 +8,9 @@ import { resetTrendStore } from "../src/lib/trend-intel/store";
 import type { TrendQuery } from "../src/lib/trend-intel/types";
 import { validateEvents } from "../scripts/seed-local-events";
 
+// Never touch a real database from tests, even when .env sets DATABASE_URL.
+process.env.SITARE_FORCE_STATIC = "true";
+
 const IST = (iso: string) => Date.parse(`${iso}T09:00:00+05:30`);
 const kolkata = parseLocation("Kolkata, West Bengal");
 const pune = parseLocation("Pune, Maharashtra");

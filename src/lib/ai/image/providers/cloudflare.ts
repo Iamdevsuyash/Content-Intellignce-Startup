@@ -1,4 +1,5 @@
 import { readImageInfo } from "@/lib/assets/image-info";
+import { errorMessage } from "@/lib/errors";
 import { ImageProviderError, type GeneratedImage, type ImageGenerationRequest, type ImageProvider, type ResolvedImageProviderConfig } from "../types";
 
 /**
@@ -64,7 +65,7 @@ export const cloudflareImageProvider: ImageProvider = {
     try {
       res = await fetch(`${base}/${cfg.model}`, { method: "POST", headers, body, signal: req.signal });
     } catch (err) {
-      const reason = err instanceof Error ? err.message : String(err);
+      const reason = errorMessage(err);
       throw new ImageProviderError(`Cloudflare request failed: ${reason}`, "cloudflare", undefined, true);
     }
     if (!res.ok) {

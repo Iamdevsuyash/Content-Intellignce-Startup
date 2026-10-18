@@ -12,10 +12,11 @@
 import "dotenv/config";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { getRepository } from "../src/lib/data";
-import { createGenerationJob, runGeneration } from "../src/lib/pipeline/orchestrator";
+import { runGeneration } from "../src/lib/pipeline/orchestrator";
 import { describeImageConfig } from "../src/lib/ai/image/config";
 import { describeConfig } from "../src/lib/ai/config";
 import { getStorage } from "../src/lib/storage";
+import type { QualityReport } from "../src/lib/pipeline/schemas";
 import { matchToGenerationInput, scanTrends } from "../src/lib/trend-intel/service";
 import { arg, industryArg, listArg, locationArg } from "./cli-args";
 
@@ -65,8 +66,9 @@ async function main() {
   const match = scan.matches[pick - 1];
   const input = matchToGenerationInput(match);
   console.log(`4. Generating post for match ${pick}: "${match.hook}"`);
-  const job = await createGenerationJob(workspace.id, user.id, input);
+  const job = await repo.createGeneration(workspace.id, { format: "image_post", input, createdById: user.id });
   const done = await runGeneration(workspace.id, job.id);
+  if (!done) throw new Error("The generation disappeared while running");
 
   for (const [stage, rec] of Object.entries(done.stages)) {
     console.log(`     ${stage.padEnd(16)} ${String(rec?.status).padEnd(9)} ${rec?.provider ?? ""}${rec?.model ? `/${rec.model}` : ""} ${rec?.latencyMs ?? 0} ms${rec?.attempts && rec.attempts > 1 ? ` (${rec.attempts} attempts)` : ""}${rec?.error ? ` — ${rec.error}` : ""}`);
@@ -80,14 +82,15 @@ async function main() {
   const file = `.data/trend-post-${pick}.png`;
   writeFileSync(file, bytes);
   const script = done.stages.script?.output as { headline: string; supportingLine: string; cta: string; caption: string; hashtags: string[] };
-  const qc = done.stages.quality_check?.output as { passed: boolean; score: number; issues: { severity: string; message: string }[] } | undefined;
+  const qc = done.stages.quality_check?.output as QualityReport | undefined;
+  const open = qc?.checks.filter((c) => c.status !== "pass") ?? [];
   writeFileSync(`.data/trend-post-${pick}.json`, JSON.stringify({ workspace, match, input, generation: done }, null, 2));
 
   console.log(`\n5. POST READY → ${file} (${asset!.width}×${asset!.height})`);
   console.log(`   Headline:   ${script.headline}\n   Supporting: ${script.supportingLine}\n   CTA:        ${script.cta}`);
   console.log(`   Caption:\n${script.caption.replace(/^/gm, "     ")}`);
   console.log(`   Hashtags:   #${script.hashtags.join(" #")}`);
-  console.log(`   Quality:    ${qc ? `${qc.passed ? "passed" : "open issues"} (score ${qc.score})${qc.issues.length ? ` — ${qc.issues.map((i) => `${i.severity}: ${i.message}`).join("; ")}` : ""}` : "n/a"}`);
+  console.log(`   Quality:    ${qc ? `${qc.passed ? "passed" : "open issues"}${open.length ? ` — ${open.map((c) => `${c.status}: ${c.label}: ${c.detail}`).join("; ")}` : ""}` : "n/a"}`);
   console.log(`   Cost:       $${done.costUsd.toFixed(4)}`);
 }
 

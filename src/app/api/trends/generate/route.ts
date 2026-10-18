@@ -1,9 +1,9 @@
 import { after } from "next/server";
 import { z } from "zod";
-import { overridesFromHeaders } from "@/lib/ai/config";
+import { resolveAIOverrides } from "@/lib/ai/workspace-secrets";
 import { ApiError, fail, ok, parseBody, resolveWorkspaceFromRequest } from "@/lib/api";
 import { getRepository } from "@/lib/data";
-import { createGenerationJob, runGeneration } from "@/lib/pipeline";
+import { MAX_ACTIVE_PER_WORKSPACE, countActiveGenerations, runGeneration } from "@/lib/pipeline";
 import { matchToGenerationInput, type TrendScanContent } from "@/lib/trend-intel";
 import { recordTrendGeneration } from "@/lib/trend-intel/feedback";
 import { PLATFORMS } from "@/lib/types";
@@ -33,11 +33,15 @@ export async function POST(req: Request) {
     const match = (scan.content as TrendScanContent).matches.find((m) => m.trendId === trendId);
     if (!match) throw new ApiError("Trend not found in this scan", 404);
 
-    const job = await createGenerationJob(workspaceId, userId, matchToGenerationInput(match, { platform, notes }));
+    // Before the job exists: an unreadable workspace key fails the request instead of a queued job.
+    const overrides = await resolveAIOverrides(req.headers, workspaceId, repo);
+    if ((await countActiveGenerations(workspaceId)) >= MAX_ACTIVE_PER_WORKSPACE) {
+      throw new ApiError(`At most ${MAX_ACTIVE_PER_WORKSPACE} posts can be generated at once; wait for one to finish.`, 429);
+    }
+    const job = await repo.createGeneration(workspaceId, { format: "image_post", input: matchToGenerationInput(match, { platform, notes }), createdById: userId });
     // Learning loop: log "generated" and link the post to its trend (best effort).
     const content = scan.content as TrendScanContent;
     await recordTrendGeneration({ workspaceId, userId, scanId, trend: content.trends.find((t) => t.id === trendId), trendId, title: match.title, generationId: job.id });
-    const overrides = overridesFromHeaders(req.headers);
     after(() => runGeneration(workspaceId, job.id, { overrides }).catch((e) => console.error("[sitare/pipeline]", e)));
     return ok(job, undefined, { status: 202 });
   } catch (err) {

@@ -19,7 +19,7 @@ interface IndustryVocabulary {
   bridges: string[];
 }
 
-export const INDUSTRY_VOCABULARY: Record<Industry, IndustryVocabulary> = {
+const BY_INDUSTRY = {
   "healthcare-dental": {
     keywords: ["dental", "dentist", "teeth", "tooth", "smile", "braces", "aligner", "aligners", "gum", "gums", "cavity", "oral", "floss", "whitening", "teeth whitening", "implant", "implants", "veneers", "crown", "scaling", "root canal", "rct", "wisdom tooth", "sensitivity", "sweet", "sugar", "mouth", "breath"],
     searchTerms: ["dentist", "teeth whitening", "dental tips"],
@@ -33,6 +33,13 @@ export const INDUSTRY_VOCABULARY: Record<Industry, IndustryVocabulary> = {
     seedHashtags: ["health", "healthylifestyle", "doctor", "wellness", "healthtips"],
     subreddits: ["AskDocs", "HealthyFood"],
     bridges: ["weather change", "air pollution", "heatwave", "monsoon infections", "festival eating", "exam stress"],
+  },
+  "healthcare-skin": {
+    keywords: ["skin", "skincare", "acne", "pimple", "pigmentation", "tan", "sunscreen", "spf", "glow", "hair", "hairfall", "dandruff", "scalp", "dermatologist", "rash", "eczema", "humidity", "uv", "pollution", "aqi"],
+    searchTerms: ["skin care tips", "hair fall", "dermatologist advice"],
+    seedHashtags: ["skincare", "dermatologist", "haircare", "skincaretips", "healthyskin"],
+    subreddits: ["SkincareAddiction", "IndianSkincareAddicts"],
+    bridges: ["summer heat", "humidity", "monsoon", "air pollution", "festival prep", "wedding season"],
   },
   fitness: {
     keywords: ["fitness", "gym", "workout", "protein", "weight", "fat", "muscle", "yoga", "run", "marathon", "diet", "cardio", "strength", "health", "steps"],
@@ -90,7 +97,10 @@ export const INDUSTRY_VOCABULARY: Record<Industry, IndustryVocabulary> = {
     subreddits: ["IndiaInvestments", "personalfinanceindia"],
     bridges: ["gold rate", "festival spending", "rbi policy", "tax deadline", "salary day"],
   },
-};
+} satisfies Partial<Record<Industry, IndustryVocabulary>>;
+
+/** General physicians share the general clinic vocabulary. */
+export const INDUSTRY_VOCABULARY: Record<Industry, IndustryVocabulary> = { ...BY_INDUSTRY, "healthcare-physician": BY_INDUSTRY["healthcare-clinic"] };
 
 /**
  * Everyday business names → industry, plus default services that sharpen the niche searches

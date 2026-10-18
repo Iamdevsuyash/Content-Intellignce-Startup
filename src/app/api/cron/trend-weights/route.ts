@@ -6,7 +6,7 @@ import { runWeightsJob } from "@/lib/trend-intel/weights-job";
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
-/** Nightly: recompute source reliability and ranking weights (needs CRON_SECRET; see docs/TREND_PIPELINE.md). */
+/** Nightly: recompute source reliability and ranking weights (needs CRON_SECRET; see docs/reference/TREND_PIPELINE.md). */
 export async function GET(req: Request) {
   const denied = rejectUnauthorizedCron(req);
   if (denied) return denied;

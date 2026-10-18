@@ -14,7 +14,7 @@ import "dotenv/config";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { scanTrends } from "../src/lib/trend-intel/service";
 import { TREND_SOURCE_IDS, type TrendSourceId } from "../src/lib/trend-intel/types";
-import { DEFAULT_BRAND, type Workspace } from "../src/lib/types";
+import { DEFAULT_BRAND, DEFAULT_DETAILS, type Workspace } from "../src/lib/types";
 import { arg, industryArg, listArg, locationArg } from "./cli-args";
 
 async function main() {
@@ -32,6 +32,7 @@ async function main() {
     timezone: "Asia/Kolkata",
     plan: "growth",
     brand: { ...DEFAULT_BRAND, services: listArg("services", services), tone: "friendly" },
+    details: structuredClone(DEFAULT_DETAILS),
   };
 
   console.log(`Scanning trends for ${workspace.name} (${industry}) in ${workspace.location}…\n`);

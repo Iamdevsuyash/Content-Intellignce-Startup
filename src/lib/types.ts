@@ -35,6 +35,8 @@ export const CONTENT_CATEGORIES: ContentCategory[] = [
 export type Industry =
   | "healthcare-dental"
   | "healthcare-clinic"
+  | "healthcare-skin"
+  | "healthcare-physician"
   | "fitness"
   | "beauty"
   | "real-estate"
@@ -47,6 +49,8 @@ export type Industry =
 export const INDUSTRIES: { value: Industry; label: string }[] = [
   { value: "healthcare-dental", label: "Healthcare / Dental" },
   { value: "healthcare-clinic", label: "Healthcare / Clinic" },
+  { value: "healthcare-skin", label: "Healthcare / Skin & Hair" },
+  { value: "healthcare-physician", label: "Healthcare / General Physician" },
   { value: "fitness", label: "Fitness & Wellness" },
   { value: "beauty", label: "Beauty & Skincare" },
   { value: "real-estate", label: "Real Estate" },
@@ -56,6 +60,21 @@ export const INDUSTRIES: { value: Industry; label: string }[] = [
   { value: "ecommerce", label: "E-commerce / D2C" },
   { value: "finance", label: "Finance & Advisory" },
 ];
+
+/**
+ * Languages posts can be written in. The code is what logic keys on (script, fonts, voice, checks);
+ * `promptName` is how the language is named to an LLM. Hinglish (Hindi in Roman script) is accepted
+ * as input everywhere but is not an output language yet.
+ */
+export const CONTENT_LANGUAGES = [
+  { code: "en", label: "English", nativeLabel: "English", promptName: "English", script: "latin" },
+  { code: "hi", label: "Hindi", nativeLabel: "हिन्दी", promptName: "Hindi (Devanagari script)", script: "devanagari" },
+] as const;
+export type ContentLanguage = (typeof CONTENT_LANGUAGES)[number]["code"];
+export const CONTENT_LANGUAGE_CODES: ContentLanguage[] = CONTENT_LANGUAGES.map((l) => l.code);
+
+/** Interface languages (per user, cookie). */
+export type UiLanguage = ContentLanguage;
 
 export type Tone = "professional" | "friendly" | "educational" | "witty" | "inspiring" | "urgent";
 export const TONES: Tone[] = ["professional", "friendly", "educational", "witty", "inspiring", "urgent"];
@@ -86,6 +105,10 @@ export interface BrandProfile {
   usp: string;
   goals: string[];
   tone: Tone;
+  /** Voiceover voice for videos (a name from `SPEECH_VOICES`); empty = choose by tone. */
+  voice: string;
+  /** Whether videos get a licensed background music bed (when a music provider is configured). */
+  musicEnabled: boolean;
   language: string;
   /** Hex colours, primary first. */
   colors: string[];
@@ -102,12 +125,78 @@ export const DEFAULT_BRAND: BrandProfile = {
   usp: "",
   goals: [],
   tone: "friendly",
+  voice: "",
+  musicEnabled: true,
   language: "English",
   colors: [],
   headingFont: "Poppins",
   bodyFont: "Inter",
   guidelines: "",
   logoAssetId: null,
+};
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Business details (contact, hours, team, rules)                                                  */
+/* ---------------------------------------------------------------------------------------------- */
+
+export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
+
+/** One opening window; `days` share the same hours. Times are 24-hour "HH:MM". */
+export interface OpeningHours {
+  days: Weekday[];
+  open: string;
+  close: string;
+}
+
+/** A doctor or other practitioner whose name may appear on posts. */
+export interface TeamMember {
+  id: string;
+  name: string;
+  /** e.g. "Dermatologist". */
+  role: string;
+  /** e.g. "MD (Dermatology), MBBS". */
+  qualification: string;
+  /** State/National Medical Register number, shown on clinic posts (NMC guidelines 2026, cl. 3.2). */
+  registrationNo: string;
+  /** Whether this person's identity footer goes on posts. */
+  showOnPosts: boolean;
+}
+
+/** Which rule set the compliance check applies. `nmc-india`: registered medical practitioners in India. */
+export type ComplianceRuleset = "none" | "nmc-india";
+
+export interface ComplianceSettings {
+  ruleset: ComplianceRuleset;
+  /** Mark posts as AI-generated (a visible label). On by default for `nmc-india` (cl. 7.2). */
+  aiMark: boolean;
+  /** Show the practitioner's name, qualification and registration number on posts (cl. 3.2). */
+  doctorFooter: boolean;
+}
+
+export interface BusinessDetails {
+  /** Sub-specialties or business kinds, free text chosen from the vertical's suggestions. */
+  specialties: string[];
+  contact: { phone: string; whatsapp: string; email: string; website: string; mapsUrl: string };
+  address: { line: string; locality: string; city: string; state: string; pincode: string };
+  hours: OpeningHours[];
+  /** Languages the owner's customers speak; the first is the suggested content language. */
+  customerLanguages: ContentLanguage[];
+  team: TeamMember[];
+  compliance: ComplianceSettings;
+  onboarding: { step: number; completedAt: string | null };
+}
+
+export const DEFAULT_DETAILS: BusinessDetails = {
+  specialties: [],
+  contact: { phone: "", whatsapp: "", email: "", website: "", mapsUrl: "" },
+  address: { line: "", locality: "", city: "", state: "", pincode: "" },
+  hours: [],
+  customerLanguages: [],
+  team: [],
+  compliance: { ruleset: "none", aiMark: false, doctorFooter: false },
+  // Rows from before onboarding existed have no record; they count as complete (see `isOnboarded`).
+  onboarding: { step: 0, completedAt: null },
 };
 
 export interface Workspace {
@@ -120,14 +209,15 @@ export interface Workspace {
   followers: number;
   platforms: Platform[];
   timezone: string;
-  /** Subscription plan id (see `@/lib/plans`); unknown values behave as "starter". */
-  plan: string;
+  /** Subscription plan id (see `@/lib/plans`); missing or unknown values behave as "starter". */
+  plan?: string;
   brand: BrandProfile;
+  details: BusinessDetails;
 }
 
-/** Fields accepted when creating a workspace; brand fields fall back to DEFAULT_BRAND. */
-export type WorkspaceInput = Omit<Workspace, "id" | "brand" | "plan"> & { plan?: string; brand?: Partial<BrandProfile> };
-export type WorkspaceUpdate = Partial<Omit<Workspace, "id" | "brand">> & { brand?: Partial<BrandProfile> };
+/** Fields accepted when creating a workspace; brand and details fall back to their defaults, plan to "starter". */
+export type WorkspaceInput = Omit<Workspace, "id" | "brand" | "details" | "plan"> & { plan?: string; brand?: Partial<BrandProfile>; details?: Partial<BusinessDetails> };
+export type WorkspaceUpdate = Partial<Omit<Workspace, "id" | "brand" | "details">> & { brand?: Partial<BrandProfile>; details?: Partial<BusinessDetails> };
 
 /* ---------------------------------------------------------------------------------------------- */
 /* Assets                                                                                          */
@@ -148,6 +238,10 @@ export interface Asset {
   width: number | null;
   height: number | null;
   bytes: number;
+  /** Length of a video asset, seconds; null for images. */
+  durationSec: number | null;
+  /** Storage key of a still frame (JPEG) of a video asset, for thumbnails and review; null for images. */
+  posterPath: string | null;
   description: string;
   tags: string[];
   /** Required credit line for stock assets (e.g. "Photo by X on Pexels"). */
@@ -157,14 +251,17 @@ export interface Asset {
   createdAt: string;
 }
 
-export type AssetInput = Omit<Asset, "id" | "workspaceId" | "usageCount" | "lastUsedAt" | "createdAt">;
+export type AssetInput = Omit<Asset, "id" | "workspaceId" | "usageCount" | "lastUsedAt" | "createdAt" | "durationSec" | "posterPath"> &
+  Partial<Pick<Asset, "durationSec" | "posterPath">>;
 export type AssetUpdate = Partial<Pick<Asset, "type" | "description" | "tags">>;
 
 /* ---------------------------------------------------------------------------------------------- */
 /* Content generation                                                                              */
 /* ---------------------------------------------------------------------------------------------- */
 
-export type GenerationFormat = "image_post";
+/** `image_post`: one branded 4:5 image. `video`: a 15–30 s vertical 9:16 video (Reels, Shorts, TikTok). */
+export const GENERATION_FORMATS = ["image_post", "video"] as const;
+export type GenerationFormat = (typeof GENERATION_FORMATS)[number];
 
 /** Pipeline stages in execution order. Regeneration restarts from any stage. */
 export const GENERATION_STAGES = [
@@ -200,8 +297,12 @@ export interface GenerationInput {
   tone?: Tone;
   /** Extra direction from the user (offer, event, date). */
   notes?: string;
+  /** Language for this post when it differs from the business's content language. */
+  language?: ContentLanguage;
   /** Assets the user wants used; the asset-selection stage may add more. */
   assetIds?: string[];
+  /** Assets not to use (set when the business asks for a different photo on regeneration). */
+  excludeAssetIds?: string[];
   /** Live trend the post rides on (from trend intelligence, `@/lib/trend-intel`). */
   trend?: GenerationTrend;
 }
@@ -275,6 +376,77 @@ export interface Post {
   engagementRate: number; // 0-100
   performanceScore: number; // 0-100
   hookStrength: number; // 0-100
+  /** Set for posts Sitare published: the generation that made them. */
+  generationId?: string | null;
+  /** The publishing provider's id for the post; the key insights are synced by. */
+  externalId?: string | null;
+  metricsUpdatedAt?: string | null;
+}
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Publishing                                                                                      */
+/* ---------------------------------------------------------------------------------------------- */
+
+export type PublicationStatus = "queued" | "running" | "scheduled" | "published" | "failed";
+
+/** One attempt to publish a finished post or video to a platform. */
+export interface Publication {
+  id: string;
+  workspaceId: string;
+  generationId: string;
+  /** The finished post or video (a `generated` Asset). */
+  assetId: string;
+  platform: Platform;
+  /** Publishing provider that carried it out (`ayrshare`, `mock`). */
+  provider: string;
+  status: PublicationStatus;
+  caption: string;
+  hashtags: string[];
+  scheduledFor: string | null;
+  /** The provider's id for the post, used to read its insights. */
+  externalId: string | null;
+  permalink: string | null;
+  attempts: number;
+  error: string | null;
+  /** What Sitare predicted for it when it was published; kept to learn from the outcome. */
+  predictedScore: number | null;
+  publishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type PublicationCreate = Pick<Publication, "generationId" | "assetId" | "platform" | "provider" | "caption" | "hashtags"> & Partial<Pick<Publication, "scheduledFor" | "predictedScore">>;
+export type PublicationUpdate = Partial<Pick<Publication, "status" | "externalId" | "permalink" | "attempts" | "error" | "publishedAt" | "scheduledFor">>;
+
+/** A workspace's link to a publishing provider, as the browser may see it: never the secret. */
+export interface SocialConnection {
+  id: string;
+  workspaceId: string;
+  provider: string;
+  label: string;
+  status: "active" | "error";
+  createdAt: string;
+}
+
+/** Server-side only: the connection with its encrypted secret. */
+export interface SocialConnectionRecord extends SocialConnection {
+  secretEnc: string;
+}
+
+/**
+ * A workspace's own AI provider key, as the browser may see it: that one is set and its last four
+ * characters, never the key. Owners set and clear these in Settings.
+ */
+export interface WorkspaceAiSecret {
+  workspaceId: string;
+  provider: "anthropic" | "openai" | "gemini";
+  last4: string;
+  updatedAt: string;
+}
+
+/** Server-side only: the secret with its encrypted key. */
+export interface WorkspaceAiSecretRecord extends WorkspaceAiSecret {
+  secretEnc: string;
 }
 
 export interface DailyMetric {
@@ -308,7 +480,61 @@ export interface Trend {
   peakWindow?: string;
   contentIdeas: string[];
   relatedHashtags: string[];
+  /** "seed" for the demo/seeded dataset, "live" for trends matched from fetched signals. */
+  origin?: TrendOrigin;
+  /** The TrendSignal a live trend was matched from. */
+  signalId?: string;
+  /** ISO timestamp after which a live trend is hidden. */
+  expiresAt?: string;
 }
+
+export type TrendOrigin = "seed" | "live";
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Trend signals — raw trending keywords collected by the background fetcher (src/lib/trends)      */
+/* ---------------------------------------------------------------------------------------------- */
+
+export type TrendSignalSource = "google_trends" | "gdelt" | "calendar" | "google_news" | "autocomplete" | "reddit" | "youtube";
+/** "demand" = what people search for locally (autocomplete); like "news" it is scoped to one industry. */
+export type TrendSignalKind = "topic" | "news" | "seasonal" | "demand";
+
+export interface TrendNewsItem {
+  title: string;
+  url: string;
+  source?: string;
+}
+
+/** One signal as returned by a source, before it is stored. */
+export interface TrendSignalInput {
+  source: TrendSignalSource;
+  /** Normalised key; unique per (source, key, region). */
+  key: string;
+  title: string;
+  kind: TrendSignalKind;
+  /** "IN" for a country, "IN-KA" for a state. */
+  region: string;
+  language: string;
+  /** Approximate search traffic (Google Trends buckets); 0 when the source has none. */
+  traffic: number;
+  newsItems: TrendNewsItem[];
+  imageUrl?: string | null;
+  /** Calendar events: the day it happens (ISO date). */
+  eventDate?: string | null;
+  /** The query or industry that surfaced this signal (GDELT), if any. */
+  topic?: string | null;
+}
+
+export interface TrendSignal extends TrendSignalInput {
+  id: string;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  seenCount: number;
+  /** Traffic observations, oldest first. */
+  observations: Array<{ observedAt: string; traffic: number }>;
+}
+
+/** A matched trend to store for one workspace (see Repository.replaceLiveTrends). */
+export type LiveTrendInput = Omit<Trend, "id" | "origin" | "signalId" | "expiresAt"> & { signalId: string; expiresAt: string };
 
 export interface CompetitorPost {
   id: string;

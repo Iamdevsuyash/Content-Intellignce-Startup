@@ -1,5 +1,5 @@
 /**
- * Sitare live trend intelligence — server-only. See docs/TREND_PIPELINE.md.
+ * Sitare live trend intelligence — server-only. See docs/reference/TREND_PIPELINE.md.
  *
  *   sources/* → collect → rank → match → service (scan, persist, hand-off to the content pipeline)
  */

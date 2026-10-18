@@ -5,7 +5,7 @@ ALTER TABLE "TrendScan" ADD COLUMN "rankVersion" TEXT NOT NULL DEFAULT 'v1';
 ALTER TABLE "TrendScan" ADD COLUMN "weightsVersion" TEXT;
 ALTER TABLE "TrendScan" ADD COLUMN "weightsSnapshot" JSONB;
 
-CREATE TABLE "TrendObservation" (
+CREATE TABLE "SourceObservation" (
     "id" TEXT NOT NULL,
     "source" TEXT NOT NULL,
     "geoKey" TEXT NOT NULL,
@@ -16,10 +16,10 @@ CREATE TABLE "TrendObservation" (
     "sourceRank" INTEGER,
     "intensity" DOUBLE PRECISION,
     "observedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT "TrendObservation_pkey" PRIMARY KEY ("id")
+    CONSTRAINT "SourceObservation_pkey" PRIMARY KEY ("id")
 );
-CREATE INDEX "TrendObservation_source_geoKey_observedAt_idx" ON "TrendObservation"("source", "geoKey", "observedAt");
-CREATE INDEX "TrendObservation_signalId_idx" ON "TrendObservation"("signalId");
+CREATE INDEX "SourceObservation_source_geoKey_observedAt_idx" ON "SourceObservation"("source", "geoKey", "observedAt");
+CREATE INDEX "SourceObservation_signalId_idx" ON "SourceObservation"("signalId");
 
 CREATE TABLE "TrendCluster" (
     "id" TEXT NOT NULL,
@@ -99,7 +99,7 @@ CREATE TABLE "TrendPostLink" (
 CREATE UNIQUE INDEX "TrendPostLink_generationId_key" ON "TrendPostLink"("generationId");
 CREATE INDEX "TrendPostLink_workspaceId_clusterKey_idx" ON "TrendPostLink"("workspaceId", "clusterKey");
 
-ALTER TABLE "TrendObservation" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "SourceObservation" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "SourceReliability" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "TrendCluster" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "TrendFeedback" ENABLE ROW LEVEL SECURITY;

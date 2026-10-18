@@ -1,40 +1,65 @@
 import { after } from "next/server";
-import { overridesFromHeaders } from "@/lib/ai/config";
+import { z } from "zod";
+import { resolveAIOverrides } from "@/lib/ai/workspace-secrets";
 import { ApiError, fail, ok, parseBody, resolveWorkspaceFromRequest } from "@/lib/api";
 import { getRepository } from "@/lib/data";
-import { createGenerationJob, failIfStale, runGeneration } from "@/lib/pipeline";
-import { generationInputSchema } from "@/lib/pipeline/input";
+import { MAX_ACTIVE_PER_WORKSPACE, countActiveGenerations, failIfStale, runGeneration } from "@/lib/pipeline";
+import { CONTENT_LANGUAGE_CODES, GENERATION_FORMATS, PLATFORMS, TONES, type ContentLanguage } from "@/lib/types";
+import { describeVideoRenderer } from "@/lib/video";
 
 export const dynamic = "force-dynamic";
-/** Generation runs after the response; give it room on hosts that honour this. */
+/** Generation runs after the response (see `after()`); this bounds it on hosts that honour it. */
 export const maxDuration = 300;
 
+const createSchema = z.object({
+  /** `image_post` (default) or `video` (15–30 s vertical). */
+  format: z.enum(GENERATION_FORMATS).default("image_post"),
+  topic: z.string().trim().min(3).max(300),
+  platform: z.enum(PLATFORMS).default("instagram"),
+  tone: z.enum(TONES).optional(),
+  notes: z.string().trim().max(500).optional(),
+  /** Write this post in a language other than the business default. */
+  language: z.enum(CONTENT_LANGUAGE_CODES as [ContentLanguage, ...ContentLanguage[]]).optional(),
+  assetIds: z.array(z.string().min(1)).max(5).optional(),
+});
+
+/** Generation history for the workspace, newest first. */
 export async function GET(req: Request) {
   try {
     const { workspaceId } = await resolveWorkspaceFromRequest(req);
+    const limit = Math.min(50, Math.max(1, Number(new URL(req.url).searchParams.get("limit")) || 20));
     const repo = await getRepository();
-    const limit = Math.min(50, Number(new URL(req.url).searchParams.get("limit")) || 20);
     const list = await repo.listGenerations(workspaceId, { limit });
-    return ok(await Promise.all(list.map(failIfStale)));
+    return ok(await Promise.all(list.map((g) => failIfStale(g))));
   } catch (err) {
     return fail(err);
   }
 }
 
-/** Creates a generation job and runs it in the background. Poll GET /api/generations/[id]. */
+/** Start a branded image post or short video. Returns 202 with the queued job; poll `GET /api/generations/[id]`. */
 export async function POST(req: Request) {
   try {
-    const { workspaceId, userId } = await resolveWorkspaceFromRequest(req, { requireWrite: true, allowDemoWrite: true });
-    const input = await parseBody(req, generationInputSchema);
+    const { workspaceId, userId } = await resolveWorkspaceFromRequest(req, { requireWrite: true });
+    const { format, ...input } = await parseBody(req, createSchema);
     const repo = await getRepository();
-    if (input.assetIds?.length) {
-      const found = await Promise.all(input.assetIds.map((id) => repo.getAsset(workspaceId, id)));
-      if (found.some((a) => !a)) throw new ApiError("One of the selected assets does not exist", 422);
+    // Before the job exists: an unreadable workspace key fails the request instead of a queued job.
+    const overrides = await resolveAIOverrides(req.headers, workspaceId, repo);
+
+    if (format === "video") {
+      const renderer = await describeVideoRenderer();
+      if (!renderer.available) throw new ApiError(`Videos can't be made on this server yet. ${renderer.reason}`, 503);
     }
-    const job = await createGenerationJob(workspaceId, userId, input);
-    const overrides = overridesFromHeaders(req.headers);
-    after(() => runGeneration(workspaceId, job.id, { overrides }).catch((e) => console.error("[sitare/pipeline]", e)));
-    return ok(job, undefined, { status: 202 });
+    if (input.assetIds?.length) {
+      const owned = await Promise.all(input.assetIds.map((id) => repo.getAsset(workspaceId, id)));
+      if (owned.some((a) => !a)) throw new ApiError("One of the chosen assets does not exist in this workspace.");
+    }
+    if ((await countActiveGenerations(workspaceId)) >= MAX_ACTIVE_PER_WORKSPACE) {
+      throw new ApiError(`At most ${MAX_ACTIVE_PER_WORKSPACE} posts can be generated at once; wait for one to finish.`, 429);
+    }
+
+    const generation = await repo.createGeneration(workspaceId, { format, input, createdById: userId });
+    after(() => runGeneration(workspaceId, generation.id, { overrides }));
+    return ok(generation, undefined, { status: 202 });
   } catch (err) {
     return fail(err);
   }

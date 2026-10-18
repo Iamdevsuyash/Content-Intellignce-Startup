@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ImageIcon, Sparkles, Wand2 } from "lucide-react";
+import { Sparkles, Wand2 } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { callAI, type AIMeta } from "@/lib/ai/browser";
 import type { GenerateInput, GeneratedContent } from "@/lib/ai/schemas";
@@ -10,7 +10,6 @@ import { CONTENT_FORMATS, type ContentFormat, type Industry, type Platform } fro
 import { GeneratorForm, type GeneratorFormValues } from "./generator-form";
 import { GeneratorResult } from "./generator-result";
 import { OptimizePanel } from "./optimize-panel";
-import { PostStudio } from "./post-studio";
 
 export interface GeneratorWorkspace {
   name: string;
@@ -83,11 +82,8 @@ export function GeneratorWorkbench({ workspace }: { workspace: GeneratorWorkspac
   };
 
   return (
-    <Tabs defaultValue={params.get("tab") === "post" ? "post" : "generate"} className="gap-6">
+    <Tabs defaultValue="generate" className="gap-6">
       <TabsList>
-        <TabsTrigger value="post" className="gap-1.5">
-          <ImageIcon className="size-3.5" /> Branded post
-        </TabsTrigger>
         <TabsTrigger value="generate" className="gap-1.5">
           <Sparkles className="size-3.5" /> Generate
         </TabsTrigger>
@@ -115,10 +111,6 @@ export function GeneratorWorkbench({ workspace }: { workspace: GeneratorWorkspac
           />
           <GeneratorResult generation={active} loading={loading} error={error} onRegenerate={() => generate(values)} onSwapHook={swapHook} />
         </div>
-      </TabsContent>
-
-      <TabsContent value="post">
-        <PostStudio defaultPlatform={values.platform} initialTopic={topicParam} />
       </TabsContent>
 
       <TabsContent value="optimize">

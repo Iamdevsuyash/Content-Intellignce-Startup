@@ -1,5 +1,5 @@
 import { Bell, Bot, HeartPulse, Lightbulb, MessageCircle, Pill, StickyNote } from "lucide-react";
-import { Markdown } from "@/components/strategist/markdown";
+import { Markdown } from "@/components/shared/markdown";
 import type { CustomerMessage, CustomerMessageKind, PrescriptionData } from "@/lib/types";
 import { cn } from "@/lib/utils";
 

@@ -56,7 +56,7 @@ const SEASONAL_INDIA: PlaybookTrend = {
   horizon: "seasonal",
 };
 
-export const PLAYBOOKS: Record<Industry, Playbook> = {
+const BY_INDUSTRY = {
   "healthcare-dental": {
     trends: [
       { title: "Clear aligners and smile design", why: "Young professionals ask for invisible braces and pre-wedding smile makeovers.", action: "Explain aligner vs braces cost and timeline honestly; show real (consented) case journeys.", horizon: "now" },
@@ -213,6 +213,13 @@ export const PLAYBOOKS: Record<Industry, Playbook> = {
     customerTipTopics: ["Documents to keep ready for tax filing", "Building an emergency fund"],
     prescriptions: false,
   },
+} satisfies Partial<Record<Industry, Playbook>>;
+
+/** Skin and general-physician clinics use the general clinic playbook until they get their own. */
+export const PLAYBOOKS: Record<Industry, Playbook> = {
+  ...BY_INDUSTRY,
+  "healthcare-skin": BY_INDUSTRY["healthcare-clinic"],
+  "healthcare-physician": BY_INDUSTRY["healthcare-clinic"],
 };
 
 export function playbookFor(industry: Industry): Playbook {

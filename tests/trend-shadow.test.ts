@@ -8,7 +8,10 @@ import { withTargets, parseLocation } from "../src/lib/trend-intel/location";
 import { runTrendScan, scanSeed, scanTrends, startTrendScan } from "../src/lib/trend-intel/service";
 import { resetTrendStore } from "../src/lib/trend-intel/store";
 import type { TrendSignal } from "../src/lib/trend-intel/types";
-import { DEFAULT_BRAND, type Workspace } from "../src/lib/types";
+import { DEFAULT_BRAND, DEFAULT_DETAILS, type Workspace } from "../src/lib/types";
+
+// Never touch a real database from tests, even when .env sets DATABASE_URL.
+process.env.SITARE_FORCE_STATIC = "true";
 
 const NOW = Date.parse("2026-10-18T10:00:00Z");
 
@@ -24,6 +27,7 @@ const workspace: Workspace = {
   timezone: "Asia/Kolkata",
   plan: "growth",
   brand: { ...DEFAULT_BRAND, services: ["braces", "teeth whitening"] },
+  details: structuredClone(DEFAULT_DETAILS),
 };
 
 const rss = (titles: string[]) => `<rss>${titles.map((t, i) => `<item><title>${t}</title><ht:approx_traffic>${(i + 1) * 1000}+</ht:approx_traffic></item>`).join("")}</rss>`;

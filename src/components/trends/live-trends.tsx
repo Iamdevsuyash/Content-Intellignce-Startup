@@ -203,9 +203,9 @@ export function LiveTrendsPanel() {
     setCreating(m.trendId);
     sendFeedback(scan.id, [{ trendId: m.trendId, event: "accepted", position: content?.matches.findIndex((x) => x.trendId === m.trendId) }]);
     try {
-      await api("/api/trends/generate", { method: "POST", body: JSON.stringify({ scanId: scan.id, trendId: m.trendId }) });
+      const job = await api<{ id: string }>("/api/trends/generate", { method: "POST", body: JSON.stringify({ scanId: scan.id, trendId: m.trendId }) });
       toast.success("Creating your post…");
-      router.push("/generator?tab=post");
+      router.push(`/generator?post=${encodeURIComponent(job.id)}`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not start the post");
       setCreating(null);

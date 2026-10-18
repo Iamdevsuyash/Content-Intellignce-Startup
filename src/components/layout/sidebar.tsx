@@ -3,15 +3,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
-import { ChevronsLeft, ChevronsRight, Lock } from "lucide-react";
+import { ChevronsLeft, ChevronsRight, Lock, MapPin } from "lucide-react";
 import { Logo } from "@/components/shared/logo";
+import { BusinessMark } from "@/components/theme/business-mark";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { HOME_PATH } from "@/lib/features";
+import { useT } from "@/lib/i18n/client";
 import { navFor } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import type { Workspace, WorkspaceRole } from "@/lib/types";
+import { useIdentity, useNavLabel } from "./identity-context";
 
 interface SidebarProps {
-  workspace: Workspace;
+  workspace: Pick<Workspace, "industry" | "plan">;
   role?: WorkspaceRole | null;
   collapsed: boolean;
   onToggle: () => void;
@@ -21,6 +25,9 @@ interface SidebarProps {
 
 export function Sidebar({ workspace, role, collapsed, onToggle, onNavigate, className }: SidebarProps) {
   const pathname = usePathname();
+  const t = useT();
+  const identity = useIdentity();
+  const navLabel = useNavLabel();
   return (
     <aside
       className={cn(
@@ -30,12 +37,12 @@ export function Sidebar({ workspace, role, collapsed, onToggle, onNavigate, clas
       )}
     >
       <div className={cn("flex h-16 items-center border-b border-sidebar-border px-4", collapsed && "justify-center px-0")}>
-        <Link href="/dashboard" className="flex items-center gap-2.5" onClick={onNavigate}>
-          <Logo className="size-8" />
+        <Link href={HOME_PATH} className="flex min-w-0 items-center gap-2.5" onClick={onNavigate} title={identity.name}>
+          <BusinessMark name={identity.name} initials={identity.initials} logoAssetId={identity.logoAssetId} size={36} />
           {!collapsed && (
-            <div className="leading-tight">
-              <div className="text-[15px] font-semibold tracking-tight">Sitare</div>
-              <div className="text-[10.5px] uppercase tracking-[0.14em] text-muted-foreground">Content Intelligence</div>
+            <div className="min-w-0 leading-tight">
+              <div className="truncate text-[15px] font-semibold tracking-tight">{identity.name}</div>
+              <div className="truncate text-[11px] text-muted-foreground">{identity.kind}</div>
             </div>
           )}
         </Link>
@@ -48,7 +55,7 @@ export function Sidebar({ workspace, role, collapsed, onToggle, onNavigate, clas
           const link = (
             <Link
               key={item.href}
-              href={item.locked ? `/plan?feature=${item.feature}` : item.href}
+              href={item.locked ? `/plan?feature=${item.plan}` : item.href}
               onClick={onNavigate}
               className={cn(
                 "group relative flex items-center gap-3 rounded-md px-2.5 py-2 text-[13.5px] font-medium text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground",
@@ -67,7 +74,7 @@ export function Sidebar({ workspace, role, collapsed, onToggle, onNavigate, clas
               <Icon className={cn("relative z-10 size-[18px] shrink-0", active ? "text-primary" : "text-muted-foreground group-hover:text-sidebar-foreground")} />
               {!collapsed && (
                 <span className="relative z-10 flex flex-1 items-center justify-between">
-                  {item.label}
+                  {navLabel(item.key)}
                   {item.locked ? (
                     <Lock className="size-3 text-muted-foreground" aria-label="Upgrade to unlock" />
                   ) : item.badge && (
@@ -81,7 +88,7 @@ export function Sidebar({ workspace, role, collapsed, onToggle, onNavigate, clas
           return (
             <Tooltip key={item.href}>
               <TooltipTrigger asChild>{link}</TooltipTrigger>
-              <TooltipContent side="right">{item.label}</TooltipContent>
+              <TooltipContent side="right">{navLabel(item.key)}</TooltipContent>
             </Tooltip>
           );
         })}
@@ -89,16 +96,17 @@ export function Sidebar({ workspace, role, collapsed, onToggle, onNavigate, clas
 
       <div className="border-t border-sidebar-border p-2">
         {!collapsed && (
-          <div className="mb-2 rounded-md bg-sidebar-accent/60 px-3 py-2.5">
-            <div className="flex items-center justify-between gap-1">
-              <div className="truncate text-[13px] font-medium">{workspace.name}</div>
-              {role && (
-                <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-primary">
-                  {role}
-                </span>
-              )}
+          <div className="mb-2 space-y-1.5 px-1">
+            {identity.place && (
+              <div className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+                <MapPin className="size-3 shrink-0" />
+                <span className="truncate">{identity.place}</span>
+                {role && <span className="ml-auto rounded bg-primary/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-primary">{role}</span>}
+              </div>
+            )}
+            <div className="flex items-center gap-1.5 text-[10.5px] text-muted-foreground/80">
+              <Logo className="size-4 rounded" /> {t("workspace.poweredBy")}
             </div>
-            <div className="truncate text-[11.5px] text-muted-foreground">{workspace.handle} · {workspace.location.split(",")[0]}</div>
           </div>
         )}
         <button

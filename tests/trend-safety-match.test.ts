@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { runAITask } from "../src/lib/ai/client";
 import { generationInputSchema } from "../src/lib/pipeline/input";
-import { deterministicChecks } from "../src/lib/pipeline/stages/quality-check";
+import { trendClaimChecks } from "../src/lib/pipeline/stages/quality-check";
 import { healthcareTrendIssues, isHealthcareIndustry, trendCopyBrief } from "../src/lib/pipeline/trend";
 import { clearTrendCache } from "../src/lib/trend-intel/http";
 import { getLearningStore } from "../src/lib/trend-intel/learning-store";
@@ -16,8 +16,11 @@ import { recentKeysFor, recordTrendGeneration, logTrendFeedback } from "../src/l
 import { scanTrends, matchToGenerationInput } from "../src/lib/trend-intel/service";
 import { resetTrendStore } from "../src/lib/trend-intel/store";
 import type { RankedTrend, TrendMatch, TrendScanContent, TrendSignal } from "../src/lib/trend-intel/types";
-import { DEFAULT_BRAND, type Workspace } from "../src/lib/types";
+import { DEFAULT_BRAND, DEFAULT_DETAILS, type Workspace } from "../src/lib/types";
 import { FIXTURE_KEYWORDS, FIXTURE_NOW, FIXTURE_SIGNALS } from "./fixtures/rank-fixture";
+
+// Never touch a real database from tests, even when .env sets DATABASE_URL.
+process.env.SITARE_FORCE_STATIC = "true";
 
 const workspace: Workspace = {
   id: "ws_m",
@@ -31,6 +34,7 @@ const workspace: Workspace = {
   timezone: "Asia/Kolkata",
   plan: "growth",
   brand: { ...DEFAULT_BRAND, services: ["braces", "teeth whitening"], tone: "friendly" },
+  details: structuredClone(DEFAULT_DETAILS),
 };
 const location = withTargets({ ...parseLocation("Pune, Maharashtra"), languages: ["mr", "hi", "en"], latitude: 18.5, longitude: 73.8 });
 
@@ -392,19 +396,17 @@ describe("healthcare check for trend posts", () => {
   });
   it("quality check fails a healthcare trend post with a risky claim and accepts a clean one", () => {
     const qc = (caption: string, industry: Workspace["industry"], withTrend: boolean) =>
-      deterministicChecks({
-        workspace: { ...workspace, industry },
-        input: { topic: "diwali", platform: "instagram", ...(withTrend ? { trend: { title: "Diwali", angle: "a", hook: "h", localConnection: "", format: "image", visualIdea: "v", hashtags: [], sources: ["calendar"] } } : {}) },
-        script: { headline: "Sweet Diwali, healthy smile", supportingLine: "Brush after sweets", cta: "Book a check-up", caption, hashtags: ["diwali"] },
-        scene: { textZones: [{ role: "cta", text: "Book a check-up" }] },
-        composition: { width: 1080, height: 1350, contrast: 8 },
-      } as never);
+      trendClaimChecks(
+        { ...workspace, industry },
+        { topic: "diwali", platform: "instagram", ...(withTrend ? { trend: { title: "Diwali", angle: "a", hook: "h", localConnection: "", format: "image", visualIdea: "v", hashtags: [], sources: ["calendar"] } } : {}) },
+        ["Sweet Diwali, healthy smile", "Brush after sweets", "Book a check-up", caption],
+      );
     const claim = "Take 2 tablets of paracetamol 500 mg after eating mithai and book a visit with us today to protect your smile this festive season.";
-    assert.ok(qc(claim, "healthcare-dental", true).some((i) => i.check === "healthcare_trend_claim" && i.severity === "error"));
-    assert.ok(!qc(claim, "healthcare-dental", false).some((i) => i.check === "healthcare_trend_claim"), "ordinary posts keep the existing rules");
-    assert.ok(!qc(claim, "restaurant", true).some((i) => i.check === "healthcare_trend_claim"));
+    assert.ok(qc(claim, "healthcare-dental", true).some((i) => i.id === "healthcare_trend_claim" && i.status === "fail"));
+    assert.ok(!qc(claim, "healthcare-dental", false).some((i) => i.id === "healthcare_trend_claim"), "ordinary posts keep the existing rules");
+    assert.ok(!qc(claim, "restaurant", true).some((i) => i.id === "healthcare_trend_claim"));
     const clean = "Enjoy the sweets of Diwali and keep your routine: brush twice a day, rinse with water after mithai and book a visit with us if anything feels sensitive.";
-    assert.ok(!qc(clean, "healthcare-dental", true).some((i) => i.check === "healthcare_trend_claim"));
+    assert.ok(!qc(clean, "healthcare-dental", true).some((i) => i.id === "healthcare_trend_claim" && i.status === "fail"));
   });
 });
 

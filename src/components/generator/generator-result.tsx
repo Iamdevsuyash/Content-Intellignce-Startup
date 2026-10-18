@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { FEATURES } from "@/lib/features";
 import { FORMAT_META, PLATFORM_META } from "@/lib/types";
 import { CopyButton } from "./copy-button";
 import type { Generation } from "./generator-workbench";
@@ -122,14 +123,18 @@ export function GeneratorResult({ generation, loading, error, onRegenerate, onSw
           <Button variant="outline" size="sm" className="gap-1.5" onClick={onRegenerate} disabled={loading}>
             <RefreshCw className="size-3.5" /> Regenerate
           </Button>
-          <Button variant="outline" size="sm" className="gap-1.5" asChild>
-            <Link href={predictHref}>
-              <Gauge className="size-3.5" /> Predict performance
-            </Link>
-          </Button>
-          <Button size="sm" className="gap-1.5" onClick={addToCalendar} disabled={adding}>
-            <CalendarPlus className="size-3.5" /> {adding ? "Adding…" : "Add to calendar"}
-          </Button>
+          {FEATURES.predict && (
+            <Button variant="outline" size="sm" className="gap-1.5" asChild>
+              <Link href={predictHref}>
+                <Gauge className="size-3.5" /> Predict performance
+              </Link>
+            </Button>
+          )}
+          {FEATURES.calendar && (
+            <Button size="sm" className="gap-1.5" onClick={addToCalendar} disabled={adding}>
+              <CalendarPlus className="size-3.5" /> {adding ? "Adding…" : "Add to calendar"}
+            </Button>
+          )}
         </div>
       </Card>
 

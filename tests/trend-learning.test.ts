@@ -11,6 +11,9 @@ import { runTrendScan, startTrendScan, STATIC_WEIGHTS_VERSION } from "../src/lib
 import { resetTrendStore } from "../src/lib/trend-intel/store";
 import type { RankedTrend, SourceReport, TrendScanContent, TrendSignal } from "../src/lib/trend-intel/types";
 
+// Never touch a real database from tests, even when .env sets DATABASE_URL.
+process.env.SITARE_FORCE_STATIC = "true";
+
 const NOW = Date.parse("2026-10-18T10:00:00Z");
 
 function signal(over: Partial<TrendSignal> & Pick<TrendSignal, "source" | "title">): TrendSignal {

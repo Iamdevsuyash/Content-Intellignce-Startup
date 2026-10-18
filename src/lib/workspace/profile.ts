@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isSpeechVoice } from "@/lib/ai/speech/voices";
 import { BRAND_FONTS, INDUSTRIES, TONES, type Industry, type WorkspaceUpdate } from "@/lib/types";
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -28,6 +29,13 @@ export const workspaceProfileSchema = z.object({
   usp: z.string().trim().max(500).default(""),
   goals: list(10),
   tone: z.enum(TONES),
+  /** A name from SPEECH_VOICES; empty = choose by tone. */
+  voice: z
+    .string()
+    .trim()
+    .default("")
+    .refine((v) => v === "" || isSpeechVoice(v), "Choose a voice from the list"),
+  musicEnabled: z.boolean().default(false),
   language: z.string().trim().min(1).max(40).default("English"),
   colors: z.array(z.string().regex(HEX, "Colours must be hex values like #0f766e")).max(5),
   headingFont: z.enum(BRAND_FONTS),
@@ -60,6 +68,9 @@ export function parseWorkspaceProfileForm(formData: FormData) {
     usp: text("usp"),
     goals: text("goals"),
     tone: text("tone"),
+    voice: text("voice"),
+    // A checkbox posts only when ticked.
+    musicEnabled: formData.has("musicEnabled"),
     language: text("language"),
     colors: formData.getAll("colors").filter((v): v is string => typeof v === "string" && v !== ""),
     headingFont: text("headingFont"),
@@ -83,6 +94,8 @@ export function profileToWorkspaceUpdate(v: WorkspaceProfileValues): WorkspaceUp
       usp: v.usp,
       goals: v.goals,
       tone: v.tone,
+      voice: v.voice,
+      musicEnabled: v.musicEnabled,
       language: v.language,
       colors: v.colors.map((c) => c.toLowerCase()),
       headingFont: v.headingFont,

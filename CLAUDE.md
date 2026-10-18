@@ -240,6 +240,9 @@ Before implementing a feature:
 8. Update relevant documentation when architecture changes.
 9. Prefer small, testable changes.
 10. Explain architectural consequences before making major changes.
+11. Several people work in parallel in this repo. Check docs/TEAM.md for the working agreement, reach
+    other modules only through the entry points listed there, and keep edits to shared-core files
+    (`types.ts`, `features.ts`, `navigation.ts`, `data/`, migrations) minimal.
 
 ## Current Development Goal
 
@@ -256,3 +259,7 @@ and produce:
 A publishable, branded image or 15–30 second social-media video.
 
 The output quality is more important than the number of features.
+
+MVP scope: `main` ships Business Profile, Brand Assets, Content Ideas, the AI Generator and the Video Studio.
+Other modules are off: built on `main` behind flags, or on `feature/*` branches, see `src/lib/features.ts`;
+see docs/MVP_SCOPE.md before adding features to `main`.

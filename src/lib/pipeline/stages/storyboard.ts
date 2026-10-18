@@ -22,6 +22,7 @@ import {
 } from "../schemas";
 import { capitalize, cityOf, industryPhrase } from "../text";
 import { trendVisualBrief } from "../trend";
+import { isSceneClip } from "./asset-selection";
 import type { StageOptions } from "./options";
 
 /** Max asset descriptions listed in the prompt; enough to steer, cheap on tokens. */
@@ -66,7 +67,7 @@ export async function runStoryboardStage(args: StoryboardStageInput, opts: Stage
           "Rules:",
           "- visual.description: what the image shows in plain words (subject, setting, mood); used to match business assets.",
           `- visual.preferredAssetTypes: from ${SCENE_ASSET_TYPES.join(", ")}, best first.`,
-          "- visual.imagePrompt: a scene a camera could capture, used if no asset fits: subject, setting, lighting, framing, style. Never ask for text, signage, logos, watermarks, or before/after medical imagery. Prefer real-looking local people and places that suit the audience.",
+          "- visual.imagePrompt: a scene a camera could capture, used if no asset fits: subject, setting, lighting, framing, style. Describe only what is seen: never repeat the topic or copy, quote words, or mention captions, slogans, text, signage, logos or watermarks (image models draw them as garbled lettering). No before/after medical imagery, blood or injuries. Prefer real-looking local people and places that suit the audience.",
           "- textPosition: where the text block sits so it does not cover the subject.",
           "- colorScheme: dark (light text on dark), light (dark text on light) or brand (brand colours).",
           "- textRoles: which copy to show, in reading order; include cta. Drop supporting if the post works better bolder.",
@@ -95,41 +96,62 @@ export async function runStoryboardStage(args: StoryboardStageInput, opts: Stage
  * prompt with the brand palette and composition rules.
  */
 export function buildStoryboard(draft: StoryboardDraft, script: PostScript, workspace: Workspace): Storyboard {
-  const textFor: Record<TextRole, string> = { headline: script.headline, supporting: script.supportingLine, cta: script.cta };
   const hasLogo = Boolean(workspace.brand.logoAssetId);
 
-  const scenes: Scene[] = draft.scenes.map((s, i) => {
-    let roles = [...new Set(s.textRoles)].filter((r) => textFor[r].trim());
-    if (!roles.includes("headline")) roles = ["headline", ...roles];
-    if (!roles.includes("cta")) roles = [...roles, "cta"];
-    return {
-      id: `scene-${i + 1}`,
-      durationSec: null,
-      template: s.template,
-      visual: { ...s.visual, backgroundPrompt: buildBackgroundPrompt(s, workspace) },
-      textPosition: s.textPosition,
-      colorScheme: s.colorScheme,
-      logoPlacement: hasLogo ? s.logoPlacement : "none",
-      textZones: roles.map((role) => ({ role, text: textFor[role] })),
-    };
-  });
+  const scenes: Scene[] = draft.scenes.map((s, i) => ({
+    id: `scene-${i + 1}`,
+    durationSec: null,
+    template: s.template,
+    visual: { ...s.visual, backgroundPrompt: buildBackgroundPrompt(s, workspace) },
+    textPosition: s.textPosition,
+    colorScheme: s.colorScheme,
+    logoPlacement: hasLogo ? s.logoPlacement : "none",
+    textZones: textZonesFor(s.textRoles, script),
+  }));
 
   return storyboardSchema.parse({ format: "image_post", ...IMAGE_POST_SIZE, scenes, rationale: draft.rationale });
 }
 
 /**
+ * Re-typeset an existing storyboard with new copy (edited by the business, or rewritten after a
+ * quality-check rejection) while keeping its layout and visuals, so no image is regenerated.
+ */
+export function applyScriptToStoryboard(storyboard: Storyboard, script: PostScript): Storyboard {
+  return storyboardSchema.parse({
+    ...storyboard,
+    scenes: storyboard.scenes.map((s) => ({ ...s, textZones: textZonesFor(s.textZones.map((z) => z.role), script) })),
+  });
+}
+
+/** Text zones in the requested order: empty copy dropped, headline and CTA always present. */
+function textZonesFor(requested: TextRole[], script: PostScript): Scene["textZones"] {
+  const textFor: Record<TextRole, string> = { headline: script.headline, supporting: script.supportingLine, cta: script.cta };
+  let roles = [...new Set(requested)].filter((r) => textFor[r].trim());
+  if (!roles.includes("headline")) roles = ["headline", ...roles];
+  if (!roles.includes("cta")) roles = [...roles, "cta"];
+  return roles.map((role) => ({ role, text: textFor[role] }));
+}
+
+/**
  * Final prompt for `generateImage`. Brand guidelines are not pasted in: they are free text with
  * negations ("never show…") that diffusion models tend to draw; the LLM already applied them.
+ * Quote marks are dropped: image models render quoted phrases as (misspelt) lettering.
  */
-export function buildBackgroundPrompt(scene: StoryboardDraft["scenes"][number], workspace: Workspace): string {
+export function buildBackgroundPrompt(scene: Pick<Scene, "template" | "textPosition"> & { visual: Pick<Scene["visual"], "imagePrompt"> }, workspace: Workspace): string {
   const colors = workspace.brand.colors;
+  const video = scene.template === "reel" || scene.template === "reel-card";
+  // Layouts that put text over the picture (on a gradient or a card) need that area calm and clear of the subject.
+  const calm = `Keep the ${scene.textPosition} third of the frame calm and low-detail for a text overlay; the subject sits away from it`;
   const space =
-    scene.template === "full-bleed"
-      ? `Keep the ${scene.textPosition} third of the frame calm and low-detail for a text overlay; the subject sits away from it.`
-      : "Clear, centred subject with breathing room around it.";
+    video
+      ? `${calm}, with room around the edges for a slow camera move.`
+      : scene.template === "full-bleed" || scene.template === "card"
+        ? `${calm}.`
+        : "Clear, centred subject with breathing room around it.";
+  const shape = video ? "Vertical 9:16" : scene.template === "poster" ? "Wide landscape 5:3" : "Vertical 4:5";
   return [
-    scene.visual.imagePrompt.replace(/[.\s]+$/, "") + ".",
-    `Vertical 4:5 composition. ${space}`,
+    scene.visual.imagePrompt.replace(/["“”«»]/g, "").replace(/[.\s]+$/, "") + ".",
+    `${shape} composition. ${space}`,
     colors.length ? `Colour accents that harmonise with ${colors.slice(0, 3).join(", ")}.` : "",
     "Photorealistic, natural light, high detail, professional photography.",
     "No text, letters, words, numbers, signs, logos or watermarks anywhere in the image.",
@@ -140,22 +162,23 @@ export function buildBackgroundPrompt(scene: StoryboardDraft["scenes"][number], 
 
 /* ---------------------------------- assets in the prompt ---------------------------------- */
 
-function usableAssets(assets: Asset[]) {
+/** Assets the storyboard may plan scenes around; a short video can also use video clips. */
+export function usableAssets(assets: Asset[], clips = false) {
   const types = SCENE_ASSET_TYPES as readonly string[];
-  return assets.filter((a) => a.source === "upload" && types.includes(a.type));
+  return assets.filter((a) => a.source === "upload" && (types.includes(a.type) || (clips && isSceneClip(a))));
 }
 
-function describeAssets(assets: Asset[], requestedIds: string[] = []): string {
+export function describeAssets(assets: Asset[], requestedIds: string[] = []): string {
   if (!assets.length) return "none uploaded — the image will be generated.";
   const requested = new Set(requestedIds);
   const ordered = [...assets].sort((a, b) => Number(requested.has(b.id)) - Number(requested.has(a.id)));
-  const counts = SCENE_ASSET_TYPES.map((t) => [t, assets.filter((a) => a.type === t).length] as const)
+  const counts = [...SCENE_ASSET_TYPES, "video" as const].map((t) => [t, assets.filter((a) => a.type === t).length] as const)
     .filter(([, n]) => n > 0)
     .map(([t, n]) => `${n} ${t}`)
     .join(", ");
   const lines = ordered.slice(0, ASSET_PROMPT_LIMIT).map((a) => {
     const tags = a.tags.length ? ` [${a.tags.join(", ")}]` : "";
-    return `- ${a.type}${requested.has(a.id) ? " (chosen by the business — use it)" : ""}: ${a.description || "no description"}${tags}`;
+    return `- ${a.type === "video" ? `video clip (${Math.round(a.durationSec ?? 0)} s)` : a.type}${requested.has(a.id) ? " (chosen by the business — use it)" : ""}: ${a.description || "no description"}${tags}`;
   });
   return [`${counts}.`, ...lines].join("\n");
 }
@@ -183,9 +206,10 @@ export function mockStoryboardDraft(workspace: Workspace, input: GenerationInput
         visual: {
           description: `${capitalize(input.topic.trim())} — shown at ${workspace.name}, a ${industry} business in ${city}.`,
           preferredAssetTypes,
+          // The topic is a theme, not words to show: quoted or caption-like phrases get drawn as lettering.
           imagePrompt: input.trend
             ? `${input.trend.visualIdea.replace(/[.\s]+$/, "")}, for a ${industry} business in ${workspace.location}, one clear subject, soft natural light, modern and clean`
-            : `Candid photo for a ${industry} business in ${workspace.location}, illustrating "${input.topic.trim()}": a friendly, real-looking local setting with one clear subject, soft window light, shallow depth of field, modern and clean`,
+            : `Candid photo at a ${industry} business in ${workspace.location}, on the theme of ${input.topic.trim().replace(/["“”«»?!.]/g, "").toLowerCase()}: a friendly, real-looking local setting with one clear subject, soft window light, shallow depth of field, modern and clean`,
         },
         textPosition: "bottom",
         colorScheme: workspace.brand.colors.length ? "brand" : "dark",

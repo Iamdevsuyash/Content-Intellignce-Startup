@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { AIProviderSettings } from "@/components/settings/ai-provider-settings";
 import { AppearanceSettings } from "@/components/settings/appearance-settings";
 import { DataSettings } from "@/components/settings/data-settings";
+import { DetailsSettings } from "@/components/settings/details-settings";
+import { ConnectionsSettings } from "@/components/settings/connections-settings";
 import { WorkspaceSettings } from "@/components/settings/workspace-settings";
 import { LocationSettings } from "@/components/location/location-settings";
 import { initialLocationFor } from "@/lib/trend-intel/picker-value";
@@ -9,6 +11,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/shared/page-header";
 import { normalizePlan, PLANS } from "@/lib/plans";
 import { getRepository } from "@/lib/data";
+import { FEATURES } from "@/lib/features";
 import { requireWorkspace } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -43,8 +46,10 @@ export default async function SettingsPage() {
       </Link>
       <div className="mx-auto max-w-3xl space-y-6">
         <WorkspaceSettings workspace={workspace} logos={logos} lockedReason={lockedReason} />
+        <DetailsSettings workspace={workspace} lockedReason={lockedReason} />
         <LocationSettings initial={area.value} confirmed={area.confirmed} lockedReason={lockedReason} />
-        <AIProviderSettings />
+        {FEATURES.publishing && <ConnectionsSettings lockedReason={lockedReason} />}
+        <AIProviderSettings lockedReason={lockedReason} />
         <DataSettings
           workspaceName={workspace.name}
           location={workspace.location}

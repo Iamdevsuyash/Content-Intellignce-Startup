@@ -189,10 +189,10 @@ class PrismaLearningStore implements LearningStore {
 
   async addObservations(rows: ObservationRow[]) {
     if (!rows.length) return;
-    await this.db.trendObservation.createMany({ data: rows.map((r) => ({ ...r, observedAt: new Date(r.observedAt) })) });
+    await this.db.sourceObservation.createMany({ data: rows.map((r) => ({ ...r, observedAt: new Date(r.observedAt) })) });
   }
   async listObservations(q: { source?: string; geoKeys?: string[]; sinceMs: number }) {
-    const rows = await this.db.trendObservation.findMany({
+    const rows = await this.db.sourceObservation.findMany({
       where: { observedAt: { gte: new Date(q.sinceMs) }, ...(q.source ? { source: q.source } : {}), ...(q.geoKeys ? { geoKey: { in: q.geoKeys } } : {}) },
       take: 50_000,
     });

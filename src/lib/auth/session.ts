@@ -39,6 +39,7 @@ export async function getCurrentUser(): Promise<User | null> {
         authUser.email?.split("@")[0] ??
         null,
       avatarUrl: (authUser.user_metadata?.avatar_url as string | undefined) ?? null,
+      emailVerified: Boolean(authUser.email_confirmed_at),
     });
 
     return synced;

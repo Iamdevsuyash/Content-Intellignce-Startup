@@ -19,7 +19,10 @@ import { parseGetDayTrends, parseTrends24 } from "../src/lib/trend-intel/sources
 import { collectShorts } from "../src/lib/trend-intel/sources/youtube";
 import type { RankedTrend, ResolvedLocation, TrendSignal } from "../src/lib/trend-intel/types";
 import { businessKeywords, resolveIndustry, seedHashtagsFor } from "../src/lib/trend-intel/vocabulary";
-import { DEFAULT_BRAND, type Workspace } from "../src/lib/types";
+import { DEFAULT_BRAND, DEFAULT_DETAILS, type Workspace } from "../src/lib/types";
+
+// Never touch a real database from tests, even when .env sets DATABASE_URL.
+process.env.SITARE_FORCE_STATIC = "true";
 
 const NOW = "2026-10-07T10:00:00.000Z";
 const CITY = { level: "city" as const, name: "Varanasi" };
@@ -37,6 +40,7 @@ const workspace: Workspace = {
   timezone: "Asia/Kolkata",
   plan: "growth",
   brand: { ...DEFAULT_BRAND, services: ["teeth whitening", "braces"], usp: "Painless treatment with transparent pricing", tone: "friendly" },
+  details: structuredClone(DEFAULT_DETAILS),
 };
 const location: ResolvedLocation = { city: "Varanasi", region: "Uttar Pradesh", regionCode: "IN-UP", country: "IN", countryName: "India", hl: "en-IN", latitude: 25.3, longitude: 83 };
 

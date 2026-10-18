@@ -1,72 +1,118 @@
-/** Colour helpers for the composer and quality check (WCAG relative luminance / contrast). */
+/**
+ * Colour maths for the composer and quality check: brand palette resolution, WCAG contrast and
+ * readable text colours. Pure functions, no dependencies.
+ */
+import type { Scene } from "../schemas";
 
-const HEX = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i;
+export type RGB = [number, number, number];
 
-export function normalizeHex(hex: string): string | null {
-  const m = HEX.exec(hex.trim());
+/** Used when the brand has no colours: a calm navy with a warm accent. */
+const DEFAULT_PALETTE = ["#1f2a44", "#f2b134"];
+export const INK = "#14161c";
+export const PAPER = "#ffffff";
+
+export function parseHex(hex: string): RGB | null {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(hex.trim());
   if (!m) return null;
   const h = m[1].length === 3 ? [...m[1]].map((c) => c + c).join("") : m[1];
-  return `#${h.toLowerCase()}`;
+  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)) as RGB;
 }
 
-function channels(hex: string): [number, number, number] {
-  const h = normalizeHex(hex) ?? "#000000";
-  return [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number];
+export function toHex([r, g, b]: RGB): string {
+  return `#${[r, g, b].map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, "0")).join("")}`;
 }
 
-export function luminance(hex: string): number {
-  const [r, g, b] = channels(hex).map((c) => {
-    const s = c / 255;
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+/** WCAG relative luminance, 0 (black) to 1 (white). */
+export function luminance([r, g, b]: RGB): number {
+  const lin = (v: number) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
 }
 
-export function contrastRatio(a: string, b: string): number {
+/** WCAG contrast ratio, 1 to 21. */
+export function contrastRatio(a: RGB, b: RGB): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100;
+  return (hi + 0.05) / (lo + 0.05);
 }
 
-/** Whichever of near-white / near-black reads better on `bg`. */
-export function readableOn(bg: string): string {
-  return contrastRatio(bg, "#ffffff") >= contrastRatio(bg, "#111111") ? "#ffffff" : "#111111";
+/** Alpha-blend `top` over `bottom`. */
+export function blend(top: RGB, bottom: RGB, alpha: number): RGB {
+  return top.map((v, i) => v * alpha + bottom[i] * (1 - alpha)) as RGB;
 }
 
-/** Mix towards black (amount < 0) or white (amount > 0), amount in [-1, 1]. */
-export function shade(hex: string, amount: number): string {
-  const target = amount < 0 ? 0 : 255;
-  const t = Math.abs(amount);
-  return `#${channels(hex)
-    .map((c) => Math.round(c + (target - c) * t).toString(16).padStart(2, "0"))
-    .join("")}`;
+/** Mix towards black (`amount` < 0) or white (`amount` > 0). */
+export function shade(c: RGB, amount: number): RGB {
+  return amount < 0 ? blend([0, 0, 0], c, -amount) : blend([255, 255, 255], c, amount);
 }
 
-export function withAlpha(hex: string, alpha: number): string {
-  const [r, g, b] = channels(hex);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+/** White or near-black, whichever reads better on `bg`. */
+export function readableOn(bg: RGB): string {
+  return contrastRatio(parseHex(PAPER)!, bg) >= contrastRatio(parseHex(INK)!, bg) ? PAPER : INK;
 }
 
-export interface BrandPalette {
-  primary: string;
-  secondary: string;
-  /** CTA button colour: the secondary brand colour when it contrasts with its text, else a shade of primary. */
+/**
+ * Mid-tones (e.g. #6666ff) reach 4.5:1 with neither white nor ink. Nudge such a colour darker
+ * (or lighter, if dark text already wins) in small steps until its best text colour does.
+ */
+export function ensureReadable(bg: RGB, min = 4.6): RGB {
+  let c = bg;
+  for (let i = 0; i < 12; i++) {
+    const white = contrastRatio(parseHex(PAPER)!, c);
+    const ink = contrastRatio(parseHex(INK)!, c);
+    if (Math.max(white, ink) >= min) break;
+    c = white >= ink ? shade(c, -0.1) : shade(c, 0.1);
+  }
+  return c;
+}
+
+export interface PostPalette {
+  /** Panel / background colour behind the text. */
+  background: string;
+  /** Headline and supporting text. */
+  text: string;
+  /** CTA button fill and small accents. */
   accent: string;
+  /** CTA label on the accent. */
+  accentText: string;
+  /** Colour of the full-bleed scrim (gradient behind text on photos). */
+  scrim: string;
 }
 
-const DEFAULT_PRIMARY = "#1f3a5f";
-const DEFAULT_SECONDARY = "#f4b942";
+/**
+ * Colours for one scene from the brand palette (primary first) and the storyboard's colour scheme.
+ * The text colour is always picked for contrast, so a pale brand colour never yields pale text.
+ */
+export function scenePalette(brandColors: string[], scheme: Scene["colorScheme"]): PostPalette {
+  const colors = brandColors.map(parseHex).filter((c): c is RGB => c !== null);
+  const [primary, secondary] = colors.length ? [colors[0], colors[1] ?? colors[0]] : DEFAULT_PALETTE.map((h) => parseHex(h)!);
 
-export function brandPalette(colors: string[]): BrandPalette {
-  const valid = colors.map(normalizeHex).filter((c): c is string => !!c);
-  const primary = valid[0] ?? DEFAULT_PRIMARY;
-  const secondary = valid.find((c) => c !== primary && contrastRatio(c, primary) >= 1.5) ?? (valid[0] ? shade(primary, luminance(primary) > 0.4 ? -0.5 : 0.6) : DEFAULT_SECONDARY);
-  const others = valid.filter((c) => c !== primary);
-  const accent = others.length ? others.reduce((best, c) => (saturation(c) > saturation(best) ? c : best)) : secondary;
-  return { primary, secondary, accent };
-}
+  let background: RGB;
+  if (scheme === "dark") background = luminance(primary) < 0.08 ? primary : shade(primary, -0.82);
+  else if (scheme === "light") background = luminance(primary) > 0.8 ? primary : shade(primary, 0.9);
+  else background = primary;
+  background = ensureReadable(background);
 
-/** Chroma in [0, 1]: how colourful a colour is (near-whites and greys score low). */
-export function saturation(hex: string): number {
-  const [r, g, b] = channels(hex).map((c) => c / 255);
-  return Math.max(r, g, b) - Math.min(r, g, b);
+  // Accent: the most contrasting of the brand colours against the background, else a tint.
+  const candidates = [secondary, primary, ...colors];
+  let accent = candidates.reduce((best, c) => (contrastRatio(c, background) > contrastRatio(best, background) ? c : best), candidates[0]);
+  if (contrastRatio(accent, background) < 2) accent = luminance(background) < 0.4 ? shade(accent, 0.75) : shade(accent, -0.6);
+  accent = ensureReadable(accent);
+
+  // Scrim behind white text on photos: the brand colour, darkened until white on it reaches ~9:1,
+  // so a partly transparent scrim can still reach AA over bright photos (9.5 leaves room for hex rounding).
+  let scrim = scheme === "light" ? background : scheme === "dark" ? background : primary;
+  if (scheme !== "light") {
+    const white = parseHex(PAPER)!;
+    for (let i = 0; i < 12 && contrastRatio(white, scrim) < 9.5; i++) scrim = shade(scrim, -0.2);
+  }
+
+  return {
+    background: toHex(background),
+    text: readableOn(background),
+    accent: toHex(accent),
+    accentText: readableOn(accent),
+    scrim: toHex(scrim),
+  };
 }

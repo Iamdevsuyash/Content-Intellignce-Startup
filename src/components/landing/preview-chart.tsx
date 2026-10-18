@@ -10,7 +10,8 @@ export interface PreviewPoint {
   engagement: number;
 }
 
-export function PreviewChart({ data }: { data: PreviewPoint[] }) {
+/** `labels` are the series names in the interface language. */
+export function PreviewChart({ data, labels }: { data: PreviewPoint[]; labels: { reach: string; engagement: string } }) {
   return (
     <ResponsiveContainer width="100%" height="100%">
       <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
@@ -28,8 +29,8 @@ export function PreviewChart({ data }: { data: PreviewPoint[] }) {
         <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} interval="preserveStartEnd" minTickGap={28} />
         <YAxis tickLine={false} axisLine={false} width={40} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} tickFormatter={(v: number) => fmtNum(v)} />
         <Tooltip content={<ChartTooltip />} cursor={{ stroke: "var(--border)" }} />
-        <Area type="monotone" dataKey="reach" name="Reach" stroke="var(--chart-1)" strokeWidth={2} fill="url(#preview-reach)" dot={false} />
-        <Area type="monotone" dataKey="engagement" name="Engagement" stroke="var(--chart-2)" strokeWidth={2} fill="url(#preview-eng)" dot={false} />
+        <Area type="monotone" dataKey="reach" name={labels.reach} stroke="var(--chart-1)" strokeWidth={2} fill="url(#preview-reach)" dot={false} />
+        <Area type="monotone" dataKey="engagement" name={labels.engagement} stroke="var(--chart-2)" strokeWidth={2} fill="url(#preview-eng)" dot={false} />
       </AreaChart>
     </ResponsiveContainer>
   );

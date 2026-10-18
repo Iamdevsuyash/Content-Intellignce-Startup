@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/errors";
 import { imageFallbackAllowed, resolveImageProviderConfig } from "./config";
 import { cloudflareImageProvider } from "./providers/cloudflare";
 import { huggingfaceImageProvider } from "./providers/huggingface";
@@ -64,7 +65,7 @@ export async function generateImage(req: ImageGenerationRequest, opts: GenerateI
     }
   }
 
-  const reason = lastError instanceof Error ? lastError.message : String(lastError);
+  const reason = errorMessage(lastError);
   if (!imageFallbackAllowed()) throw lastError instanceof Error ? lastError : new Error(reason);
   console.warn(`[sitare/image] ${req.task} fell back to mock: ${reason}`);
   const mock = await mockImageProvider.generate(req, cfg);

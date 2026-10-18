@@ -4,7 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, CornerDownLeft } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { NAV_ITEMS } from "@/lib/navigation";
+import { FEATURES, type FeatureKey } from "@/lib/features";
+import { useT } from "@/lib/i18n/client";
+import { NAV_ITEMS, navMessageKeys } from "@/lib/navigation";
+import { useNavLabel } from "./identity-context";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -12,15 +15,20 @@ interface Props {
   onOpenChange: (open: boolean) => void;
 }
 
-const QUICK_ACTIONS = [
-  { label: "Generate a reel script", href: "/generator", hint: "AI Generator" },
-  { label: "Predict an idea's performance", href: "/predict", hint: "Predictor" },
-  { label: "Generate 30-day content strategy", href: "/calendar?generate=1", hint: "Calendar" },
-  { label: "What should I post this week?", href: "/strategist?q=What%20should%20I%20post%20this%20week%3F", hint: "Strategist" },
+const ALL_QUICK_ACTIONS: { label: string; href: string; hint: string; feature?: FeatureKey }[] = [
+  { label: "Create a branded post", href: "/generator", hint: "Create Post" },
+  { label: "Write a reel script", href: "/generator?contentType=reel", hint: "Create Post" },
+  { label: "Predict an idea's performance", href: "/predict", hint: "Predictor", feature: "predict" },
+  { label: "Generate 30-day content strategy", href: "/calendar?generate=1", hint: "Calendar", feature: "calendar" },
+  { label: "What should I post this week?", href: "/strategist?q=What%20should%20I%20post%20this%20week%3F", hint: "Strategist", feature: "strategist" },
 ];
+
+const QUICK_ACTIONS = ALL_QUICK_ACTIONS.filter((a) => !a.feature || FEATURES[a.feature]);
 
 export function CommandPalette({ open, onOpenChange }: Props) {
   const router = useRouter();
+  const t = useT();
+  const navLabel = useNavLabel();
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
 
@@ -37,10 +45,10 @@ export function CommandPalette({ open, onOpenChange }: Props) {
 
   const items = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const pages = NAV_ITEMS.map((n) => ({ label: n.label, href: n.href, hint: n.description }));
+    const pages = NAV_ITEMS.map((n) => ({ label: navLabel(n.key), href: n.href, hint: t(navMessageKeys(n.key).description) }));
     const all = [...QUICK_ACTIONS, ...pages];
     return q ? all.filter((i) => i.label.toLowerCase().includes(q) || i.hint.toLowerCase().includes(q)) : all;
-  }, [query]);
+  }, [query, t, navLabel]);
 
   const close = () => {
     setQuery("");
