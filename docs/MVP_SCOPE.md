@@ -21,6 +21,7 @@ Two further modules were merged into `main` on 2026-10-14 and are **on** by defa
 | Module | Routes | Flag |
 |---|---|---|
 | Patient Follow-ups (assisted WhatsApp reminders and recalls; see docs/RETENTION.md) | `/retention`, `/api/retention/*` | `retention` |
+| WhatsApp Campaigns (bulk, consent-gated sends through the Meta Cloud API; see docs/WHATSAPP_MARKETING.md) | `/whatsapp`, `/api/whatsapp/*`, `/api/cron/whatsapp` | `whatsappMarketing` |
 | Publishing and learning (publish or schedule posts, read results back into recommendations) | `/api/publish`, `/api/social/connection`, the Publish panel in the generator, the Connections card in Settings, the insights cron | `publishing`, `performance` |
 
 Set a flag to `false` to hide a module; nothing else changes. The remaining optional modules below stay on

@@ -3,7 +3,7 @@
 Branch: `feature/whatsapp-marketing` (from `main`). Flag: `whatsappMarketing` in `src/lib/features.ts`. Lane D.
 Final reference docs (written in step 9): `docs/WHATSAPP_MARKETING.md`.
 
-**Progress: 8 / 10 steps done.** Update this line and the checkboxes as work lands. Every step ends with
+**Progress: 10 / 10 steps done.** Update this line and the checkboxes as work lands. Every step ends with
 `npm run typecheck && npm run lint && npm test` green and one commit.
 
 ## 0. Findings from inspecting the repo (what we reuse, what is missing)
@@ -90,8 +90,8 @@ Legend: [ ] todo · [~] in progress · [x] done
   Tests: bad/missing signature → 403 and no change, good signature updates, out-of-order callbacks harmless, duplicate callback idempotent, STOP only affects owning workspace, "please don't stop" is not an opt-out.
 - [x] **8. API routes + UI** (`/whatsapp`: Connection, Contacts (import, consent, opt-out, tags), Campaigns (editor, preview, audience, schedule, estimate), Results (counts, errors, timestamps)).
   Tests: route-level validation helpers, viewer/demo write refusal, UI verified in headless Edge (per memory note) with a temporary harness.
-- [ ] **9. Docs** (`docs/WHATSAPP_MARKETING.md`, CONFIGURATION.md env vars, API.md routes, TESTING.md, CHANGELOG, MVP_SCOPE note, this plan finalised).
-- [ ] **10. Full verification** (`npm run check`, `prisma validate`, `next build`), review pass, final honest status.
+- [x] **9. Docs** (`docs/WHATSAPP_MARKETING.md`, CONFIGURATION.md env vars, API.md routes, TESTING.md, CHANGELOG, MVP_SCOPE note, this plan finalised).
+- [x] **10. Full verification** (`npm run check`, `prisma validate`, `next build`), review pass, final honest status.
 
 ## 3. Not done / known limits (kept honest, updated at the end)
 - Nothing here has sent a real WhatsApp message. Requires valid Meta credentials and an approved template.
@@ -112,3 +112,5 @@ Legend: [ ] todo · [~] in progress · [x] done
 | 2026-10-19 | 7 | `webhook.ts` + public route `/api/whatsapp/webhook` (GET handshake, POST signature-first). Tenant resolved from the receiving phone number id, so STOP opts out in that business only (retention opts out globally; this deliberately does not). `tests/whatsapp-webhook.test.ts` 19 tests incl. the real route handler. Known limit: a status callback that beats our own DB write of the wamid is dropped (not retried by Meta since we answer 200). |
 | 2026-10-19 | 8a | API routes under `/api/whatsapp/*` (overview, account, account/signup, templates/sync, contacts, contacts/[id], contacts/import, campaigns, campaigns/[id] + preview/launch/cancel/resume/recipients/simulate, process); contact logic in `contacts.ts` (testable) rather than routes; `tests/whatsapp-contacts.test.ts` 12 tests. Route handlers themselves are thin and only exercised via the webhook route test; session/role checks reuse `resolveWorkspaceFromRequest` (not re-tested here). UI (8b) next. |
 | 2026-10-19 | 8b | UI at `/whatsapp` (`src/components/whatsapp/`): Connection (setup guidance, connect, templates, webhook help), Contacts (consent badges, filter, add/edit, import, opt-out), Campaigns (editor with live preview, review/confirm with consent checkbox, schedule, results with error codes and unknown-outcome flag). Verified in headless Edge against the real components with seeded data and mocked API replies: 31/31 scripted checks (rendering, editor preview, review gating, results, contacts filter, connection, no horizontal scroll at 390px, no console errors) plus a real-page check in demo mode (10/10: guidance shown, writes 401, webhook 404). The script lives in the scratchpad, not the repo. Not covered: signed-in flows against the real API (cannot sign in locally). Page strings are English; nav label is in en and hi. |
+| 2026-10-19 | 9 | `docs/WHATSAPP_MARKETING.md` (guide, setup, local and real testing, rules, delivery table, verified vs not), CONFIGURATION, API, TESTING, MVP_SCOPE, TEAM, CODEOWNERS, RETENTION pointer, CHANGELOG. |
+| 2026-10-19 | 10 | Full suite 630/630 (139 new), `npm run lint` clean, filtered typecheck clean (`npm run check` itself stops on stale `.next/types` from the editor branch, not on code), `prisma validate` OK, `next build` OK with all `/api/whatsapp/*` routes and `/whatsapp`. Not done: anything against live Meta; Postgres store on a real DB; migration drift check (needs a DB). |

@@ -138,6 +138,27 @@ behind `WhatsAppProvider` in `src/lib/retention/providers`.
 - All workspaces on a deployment share one sender number, so a STOP sent to it opts that phone number out in every workspace.
 - Needs `npm run db:deploy` for migration `20261014090000_add_retention_whatsapp_api` when using PostgreSQL.
 
+### WhatsApp marketing campaigns (flag `whatsappMarketing`, opt-in)
+
+Bulk, consent-gated campaigns through Meta's WhatsApp Cloud API. Separate from the Twilio-based follow-ups above.
+Full guide: docs/WHATSAPP_MARKETING.md. Unset `WHATSAPP_MARKETING_PROVIDER` and the page only shows setup guidance.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `WHATSAPP_MARKETING_PROVIDER` | off | `meta` (real) or `mock` (offline, sends nothing, for development and tests). |
+| `WHATSAPP_TOKEN_KEY` | none | Encrypts stored WhatsApp access tokens (`openssl rand -base64 32`). Required to connect an account. |
+| `META_APP_SECRET` | none | Verifies webhook signatures. Without it the webhook refuses every call. |
+| `META_WEBHOOK_VERIFY_TOKEN` | none | Answers Meta's webhook subscribe handshake. |
+| `META_APP_ID` | none | Embedded Signup only. |
+| `META_GRAPH_VERSION` | `v23.0` | Graph API version; check Meta's changelog for the one to use. |
+| `META_GRAPH_URL` | `https://graph.facebook.com` | Override for tests or a proxy. |
+| `WHATSAPP_PRICE_PER_MESSAGE` | none | Your per-message rate; enables cost estimates and the "actual charges" figure. Unset: no cost is shown. |
+| `WHATSAPP_PRICE_CURRENCY` | `INR` | Currency label for that rate. |
+
+- Needs `npm run db:deploy` for migration `20261019090000_add_whatsapp_marketing` when using PostgreSQL.
+- `/api/cron/whatsapp` (every minute in `vercel.json`, authorised by `CRON_SECRET`) sends queued messages in bounded batches and starts scheduled campaigns.
+- Meta's own messaging rules, account restrictions and rate limits still apply; Sitare adds no plan-based limits.
+
 ### Publishing (branch `feature/publishing`, flag `publishing`)
 
 Finished posts and videos can be published to social platforms through a provider layer
