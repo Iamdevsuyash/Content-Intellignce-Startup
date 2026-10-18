@@ -16,10 +16,13 @@ const toValue = (l: WorkspaceLocationInput): Partial<LocationValue> => ({
   lng: l.lng,
 });
 
-/** Starting values for the location form: the stored area, or a guess from the free-text location. */
-export async function initialLocationFor(workspace: Pick<Workspace, "id" | "location">): Promise<{ value?: Partial<LocationValue>; confirmed: boolean }> {
+/**
+ * Starting values for the location form: the stored area, or a guess from the free-text location.
+ * `guessedFrom` says what an unconfirmed area was placed from, so the form can tell the owner.
+ */
+export async function initialLocationFor(workspace: Pick<Workspace, "id" | "location">): Promise<{ value?: Partial<LocationValue>; confirmed: boolean; guessedFrom: "pincode" | "city" }> {
   const stored = await (await getRepository()).getWorkspaceLocation(workspace.id).catch(() => null);
-  if (stored) return { value: toValue(stored), confirmed: Boolean(stored.confirmedAt) };
+  if (stored) return { value: toValue(stored), confirmed: Boolean(stored.confirmedAt), guessedFrom: stored.geoSource === "pincode" ? "pincode" : "city" };
   const draft = locationFromFreeText(workspace.location);
-  return { value: draft ? toValue(draft) : undefined, confirmed: false };
+  return { value: draft ? toValue(draft) : undefined, confirmed: false, guessedFrom: "city" };
 }

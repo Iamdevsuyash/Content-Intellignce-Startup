@@ -10,7 +10,8 @@ import type { Messages } from "./en";
  * speaker. Wording, tone and the choice of English loan words need a native-speaker pass before this
  * is shown to customers. Remove a section from this list only after someone has actually reviewed it.
  */
-export const HI_NEEDS_NATIVE_REVIEW = ["retention", "post", "ideas", "assets", "landing", "editor"] as const;
+// "settings": the Service area strings (settings.area) are unreviewed; settings.details was reviewed.
+export const HI_NEEDS_NATIVE_REVIEW = ["retention", "post", "ideas", "assets", "landing", "editor", "settings"] as const;
 
 export const hi: Messages = {
   common: {
@@ -258,6 +259,29 @@ export const hi: Messages = {
       description: "आपकी पोस्ट पर ठीक वैसा ही दिखेगा जैसा लिखा है। जो न दिखाना हो उसे खाली छोड़ दें।",
       save: "संपर्क और डॉक्टर की जानकारी सेव करें",
       saved: "संपर्क और डॉक्टर की जानकारी सेव हो गई",
+    },
+    area: {
+      title: "सेवा क्षेत्र",
+      description: "आपके ग्राहक कहाँ हैं। कंटेंट आइडिया इससे आपके इलाक़े के ट्रेंड, त्योहार और मौसम चुनता है।",
+      guessedFromPin: "हमने आपके पिन कोड से जगह भरी है। जाँचकर सेव करें।",
+      guessedFromCity: "हमने आपके शहर के नाम से अंदाज़ा लगाया है। जाँचकर सेव करें।",
+      pin: "पिन कोड",
+      city: "शहर",
+      cityPlaceholder: "जैसे पुणे",
+      state: "राज्य",
+      selectState: "राज्य चुनें",
+      locality: "इलाक़ा / मोहल्ला (ज़रूरी नहीं)",
+      localityPlaceholder: "जैसे कोथरूड",
+      nearby: "आस-पास के इलाक़े",
+      languages: "ग्राहकों की भाषाएँ",
+      radius: "सेवा का दायरा",
+      km: "{n} किमी",
+      pinNotFound: "यह पिन कोड नहीं मिला। नीचे अपना शहर लिखें।",
+      pinApprox: "इस पिन के लिए शहर अंदाज़े से भरा है। कृपया जाँच लें।",
+      confirm: "क्षेत्र पक्का करें",
+      update: "क्षेत्र अपडेट करें",
+      saved: "सेवा क्षेत्र सेव हो गया",
+      saveError: "सेव नहीं हो सका",
     },
   },
   generator: {

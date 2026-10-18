@@ -13,6 +13,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import type { MessageKey } from "@/lib/i18n";
+import { useT } from "@/lib/i18n/client";
 import { INDIAN_REGIONS } from "@/lib/trends/location/states";
 import { cn } from "@/lib/utils";
 
@@ -81,12 +83,13 @@ interface Props {
   disabled?: boolean;
 }
 
-export function LocationPicker({ initial, asFormFields, onSave, saveLabel = "Confirm area", disabled }: Props) {
+export function LocationPicker({ initial, asFormFields, onSave, saveLabel, disabled }: Props) {
+  const t = useT();
   const [v, setV] = useState<LocationValue>({ ...EMPTY_LOCATION, ...initial });
   const [localities, setLocalities] = useState<string[]>([]);
   const [looking, setLooking] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
+  const [note, setNote] = useState<MessageKey | null>(null);
   const lastPin = useRef<string>("");
   const set = (patch: Partial<LocationValue>) => setV((p) => ({ ...p, ...patch }));
 
@@ -101,7 +104,7 @@ export function LocationPicker({ initial, asFormFields, onSave, saveLabel = "Con
       .then((r) => r.json() as Promise<PincodeResponse>)
       .then((json) => {
         if (!json.data?.lookup) {
-          setNote(json.error ?? "We could not place that PIN code. Enter your city below.");
+          setNote("settings.area.pinNotFound");
           return;
         }
         const { lookup, localities: locs, languages } = json.data;
@@ -115,10 +118,10 @@ export function LocationPicker({ initial, asFormFields, onSave, saveLabel = "Con
           lng: lookup.lng,
           languages: p.languages.length ? p.languages : languages,
         }));
-        if (lookup.precision !== "pin") setNote("City is approximate for this PIN. Please check it.");
+        if (lookup.precision !== "pin") setNote("settings.area.pinApprox");
       })
       .catch((e) => {
-        if (e?.name !== "AbortError") setNote("Could not look up that PIN. Enter your city below.");
+        if (e?.name !== "AbortError") setNote("settings.area.pinNotFound");
       })
       .finally(() => setLooking(false));
     return () => ctrl.abort();
@@ -135,7 +138,7 @@ export function LocationPicker({ initial, asFormFields, onSave, saveLabel = "Con
     try {
       await onSave(v);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not save");
+      toast.error(e instanceof Error ? e.message : t("settings.area.saveError"));
     } finally {
       setSaving(false);
     }
@@ -162,7 +165,7 @@ export function LocationPicker({ initial, asFormFields, onSave, saveLabel = "Con
 
       <div className="grid gap-4 sm:grid-cols-[140px_1fr]">
         <div className="space-y-2">
-          <Label htmlFor="loc-pin">PIN code</Label>
+          <Label htmlFor="loc-pin">{t("settings.area.pin")}</Label>
           <div className="relative">
             <MapPin className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
             <Input id="loc-pin" inputMode="numeric" maxLength={6} placeholder="411038" value={v.pincode} onChange={(e) => set({ pincode: e.target.value.replace(/\D/g, "") })} className="pl-9" disabled={disabled} />
@@ -170,15 +173,15 @@ export function LocationPicker({ initial, asFormFields, onSave, saveLabel = "Con
           </div>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="loc-city">City</Label>
-          <Input id="loc-city" placeholder="e.g. Pune" value={v.city} onChange={(e) => set({ city: e.target.value })} disabled={disabled} />
+          <Label htmlFor="loc-city">{t("settings.area.city")}</Label>
+          <Input id="loc-city" placeholder={t("settings.area.cityPlaceholder")} value={v.city} onChange={(e) => set({ city: e.target.value })} disabled={disabled} />
         </div>
       </div>
-      {note && <p className="text-xs text-amber-600">{note}</p>}
+      {note && <p className="text-xs text-amber-600">{t(note)}</p>}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label htmlFor="loc-state">State</Label>
+          <Label htmlFor="loc-state">{t("settings.area.state")}</Label>
           <select
             id="loc-state"
             value={v.stateCode}
@@ -186,7 +189,7 @@ export function LocationPicker({ initial, asFormFields, onSave, saveLabel = "Con
             disabled={disabled}
             className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
           >
-            <option value="">Select state</option>
+            <option value="">{t("settings.area.selectState")}</option>
             {STATES.map((s) => (
               <option key={s.code} value={s.code}>
                 {s.name}
@@ -195,13 +198,13 @@ export function LocationPicker({ initial, asFormFields, onSave, saveLabel = "Con
           </select>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="loc-locality">Area / locality (optional)</Label>
-          <Input id="loc-locality" placeholder="e.g. Kothrud" value={v.locality} onChange={(e) => set({ locality: e.target.value })} disabled={disabled} />
+          <Label htmlFor="loc-locality">{t("settings.area.locality")}</Label>
+          <Input id="loc-locality" placeholder={t("settings.area.localityPlaceholder")} value={v.locality} onChange={(e) => set({ locality: e.target.value })} disabled={disabled} />
         </div>
       </div>
 
       {localities.length > 0 && (
-        <div className="flex flex-wrap gap-1.5" aria-label="Nearby areas">
+        <div className="flex flex-wrap gap-1.5" aria-label={t("settings.area.nearby")}>
           {localities.map((l) => (
             <button
               key={l}
@@ -217,7 +220,7 @@ export function LocationPicker({ initial, asFormFields, onSave, saveLabel = "Con
       )}
 
       <div className="space-y-2">
-        <Label>Customer languages</Label>
+        <Label>{t("settings.area.languages")}</Label>
         <div className="flex flex-wrap gap-1.5">
           {langOptions.map((l) => (
             <button
@@ -235,7 +238,7 @@ export function LocationPicker({ initial, asFormFields, onSave, saveLabel = "Con
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="loc-radius">Service radius</Label>
+        <Label htmlFor="loc-radius">{t("settings.area.radius")}</Label>
         <select
           id="loc-radius"
           value={v.serviceRadiusKm}
@@ -245,7 +248,7 @@ export function LocationPicker({ initial, asFormFields, onSave, saveLabel = "Con
         >
           {RADII.map((r) => (
             <option key={r} value={r}>
-              {r} km
+              {t("settings.area.km", { n: r })}
             </option>
           ))}
         </select>
@@ -254,7 +257,7 @@ export function LocationPicker({ initial, asFormFields, onSave, saveLabel = "Con
       {onSave && (
         <Button type="button" onClick={save} disabled={!valid || saving || disabled} className="gap-2">
           {saving && <Loader2 className="size-4 animate-spin" />}
-          {saveLabel}
+          {saveLabel ?? t("settings.area.confirm")}
         </Button>
       )}
     </div>

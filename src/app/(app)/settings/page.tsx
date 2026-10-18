@@ -49,7 +49,7 @@ export default async function SettingsPage() {
       <div className="mx-auto max-w-3xl space-y-6">
         <WorkspaceSettings workspace={workspace} logos={logos} lockedReason={lockedReason} />
         <DetailsSettings workspace={workspace} lockedReason={lockedReason} />
-        <LocationSettings initial={area.value} confirmed={area.confirmed} lockedReason={lockedReason} />
+        <LocationSettings initial={area.value} confirmed={area.confirmed} guessedFrom={area.guessedFrom} lockedReason={lockedReason} />
         {FEATURES.publishing && <ConnectionsSettings lockedReason={lockedReason} />}
         <AIProviderSettings lockedReason={lockedReason} />
         <DataSettings
