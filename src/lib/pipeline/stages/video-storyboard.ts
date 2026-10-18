@@ -25,7 +25,7 @@ import {
   type VideoScript,
   type VideoStoryboardDraft,
 } from "../schemas";
-import { capitalize, industryPhrase } from "../text";
+import { capitalize, industryPhrase, trendPromptLines } from "../text";
 import type { StageOptions } from "./options";
 import { buildBackgroundPrompt, describeAssets, usableAssets } from "./storyboard";
 
@@ -64,6 +64,7 @@ export async function runVideoStoryboardStage(args: VideoStoryboardStageInput, o
           `You are art-directing ONE short vertical ${input.platform} video (${VIDEO_SIZE.width}×${VIDEO_SIZE.height}, ${VIDEO_DURATION.min}–${VIDEO_DURATION.max} seconds) for ${workspace.name}. The words are final; plan the picture behind each scene.`,
           `TOPIC: ${input.topic}`,
           input.notes ? `EXTRA DIRECTION FROM THE BUSINESS: ${input.notes}` : "",
+          ...trendPromptLines(input.trend, { visual: true }),
           "",
           `SCENES (${lines.length}, in this order; each line is overlaid on its picture by a designer):`,
           ...lines.map((l, i) => `${i + 1}. "${l}"`),

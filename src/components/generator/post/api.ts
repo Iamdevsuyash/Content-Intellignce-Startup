@@ -13,6 +13,8 @@ export interface CreatePostBody {
   notes?: string;
   language?: ContentLanguage;
   assetIds?: string[];
+  /** The Content Ideas trend the post was started from. */
+  trendId?: string;
 }
 
 export interface RegenerateBody {

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Check, ChevronDown, Clapperboard, ImageIcon, ImagePlus, Loader2, Lock, Plus, Sparkles } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Clapperboard, ImageIcon, ImagePlus, Loader2, Lock, Plus, Sparkles, TrendingUp, X } from "lucide-react";
 import { AssetThumb } from "@/components/assets/asset-thumb";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -36,6 +36,8 @@ interface Props {
   contentLanguage?: ContentLanguage | null;
   /** The business is under advertising rules (clinics): no "offer or price" prompts. */
   regulated?: boolean;
+  /** The Content Ideas trend the topic came from; sent with the post unless the owner removes it. */
+  trend?: { id: string; name: string } | null;
   submitting: boolean;
   lockedReason?: string;
   onSubmit: (body: CreatePostBody) => void;
@@ -56,7 +58,7 @@ const GAP_MESSAGE: Record<ProfileGap, MessageKey> = {
  * to change but rarely does (language, tone, an offer to mention, the platform) is folded under
  * "More options" with sensible defaults (brand tone, usual language, first platform).
  */
-export function PostForm({ photos, platforms, defaultTopic, suggestions, profileGap = null, video, defaultFormat = "image_post", postTypes = [], seasonal = [], contentLanguage = null, regulated = false, submitting, lockedReason, onSubmit }: Props) {
+export function PostForm({ photos, platforms, defaultTopic, suggestions, profileGap = null, video, defaultFormat = "image_post", postTypes = [], seasonal = [], contentLanguage = null, regulated = false, trend = null, submitting, lockedReason, onSubmit }: Props) {
   const t = useT();
   const topicBox = useRef<HTMLTextAreaElement>(null);
   const choices = platforms.length ? platforms : (["instagram"] as Platform[]);
@@ -72,6 +74,7 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, profile
   const [photoId, setPhotoId] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [triedEmpty, setTriedEmpty] = useState(false);
+  const [useTrend, setUseTrend] = useState(Boolean(trend));
 
   const chips = ideaChips({ seasonal, suggestions, postTypes });
   const text = topic.trim();
@@ -101,11 +104,14 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, profile
       ...(language && language !== contentLanguage ? { language } : {}),
       ...(notes.trim() ? { notes: notes.trim() } : {}),
       ...(chosenPhoto ? { assetIds: [chosenPhoto] } : {}),
+      ...(trend && useTrend ? { trendId: trend.id } : {}),
     });
   };
 
   const pick = (chip: IdeaChip) => {
     setTopic(chip.fill);
+    // A different idea is a different post; the trend belonged to the one the owner came with.
+    setUseTrend(false);
     if (chip.kind !== "starter") return;
     // Leave the cursor after the starter so the owner just keeps typing.
     const box = topicBox.current;
@@ -152,6 +158,15 @@ export function PostForm({ photos, platforms, defaultTopic, suggestions, profile
             <p id="post-topic-hint" role="alert" className="text-sm text-destructive">
               {t("generator.form.needTopic")}
             </p>
+          )}
+          {trend && useTrend && (
+            <div className="flex w-fit max-w-full items-center gap-1.5 rounded-full border border-primary/30 bg-primary/5 py-1 pl-3 pr-1 text-[13px] text-primary">
+              <TrendingUp className="size-3.5 shrink-0" aria-hidden />
+              <span className="truncate">{t("generator.form.basedOn", { name: trend.name })}</span>
+              <button type="button" onClick={() => setUseTrend(false)} aria-label={t("generator.form.removeTrend")} title={t("generator.form.removeTrend")} className="rounded-full p-1 hover:bg-primary/10">
+                <X className="size-3.5" />
+              </button>
+            </div>
           )}
           {chips.length > 0 && (
             <div className="space-y-1.5">

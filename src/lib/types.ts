@@ -303,6 +303,19 @@ export interface GenerationInput {
   assetIds?: string[];
   /** Assets not to use (set when the business asks for a different photo on regeneration). */
   excludeAssetIds?: string[];
+  /** The trend the post was started from (Content Ideas). A snapshot, so later versions keep it. */
+  trend?: TrendBrief;
+}
+
+/** What the generation stages need to know about a trend; built on the server from the workspace's own Trend row. */
+export interface TrendBrief {
+  id: string;
+  name: string;
+  /** Why the business can post about it now (the matcher's angle). */
+  angle: string;
+  hashtags: string[];
+  /** A solemn occasion: a respectful message only, never promotion. */
+  solemn: boolean;
 }
 
 export interface ContentGeneration {

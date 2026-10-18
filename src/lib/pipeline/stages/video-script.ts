@@ -9,7 +9,7 @@ import { runAITask, type AITaskResult } from "@/lib/ai/client";
 import { SYSTEM_PERSONA, summarizeContext, type WorkspaceContext } from "@/lib/ai/context";
 import type { GenerationInput, Tone, Workspace } from "@/lib/types";
 import { COPY_TARGETS, VIDEO_DURATION, VOICEOVER_TARGETS, videoScriptSchema, type VideoScript } from "../schemas";
-import { capitalize, cityOf, clampWords, industryPhrase } from "../text";
+import { capitalize, cityOf, clampWords, industryPhrase, trendPromptLines } from "../text";
 import type { StageOptions } from "./options";
 import { mockScript } from "./script";
 
@@ -30,6 +30,7 @@ export async function runVideoScriptStage(ctx: WorkspaceContext, input: Generati
           `Write the words for ONE short vertical ${input.platform} video (${VIDEO_DURATION.min}–${VIDEO_DURATION.max} seconds, 9:16) made of 3–5 scenes. Each scene shows one picture with slow camera motion and ONE line of big on-screen text, typeset by a designer; a closing card then shows the business name, a closing line and the call to action. Most people watch without sound, so the on-screen lines must tell the whole story on their own.`,
           `TOPIC: ${input.topic}`,
           input.notes ? `EXTRA DIRECTION FROM THE BUSINESS: ${input.notes}` : "",
+          ...trendPromptLines(input.trend),
           `TONE: ${tone}. ${languageInstruction(workspace.brand.language)}`,
           "",
           "Rules:",

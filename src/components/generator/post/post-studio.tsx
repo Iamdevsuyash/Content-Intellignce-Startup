@@ -36,6 +36,8 @@ export interface PostStudioProps {
   seasonal?: string[];
   contentLanguage?: ContentLanguage | null;
   regulated?: boolean;
+  /** The Content Ideas trend the topic came from, shown as a chip the owner can remove. */
+  trend?: { id: string; name: string } | null;
   /** When set, generating is disabled and this explains why (demo, viewer). */
   lockedReason?: string;
 }
@@ -47,7 +49,7 @@ export interface PostStudioProps {
  * Each screen change is a browser history entry (`?post=<id>`), so Back and a phone's back gesture
  * return to the form instead of leaving the page, and a refresh stays on the same post.
  */
-export function PostStudio({ initialGenerations, business, photos, platforms, defaultTopic, suggestions, initialPostId, greeting, profileGap, video, defaultFormat, postTypes, seasonal, contentLanguage, regulated, lockedReason }: PostStudioProps) {
+export function PostStudio({ initialGenerations, business, photos, platforms, defaultTopic, suggestions, initialPostId, greeting, profileGap, video, defaultFormat, postTypes, seasonal, contentLanguage, regulated, trend, lockedReason }: PostStudioProps) {
   const t = useT();
   const [generations, setGenerations] = useState(initialGenerations);
   // The post asked for in the link; else a job still running (what the owner came back for); else the form.
@@ -171,6 +173,7 @@ export function PostStudio({ initialGenerations, business, photos, platforms, de
               seasonal={seasonal}
               contentLanguage={contentLanguage}
               regulated={regulated}
+              trend={trend}
               submitting={submitting}
               lockedReason={lockedReason}
               onSubmit={onCreate}

@@ -20,7 +20,7 @@ import {
   type StoryboardDraft,
   type TextRole,
 } from "../schemas";
-import { capitalize, cityOf, industryPhrase } from "../text";
+import { capitalize, cityOf, industryPhrase, trendPromptLines } from "../text";
 import { isSceneClip } from "./asset-selection";
 import type { StageOptions } from "./options";
 
@@ -54,6 +54,7 @@ export async function runStoryboardStage(args: StoryboardStageInput, opts: Stage
           `You are art-directing ONE branded single-image ${input.platform} post (${IMAGE_POST_SIZE.width}×${IMAGE_POST_SIZE.height}). The copy is final; plan the visual.`,
           `TOPIC: ${input.topic}`,
           input.notes ? `EXTRA DIRECTION FROM THE BUSINESS: ${input.notes}` : "",
+          ...trendPromptLines(input.trend, { visual: true }),
           `COPY: headline "${script.headline}"; supporting line "${script.supportingLine}"; CTA "${script.cta}".`,
           "",
           "LAYOUT TEMPLATES:",
