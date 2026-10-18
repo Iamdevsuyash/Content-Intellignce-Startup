@@ -9,7 +9,7 @@ import { DEMO_WORKSPACE_ID, getRepository } from "../src/lib/data";
 import { BUNDLED_EVENTS } from "../src/lib/trends/events";
 import { foldRun, summariseHealth } from "../src/lib/trends/health";
 import { runTrendFetch } from "../src/lib/trends/ingest";
-import { candidateDetail, selectCandidates } from "../src/lib/trends/match";
+import { candidateDetail, CORROBORATION_BONUS, selectCandidates } from "../src/lib/trends/match";
 import { normaliseKey } from "../src/lib/trends/normalise";
 import { isObviouslyUnsafe, unsafeReason } from "../src/lib/trends/safety";
 import { scoreSignal } from "../src/lib/trends/score";
@@ -163,6 +163,24 @@ describe("matching local signals", () => {
     assert.ok(titles.includes("Air quality is unhealthy in Varanasi (AQI 180)"), "the business's own city");
     assert.ok(!titles.includes("Heatwave in Pune: up to 41°C"), "another city's weather");
     assert.equal(titles.filter((t) => t.startsWith("Diwali")).length, 1, "the same festival a day apart from two calendars");
+  });
+
+  it("ranks a trend found on several sources higher and says where", async () => {
+    const workspace = (await (await getRepository()).getWorkspace(DEMO_WORKSPACE_ID))!;
+    const pool = [
+      stored({ title: "Monsoon dengue cases rise", source: "google_trends", traffic: 2000 }, now),
+      stored({ title: "Dengue cases rise monsoon", source: "youtube", traffic: 2000 }, now),
+      stored({ title: "Monsoon dengue cases", source: "google_news", kind: "news", topic: workspace.industry }, now),
+      stored({ title: "Cricket final tickets", source: "google_trends", traffic: 2000 }, now),
+    ];
+    const picked = selectCandidates(workspace, pool, now);
+    const dengue = picked.find((c) => c.signal.title.toLowerCase().includes("dengue"))!;
+    const cricket = picked.find((c) => c.signal.title.startsWith("Cricket"))!;
+    assert.equal(picked.filter((c) => c.signal.title.toLowerCase().includes("dengue")).length, 1, "offered once");
+    assert.ok(dengue.alsoOn.length >= 1);
+    assert.equal(cricket.alsoOn.length, 0);
+    const [alone] = selectCandidates(workspace, [dengue.signal], now);
+    assert.equal(dengue.score.trendScore, alone.score.trendScore + Math.min(dengue.alsoOn.length, 2) * CORROBORATION_BONUS);
   });
 
   it("tells the model when an occasion is solemn", () => {

@@ -28,7 +28,12 @@ const HOUR = 3_600_000;
 interface ScoredSignal {
   signal: TrendSignal;
   score: SignalScore;
+  /** Other sources carrying the same trend (it was found on several platforms). */
+  alsoOn: string[];
 }
+
+/** Trend score added per other source carrying the same trend, up to two. */
+export const CORROBORATION_BONUS = 5;
 
 export interface MatchWorkspaceReport {
   workspaceId: string;
@@ -81,11 +86,11 @@ async function matchWorkspace(workspace: Workspace, pool: TrendSignal[], now: Da
   }
 
   const ctx = await loadWorkspaceContext(workspace.id);
-  const prompt: TrendCandidate[] = candidates.map(({ signal }, i) => ({
+  const prompt: TrendCandidate[] = candidates.map(({ signal, alsoOn }, i) => ({
     id: `s${i + 1}`,
     title: signal.title,
     kind: signal.kind,
-    detail: candidateDetail(signal, solemn),
+    detail: candidateDetail(signal, solemn) + (alsoOn.length ? `; also on ${alsoOn.join(", ")}` : ""),
     headlines: signal.newsItems.map((n) => n.title),
   }));
   const { data, meta } = await matchTrends(ctx, prompt);
@@ -109,25 +114,34 @@ async function matchWorkspace(workspace: Workspace, pool: TrendSignal[], now: Da
  */
 export function selectCandidates(workspace: Workspace, pool: TrendSignal[], now: Date, area?: WorkspaceLocation | null): ScoredSignal[] {
   const regions = regionsForWorkspace(workspace, area);
-  const scored = pool
+  const scored: ScoredSignal[] = pool
     .filter((s) => regions.includes(s.region))
     .filter((s) => (s.kind !== "news" && s.kind !== "demand") || s.topic === workspace.industry)
     .filter((s) => s.kind !== "seasonal" || (s.eventDate != null && daysUntil(s.eventDate, now) <= SEASONAL_LEAD_DAYS + 9))
     .filter((s) => !isObviouslyUnsafe(s.title, ...s.newsItems.map((n) => n.title)))
-    .map((signal) => ({ signal, score: scoreSignal(signal, now) }))
-    .filter((c) => c.score.trendScore >= 20)
-    .sort((a, b) => b.score.trendScore - a.score.trendScore);
+    .map((signal) => ({ signal, score: scoreSignal(signal, now), alsoOn: [] }))
+    .filter((c) => c.score.trendScore >= 20);
+  for (const c of scored) {
+    c.alsoOn = [...new Set(scored.filter((o) => o.signal.source !== c.signal.source && sameTrend(o.signal, c.signal)).map((o) => o.signal.source))].sort();
+    c.score = { ...c.score, trendScore: Math.min(100, c.score.trendScore + Math.min(c.alsoOn.length, 2) * CORROBORATION_BONUS) };
+  }
+  scored.sort((a, b) => b.score.trendScore - a.score.trendScore);
 
   const picked: ScoredSignal[] = [];
   const perKind: Record<string, number> = {};
   for (const c of scored) {
     if (picked.length >= MAX_CANDIDATES) break;
-    if (picked.some((p) => keySimilarity(p.signal.key, c.signal.key) >= 0.6 || sameEvent(p.signal, c.signal))) continue;
+    if (picked.some((p) => sameTrend(p.signal, c.signal))) continue;
     if ((perKind[c.signal.kind] ?? 0) >= MAX_PER_KIND[c.signal.kind]) continue;
     perKind[c.signal.kind] = (perKind[c.signal.kind] ?? 0) + 1;
     picked.push(c);
   }
   return picked;
+}
+
+/** The same trend from two sources or regions: similar keys, or the same festival a day apart. */
+function sameTrend(a: TrendSignal, b: TrendSignal): boolean {
+  return keySimilarity(a.key, b.key) >= 0.6 || sameEvent(a, b);
 }
 
 /** The same festival from two calendars, whose dates may differ by a day. */
