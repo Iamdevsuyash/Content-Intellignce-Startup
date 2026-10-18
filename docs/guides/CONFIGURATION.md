@@ -302,10 +302,12 @@ See `docs/reference/ARCHITECTURE.md` → *Trend ingestion*.
 | Variable | Default | Description |
 |---|---|---|
 | `CRON_SECRET` | unset | Required by `/api/cron/trends/*`. Vercel Cron sends it as `Authorization: Bearer …` automatically when the variable is set on the project. Unset = the routes always answer 401. |
-| `TRENDS_DEFAULT_COUNTRY` | `IN` | Country whose trends are fetched (ISO 3166-1 alpha-2). Indian state regions are added from workspace locations only when this is `IN`. |
-| `CALENDARIFIC_API_KEY` | unset | Enables festival and holiday signals (free tier: 500 calls/month, attribution required). Unset = the calendar source is skipped. |
+| `TRENDS_DEFAULT_COUNTRY` | `IN` | Country whose trends are fetched (ISO 3166-1 alpha-2). Indian state and city regions are added from workspace service areas (or free-text locations) only when this is `IN`. |
+| `CALENDARIFIC_API_KEY` | unset | Enables official holiday signals (free tier: 500 calls/month, attribution required). Unset = that source is skipped; Sitare's own festival calendar (`festivals`) works without it. |
 | `TRENDS_GDELT_MAX_QUERIES` | `4` | News queries (one per industry) per fetch run. GDELT allows one request every 5 seconds, so each extra query adds ~5.5 s; queries that would run past the fetch run's 40 s budget are not started. |
-| `TRENDS_GOOGLE_DISABLED` / `TRENDS_GDELT_DISABLED` | unset | Set to `true` to switch a source off. |
+| `TRENDS_GDELT_ENABLED`, `TRENDS_REDDIT_ENABLED` | unset | Opt-in sources. GDELT answers HTTP 429 to most clients; Reddit's terms require written approval for commercial use. |
+| `YOUTUBE_API_KEY` | unset | Turns the YouTube `mostPopular` source on (1 quota unit per call). |
+| `TRENDS_GOOGLE_DISABLED`, `TRENDS_GOOGLE_NEWS_DISABLED`, `TRENDS_AUTOCOMPLETE_DISABLED`, `TRENDS_YOUTUBE_DISABLED`, `TRENDS_FESTIVALS_DISABLED`, `TRENDS_WEATHER_DISABLED` | unset | Set to `true` to switch a source off. |
 
 ### Co-worker, customers and demo writes
 

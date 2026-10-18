@@ -1,9 +1,12 @@
-import type { Workspace } from "@/lib/types";
-import { tokens } from "./normalise";
+import type { Workspace, WorkspaceLocation } from "@/lib/types";
+import { defaultLanguages } from "./location/pincode";
+import { cityRegionKey, parseLocation } from "./location/resolve";
+import type { TrendPlace } from "./location/types";
 
 /**
- * Trend regions use ISO 3166: "IN" for a country, "IN-UP" for a state. Country-level sources
- * (Google Trends RSS, GDELT) serve "IN"; Calendarific also serves states.
+ * Trend regions, most general first: "IN" for a country, "IN-UP" (ISO 3166-2) for a state and
+ * "IN-UP:varanasi" for a city. Country-level sources serve "IN"; Google Trends and the calendars
+ * also serve states; the festival calendar and local weather serve cities.
  */
 export const DEFAULT_COUNTRY = "IN";
 
@@ -11,34 +14,35 @@ export function defaultCountry(): string {
   return (process.env.TRENDS_DEFAULT_COUNTRY || DEFAULT_COUNTRY).toUpperCase();
 }
 
-/** Indian states and union territories → ISO 3166-2 subdivision codes. */
-const INDIA_STATES: Record<string, string> = {
-  "andhra pradesh": "AP", "arunachal pradesh": "AR", assam: "AS", bihar: "BR", chhattisgarh: "CT", goa: "GA",
-  gujarat: "GJ", haryana: "HR", "himachal pradesh": "HP", jharkhand: "JH", karnataka: "KA", kerala: "KL",
-  "madhya pradesh": "MP", maharashtra: "MH", manipur: "MN", meghalaya: "ML", mizoram: "MZ", nagaland: "NL",
-  odisha: "OR", punjab: "PB", rajasthan: "RJ", sikkim: "SK", "tamil nadu": "TN", telangana: "TG", tripura: "TR",
-  "uttar pradesh": "UP", uttarakhand: "UT", "west bengal": "WB", "andaman and nicobar islands": "AN", chandigarh: "CH",
-  "dadra and nagar haveli and daman and diu": "DH", delhi: "DL", "jammu and kashmir": "JK", ladakh: "LA",
-  lakshadweep: "LD", puducherry: "PY",
-};
+/**
+ * Where a workspace is, for the trend fetcher: its confirmed or seeded service area
+ * (`WorkspaceLocation`), otherwise its free-text location read with the static tables.
+ */
+export function placeOf(workspace: Pick<Workspace, "location">, area?: WorkspaceLocation | null): TrendPlace | null {
+  if (area?.stateCode && area.cityCanonical) {
+    return { key: cityRegionKey(area.stateCode, area.cityCanonical), city: area.cityCanonical, stateCode: area.stateCode, lat: area.lat, lng: area.lng, languages: area.customerLanguages };
+  }
+  const parsed = parseLocation(workspace.location);
+  if (!parsed.city || !parsed.regionCode) return null;
+  return { key: cityRegionKey(parsed.regionCode, parsed.city), city: parsed.city, stateCode: parsed.regionCode, languages: defaultLanguages(parsed.regionCode) };
+}
 
-/** Large cities people often write without their state. */
-const INDIA_CITIES: Record<string, string> = {
-  mumbai: "MH", pune: "MH", bengaluru: "KA", bangalore: "KA", chennai: "TN", hyderabad: "TG", kolkata: "WB",
-  ahmedabad: "GJ", jaipur: "RJ", lucknow: "UP", varanasi: "UP", noida: "UP", gurugram: "HR", gurgaon: "HR",
-  "new delhi": "DL", kochi: "KL", indore: "MP", bhopal: "MP", patna: "BR", chandigarh: "CH",
-};
-
-/** The country region plus, when the location names an Indian state or city, the state region. */
-export function regionsForWorkspace(workspace: Pick<Workspace, "location">): string[] {
+/** The country, and for an Indian business its state and city regions. */
+export function regionsForWorkspace(workspace: Pick<Workspace, "location">, area?: WorkspaceLocation | null): string[] {
   const country = defaultCountry();
   if (country !== "IN") return [country];
-  const words = tokens(workspace.location).join(" ");
-  const match = (table: Record<string, string>) => Object.entries(table).find(([name]) => ` ${words} `.includes(` ${name} `))?.[1];
-  const state = match(INDIA_STATES) ?? match(INDIA_CITIES);
-  return state ? [country, `${country}-${state}`] : [country];
+  const place = placeOf(workspace, area);
+  return place ? [country, place.stateCode, place.key] : [country];
 }
 
 export function isCountryRegion(region: string) {
   return /^[A-Z]{2}$/.test(region);
+}
+
+export function isStateRegion(region: string) {
+  return /^[A-Z]{2}-[A-Z0-9]{1,3}$/.test(region);
+}
+
+export function isCityRegion(region: string) {
+  return region.includes(":");
 }

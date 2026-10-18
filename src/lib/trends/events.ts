@@ -47,3 +47,8 @@ export function eventAppliesTo(event: Pick<LocalEvent, "states" | "cities">, reg
 export function festivalNames(events: Pick<LocalEvent, "name" | "aliases">[] = BUNDLED_EVENTS): string[] {
   return [...new Set(events.flatMap((e) => [e.name, ...e.aliases]).map((s) => s.toLowerCase().trim()).filter((s) => s.length >= 3))];
 }
+
+/** Lowercased names and aliases of solemn occasions (Pitru Paksha): mention respectfully, never promote. */
+export function solemnNames(events: Pick<LocalEvent, "name" | "aliases" | "sensitivity">[] = BUNDLED_EVENTS): Set<string> {
+  return new Set(festivalNames(events.filter((e) => e.sensitivity === "solemn")));
+}

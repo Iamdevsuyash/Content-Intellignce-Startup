@@ -1,11 +1,13 @@
 import "server-only";
 import { getRepository } from "@/lib/data";
 import type { TrendSignal } from "@/lib/types";
-import { LIVE_TREND_TTL_HOURS, selectCandidates } from "./match";
+import { summariseHealth, utcDay } from "./health";
+import { loadSignalPool, selectCandidates } from "./match";
 import { scoreSignal } from "./score";
 
-const HOUR = 3_600_000;
 const SAMPLES_PER_SOURCE = 5;
+/** Days of source health in the report. */
+const HEALTH_DAYS = 7;
 
 export interface SourceDiagnostics {
   source: string;
@@ -28,6 +30,8 @@ export interface WorkspaceDiagnostics {
 export interface TrendDiagnostics {
   generatedAt: string;
   sources: SourceDiagnostics[];
+  /** Per source over the last week: how often it answered, came back empty or failed, 429s, worst p95. */
+  health: ReturnType<typeof summariseHealth>;
   workspaces: WorkspaceDiagnostics[];
 }
 
@@ -38,10 +42,9 @@ export interface TrendDiagnostics {
 export async function trendDiagnostics(opts: { now?: Date; workspaceId?: string } = {}): Promise<TrendDiagnostics> {
   const now = opts.now ?? new Date();
   const repo = await getRepository();
-  const signals = await repo.listTrendSignals({ seenSince: new Date(now.getTime() - LIVE_TREND_TTL_HOURS * HOUR) });
-  const upcoming = (await repo.listTrendSignals({ source: "calendar" })).filter((s) => s.eventDate && Date.parse(s.eventDate) >= now.getTime() - 24 * HOUR);
-  const pool = [...signals.filter((s) => s.source !== "calendar"), ...upcoming];
+  const pool = await loadSignalPool(repo, now);
   const byId = new Map(pool.map((s) => [s.id, s]));
+  const areas = new Map((await repo.listWorkspaceLocations()).map((l) => [l.workspaceId, l]));
 
   const all = await repo.listAllWorkspaces();
   const workspaces: WorkspaceDiagnostics[] = [];
@@ -51,14 +54,15 @@ export async function trendDiagnostics(opts: { now?: Date; workspaceId?: string 
       workspaceId: w.id,
       name: w.name,
       industry: w.industry,
-      candidates: selectCandidates(w, pool, now).map(({ signal, score }) => ({ source: signal.source, kind: signal.kind, title: signal.title, trendScore: score.trendScore })),
+      candidates: selectCandidates(w, pool, now, areas.get(w.id)).map(({ signal, score }) => ({ source: signal.source, kind: signal.kind, title: signal.title, trendScore: score.trendScore })),
       live: live.map((t) => {
         const s = t.signalId ? byId.get(t.signalId) : undefined;
         return { name: t.name, relevance: t.industryRelevance, opportunity: t.opportunityScore, from: s && { source: s.source, title: s.title, kind: s.kind }, ideas: t.contentIdeas };
       }),
     });
   }
-  return { generatedAt: now.toISOString(), sources: summariseSources(pool, now), workspaces };
+  const health = summariseHealth(await repo.listSourceHealth(utcDay(now.getTime() - (HEALTH_DAYS - 1) * 86_400_000)));
+  return { generatedAt: now.toISOString(), sources: summariseSources(pool, now), health, workspaces };
 }
 
 function summariseSources(pool: TrendSignal[], now: Date): SourceDiagnostics[] {

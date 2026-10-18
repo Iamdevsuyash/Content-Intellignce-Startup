@@ -472,9 +472,12 @@ export type TrendOrigin = "seed" | "live";
 /* Trend signals — raw trending keywords collected by the background fetcher (src/lib/trends)      */
 /* ---------------------------------------------------------------------------------------------- */
 
-export type TrendSignalSource = "google_trends" | "gdelt" | "calendar" | "google_news" | "autocomplete" | "reddit" | "youtube";
-/** "demand" = what people search for locally (autocomplete); like "news" it is scoped to one industry. */
-export type TrendSignalKind = "topic" | "news" | "seasonal" | "demand";
+export type TrendSignalSource = "google_trends" | "gdelt" | "calendar" | "festivals" | "weather" | "google_news" | "autocomplete" | "reddit" | "youtube";
+/**
+ * "demand" = what people search for locally (autocomplete); like "news" it is scoped to one industry.
+ * "local" = conditions in the business's city right now (heat, rain, air quality).
+ */
+export type TrendSignalKind = "topic" | "news" | "seasonal" | "demand" | "local";
 
 export interface TrendNewsItem {
   title: string;
@@ -489,10 +492,10 @@ export interface TrendSignalInput {
   key: string;
   title: string;
   kind: TrendSignalKind;
-  /** "IN" for a country, "IN-KA" for a state. */
+  /** "IN" for a country, "IN-KA" for a state, "IN-KA:bengaluru" for a city. */
   region: string;
   language: string;
-  /** Approximate search traffic (Google Trends buckets); 0 when the source has none. */
+  /** Approximate search traffic (Google Trends buckets); for "local" signals, how strong the condition is (0-100); 0 when unknown. */
   traffic: number;
   newsItems: TrendNewsItem[];
   imageUrl?: string | null;
@@ -541,6 +544,25 @@ export interface WorkspaceLocation {
 }
 
 export type WorkspaceLocationInput = Omit<WorkspaceLocation, "id" | "workspaceId">;
+
+/** One trend source's health for one region and day (src/lib/trends/health.ts). */
+export interface SourceHealthDay {
+  source: string;
+  region: string;
+  /** YYYY-MM-DD, UTC. */
+  day: string;
+  attempts: number;
+  ok: number;
+  empty: number;
+  error: number;
+  http429: number;
+  /** The most recent latencies, for the percentiles. */
+  latencySamples: number[];
+  p50Ms: number;
+  p95Ms: number;
+  /** Items in the latest successful answer. */
+  itemCount: number;
+}
 
 /** A festival or local event (data/local-events, extendable in the LocalEvent table) — see src/lib/trends/events.ts. */
 export interface LocalEvent {

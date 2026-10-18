@@ -23,7 +23,11 @@ export const slug = (s: string) =>
 /** Region key of a city: `IN-MH:pune`. */
 export const cityRegionKey = (stateCode: string, city: string) => `${stateCode}:${slug(city)}`;
 
-/** Parses "City, State, Country" with the static tables. Defaults to India. */
+/**
+ * Parses "City, State, Country" with the static tables. Defaults to India. Also reads
+ * "Locality, City" ("Koramangala, Bengaluru") when the city is a well-known one, and a state named
+ * anywhere in the text ("Lucknow Uttar Pradesh").
+ */
 export function parseLocation(location: string): ParsedLocation {
   // Tolerate typed input: "<kolkata, westbengal" → city "Kolkata", state "West Bengal".
   const parts = location
@@ -31,13 +35,20 @@ export function parseLocation(location: string): ParsedLocation {
     .split(",")
     .map((p) => p.replace(/\s+/g, " ").trim())
     .filter(Boolean);
-  const city = parts[0] ?? "";
   const lower = parts.map((p) => p.toLowerCase());
+  let city = parts[0] && CITY_REGION[lower[0]] ? parts[0] : (parts.find((_, i) => CITY_REGION[lower[i]]) ?? parts[0] ?? "");
   const countryPart = lower.find((p) => Object.values(COUNTRY_NAMES).some((n) => n.toLowerCase() === p));
   const country = countryPart ? Object.entries(COUNTRY_NAMES).find(([, n]) => n.toLowerCase() === countryPart)![0] : "IN";
   const squash = (s: string) => s.replace(/[\s-]+/g, "");
   const regionOf = (p: string) => Object.keys(INDIAN_REGIONS).find((r) => squash(r) === squash(p));
-  const regionName = lower.slice(1).map(regionOf).find(Boolean) ?? CITY_REGION[city.toLowerCase()] ?? "";
+  const words = ` ${lower.join(" ")} `;
+  const regionName =
+    lower.slice(1).map(regionOf).find(Boolean) ??
+    CITY_REGION[city.toLowerCase()] ??
+    Object.keys(INDIAN_REGIONS).find((r) => words.includes(` ${r} `)) ??
+    "";
+  // "Lucknow Uttar Pradesh": the state was typed into the city part.
+  if (regionName && city.toLowerCase() !== regionName) city = city.replace(new RegExp(`\\s*\\b${regionName}\\b`, "i"), "").trim() || city;
   return {
     city: titleCase(city),
     region: titleCase(regionName),

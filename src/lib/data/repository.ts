@@ -27,6 +27,7 @@ import type {
   GenerationUpdate,
   LiveTrendInput,
   LocalEvent,
+  SourceHealthDay,
   Post,
   Publication,
   PublicationCreate,
@@ -153,6 +154,10 @@ export interface Repository {
   listLocalEvents(): Promise<LocalEvent[]>;
   /** Upserts by id. */
   saveLocalEvents(events: LocalEvent[]): Promise<void>;
+  /** Trend source health, one row per source, region and day (src/lib/trends/health.ts). */
+  getSourceHealth(source: string, region: string, day: string): Promise<SourceHealthDay | null>;
+  saveSourceHealth(row: SourceHealthDay): Promise<void>;
+  listSourceHealth(sinceDay: string): Promise<SourceHealthDay[]>;
 
   // Publishing — scoped to the workspace like assets.
   listPublications(workspaceId: string, filter?: { generationId?: string; limit?: number }): Promise<Publication[]>;

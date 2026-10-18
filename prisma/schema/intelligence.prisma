@@ -156,7 +156,7 @@ model CoworkerBrief {
 model SourceHealthDaily {
   id              String   @id @default(cuid())
   source          String
-  geoKey          String
+  region          String
   day             String
   attempts        Int      @default(0)
   ok              Int      @default(0)
@@ -167,10 +167,9 @@ model SourceHealthDaily {
   p50Ms           Int      @default(0)
   p95Ms           Int      @default(0)
   itemCount       Int      @default(0)
-  newestItemAgeH  Float?
   updatedAt       DateTime @updatedAt
 
-  @@unique([source, geoKey, day])
+  @@unique([source, region, day])
   @@index([day])
 }
 

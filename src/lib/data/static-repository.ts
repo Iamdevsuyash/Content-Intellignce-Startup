@@ -31,6 +31,7 @@ import {
   type GenerationUpdate,
   type LiveTrendInput,
   type LocalEvent,
+  type SourceHealthDay,
   type Post,
   type Publication,
   type PublicationCreate,
@@ -80,6 +81,7 @@ export class StaticRepository implements Repository {
   private briefs = new Map<string, CoworkerBrief[]>();
   private workspaceLocations = new Map<string, WorkspaceLocation>();
   private localEvents = new Map<string, LocalEvent>();
+  private sourceHealth = new Map<string, SourceHealthDay>();
   private customers = new Map<string, Customer[]>();
   private customerMessages = new Map<string, CustomerMessage[]>();
   private assistant = new Map<string, AssistantSettings>();
@@ -571,6 +573,18 @@ export class StaticRepository implements Repository {
 
   async saveLocalEvents(events: LocalEvent[]) {
     for (const e of events) this.localEvents.set(e.id, e);
+  }
+
+  async getSourceHealth(source: string, region: string, day: string) {
+    return this.sourceHealth.get(`${source}|${region}|${day}`) ?? null;
+  }
+
+  async saveSourceHealth(row: SourceHealthDay) {
+    this.sourceHealth.set(`${row.source}|${row.region}|${row.day}`, row);
+  }
+
+  async listSourceHealth(sinceDay: string) {
+    return [...this.sourceHealth.values()].filter((r) => r.day >= sinceDay);
   }
 
   /* ---------------------------------- publishing ---------------------------------- */

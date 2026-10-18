@@ -1,10 +1,15 @@
-import type { TrendSignalInput, TrendSignalSource } from "@/lib/types";
+import type { LocalEvent, TrendSignalInput, TrendSignalSource } from "@/lib/types";
+import type { TrendPlace } from "../location/types";
 import type { TopicQuery } from "../topics";
 
 export interface SourceFetchContext {
   region: string;
   /** News queries derived from the industries of all workspaces. */
   topics: TopicQuery[];
+  /** For a city region (`IN-MH:pune`): the city, its coordinates when known and its customers' languages. */
+  place?: TrendPlace;
+  /** The festival calendar: bundled events plus LocalEvent rows (the bundled ones when omitted). */
+  localEvents?: LocalEvent[];
   now: Date;
   fetch: typeof fetch;
   /** Epoch ms. Sources that make several requests stop starting new ones once they would run past it. */

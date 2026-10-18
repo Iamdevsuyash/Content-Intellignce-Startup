@@ -92,14 +92,17 @@ describe("source registry", () => {
     for (const id of ["google_trends", "google_news", "autocomplete", "reddit", "youtube"]) assert.ok(ids.includes(id as never), id);
   });
 
-  it("enables keyless sources by default; YouTube needs a key and GDELT must be opted into", () => {
+  it("enables keyless sources by default; YouTube needs a key, GDELT and Reddit must be opted into", () => {
     delete process.env.YOUTUBE_API_KEY;
     delete process.env.TRENDS_GDELT_ENABLED;
+    delete process.env.TRENDS_REDDIT_ENABLED;
     const enabled = (id: string) => TREND_SOURCES.find((s) => s.id === id)!.enabled();
-    assert.ok(enabled("google_trends") && enabled("google_news") && enabled("autocomplete") && enabled("reddit"));
-    assert.ok(!enabled("youtube") && !enabled("gdelt"));
+    assert.ok(enabled("google_trends") && enabled("google_news") && enabled("autocomplete") && enabled("festivals") && enabled("weather"));
+    assert.ok(!enabled("youtube") && !enabled("gdelt") && !enabled("reddit"));
     process.env.YOUTUBE_API_KEY = "k";
     process.env.TRENDS_GDELT_ENABLED = "true";
-    assert.ok(enabled("youtube") && enabled("gdelt"));
+    process.env.TRENDS_REDDIT_ENABLED = "true";
+    assert.ok(enabled("youtube") && enabled("gdelt") && enabled("reddit"));
+    delete process.env.TRENDS_REDDIT_ENABLED;
   });
 });

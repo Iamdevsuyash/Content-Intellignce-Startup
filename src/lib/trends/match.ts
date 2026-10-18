@@ -1,22 +1,27 @@
 import "server-only";
 import { loadWorkspaceContext, matchTrends, type TrendCandidate } from "@/lib/ai";
-import { getRepository } from "@/lib/data";
+import { getRepository, type Repository } from "@/lib/data";
 import { trendLabel, trendOpportunity } from "@/lib/scoring/trend-metrics";
-import type { LiveTrendInput, Platform, TrendSignal, TrendType, Workspace } from "@/lib/types";
-import { keySimilarity } from "./normalise";
+import type { LiveTrendInput, Platform, TrendSignal, TrendType, Workspace, WorkspaceLocation } from "@/lib/types";
+import { mergeEvents, solemnNames } from "./events";
+import { keySimilarity, tokens } from "./normalise";
 import { regionsForWorkspace } from "./regions";
 import { isObviouslyUnsafe } from "./safety";
 import { daysUntil, scoreSignal, SEASONAL_LEAD_DAYS, type SignalScore } from "./score";
 
 /** Candidates sent to the model per workspace, and how many of each kind, so national headlines cannot crowd out industry and local signals. */
 export const MAX_CANDIDATES = 40;
-export const MAX_PER_KIND: Record<TrendSignal["kind"], number> = { topic: 12, news: 14, demand: 10, seasonal: 10 };
+export const MAX_PER_KIND: Record<TrendSignal["kind"], number> = { topic: 12, news: 14, demand: 10, seasonal: 10, local: 4 };
 /** Matches below this relevance are dropped. */
 export const MIN_RELEVANCE = 50;
 /** Live trends kept per workspace. */
 export const MAX_LIVE_TRENDS = 12;
 /** Topics and news stay visible this long after a match run (the next run replaces them). */
 export const LIVE_TREND_TTL_HOURS = 72;
+/** Weather and air quality change daily. */
+const LOCAL_TREND_TTL_HOURS = 24;
+/** Sources whose signals are dated events, kept until the day passes rather than by when they were last fetched. */
+const EVENT_SOURCES = ["calendar", "festivals"] as const;
 
 const HOUR = 3_600_000;
 
@@ -43,14 +48,14 @@ export async function runTrendMatch(opts: { now?: Date; workspaceIds?: string[] 
   const repo = await getRepository();
   const all = await repo.listAllWorkspaces();
   const workspaces = opts.workspaceIds ? all.filter((w) => opts.workspaceIds!.includes(w.id)) : all;
-  const signals = await repo.listTrendSignals({ seenSince: new Date(now.getTime() - LIVE_TREND_TTL_HOURS * HOUR) });
-  const upcoming = (await repo.listTrendSignals({ source: "calendar" })).filter((s) => s.eventDate && daysUntil(s.eventDate, now) >= 0);
-  const pool = [...signals.filter((s) => s.source !== "calendar"), ...upcoming];
+  const pool = await loadSignalPool(repo, now);
+  const areas = new Map((await repo.listWorkspaceLocations()).map((l) => [l.workspaceId, l]));
+  const solemn = solemnNames(mergeEvents(await repo.listLocalEvents()));
 
   const reports: MatchWorkspaceReport[] = [];
   for (const workspace of workspaces) {
     try {
-      reports.push(await matchWorkspace(workspace, pool, now));
+      reports.push(await matchWorkspace(workspace, pool, now, areas.get(workspace.id) ?? null, solemn));
     } catch (err) {
       reports.push({ workspaceId: workspace.id, candidates: 0, kept: 0, mock: false, error: err instanceof Error ? err.message : String(err) });
     }
@@ -59,9 +64,17 @@ export async function runTrendMatch(opts: { now?: Date; workspaceIds?: string[] 
   return { workspaces: reports };
 }
 
-async function matchWorkspace(workspace: Workspace, pool: TrendSignal[], now: Date): Promise<MatchWorkspaceReport> {
+/** Signals fresh enough to offer, plus every upcoming dated event. */
+export async function loadSignalPool(repo: Repository, now: Date): Promise<TrendSignal[]> {
+  const signals = await repo.listTrendSignals({ seenSince: new Date(now.getTime() - LIVE_TREND_TTL_HOURS * HOUR) });
+  const events = (await Promise.all(EVENT_SOURCES.map((source) => repo.listTrendSignals({ source })))).flat();
+  const upcoming = events.filter((s) => s.eventDate && daysUntil(s.eventDate, now) >= 0);
+  return [...signals.filter((s) => !(EVENT_SOURCES as readonly string[]).includes(s.source)), ...upcoming];
+}
+
+async function matchWorkspace(workspace: Workspace, pool: TrendSignal[], now: Date, area: WorkspaceLocation | null, solemn: ReadonlySet<string>): Promise<MatchWorkspaceReport> {
   const repo = await getRepository();
-  const candidates = selectCandidates(workspace, pool, now);
+  const candidates = selectCandidates(workspace, pool, now, area);
   if (!candidates.length) {
     await repo.replaceLiveTrends(workspace.id, []);
     return { workspaceId: workspace.id, candidates: 0, kept: 0, mock: false };
@@ -72,7 +85,7 @@ async function matchWorkspace(workspace: Workspace, pool: TrendSignal[], now: Da
     id: `s${i + 1}`,
     title: signal.title,
     kind: signal.kind,
-    detail: candidateDetail(signal),
+    detail: candidateDetail(signal, solemn),
     headlines: signal.newsItems.map((n) => n.title),
   }));
   const { data, meta } = await matchTrends(ctx, prompt);
@@ -90,11 +103,12 @@ async function matchWorkspace(workspace: Workspace, pool: TrendSignal[], now: Da
 }
 
 /**
- * Signals in the workspace's regions, still fresh, not obviously unsafe, de-duplicated across
- * sources and regions, best first. News is only for the industry whose query found it.
+ * Signals in the workspace's regions (country, state, city), still fresh, not obviously unsafe,
+ * de-duplicated across sources and regions, best first. News is only for the industry whose query
+ * found it.
  */
-export function selectCandidates(workspace: Workspace, pool: TrendSignal[], now: Date): ScoredSignal[] {
-  const regions = regionsForWorkspace(workspace);
+export function selectCandidates(workspace: Workspace, pool: TrendSignal[], now: Date, area?: WorkspaceLocation | null): ScoredSignal[] {
+  const regions = regionsForWorkspace(workspace, area);
   const scored = pool
     .filter((s) => regions.includes(s.region))
     .filter((s) => (s.kind !== "news" && s.kind !== "demand") || s.topic === workspace.industry)
@@ -108,7 +122,7 @@ export function selectCandidates(workspace: Workspace, pool: TrendSignal[], now:
   const perKind: Record<string, number> = {};
   for (const c of scored) {
     if (picked.length >= MAX_CANDIDATES) break;
-    if (picked.some((p) => keySimilarity(p.signal.key, c.signal.key) >= 0.6)) continue;
+    if (picked.some((p) => keySimilarity(p.signal.key, c.signal.key) >= 0.6 || sameEvent(p.signal, c.signal))) continue;
     if ((perKind[c.signal.kind] ?? 0) >= MAX_PER_KIND[c.signal.kind]) continue;
     perKind[c.signal.kind] = (perKind[c.signal.kind] ?? 0) + 1;
     picked.push(c);
@@ -116,9 +130,22 @@ export function selectCandidates(workspace: Workspace, pool: TrendSignal[], now:
   return picked;
 }
 
+/** The same festival from two calendars, whose dates may differ by a day. */
+function sameEvent(a: TrendSignal, b: TrendSignal): boolean {
+  if (a.kind !== "seasonal" || b.kind !== "seasonal" || !a.eventDate || !b.eventDate) return false;
+  if (Math.abs(Date.parse(a.eventDate) - Date.parse(b.eventDate)) > 86_400_000) return false;
+  const words = new Set(tokens(a.title));
+  return tokens(b.title).some((t) => words.has(t));
+}
+
 /** What the model is told about a signal besides its title: where it comes from and how strong it is. */
-export function candidateDetail(signal: TrendSignal): string {
-  if (signal.kind === "seasonal") return `on ${signal.eventDate}`;
+export function candidateDetail(signal: TrendSignal, solemn: ReadonlySet<string> = new Set()): string {
+  if (signal.kind === "seasonal") {
+    const title = signal.title.toLowerCase();
+    const isSolemn = [...solemn].some((n) => title.includes(n));
+    return isSolemn ? `on ${signal.eventDate}; a solemn occasion: only a respectful message, no offers or promotion` : `on ${signal.eventDate}`;
+  }
+  if (signal.kind === "local") return "weather or air quality in the business's city right now";
   if (signal.kind === "demand") return `people search this locally (${signal.source}), seen ${signal.seenCount}×`;
   if (signal.traffic) return `${signal.traffic}+ ${signal.source === "youtube" ? "views" : "searches"} (${signal.source})`;
   return `${signal.source}, seen ${signal.seenCount}×`;
@@ -130,12 +157,12 @@ function toLiveTrend(
   m: { relevance: number; name: string; angle: string; contentIdeas: string[]; hashtags: string[]; platforms: string[] },
   now: Date,
 ): LiveTrendInput {
-  const type: TrendType = signal.kind === "seasonal" ? "seasonal" : signal.kind === "news" || signal.kind === "demand" ? "industry" : "topic";
+  const type: TrendType = signal.kind === "seasonal" || signal.kind === "local" ? "seasonal" : signal.kind === "news" || signal.kind === "demand" ? "industry" : "topic";
   const platforms = (m.platforms.filter((p) => workspace.platforms.includes(p as Platform)) as Platform[]).slice(0, 3);
   const expiresAt =
     signal.kind === "seasonal" && signal.eventDate
       ? new Date(Date.parse(`${signal.eventDate}T00:00:00Z`) + 24 * HOUR)
-      : new Date(now.getTime() + LIVE_TREND_TTL_HOURS * HOUR);
+      : new Date(now.getTime() + (signal.kind === "local" ? LOCAL_TREND_TTL_HOURS : LIVE_TREND_TTL_HOURS) * HOUR);
   return {
     signalId: signal.id,
     expiresAt: expiresAt.toISOString(),

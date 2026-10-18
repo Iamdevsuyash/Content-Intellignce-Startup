@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import { getRepository } from "../src/lib/data";
 import { runTrendFetch, dedupeSignals } from "../src/lib/trends/ingest";
 import { keySimilarity, normaliseKey } from "../src/lib/trends/normalise";
+import { buildWorkspaceLocation } from "../src/lib/trends/location/workspace-location";
 import { regionsForWorkspace } from "../src/lib/trends/regions";
 import { isObviouslyUnsafe } from "../src/lib/trends/safety";
 import { daysUntil, scoreSignal, seasonalRamp, trafficIndex, velocity } from "../src/lib/trends/score";
@@ -51,10 +52,16 @@ describe("normalisation and de-duplication", () => {
     assert.equal(out[1].key, "garba navratri");
   });
 
-  it("finds Indian states from a location", () => {
-    assert.deepEqual(regionsForWorkspace({ location: "Varanasi, Uttar Pradesh" }), ["IN", "IN-UP"]);
-    assert.deepEqual(regionsForWorkspace({ location: "Koramangala, Bengaluru" }), ["IN", "IN-KA"]);
+  it("finds the Indian state and city of a location", () => {
+    assert.deepEqual(regionsForWorkspace({ location: "Varanasi, Uttar Pradesh" }), ["IN", "IN-UP", "IN-UP:varanasi"]);
+    assert.deepEqual(regionsForWorkspace({ location: "Koramangala, Bengaluru" }), ["IN", "IN-KA", "IN-KA:bengaluru"], "locality first, well-known city after");
+    assert.deepEqual(regionsForWorkspace({ location: "Lucknow Uttar Pradesh" }), ["IN", "IN-UP", "IN-UP:lucknow"], "a state named without a comma still counts");
     assert.deepEqual(regionsForWorkspace({ location: "Somewhere" }), ["IN"]);
+  });
+
+  it("prefers the stored service area over the free text", () => {
+    const area = { ...buildWorkspaceLocation({ pincode: "411038", confirm: true })!, id: "l", workspaceId: "w" };
+    assert.deepEqual(regionsForWorkspace({ location: "Varanasi, Uttar Pradesh" }, area), ["IN", "IN-MH", "IN-MH:pune"]);
   });
 
   it("flags obviously unsafe topics", () => {
@@ -126,7 +133,7 @@ describe("runTrendFetch", () => {
     }, 24);
 
     const first = await runTrendFetch({ now: t0, sources: [trends, broken, calendar] });
-    assert.deepEqual(first.regions, ["IN", "IN-UP"], "country plus the demo workspace's state");
+    assert.deepEqual(first.regions, ["IN", "IN-UP", "IN-UP:varanasi"], "country plus the demo workspace's state and city");
     const gdelt = first.sources.filter((s) => s.source === "gdelt");
     assert.equal(gdelt.length, 1, "a rate-limited source skips its remaining regions");
     assert.equal(gdelt[0].status, "rate_limited");
@@ -135,7 +142,7 @@ describe("runTrendFetch", () => {
     const second = await runTrendFetch({ now: t1, sources: [trends, calendar] });
     assert.ok(second.sources.some((s) => s.source === "google_trends" && s.updated === 1 && s.created === 0));
     assert.ok(second.sources.filter((s) => s.source === "calendar").every((s) => s.status === "skipped"), "calendar respects its interval");
-    assert.equal(calendarCalls, 2, "one call per region, first run only");
+    assert.equal(calendarCalls, 3, "one call per region, first run only");
 
     const repo = await getRepository();
     const [garba] = await repo.listTrendSignals({ regions: ["IN"], source: "google_trends" });

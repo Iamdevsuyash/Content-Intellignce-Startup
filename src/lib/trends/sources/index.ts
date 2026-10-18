@@ -1,16 +1,19 @@
 import { autocompleteSource } from "./autocomplete";
 import { calendarificSource } from "./calendarific";
+import { festivalsSource } from "./festivals";
 import { gdeltSource } from "./gdelt";
 import { googleNewsSource } from "./google-news";
 import { googleTrendsRssSource } from "./google-trends-rss";
 import { redditSource } from "./reddit";
 import type { TrendSource } from "./types";
+import { weatherSource } from "./weather";
 import { youtubeSource } from "./youtube";
 
 export { SourceRateLimitedError, type SourceFetchContext, type TrendSource } from "./types";
 
 /**
- * Every trend source, in fetch order: cheap single-request feeds first, multi-request ones next, GDELT
- * last (opt-in; it is slow and throttles). Disabled ones (missing keys, env switches) are skipped.
+ * Every trend source, in fetch order: the local calendar first (no network), cheap single-request
+ * feeds next, multi-request ones after, GDELT last (opt-in; it is slow and throttles). Disabled ones
+ * (missing keys, env switches, Reddit until opted in) are skipped.
  */
-export const TREND_SOURCES: TrendSource[] = [googleTrendsRssSource, calendarificSource, googleNewsSource, youtubeSource, autocompleteSource, redditSource, gdeltSource];
+export const TREND_SOURCES: TrendSource[] = [festivalsSource, googleTrendsRssSource, calendarificSource, weatherSource, googleNewsSource, youtubeSource, autocompleteSource, redditSource, gdeltSource];

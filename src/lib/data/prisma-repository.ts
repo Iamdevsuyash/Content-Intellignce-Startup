@@ -8,6 +8,7 @@ import type {
   CoworkerBrief as BriefRow,
   Customer as CustomerRow,
   CustomerMessage as CustomerMessageRow,
+  SourceHealthDaily as SourceHealthRow,
   WorkspaceLocation as WorkspaceLocationRow,
   Post as PostRow,
   Prisma,
@@ -74,6 +75,7 @@ import type {
   Tone,
   LiveTrendInput,
   LocalEvent,
+  SourceHealthDay,
   Trend,
   TrendLabel,
   TrendNewsItem,
@@ -845,6 +847,20 @@ export class PrismaRepository implements Repository {
     }
   }
 
+  async getSourceHealth(source: string, region: string, day: string): Promise<SourceHealthDay | null> {
+    const row = await this.prisma.sourceHealthDaily.findUnique({ where: { source_region_day: { source, region, day } } });
+    return row ? toSourceHealth(row) : null;
+  }
+
+  async saveSourceHealth(row: SourceHealthDay) {
+    const data = { ...row, latencySamples: row.latencySamples as Prisma.InputJsonValue };
+    await this.prisma.sourceHealthDaily.upsert({ where: { source_region_day: { source: row.source, region: row.region, day: row.day } }, create: data, update: data });
+  }
+
+  async listSourceHealth(sinceDay: string): Promise<SourceHealthDay[]> {
+    return (await this.prisma.sourceHealthDaily.findMany({ where: { day: { gte: sinceDay } } })).map(toSourceHealth);
+  }
+
   /* ---------------------------------- publishing ---------------------------------- */
 
   async listPublications(workspaceId: string, filter: { generationId?: string; limit?: number } = {}): Promise<Publication[]> {
@@ -1083,6 +1099,23 @@ function toBrief(b: BriefRow): CoworkerBrief {
     error: b.error,
     createdAt: b.createdAt.toISOString(),
     updatedAt: b.updatedAt.toISOString(),
+  };
+}
+
+function toSourceHealth(r: SourceHealthRow): SourceHealthDay {
+  return {
+    source: r.source,
+    region: r.region,
+    day: r.day,
+    attempts: r.attempts,
+    ok: r.ok,
+    empty: r.empty,
+    error: r.error,
+    http429: r.http429,
+    latencySamples: Array.isArray(r.latencySamples) ? (r.latencySamples as number[]) : [],
+    p50Ms: r.p50Ms,
+    p95Ms: r.p95Ms,
+    itemCount: r.itemCount,
   };
 }
 
