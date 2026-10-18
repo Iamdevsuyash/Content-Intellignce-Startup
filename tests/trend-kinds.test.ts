@@ -85,10 +85,11 @@ describe("source registry", () => {
     }
   });
 
-  it("has unique ids, with GDELT last", () => {
+  it("has unique ids, with GDELT last and weather after news and local search", () => {
     const ids = TREND_SOURCES.map((s) => s.id);
     assert.equal(new Set(ids).size, ids.length);
     assert.equal(ids.at(-1), "gdelt");
+    assert.ok(ids.indexOf("weather") > ids.indexOf("google_news") && ids.indexOf("weather") > ids.indexOf("autocomplete"));
     for (const id of ["google_trends", "google_news", "autocomplete", "reddit", "youtube"]) assert.ok(ids.includes(id as never), id);
   });
 

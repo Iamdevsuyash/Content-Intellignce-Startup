@@ -13,7 +13,8 @@ export { SourceRateLimitedError, type SourceFetchContext, type TrendSource } fro
 
 /**
  * Every trend source, in fetch order: the local calendar first (no network), cheap single-request
- * feeds next, multi-request ones after, GDELT last (opt-in; it is slow and throttles). Disabled ones
- * (missing keys, env switches, Reddit until opted in) are skipped.
+ * feeds next, multi-request ones after, GDELT last (opt-in; it is slow and throttles). Weather makes a
+ * request per city, so it runs after news and local search and cannot crowd them out of the run's time
+ * budget. Disabled ones (missing keys, env switches) are skipped.
  */
-export const TREND_SOURCES: TrendSource[] = [festivalsSource, googleTrendsRssSource, calendarificSource, weatherSource, googleNewsSource, youtubeSource, autocompleteSource, redditSource, gdeltSource];
+export const TREND_SOURCES: TrendSource[] = [festivalsSource, googleTrendsRssSource, calendarificSource, googleNewsSource, youtubeSource, autocompleteSource, weatherSource, redditSource, gdeltSource];
