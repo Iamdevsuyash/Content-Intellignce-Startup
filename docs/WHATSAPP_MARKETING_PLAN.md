@@ -3,7 +3,7 @@
 Branch: `feature/whatsapp-marketing` (from `main`). Flag: `whatsappMarketing` in `src/lib/features.ts`. Lane D.
 Final reference docs (written in step 9): `docs/WHATSAPP_MARKETING.md`.
 
-**Progress: 2 / 10 steps done.** Update this line and the checkboxes as work lands. Every step ends with
+**Progress: 3 / 10 steps done.** Update this line and the checkboxes as work lands. Every step ends with
 `npm run typecheck && npm run lint && npm test` green and one commit.
 
 ## 0. Findings from inspecting the repo (what we reuse, what is missing)
@@ -77,7 +77,7 @@ Legend: [ ] todo · [~] in progress · [x] done
 - [x] **1. Plan + scaffold** (this file, branch, flag `whatsappMarketing`, nav entry + en/hi nav keys).
   Tests: i18n catalogs still match; typecheck.
 - [x] **2. Schema + migration** (models above, back-relations on `Workspace`, RLS). Tests: `prisma validate`, `prisma generate`.
-- [ ] **3. Domain core** (types, validate, consent, templates, pricing, status, error classification).
+- [x] **3. Domain core** (types, validate, consent, templates, pricing, status, error classification).
   Tests: consent matrix (opted_in / unknown / opted_out), phone validation, template variable extraction + render + resolve (missing value,
   literal, contact field), forward-only status, transient-vs-permanent error codes, cost estimate with/without pricing.
 - [ ] **4. Stores** (interface, memory, Prisma; tenant scoping, claim/atomic transitions, dedupe, audit).
@@ -105,3 +105,4 @@ Legend: [ ] todo · [~] in progress · [x] done
 |---|---|---|
 | 2026-10-19 | 0 | Repo inspected, plan written, branch created from `main`. |
 | 2026-10-19 | 2 | Six Wa* models + migration `20261019090000_add_whatsapp_marketing` (RLS on). `prisma validate` OK. `prisma generate` types OK; engine DLL copy blocked by the running dev server (EPERM), harmless. |
+| 2026-10-19 | 3 | Pure domain core + CSV import in `src/lib/whatsapp/`; `tests/whatsapp-domain.test.ts` 27 tests pass. Added `paused` campaign status (account-level failures pause instead of failing everyone). |
