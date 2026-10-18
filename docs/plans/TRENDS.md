@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Status | **Built** on `merge/live-trend-pipeline-with-main`, **not shipped**: release checklist below is open |
+| Status | **Built** on `merge/live-trend-pipeline-with-main`, **not shipped**: checklist steps 1–3 done; PR, live migrations and deploy open |
 | Lane | B Content Intelligence |
 | Flag | core (Content Ideas); the `/trends` page stays on `feature/trends`, flag `trends` off |
-| Updated | 2026-10-18 |
+| Updated | 2026-10-19 |
 | Related | [ARCHITECTURE](../reference/ARCHITECTURE.md#trend-ingestion) · [CONFIGURATION](../guides/CONFIGURATION.md) (*Trend fetcher*) · [DATA_MODEL](../reference/DATA_MODEL.md) · [TREND_SOURCES](../research/TREND_SOURCES.md) · [history/TREND_PIPELINE_AUDIT](../history/TREND_PIPELINE_AUDIT.md) |
 
 ## Goal
@@ -23,11 +23,27 @@ workspace's live `Trend` rows).
 | 2 | One engine: keep `main`'s fetcher, remove the branch's on-demand scan (`src/lib/trend-intel`), keep its location model and festival calendar | **Done** (`eddbbc3`) |
 | 3 | City and state regions, festival and weather sources, Google Trends per state, merged safety rules, source health | **Done** (`92549e9`) |
 | 4 | Cross-source bonus; the model returns only usable matches | **Done** (`2c94533`) |
-| 5 | Release (checklist below) | **Open** |
+| 5 | Release checklist steps 1–3: sign-off, local click-through and real-model match, weather after local search | **Done** |
+| 6 | Release checklist steps 4–9: PR, live migrations, deploy, post-deploy check | **Open** |
 
 Verified so far: `npm run check` (720 tests); the 17 migrations applied to an empty Postgres give an empty
 diff against the Prisma schema; one live fetch and match against the real public sources with the in-memory
 repository and the offline model (Varanasi: Dussehra, AQI 161, Karwa Chauth among the top candidates).
+
+Local release check (2026-10-19, Docker Postgres reset and reseeded, `AI_FALLBACK_TO_MOCK=false`):
+
+- Onboarding a dental clinic with PIN 221005 stored the service area Varanasi, Uttar Pradesh (locality Lanka,
+  languages hi and en). *Settings → Service area* showed it prefilled and saving set `confirmedAt`.
+  `/coworker` shows *Page not found* while its flag is off.
+- One fetch took 11 s, every source ok: 113 signals across `IN`, `IN-UP` and `IN-UP:varanasi`.
+- One match on Gemini (`mock: false`) took 13 s for 2 workspaces: 40 candidates each, 7 and 10 kept. The
+  clinic's 10 live trends were all relevant (Varanasi AQI, gum disease, fluoride for children, *finding
+  dental care in Lanka*, Diwali), and Content Ideas showed their 30 ideas marked *Live*.
+- Found and fixed: the Service area section was English only and always said the area was guessed from the
+  city name; it now has Hindi and English strings and says when the area came from the PIN code.
+- Found, not fixed here: 2 of the 30 ideas would break clinic advertising rules ("a before-and-after case",
+  "a pre-Diwali teeth cleaning special"). Dental clinics get no compliance ruleset (`complianceDefaults`
+  covers only skin and general physician), so no rules reach their prompts; see *Open work*.
 
 ## Decisions
 
@@ -50,15 +66,15 @@ repository and the offline model (Varanasi: Dussehra, AQI 161, Karwa Chauth amon
 
 ## Release checklist
 
-1. **Teammate sign-off** on retiring `src/lib/trend-intel` (the author of `feature/live-trend-pipeline`).
-2. **Local checks** in the merge worktree:
+1. ✅ **Teammate sign-off** on retiring `src/lib/trend-intel` (the author of `feature/live-trend-pipeline`).
+2. ✅ **Local checks** in the merge worktree (results under *Status*):
    - reset its local database (`npx prisma migrate reset` against the Docker Postgres in `.env.local`, never
      `.env`); its trend migrations changed after they were applied;
    - click through: onboarding with a PIN code (seeds the service area), *Settings → Service area* (save,
      confirm), Content Ideas with live trends, `/coworker` answering 404 while its flag is off;
    - one match run with a real model (about one fast-tier call per workspace) to judge relevance; the offline
      model scores by word overlap only.
-3. **Small fix:** move the weather source after autocomplete in `TREND_SOURCES`. Weather makes requests per
+3. ✅ **Small fix:** move the weather source after autocomplete in `TREND_SOURCES`. Weather makes requests per
    city inside the fetch run's 40 s budget; at 2 cities today this is fine, at dozens it would crowd out news
    and local search.
 4. **Push and open the PR**; CI green.
@@ -85,6 +101,10 @@ repository and the offline model (Varanasi: Dussehra, AQI 161, Karwa Chauth amon
 
 After the release, roughly in order of value:
 
+- **Clinic rules for every clinic type:** onboarding shows dental and other clinics the medical-advertising
+  step, but `complianceDefaults` gives them no ruleset, so their idea and post prompts carry no rules and
+  Ideas does not hide before-and-after or offer ideas. Decide the ruleset for dental (Dental Council of
+  India) and other clinics, and drop ideas that `checkCompliance` flags before they are stored.
 - **Trend → post:** pass the live trend a Content Idea came from into Create Post (title, angle, solemn flag)
   so the script and image prompts use it. The branch's `GenerationInput.trend` is a starting design.
 - **Use the customer languages** stored with the service area: regional Google News editions and native-script

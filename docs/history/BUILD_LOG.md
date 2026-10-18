@@ -30,6 +30,7 @@ Chronological record of how the product was built. Steps 0–13 follow `Details.
 | 27 | Retention, direct publishing, workspace keys, more trend sources (2026-10-14) | WhatsApp Business API foundation (provider layer, send rules, webhook), Instagram and YouTube adapters, per-workspace encrypted AI keys, Google News / autocomplete / Reddit / YouTube trend sources with diagnostics, Hindi for retention, post, Ideas, Assets and landing. See `docs/plans/RETENTION.md`. |
 | 28 | Video Studio (2026-10-14 → 10-17) | Manual editor behind `videoEditor`: `EditPlan` seam and render route, cutting tools, light and transitions, hook and follow-up cards, a 60 s limit. See `docs/plans/VIDEO_EDITOR.md`. |
 | 29 | Docs restructure (2026-10-17) | `docs/` grouped into `guides/`, `reference/`, `plans/`, `research/` and `history/`; plans share one header and status format; roadmap consolidated in `docs/plans/README.md`; stale branch references fixed. |
+| 30 | Local trends on `main` (2026-10-18 → 10-19) | `feature/live-trend-pipeline` merged with `main` on one engine: the hourly fetch and 6-hourly match, plus the branch's service area (PIN → city and state), festival calendar, weather, per-state Google Trends, broader safety and source health. Extra modules land flag-off. See `docs/plans/TRENDS.md`. |
 
 ## Environment notes
 
