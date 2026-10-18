@@ -1,4 +1,5 @@
 import "server-only";
+import { compliantIdeas } from "@/lib/compliance";
 import { loadWorkspaceContext, matchTrends, type TrendCandidate } from "@/lib/ai";
 import { getRepository, type Repository } from "@/lib/data";
 import { trendLabel, trendOpportunity } from "@/lib/scoring/trend-metrics";
@@ -98,8 +99,9 @@ async function matchWorkspace(workspace: Workspace, pool: TrendSignal[], now: Da
   const trends: LiveTrendInput[] = [];
   for (const m of data.matches) {
     const c = candidates[Number(m.id.replace(/^s/, "")) - 1];
-    if (!c || !m.safe || m.relevance < MIN_RELEVANCE || !m.contentIdeas.length) continue;
-    trends.push(toLiveTrend(workspace, c, m, now));
+    const contentIdeas = compliantIdeas(m.contentIdeas, workspace.details.compliance.ruleset);
+    if (!c || !m.safe || m.relevance < MIN_RELEVANCE || !contentIdeas.length) continue;
+    trends.push(toLiveTrend(workspace, c, { ...m, contentIdeas }, now));
   }
   trends.sort((a, b) => b.opportunityScore - a.opportunityScore);
   const kept = trends.slice(0, MAX_LIVE_TRENDS);
