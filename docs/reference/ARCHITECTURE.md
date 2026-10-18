@@ -132,7 +132,7 @@ Vercel Cron, 6-hourly ─► GET /api/cron/trends/match ─► per workspace: ca
   | Weather and air (`weather`, Open-Meteo) | `local` | each business city: heat, cold, heavy rain, strong UV, humidity, air quality above AQI 100; ordinary days produce nothing; one key per condition and city, so the next reading updates it | none |
   | Google News RSS search | `news` | one query per industry, country edition, last 2 days | none |
   | Google Autocomplete | `demand` | what people nearby search for: industry terms × the cities of the workspaces in that industry | none |
-  | Reddit hot feeds (Atom) | `news` | industry communities (`INDUSTRY_SUBREDDITS`); one subreddit per run, rotating, because Reddit allows about one unauthenticated request a minute | opt-in, `TRENDS_REDDIT_ENABLED=true` (Reddit's terms require written approval for commercial use) |
+  | Reddit hot feeds (Atom) | `news` | industry communities (`INDUSTRY_SUBREDDITS`); one subreddit per run, rotating, because Reddit allows about one unauthenticated request a minute | none |
   | YouTube `mostPopular` | `topic` | country chart, 25 videos; view counts are capped in scoring so they do not outrank search buckets | `YOUTUBE_API_KEY` (off without it) |
   | Calendarific | `seasonal` | national and state holidays for the next 60 days, weekly | `CALENDARIFIC_API_KEY` (off without it) |
   | GDELT DOC 2.0 | `news` | industry news in the country's outlets | opt-in, `TRENDS_GDELT_ENABLED=true` (it answers HTTP 429 to most clients; Google News replaced it) |

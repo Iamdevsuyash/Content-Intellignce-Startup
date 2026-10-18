@@ -61,14 +61,14 @@ describe("Reddit source config", () => {
     for (const { value } of INDUSTRIES) assert.ok(INDUSTRY_SUBREDDITS[value]?.length, `${value} has subreddits`);
   });
 
-  it("serves country regions, and is off until opted into", () => {
+  it("serves country regions, and can be switched off", () => {
     assert.equal(redditSource.id, "reddit");
     assert.ok(redditSource.supports("IN"));
     assert.ok(!redditSource.supports("IN-UP"));
-    assert.ok(!redditSource.enabled(), "Reddit's terms need written approval for commercial use");
-    process.env.TRENDS_REDDIT_ENABLED = "true";
+    process.env.TRENDS_REDDIT_DISABLED = "true";
+    assert.ok(!redditSource.enabled());
+    delete process.env.TRENDS_REDDIT_DISABLED;
     assert.ok(redditSource.enabled());
-    delete process.env.TRENDS_REDDIT_ENABLED;
   });
 });
 

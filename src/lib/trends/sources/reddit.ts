@@ -47,8 +47,7 @@ export function createRedditSource(spacingMs = REQUEST_SPACING_MS): TrendSource 
   return {
     id: "reddit",
     minIntervalHours: 3,
-    // Opt-in: Reddit's terms require written approval for commercial use of its data.
-    enabled: () => process.env.TRENDS_REDDIT_ENABLED === "true",
+    enabled: () => process.env.TRENDS_REDDIT_DISABLED !== "true",
     supports: isCountryRegion,
     async fetch({ region, topics, now, fetch, deadline }) {
       const pairs = topics.flatMap((q) => (INDUSTRY_SUBREDDITS[q.topic] ?? []).map((sub) => ({ topic: q.topic, sub })));
