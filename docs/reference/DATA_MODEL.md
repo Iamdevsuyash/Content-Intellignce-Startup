@@ -3,7 +3,7 @@
 Two representations exist and are kept in sync:
 
 - **Domain types** in `src/lib/types.ts` — what the UI, analytics and AI services use.
-- **Prisma schema** in `prisma/schema/` (one file per lane, see [TEAM.md](../TEAM.md)) — how the same entities are stored in PostgreSQL. `src/lib/data/prisma-repository.ts` maps between them.
+- **Prisma schema** in `prisma/schema/` (one file per lane, see [TEAM.md](../TEAM.md): `base`, `business`, `generation`, `distribution`, `intelligence`, and `operations` for customers, the customer assistant, stock and appointments) — how the same entities are stored in PostgreSQL. `src/lib/data/prisma-repository.ts` maps between them.
 
 ## Entities
 
@@ -13,6 +13,9 @@ One brand/account. `id`, `name`, `industry` (see Industry list), `location`, `de
 **Brand profile** (`Workspace.brand` in the domain type, flat columns in PostgreSQL): `services[]`, `targetAudience`, `usp`, `goals[]`, `tone`, `voice` (column `ttsVoice`; a TTS voice name, empty = choose by tone), `musicEnabled` (background music on or off), `language`, `colors[]` (hex, primary first; column `brandColors`), `headingFont`, `bodyFont` (from `BRAND_FONTS`), `guidelines` (column `brandGuidelines`), `logoAssetId`. Defaults come from `DEFAULT_BRAND`. Edited in Settings → Business & brand (owners only) and injected into every AI prompt via `summarizeContext`. A separate `BrandProfile` table is deferred until brands need versioning or multiple kits.
 
 **Business details** (`Workspace.details`, one validated `Json` column, default `{}`; migration `20261012150000_add_workspace_details`): `specialties[]`, `contact` (phone, whatsapp, email, website, mapsUrl), `address` (line, locality, city, state, pincode), `hours[]` (days + open/close, 24 h), `customerLanguages[]` (`en` | `hi`), `team[]` (doctors: name, role, qualification, registrationNo, showOnPosts), `compliance` (`ruleset` `none` | `nmc-india`, `aiMark`, `doctorFooter`) and `onboarding` (`step`, `completedAt`; step 0 = a workspace from before onboarding existed, counted as set up). Parsed leniently on read (`normalizeDetails` falls back to defaults rather than failing) and merged on update (`mergeDetails`: lists replace, the small records merge). One column rather than tables because nothing queries inside it; split it when something needs to (for example listing doctors across workspaces). `BrandProfile.language` still stores a name (`"English"`, `"Hindi"`); `contentLanguageOf` maps it to a code. `GenerationInput.language` overrides it for one post.
+
+### Plans
+`Workspace.plan` (`starter` / `growth` / `pro`, default `starter`, in `business.prisma`; unknown values behave as `starter`). Feature access is computed in `src/lib/plans.ts` from the plan and the segment (clinic for `healthcare-*` industries, else business). Migration `20261006090000_add_plans_stock_appointments` moved existing workspaces to `growth`. Plans gate features commercially; the product module flags in `src/lib/features.ts` are separate.
 
 ### Asset
 A business-owned or generated media file. `type` (logo · photo · product · team · video · marketing · generated), `source` (upload · generated · stock), `storagePath` (key in the storage backend, not a URL), `mimeType`, `width?`, `height?`, `bytes`, `durationSec?` and `posterPath?` (video assets: length, and the storage key of a JPEG still frame), `description`, `tags[]`, `attribution?` (required credit for stock), `usageCount`, `lastUsedAt?`. Embeddings are deferred.
@@ -30,6 +33,18 @@ A workspace's own AI provider key. `workspaceId`, `provider` (`anthropic` · `op
 
 ### RetentionContact, RetentionOutreach (retention; flag `retention`)
 `RetentionContact`: a patient or customer a business keeps in touch with. `name`, `phone` (digits with country code, unique per workspace), `language` (`en` | `hi`), `treatment`, `lastVisitOn` / `followUpOn` (calendar dates as `YYYY-MM-DD` strings in the workspace timezone), `recallAfterDays?`, `appointmentAt?` (an instant), `consent` (`confirmed` | `unknown`), `optedOutAt?` (set means never message), `notes`. `RetentionOutreach`: one message to a contact, `kind` (appointment · followup · recall), `channel` (`whatsapp-link`: the owner opened a wa.me link; `whatsapp-api`: sent or attempted through a provider), `status` (`opened` for links; for API sends `pending` · `queued` · `sent` · `delivered` · `read` · `failed`, or `blocked` when Sitare refused it), `provider` (`twilio` · `mock`), `providerMessageId` (unique; delivery callbacks are matched on it), `error` (why it failed or was blocked), `language`, `message`, `updatedAt`. It drives the cooldown between messages (any channel; `failed` and `blocked` rows do not count) and is the log of API sends. Migration `20261014090000_add_retention_whatsapp_api` adds the API columns (existing rows become `opened`) and a phone index for STOP handling. Both cascade-delete with the workspace; deleting a contact deletes its outreach. See docs/plans/RETENTION.md.
+
+### CoworkerBrief
+The Business Co-worker's brief per workspace (newest first; `intelligence.prisma`): `status` (`generating`/`ready`/`failed`), `content` (validated by `coworkerBriefContentSchema`: summary, trends, products, moves, weeklyPlan, contentIdeas, customerTipIdeas), `sources` (web results), `provider`, `error`.
+
+### Customer, CustomerMessage, AssistantSettings (`operations.prisma`)
+A business's customers or patients: contact details, private `notes` and `tags` (never shown in the portal), `consentAt`/`consentNote` (null = no consent, sending blocked), unique secret `accessToken` for the portal, `lastSeenAt`. Messages: `kind` (`tip`, `reminder`, `note`, `prescription`, `chat`), `sender` (`business`, `customer`, `assistant`), `title`, `body`, `data` (a `PrescriptionData` for prescriptions), `readAt`. Deleting a customer cascades to their messages. `AssistantSettings`: one row per workspace (defaults when absent): `enabled`, `name`, `greeting`, `instructions` for the customer-facing assistant. Migration `20261005180000_add_coworker_and_customers` (with RLS). Customers are separate from the retention contacts above.
+
+### Product and SupplierQuote (`operations.prisma`)
+Items the business sells (`mrp`, `sellingPrice`, `stock`, `reorderLevel`, `monthlySales`, nearest `expiryDate`) and wholesaler quotes per item (`costPrice`, `schemeBuy`/`schemeFree`, `discountPct`, `creditDays`, `minOrderQty`). Margins and verdicts are computed on read by `src/lib/stock/margins.ts`, never stored.
+
+### Appointment (`operations.prisma`)
+Per customer: `startsAt`, `durationMin`, `service`, `status` (`booked`, `confirmed`, `completed`, `no-show`, `cancelled`), `remindedAt`, `followUpOn`. Deleting a customer deletes their appointments.
 
 ### Post
 A published piece of content. Posts Sitare published also carry `generationId` (what made them), `externalId` and `metricsUpdatedAt`; `(workspaceId, externalId)` is unique.
@@ -54,6 +69,15 @@ One row per workspace per day: `date`, `reach`, `impressions`, `engagement`, `fo
 
 ### TrendSignal and TrendObservation
 Raw trending keywords collected by the trend fetcher (`src/lib/trends`), global — not tied to a workspace. `source` (google_trends · gdelt · calendar), normalised `key`, `title`, `kind` (topic · news · seasonal), `region` (`IN`, `IN-UP`), `language`, `traffic` (Google's approximate searches, 0 when unknown), `newsItems[]` ({title, url, source}), `imageUrl?`, `eventDate?` (calendar), `topic?` (the industry a news query was for), `firstSeenAt`, `lastSeenAt`, `seenCount`. Unique on (`source`, `key`, `region`). Each fetch appends a `TrendObservation` (`observedAt`, `traffic`) used for velocity. RLS is enabled with no client policies: only the server reads and writes these tables.
+
+### WorkspaceLocation, LocalEvent and SourceHealthDaily
+Also used by the trend fetcher; all in `intelligence.prisma`.
+
+- **WorkspaceLocation**: a workspace's service area (one primary row): `countryCode`, `stateCode` (`IN-MH`), `stateName`, `district?`, `city`, `cityCanonical` (Bengaluru, not Bangalore), `locality?`, `pincode?`, `lat?`/`lng?`, `geoSource` (`pincode` · `manual` · `backfill`), `customerLanguages[]`, `serviceRadiusKm`, `confirmedAt?`. Seeded unconfirmed by onboarding (or `npm run trends:backfill-locations`), confirmed in Settings. Workspace-membership RLS. `Workspace.location` stays as the free-text original.
+- **LocalEvent**: festivals and local events that extend or override the bundled calendar in `data/local-events/<year>.json`: `name`, `aliases[]`, `kind`, `states[]` (ISO codes), `cities[]` (slugs), `startDate`/`endDate` (IST dates), `leadDays`, `peakDays`, `industryAffinity`, `sensitivity` (`celebration` · `solemn`), `source`. Global, server-only (RLS on, no policy).
+- **SourceHealthDaily**: per trend source, region and day: attempts, ok / empty / error / 429 counts, latency p50/p95 (with the last samples), item count and the newest item's age. Global, server-only.
+
+Migrations `20261018100000_source_cache_health`, `20261018110000_local_events`, `20261018120000_workspace_locations`, `20261018130000_trend_observation_feedback`.
 
 Derivations: `opportunityScore = 0.30·trendScore + 0.25·min(growth/90,1)·100 + 0.20·(100−competition) + 0.25·industryRelevance`. Label rules are in `src/lib/demo/seed.ts` (`labelFor`).
 
@@ -105,8 +129,15 @@ listCalendar · upsertCalendarItem · upsertCalendarItems · deleteCalendarItem
 upsertUser · getUser · createWorkspace · updateWorkspace · getUserWorkspaces · getUserMembership
 listAssets · getAsset · createAsset · updateAsset · deleteAsset · markAssetsUsed
 createGeneration · getGeneration · listGenerations · updateGeneration
+createBrief · updateBrief · getLatestBrief
+listCustomers · getCustomer · getCustomerByToken · createCustomer · updateCustomer · deleteCustomer
+listCustomerMessages · addCustomerMessage · markCustomerMessagesRead · getAssistantSettings · saveAssistantSettings
+listProducts · getProduct · createProduct · updateProduct · deleteProduct · listSupplierQuotes · upsertSupplierQuote · deleteSupplierQuote
+listAppointments · createAppointment · updateAppointment · deleteAppointment
 listTrendSignals · recordTrendSignals · pruneTrendSignals · listAllWorkspaces · replaceLiveTrends
+getWorkspaceLocation · saveWorkspaceLocation · listWorkspaceLocations · listLocalEvents · saveLocalEvents
 ```
+
 
 Asset and generation methods are always scoped by `workspaceId`; an id from another workspace behaves as not found. Both tables have RLS policies matching the other workspace-scoped tables.
 

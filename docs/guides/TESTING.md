@@ -1,6 +1,6 @@
 # Sitare — Verification & Testing
 
-Verification is offline: static analysis plus unit and end-to-end tests that exercise the data generator, the scoring heuristic, the AI provider, image and speech layers, every AI service in mock mode, the trend fetcher, and the whole generation pipeline for image posts and videos (with `fetch` stubbed and real ffmpeg renders). No dev server, database or external API is required. Live runs against real providers are recorded per date below.
+Verification is offline: static analysis plus unit and end-to-end tests that exercise the data generator, the scoring heuristic, the AI provider, image and speech layers, every AI service in mock mode, the trend fetcher and its location model, and the whole generation pipeline for image posts and videos (with `fetch` stubbed and real ffmpeg renders). No dev server, database or external API is required. Live runs against real providers are recorded per date below.
 
 ## Commands
 
@@ -10,6 +10,9 @@ Verification is offline: static analysis plus unit and end-to-end tests that exe
 | `npm run lint` | ESLint (Next.js core-web-vitals + TypeScript rules) |
 | `npm run test` | Node's built-in test runner via `tsx` over `tests/*.test.ts` |
 | `npm run check` | All three, in order |
+| `node scripts/smoke-demo.mjs http://localhost:3000` | Demo-mode smoke check against a running server (co-worker, customers, stock, appointments, plans). Written on `feature/live-trend-pipeline` before `main`'s read-only demo and flags; not re-run since the merge |
+
+The trend data jobs (`trends:seed-events`, `trends:backfill-locations`, `trends:import-pincodes`) are described in [ARCHITECTURE](../reference/ARCHITECTURE.md#trend-ingestion).
 
 `npm run test` passes `--conditions=react-server` to Node so the `server-only` guard used by server modules resolves to a no-op outside React (the same condition React itself uses for Server Components).
 
@@ -114,6 +117,15 @@ Vision review of composed frames: one request for all frames, scene stills (over
 
 ### `tests/trend-sources.test.ts`, `tests/trend-ingest.test.ts`, `tests/trend-match.test.ts`
 Trend fetcher: a real Google Trends *Trending Now* feed parsed, traffic buckets, GDELT articles turned into industry-tagged news signals (plain-text errors, rate limits and deadlines handled); normalised keys, near-duplicate merging, Indian states from a location, the unsafe-topic prefilter; log-scale traffic, velocity, decay and the seasonal ramp; `runTrendFetch` storing and updating signals with failing sources isolated and the time budget respected; `runTrendMatch` storing relevant, safe trends as the workspace's live trends; the cron routes requiring the `CRON_SECRET` bearer token.
+
+### `tests/trend-location.test.ts`, `tests/trend-calendar.test.ts`
+Service areas: PIN codes (shape, state from range, prefix and exact tables), state → customer languages, building and backfilling a `WorkspaceLocation`, PIN resolution offline and with the geocoder stubbed, and the PIN importer. The festival calendar: the bundled files are valid, lead-time windows, which trend region (country, state, city) an event belongs to, database rows overriding bundled ones.
+
+### `tests/hf-image-local-auth.test.ts`
+The Hugging Face Space image provider (submit → stream → download, quota fallback to the mock) and local development sign-in (never on in production with Supabase configured).
+
+### `tests/coworker-customers.test.ts`, `tests/plans-stock-appointments.test.ts`
+Business co-worker brief and chat from the playbook in mock mode, web-search normalisation; the customer portal never exposing private notes, prescriptions restated exactly, emergencies escalated without a model call. Plan and segment gating; the margin engine (schemes, discounts, credit, minimum orders, verdicts, reorder and expiry).
 
 ### `tests/multi-tenancy.test.ts`
 Workspace isolation between users, calendar and competitor data kept per workspace, and role permissions enforced against cross-tenant operations.

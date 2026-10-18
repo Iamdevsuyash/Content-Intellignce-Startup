@@ -1,8 +1,8 @@
 # Limitations
 
-An honest map of what is real, what is simulated, and what is unproven. What comes next is in the [roadmap](../plans/README.md#roadmap). Updated 2026-10-09; this page's roadmap moved on 2026-10-17.
+An honest map of what is real, what is simulated, and what is unproven. What comes next is in the [roadmap](../plans/README.md#roadmap). Updated 2026-10-18 (`feature/live-trend-pipeline` merged: location model and festival calendar for the trend fetcher; co-worker, customers, stock, appointments and plans behind flags); this page's roadmap moved on 2026-10-17.
 
-`main` ships the MVP loop (Business Profile, Brand Assets, Content Ideas, the AI Generator) plus the modules whose flags are on in `src/lib/features.ts`; see [MVP_SCOPE.md](../MVP_SCOPE.md). The Overview, Analytics, Trends, Predict, Competitors, Calendar and Strategist modules are built and live on `feature/*` branches; the rows about them below describe those branches.
+`main` ships the MVP loop (Business Profile, Brand Assets, Content Ideas, the AI Generator) plus the modules whose flags are on in `src/lib/features.ts`; see [MVP_SCOPE.md](../MVP_SCOPE.md). The Overview, Analytics, Predict, Competitors, Calendar and Strategist modules are built and live on `feature/*` branches; the rows about them below describe those branches.
 
 ## What is real today
 
@@ -18,6 +18,10 @@ An honest map of what is real, what is simulated, and what is unproven. What com
 | Cost and provider tracking per stage | Real; list prices in `src/lib/ai/pricing.ts` (models without a published price count as $0) |
 | Provider-agnostic LLM, image and speech layers with key rotation, per-key per-model quotas and model chains | Real (Claude, OpenAI, Gemini; Cloudflare Workers AI; Gemini TTS) |
 | Live trends in Content Ideas (Google Trends RSS, GDELT, Calendarific) matched to each business by one LLM call | Real; runs on Vercel Cron |
+| Business Co-worker brief and chat (flag `coworker`, off) | Real; curated playbooks offline, LLM + optional web search when configured |
+| Customer/patient portal with tips, reminders, prescriptions and an assistant | Real; delivery by link + WhatsApp/SMS deep links |
+| Plans (Starter / Growth / Pro), Stock & Margins, Appointments | Real; no payment integration for plans |
+| Local email/password sign-in for development without Supabase (`LOCAL_AUTH`) | Real for development only |
 | Five-step onboarding (resumable), English and Hindi interface, clinic compliance warnings, doctor and contact facts strip on posts and videos | Real; Hindi unreviewed by a native speaker (see below) |
 | Patient Follow-ups, assisted sending (`retention`): patient list, daily list, wa.me link | Real; the WhatsApp Business API path is built but never run against a live account |
 | Manual Video Studio (`videoEditor`): cut, light, transitions, hook and follow-up cards, MP4 export | Real on ffmpeg; memes and tips not built ([VIDEO_EDITOR](../plans/VIDEO_EDITOR.md)) |
@@ -48,6 +52,12 @@ An honest map of what is real, what is simulated, and what is unproven. What com
 - **Hindi interface is partial, and the newest Hindi is unreviewed.** Onboarding, sign-in, navigation, Create a post (the form, progress, result, change/edit panels and "Your posts" history), Patient Follow-ups (page body, tabs, dialogs, empty states, toasts), Ideas (cards, filters, badges), Brand Assets, the landing page, Settings → Contact, hours & doctors and the Ideas "in season" strip are in Hindi and English (`src/lib/i18n`). Still English: the rest of Settings, the Reel-script tab, the Publish panel and Connections card, and anything the server or the AI writes (quality-check labels and details, "why this picture" notes, Ideas "why" text, API and CSV-import error messages, the landing page's browser title and description, the demo business's sample data). **The Hindi for retention, post, ideas, assets and landing was written by an AI assistant and has not been reviewed by a native speaker**; they are listed in `HI_NEEDS_NATIVE_REVIEW` in `src/lib/i18n/messages/hi.ts` and need a review before customers see them. Hindi text on posts is typeset correctly (sharp/Pango); Satori cannot shape Devanagari.
 - **Clinic advertising rules are a heuristic check that only warns.** Wording patterns drawn from the NMC notice of 06/10/2026 (English and Hindi) flag risky copy in quality check; they miss wording, can flag harmless uses, and are not legal advice.
 - **Posts and videos by registered doctors carry a facts strip** (name, qualification, registration number, contact, "AI-generated") when the workspace has a ruleset or contact details. On a post it sits under the image. On a video the "AI-generated" mark is on screen throughout, and the doctor/contact strip appears over the closing card (about 3 s), so the doctor's identity is not on screen during the earlier scenes. The strip wraps a long doctor line onto a second row, and it has been verified with real ffmpeg renders but not on a phone screen or through the Shotstack renderer (its edit is unit-tested only). Quality check warns when the ruleset needs either element and the video lacks it.
+- **Customer messaging is pull-based.** Customers see messages when they open their link; the business notifies them with a WhatsApp/SMS deep link from its own phone. Automatic push needs the WhatsApp Business (Cloud) API and approved templates (retention has the start of that path).
+- **Portal tokens are stored as-is** (like a share link) so the business can re-copy the link. Rotate a link if it was sent to the wrong person. Hashing tokens would mean links can be shown only once.
+- **The portal rate limit is per process.** Multi-instance deployments need a shared store.
+- **Prescriptions are delivered, not signed.** They are records of what the practitioner wrote; a digitally signed e-prescription (and ABDM integration) is a follow-up.
+- **Plans have no payments.** With the `plans` flag on, owners could switch plans freely in `/plan`; it stays off until billing exists.
+- **Trend location and calendar data are partly approximate.** The 2026/27 festival dates in `data/local-events` were curated by hand and should be checked against a panchang or an official holiday list; the PIN table is prefix-level (most PINs resolve to their state and about 65 metro prefixes to a city) until the official directory is imported (`npm run trends:import-pincodes`).
 - **Predictor is heuristic** (`feature/predict`). Directionally right and explainable, but not trained on outcomes yet.
 - **Not visually regression-tested.** Verification covers typecheck, lint, unit and offline end-to-end tests, builds and live runs, not screenshots.
 

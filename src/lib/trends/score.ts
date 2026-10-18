@@ -10,13 +10,13 @@ import type { TrendSignal } from "@/lib/types";
 const HOUR = 3_600_000;
 
 /** Freshness half-life in hours. Topics decay from when they leave the Google feed; news from when it was first seen. */
-export const HALF_LIFE_HOURS = { topic: 24, news: 24, demand: 72 } as const;
+export const HALF_LIFE_HOURS = { topic: 24, news: 24, demand: 72, local: 12 } as const;
 
 /** Seasonal content is worth planning this many days ahead of the event. */
 export const SEASONAL_LEAD_DAYS = 21;
 
 /** Share of businesses already posting on a kind of trend (no measured data yet). */
-export const DEFAULT_COMPETITION = { topic: 55, news: 40, seasonal: 65, demand: 50 } as const;
+export const DEFAULT_COMPETITION = { topic: 55, news: 40, seasonal: 65, demand: 50, local: 35 } as const;
 
 /**
  * Highest traffic index a source can reach. YouTube reports view counts (millions for a chart
@@ -83,6 +83,17 @@ export function scoreSignal(signal: TrendSignal, now: Date): SignalScore {
     };
   }
 
+  if (signal.kind === "local") {
+    // Weather and air: as strong as the condition (stored as traffic, 0-100), gone half a day after the last reading.
+    const freshness = 0.5 ** (Math.max(hoursSinceSeen, 0) / HALF_LIFE_HOURS.local);
+    return {
+      trendScore: Math.round(clamp(signal.traffic, 0, 100) * freshness),
+      growthRate: ageHours < 24 ? 50 : 15,
+      competition: DEFAULT_COMPETITION.local,
+      freshness,
+      history: presenceHistory(signal, now, clamp(signal.traffic, 0, 100)),
+    };
+  }
   if (signal.kind === "news") {
     const freshness = 0.5 ** (Math.max(ageHours, 0) / HALF_LIFE_HOURS.news);
     return {

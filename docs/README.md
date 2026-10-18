@@ -38,7 +38,11 @@ See the [status board and roadmap](plans/README.md).
 [Generation tooling](research/GENERATION_TOOLING.md) · [Trend sources](research/TREND_SOURCES.md) · [Platform data sources](research/DATA_SOURCES.md)
 
 ## History — `history/`
-[Build log](history/BUILD_LOG.md)
+[Build log](history/BUILD_LOG.md) · [Trend pipeline audit](history/TREND_PIPELINE_AUDIT.md) (the teammate branch's starting point; its pipeline stays on `feature/live-trend-pipeline`)
+
+## Sales — `sales/`
+- [Sitare for Clinics](sales/CLINICS.md): pitch, plans, feature status, demo script
+- [Sitare for Businesses](sales/BUSINESSES.md): pitch, plans, feature status, demo script
 
 ## Where does a new fact go?
 

@@ -24,6 +24,14 @@ Sign-up and sign-in use Supabase Auth (email + password). Signing in, onboarding
 | `SUPABASE_SERVICE_ROLE_KEY` | unset | Server-only key for Supabase Storage (asset files). Never expose it to the browser. |
 | `NEXT_PUBLIC_GOOGLE_AUTH` | unset | Set to `true` to show "Continue with Google" on the sign-in page. Enable the Google provider in the Supabase project first and add `<site>/auth/callback` to its redirect URLs. |
 
+**Local development sign-in (no Supabase).** For development without a Supabase project, email/password accounts can be kept in a local file instead. Not a production auth system.
+
+| Variable | Default | Description |
+|---|---|---|
+| `LOCAL_AUTH` | auto | Email/password accounts stored in `.data/local-auth.json` (scrypt) with a signed httpOnly cookie. Auto = on when `NEXT_PUBLIC_SUPABASE_URL` is unset and `NODE_ENV` is not `production`; `true`/`false` forces it. |
+| `LOCAL_AUTH_SECRET` | random, stored in the auth file | HMAC secret for the session cookie. |
+| `LOCAL_AUTH_FILE` | `.data/local-auth.json` | Where local accounts are stored. |
+
 The sign-in page also offers an emailed one-tap link (Supabase magic link; it needs the project's email sending set up and `<site>/auth/callback` in the redirect URLs). Phone OTP is not offered: SMS costs money and India requires DLT registration.
 
 The interface language (English or Hindi) is a cookie (`sitare-locale`) set from the first onboarding screen or the language switcher; without it the browser's `Accept-Language` decides.
@@ -63,11 +71,13 @@ different vendors. Code lives in `src/lib/ai/image/`.
 
 | Variable | Default | Description |
 |---|---|---|
-| `IMAGE_PROVIDER` | auto | `cloudflare` or `mock`. If unset, Cloudflare is used when its credentials exist, otherwise the mock. |
+| `IMAGE_PROVIDER` | auto | `cloudflare`, `huggingface` or `mock`. If unset: Cloudflare when its credentials exist, then Hugging Face when `HF_TOKEN` is set, otherwise the mock. |
 | `IMAGE_MODEL` | per provider | Cloudflare default: `@cf/black-forest-labs/flux-2-klein-4b` (Apache 2.0, honours width/height). `@cf/black-forest-labs/flux-1-schnell` is cheaper but always 1024×1024. |
 | `CLOUDFLARE_ACCOUNT_ID` | unset | Workers AI account id (dashboard → Workers AI → *Use REST API*). |
 | `CLOUDFLARE_API_TOKEN` | unset | API token with the *Workers AI* permission. |
 | `CLOUDFLARE_AI_BASE_URL` | `https://api.cloudflare.com/client/v4/accounts/{id}/ai/run` | Optional override, e.g. a Cloudflare AI Gateway URL. The model id is appended. |
+| `HF_TOKEN` | unset | Hugging Face access token (free account). Optional: the default Space also runs anonymously within a small ZeroGPU quota (a few images); the token raises it. |
+| `HF_IMAGE_SPACE` | `black-forest-labs/FLUX.1-schnell` | Gradio Space (id or URL) with an `/infer(prompt, seed, randomize_seed, width, height, steps)` endpoint. WebP output is converted to PNG with sharp. |
 | `IMAGE_FALLBACK_TO_MOCK` | value of `AI_FALLBACK_TO_MOCK` | When `false`, image provider errors are thrown instead of returning the gradient mock. |
 
 The Workers AI free plan includes 10,000 neurons/day: roughly 60 FLUX.2 klein 4B images at
@@ -292,10 +302,22 @@ See `docs/reference/ARCHITECTURE.md` → *Trend ingestion*.
 | Variable | Default | Description |
 |---|---|---|
 | `CRON_SECRET` | unset | Required by `/api/cron/trends/*`. Vercel Cron sends it as `Authorization: Bearer …` automatically when the variable is set on the project. Unset = the routes always answer 401. |
-| `TRENDS_DEFAULT_COUNTRY` | `IN` | Country whose trends are fetched (ISO 3166-1 alpha-2). Indian state regions are added from workspace locations only when this is `IN`. |
-| `CALENDARIFIC_API_KEY` | unset | Enables festival and holiday signals (free tier: 500 calls/month, attribution required). Unset = the calendar source is skipped. |
+| `TRENDS_DEFAULT_COUNTRY` | `IN` | Country whose trends are fetched (ISO 3166-1 alpha-2). Indian state and city regions are added from workspace service areas (or free-text locations) only when this is `IN`. |
+| `CALENDARIFIC_API_KEY` | unset | Enables official holiday signals (free tier: 500 calls/month, attribution required). Unset = that source is skipped; Sitare's own festival calendar (`festivals`) works without it. |
 | `TRENDS_GDELT_MAX_QUERIES` | `4` | News queries (one per industry) per fetch run. GDELT allows one request every 5 seconds, so each extra query adds ~5.5 s; queries that would run past the fetch run's 40 s budget are not started. |
-| `TRENDS_GOOGLE_DISABLED` / `TRENDS_GDELT_DISABLED` | unset | Set to `true` to switch a source off. |
+| `TRENDS_GDELT_ENABLED` | unset | Opt-in: GDELT answers HTTP 429 to most clients; Google News covers the same need. |
+| `YOUTUBE_API_KEY` | unset | Turns the YouTube `mostPopular` source on (1 quota unit per call). |
+| `TRENDS_GOOGLE_DISABLED`, `TRENDS_GOOGLE_NEWS_DISABLED`, `TRENDS_AUTOCOMPLETE_DISABLED`, `TRENDS_REDDIT_DISABLED`, `TRENDS_YOUTUBE_DISABLED`, `TRENDS_FESTIVALS_DISABLED`, `TRENDS_WEATHER_DISABLED` | unset | Set to `true` to switch a source off. |
+
+### Co-worker, customers and demo writes
+
+| Variable | Default | Description |
+|---|---|---|
+| `WEB_SEARCH_PROVIDER` | auto | `tavily`, `brave` or `none`. If unset, the first provider with a key is used, else none. Used by the Business Co-worker; without it the co-worker relies on the curated industry playbooks and workspace data. |
+| `TAVILY_API_KEY` | unset | Tavily search API key (free tier available). |
+| `BRAVE_SEARCH_API_KEY` | unset | Brave Search API subscription token. |
+| `NEXT_PUBLIC_SITE_URL` | request origin | Public base URL used in customer portal links (`/c/<token>`) sent over WhatsApp/SMS. Set it in production behind proxies. |
+| `SITARE_DEMO_GENERATION` | auto | `true`/`false`: whether demo visitors may use the write-type features that only touch in-memory data (co-worker, customers, stock, appointments, plan switching; all behind flags that are off for the MVP). Auto = allowed only while the in-memory dataset is active. |
 
 ### Runtime
 
@@ -389,4 +411,5 @@ All are cleared by *Settings → Data → Reset local data*.
 
 | Cookie | Purpose |
 |---|---|
+| `sitare_local_session` | Local development sign-in only (`LOCAL_AUTH`): `userId.expiry.hmac`, httpOnly, 30 days. |
 | `sitare_mode` | Set to `demo` by `/demo`; the shell shows the Demo badge. No authentication is attached to it in the MVP. |

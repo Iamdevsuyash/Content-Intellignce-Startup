@@ -31,12 +31,12 @@ export function AppShell({ workspace, identity, mode, user, role, memberships = 
     <IdentityProvider identity={identity}>
       <div className="flex h-dvh w-full overflow-hidden bg-background">
         <div className="hidden lg:block">
-          <Sidebar role={role} collapsed={collapsed} onToggle={toggle} />
+          <Sidebar workspace={workspace} role={role} collapsed={collapsed} onToggle={toggle} />
         </div>
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
           <SheetContent side="left" className="w-64 p-0" showCloseButton={false}>
             <SheetTitle className="sr-only">Navigation</SheetTitle>
-            <Sidebar role={role} collapsed={false} onToggle={toggle} onNavigate={() => setMobileOpen(false)} className="w-full" />
+            <Sidebar workspace={workspace} role={role} collapsed={false} onToggle={toggle} onNavigate={() => setMobileOpen(false)} className="w-full" />
           </SheetContent>
         </Sheet>
 

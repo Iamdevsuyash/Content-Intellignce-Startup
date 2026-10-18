@@ -1,4 +1,4 @@
-import type { Industry, Workspace } from "@/lib/types";
+import type { Industry, Workspace, WorkspaceLocation } from "@/lib/types";
 
 /**
  * Search vocabulary per industry, used to ask news sources for domain stories and as the offline
@@ -27,13 +27,18 @@ export interface TopicQuery {
   places: string[];
 }
 
-/** One query per distinct industry across the given workspaces, with the cities they operate in. */
-export function topicQueries(workspaces: Pick<Workspace, "industry" | "location">[]): TopicQuery[] {
+/**
+ * One query per distinct industry across the given workspaces, with the cities they operate in:
+ * the city of the service area when there is one (`areas`, by workspace id), else the first part of
+ * the free-text location.
+ */
+export function topicQueries(workspaces: Pick<Workspace, "id" | "industry" | "location">[], areas: ReadonlyMap<string, Pick<WorkspaceLocation, "cityCanonical">> = new Map()): TopicQuery[] {
   const industries = [...new Set(workspaces.map((w) => w.industry))];
+  const cityFor = (w: Pick<Workspace, "id" | "location">) => areas.get(w.id)?.cityCanonical.toLowerCase() || cityOf(w.location);
   return industries.map((topic) => ({
     topic,
     terms: INDUSTRY_TERMS[topic] ?? [topic.replace(/-/g, " ")],
-    places: [...new Set(workspaces.filter((w) => w.industry === topic).map((w) => cityOf(w.location)).filter(Boolean))],
+    places: [...new Set(workspaces.filter((w) => w.industry === topic).map(cityFor).filter(Boolean))],
   }));
 }
 

@@ -189,6 +189,72 @@ All routes are scoped to the workspace; writes need a signed-in member or owner 
 - `POST /api/retention/send` `{contactId, kind, language, message}`: sends through the configured WhatsApp Business API provider (opt-in; `503` when `WHATSAPP_PROVIDER` is not set up). Needs a signed-in member or owner. Returns `201 {outreach, usedTemplate}`; `usedTemplate` means an approved template's wording was sent instead of `message`. Every attempt is recorded in `RetentionOutreach` (channel `whatsapp-api`), including the ones it refuses: `409` opted out or still in the cooldown for that kind, `422` consent not recorded or the text fails the workspace's compliance check (a blocked attempt is logged with status `blocked` and does not start a cooldown), `502` the provider rejected or could not send it (logged `failed` with the reason), `404` unknown contact.
 - `POST /api/retention/webhook`: called by the WhatsApp provider, not the browser; no session. The provider's signature (Twilio: `X-Twilio-Signature`, HMAC-SHA1 over the URL in `WHATSAPP_WEBHOOK_URL` plus the sorted form parameters) is verified before anything is read; a call that fails verification gets `403` and changes nothing. Delivery states (queued, sent, delivered, read, failed) update the row with that provider message id, moving only forward; an inbound STOP, UNSUBSCRIBE, CANCEL and similar (also Hindi) opts the sender's phone number out in every workspace. Answers `200` with an empty `<Response/>`; `404` when the flag or provider is off, `500` on a store error so the provider retries.
 
+## Service area
+
+Where a business's customers are, for local trends in Content Ideas (`src/lib/trends/location`). Onboarding's contact step seeds an unconfirmed area from the PIN code and city; Settings confirms it.
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| `GET` | `/api/location/pincode?pin=411038` | — | PIN → state, district, city, coordinates, nearby localities, default customer languages. Needs a signed-in user (or demo), not a workspace, so onboarding can use it. `400` bad PIN, `404` unknown |
+| `GET` | `/api/workspace/location` | — | `{ location, confirmed }`: the stored service area, or an unconfirmed draft from `Workspace.location` |
+| `PUT` | `/api/workspace/location` | `{ pincode?, stateCode?, city?, district?, locality?, languages?, serviceRadiusKm?, lat?, lng? }` | Saves and confirms the service area and keeps `Workspace.location` in step. `400` without a PIN or a city and state |
+
+## Business co-worker (flag `coworker`)
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| `GET` | `/api/coworker/brief` | — | Latest brief; builds one if none exists (or a build died) |
+| `POST` | `/api/coworker/brief` | — | Rebuild in the background (`202`) |
+| `POST` | `/api/coworker/chat` | `{ messages: [{role, content}], web? }` | `{ reply, sources }` |
+
+## Customers and the customer assistant
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| `GET` | `/api/customers` | — | List with `portalUrl`, `unread`, `lastMessageAt` |
+| `POST` | `/api/customers` | `{ name, phone?, email?, notes?, tags?, consent: true, consentNote? }` | Consent is required |
+| `GET` | `/api/customers/[id]` | — | `{ customer, messages }`; marks the customer's messages read |
+| `PATCH` | `/api/customers/[id]` | any of the create fields; `consent: false` withdraws | |
+| `DELETE` | `/api/customers/[id]` | — | Erases the customer and their messages |
+| `POST` | `/api/customers/[id]/messages` | `{ kind: "tip"\|"reminder"\|"note", title, body }` or `{ kind: "prescription", prescription: { doctorName, registrationNumber, diagnosis?, items[], advice?, followUp? } }` | `403` without consent; prescriptions only for healthcare. Returns WhatsApp/SMS/email share links |
+| `POST` | `/api/customers/[id]/rotate-link` | — | New portal token |
+| `POST` | `/api/customers/tips` | `{ topic, customerId?, kind? }` | AI draft only; nothing is sent |
+| `POST` | `/api/customers/broadcast` | `{ kind, title, body, customerIds?, tag? }` | `{ sent, skippedNoConsent }` |
+| `GET`/`PUT` | `/api/assistant/settings` | `{ enabled?, name?, greeting?, instructions? }` | |
+| `GET` | `/api/portal/[token]` | — | Public, token-authenticated portal view (no private notes) |
+| `POST` | `/api/portal/[token]` | `{ message }` | Assistant reply; 10 messages/min per link; emergencies get a fixed 112/108 reply |
+
+Write endpoints accept signed-in members (not viewers); demo visitors may use them while the in-memory dataset is active. These customers are separate from the retention contacts above (`/api/retention`, flag `retention`).
+
+## Plans
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| `GET` | `/api/plan` | — | `{ plan, segment, plans }` |
+| `PUT` | `/api/plan` | `{ plan: "starter"\|"growth"\|"pro" }` | Owner (or demo). No payment integration yet |
+
+Routes for plan-gated features return **402** with an upgrade message when the plan lacks the feature (see `src/lib/plans.ts`). Plans are separate from the product module flags in `src/lib/features.ts`.
+
+## Stock & margins (plan feature `stock`)
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| `GET` | `/api/stock` | — | `{ analyses: [{ product, quotes, best, verdict, reason, monthlyProfit, switchSaving, reorder, expiry }], summary }` |
+| `POST` | `/api/stock` | `{ name, mrp, sellingPrice, category?, unit?, stock?, reorderLevel?, monthlySales?, expiryDate? }` | Create item |
+| `PATCH` | `/api/stock/[id]` | any item field | |
+| `POST` | `/api/stock/[id]` | `{ id?, supplier, costPrice, schemeBuy?, schemeFree?, discountPct?, creditDays?, minOrderQty?, phone?, notes? }` | Add (or update with `id`) a supplier quote |
+| `DELETE` | `/api/stock/[id]` | — | Delete item; `?quote=<id>` deletes one quote |
+
+## Appointments (plan feature `appointments`)
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| `GET` | `/api/appointments?from&to` | — | `{ appointments (with customer name/phone), stats, followUps }` |
+| `POST` | `/api/appointments` | `{ customerId, startsAt, service?, durationMin?, status?, followUpOn?, notes? }` | |
+| `PATCH` | `/api/appointments/[id]` | any field | e.g. `{ status: "no-show" }` |
+| `POST` | `/api/appointments/[id]` | — | Marks reminded; returns `{ text, whatsapp }` link. Needs consent + phone |
+| `DELETE` | `/api/appointments/[id]` | — | |
+
 ## Other routes
 
 | Route | Behaviour |

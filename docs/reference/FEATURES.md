@@ -1,8 +1,10 @@
 # Sitare — Feature Reference
 
 > **MVP scope:** `main` ships `/onboarding`, `/settings`, `/assets`, `/ideas`, `/generator` and `/editor`. `/retention`
-> and publishing are built on `main` but off behind their flags. The Overview, Analytics, Trends, Predict, Competitors,
-> Calendar and Strategist routes below live on `feature/*` branches; see [MVP_SCOPE.md](../MVP_SCOPE.md).
+> and publishing are built on `main` but off behind their flags, and so are `/coworker`, `/customers`, `/appointments`,
+> `/stock` and `/plan` (flags `coworker`, `customers`, `appointments`, `stock`, `plans`; inside them, access also
+> depends on the plan, `src/lib/plans.ts`). The Overview, Analytics, Predict, Competitors, Calendar and Strategist routes below live on
+> `feature/*` branches; see [MVP_SCOPE.md](../MVP_SCOPE.md).
 > Retention and the video editor are described in their plans ([RETENTION](../plans/RETENTION.md), [VIDEO_EDITOR](../plans/VIDEO_EDITOR.md)), not in this page.
 
 Route-by-route description of what was built, the data it uses, and the AI endpoints it calls. All routes work in Demo Mode without a database or API key.
@@ -69,6 +71,28 @@ Route handler that sets the `sitare_mode=demo` cookie and redirects to `/dashboa
 - Output (`POST /api/ai/generate`): hook (+ alternative hooks to swap in), content idea, reel script, scene breakdown table, caption, hashtags, CTA, predicted score. Copy buttons, copy all, regenerate, predict, add to calendar; session history.
 - Optimize tab (`POST /api/ai/optimize`): paste content + goal → optimized version, changes (what/why), hook options, hashtags, score before → after.
 
+## `/coworker` — Business Co-worker
+- The brief is built the first time the page asks for it (`GET /api/coworker/brief`) and rebuilt with Refresh.
+- Brief: summary, trends coming in the field (with sources when web search is configured), pre-packed products worth stocking, competitive moves with priorities (tick off as done), a Mon–Sat plan, post ideas (open the Generator) and customer-tip ideas (open Customers). Refresh rebuilds it.
+- Chat about trends, stock, competitors, pricing or customer messages; replies cite web sources when used.
+
+## `/customers` — Customers / Patients
+- Customer list with consent status and unread counts; add with recorded consent; private notes for personalisation.
+- Send AI-drafted (reviewed) tips, reminders, notes and — for clinics — structured prescriptions with the doctor's registration number. After sending: WhatsApp / SMS / email links to notify them.
+- "Send to all" broadcast (consented only, optional tag filter); assistant settings (on/off, name, greeting, rules); rotate a link; withdraw consent; delete (erases data).
+- Each customer's private page `/c/<token>` (public, token-authenticated, `noindex`): their prescriptions, tips and reminders in the business's colours, and a chat with the business's assistant.
+
+## `/appointments` — Appointments
+- KPI tiles: today, no-show rate (30 days), reminders needed in 48 h, follow-ups due.
+- Day-grouped list with status picker and one-tap **Remind** (opens WhatsApp with a prefilled message; marked "Reminded"). "Did they come?" prompt for past open visits. Follow-ups due with **Invite**. New appointment dialog.
+
+## `/stock` — Stock & Margins (Pharmacy Stock for clinics)
+- KPI tiles: profit per month, "you could save" by switching suppliers, reorder count, expiring items.
+- Item table with best buy, true margin, monthly profit, stock/expiry flags and verdict; expand for the supplier comparison, add quotes, update stock and sales. One WhatsApp order button per best supplier for items to reorder.
+
+## `/plan` — Plans
+- Three plan cards per segment with included features; `?feature=` highlights the plan that unlocks it. Locked sidebar items and gated pages link here.
+
 ## `/strategist` — Sitare AI Strategist
 - Chat UI with markdown rendering (safe React renderer), typing indicator, suggestion chips for the core questions, `?q=` auto-send, localStorage-persisted conversation, New chat.
 - Context panel with 30-day stats and top trend; every reply shows the provider badge. Backed by `POST /api/ai/chat`.
@@ -76,6 +100,7 @@ Route handler that sets the `sitare_mode=demo` cookie and redirects to `/dashboa
 ## `/settings`
 - Workspace profile (read-only in demo).
 - **AI Provider**: choose auto / Claude / OpenAI / Gemini / mock, model, API key(s) (comma-separated pool for rotation), base URL; saved in the browser and sent per request; "Test connection"; live view of the server-side configuration (`GET /api/ai/config`, keys masked).
+- **Service area** (local trends for Content Ideas): PIN code, city, locality, customer languages and radius, seeded from onboarding; shows whether it is confirmed (`GET|PUT /api/workspace/location`).
 - Data: dataset summary and "Reset local data" (dialog-confirmed).
 - Appearance: dark/light toggle (dark default).
 
@@ -95,8 +120,12 @@ Route handler that sets the `sitare_mode=demo` cookie and redirects to `/dashboa
 | `/api/ai/config` | GET/POST | — | config description / connection test |
 | `/api/calendar` | GET/POST/DELETE | CalendarItem \| CalendarItem[] / `{id}` | items |
 | `/api/competitors` | GET/POST/DELETE | add input / `{id}` | competitors |
-| `/api/generations` | GET/POST | — / `{topic, platform?, tone?, notes?, assetIds?}` | ContentGeneration[] / queued ContentGeneration (202) |
+| `/api/generations` | GET/POST | — / `{format?, topic, platform?, tone?, notes?, assetIds?}` | ContentGeneration[] / queued ContentGeneration (202) |
 | `/api/generations/[id]` | GET | — | ContentGeneration (poll) |
 | `/api/generations/[id]/regenerate` | POST | `{fromStage?, feedback?, edits?, differentPhoto?}` | new version (202) |
+| `/api/workspace/location` | GET/PUT | — / service area | `{location, confirmed}` |
+| `/api/coworker/brief`, `/api/coworker/chat` | GET/POST | — / `{messages, web?}` | CoworkerBrief / `{reply, sources}` |
+| `/api/customers/*`, `/api/assistant/settings`, `/api/portal/[token]` | various | see [API.md](API.md) | customers, messages, portal |
+| `/api/plan`, `/api/stock/*`, `/api/appointments/*` | various | see [API.md](API.md) | plans, stock analyses, appointments |
 
 Every AI response is `{ data, meta: { provider, model, mock, latencyMs, fallbackReason? } }`. Provider overrides travel in the `x-sitare-ai-*` headers.

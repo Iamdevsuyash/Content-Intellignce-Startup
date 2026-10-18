@@ -24,7 +24,7 @@ export async function GET(req: Request) {
 /** Multipart upload: `file` (PNG/JPEG/WebP), `type`, optional `description` and comma-separated `tags`. */
 export async function POST(req: Request) {
   try {
-    const { workspaceId } = await resolveWorkspaceFromRequest(req, { requireWrite: true });
+    const { workspaceId } = await resolveWorkspaceFromRequest(req, { requireWrite: true, allowDemoWrite: true });
 
     let form: FormData;
     try {

@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { DEMO_WORKSPACE_ID, getRepository } from "@/lib/data";
 import { getSessionMode } from "@/lib/demo/mode";
+import { LOCAL_SESSION_COOKIE, localAuthEnabled, readSessionToken } from "./local";
 import type { ActiveWorkspaceContext, User, WorkspaceRole } from "@/lib/types";
 
 export const WORKSPACE_COOKIE = "sitare_workspace_id";
@@ -13,6 +14,12 @@ export const WORKSPACE_COOKIE = "sitare_workspace_id";
  * syncing their record with the PostgreSQL User table.
  */
 export async function getCurrentUser(): Promise<User | null> {
+  if (localAuthEnabled()) {
+    const local = readSessionToken((await cookies()).get(LOCAL_SESSION_COOKIE)?.value);
+    if (!local) return null;
+    const repo = await getRepository();
+    return repo.upsertUser({ id: local.id, email: local.email, fullName: local.fullName ?? local.email.split("@")[0] });
+  }
   try {
     const supabase = await createClient();
     const {

@@ -133,3 +133,91 @@ model ChatMessage {
 
   @@index([workspaceId, createdAt])
 }
+
+// Live trend pipeline (src/lib/trend-intel): scans, shared source cache and health, festival
+// calendar, workspace service areas, and the logging behind adaptive source weights.
+
+model CoworkerBrief {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  status      String    @default("generating")
+  content     Json?
+  sources     Json      @default("[]")
+  provider    String?
+  error       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([workspaceId, createdAt])
+}
+
+/// Daily health counters per trend source and region (src/lib/trends/health.ts).
+model SourceHealthDaily {
+  id              String   @id @default(cuid())
+  source          String
+  region          String
+  day             String
+  attempts        Int      @default(0)
+  ok              Int      @default(0)
+  empty           Int      @default(0)
+  error           Int      @default(0)
+  http429         Int      @default(0)
+  latencySamples  Json     @default("[]")
+  p50Ms           Int      @default(0)
+  p95Ms           Int      @default(0)
+  itemCount       Int      @default(0)
+  updatedAt       DateTime @updatedAt
+
+  @@unique([source, region, day])
+  @@index([day])
+}
+
+/// Festivals and local events (festivals trend source). Global data: curated in data/local-events, extendable here.
+model LocalEvent {
+  id               String   @id
+  name             String
+  aliases          String[]
+  kind             String
+  states           String[]
+  cities           String[]
+  startDate        String
+  endDate          String
+  year             Int
+  leadDays         Int
+  peakDays         Int
+  industryAffinity Json
+  /// "celebration" | "solemn" (solemn: safe to mention, never promotional)
+  sensitivity      String   @default("celebration")
+  source           String
+  updatedAt        DateTime @updatedAt
+
+  @@index([year, startDate])
+}
+
+/// Service area of a workspace: where its customers are, for local trends (src/lib/trends/location).
+/// `Workspace.location` stays as the free-text original.
+model WorkspaceLocation {
+  id                String    @id @default(cuid())
+  workspaceId       String
+  workspace         Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  isPrimary         Boolean   @default(true)
+  countryCode       String    @default("IN")
+  stateCode         String
+  stateName         String
+  district          String?
+  city              String
+  cityCanonical     String
+  locality          String?
+  pincode           String?
+  lat               Float?
+  lng               Float?
+  geoSource         String    @default("manual")
+  customerLanguages String[]
+  serviceRadiusKm   Int       @default(10)
+  confirmedAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([workspaceId, isPrimary])
+}

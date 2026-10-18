@@ -37,7 +37,9 @@ How a post or video is made: **script → storyboard → asset selection → ima
 **Next**
 - Prove publishing live: run the Ayrshare adapter against a real account and try the Publish panel in a browser; direct Instagram/YouTube adapters; calibrate the predictor from outcomes.
 
-**Optional modules** — Patient Follow-ups, publishing and the performance sync are built on `main` but off for the MVP (flags `retention`, `publishing`, `performance` in `src/lib/features.ts`). Overview dashboard, Analytics, Trends, Predict Performance, Competitors, Content Calendar and AI Strategist are kept off `main`: each lives on its own `feature/*` branch behind a flag and merges back cleanly; see [docs/MVP_SCOPE.md](docs/MVP_SCOPE.md).
+**Optional modules** — Patient Follow-ups, publishing and the performance sync are built on `main` but off for the MVP (flags `retention`, `publishing`, `performance` in `src/lib/features.ts`). Overview dashboard, Analytics, Predict Performance, Competitors, Content Calendar and AI Strategist are kept off `main`: each lives on its own `feature/*` branch behind a flag and merges back cleanly; see [docs/MVP_SCOPE.md](docs/MVP_SCOPE.md).
+
+**From `feature/live-trend-pipeline`** (merged 2026-10-18) — local trends for Content Ideas: a confirmed service area per business (PIN code → state, city, customer languages, set in onboarding and Settings), and the festival calendar, local weather, state-level search trends and source health added to the trend fetcher (`src/lib/trends`). The same branch brought the Business Co-worker, Customers / Patients with a private portal and assistant, Appointments, Stock & Margins and Starter / Growth / Pro plans, all off for the MVP (flags `coworker`, `customers`, `appointments`, `stock`, `plans`), a Hugging Face image provider and a local sign-in for development without Supabase.
 
 Verification: typecheck, lint and **656 tests in 185 suites** pass (`npm run check`), including real ffmpeg video renders; live runs on Gemini + Cloudflare FLUX.2 klein. Details in [docs/guides/TESTING.md](docs/guides/TESTING.md); known gaps in [docs/reference/LIMITATIONS.md](docs/reference/LIMITATIONS.md).
 
@@ -89,6 +91,7 @@ Without a model key every AI step uses a deterministic offline mock, so the whol
 | [docs/plans/README.md](docs/plans/README.md) | See every plan's status and the roadmap (generation, video, editor, onboarding, retention) |
 | [docs/research/](docs/research) | Read the research behind the tool, data-source and trend-source choices |
 | [docs/history/BUILD_LOG.md](docs/history/BUILD_LOG.md) | See how the product was built, step by step |
+| [docs/sales/](docs/sales) | Pitch, plans, feature status and demo script for clinics and businesses |
 | [Details.txt](Details.txt) | Read the original product specification |
 
 ---
@@ -135,7 +138,7 @@ src/components     ui (shadcn), layout, shared, and one folder per feature
 src/lib/ai         LLM, image and speech abstractions, quotas, AI services
 src/lib/pipeline   Generation stages, orchestrator, composer
 src/lib/video      VideoTimeline renderers (ffmpeg, Shotstack), subtitles
-src/lib/trends     Trend sources, ingestion, scoring, matching
+src/lib/trends     Trend fetcher (cron): sources, ingestion, scoring, matching for Content Ideas
 src/lib            also: auth, data repositories, storage, analytics, scoring, demo data
 prisma             Schema, migrations, seed
 tests              Unit and offline end-to-end tests (Node test runner)

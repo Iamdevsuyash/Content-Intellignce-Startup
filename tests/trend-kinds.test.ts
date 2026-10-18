@@ -85,10 +85,11 @@ describe("source registry", () => {
     }
   });
 
-  it("has unique ids, with GDELT last", () => {
+  it("has unique ids, with GDELT last and weather after news and local search", () => {
     const ids = TREND_SOURCES.map((s) => s.id);
     assert.equal(new Set(ids).size, ids.length);
     assert.equal(ids.at(-1), "gdelt");
+    assert.ok(ids.indexOf("weather") > ids.indexOf("google_news") && ids.indexOf("weather") > ids.indexOf("autocomplete"));
     for (const id of ["google_trends", "google_news", "autocomplete", "reddit", "youtube"]) assert.ok(ids.includes(id as never), id);
   });
 
@@ -96,7 +97,7 @@ describe("source registry", () => {
     delete process.env.YOUTUBE_API_KEY;
     delete process.env.TRENDS_GDELT_ENABLED;
     const enabled = (id: string) => TREND_SOURCES.find((s) => s.id === id)!.enabled();
-    assert.ok(enabled("google_trends") && enabled("google_news") && enabled("autocomplete") && enabled("reddit"));
+    assert.ok(enabled("google_trends") && enabled("google_news") && enabled("autocomplete") && enabled("reddit") && enabled("festivals") && enabled("weather"));
     assert.ok(!enabled("youtube") && !enabled("gdelt"));
     process.env.YOUTUBE_API_KEY = "k";
     process.env.TRENDS_GDELT_ENABLED = "true";

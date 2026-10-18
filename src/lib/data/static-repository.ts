@@ -2,6 +2,22 @@ import { DEMO_WORKSPACE_ID, getDemoDataset } from "@/lib/demo/seed";
 import { mergeDetails } from "@/lib/workspace/details";
 import {
   DEFAULT_BRAND,
+  type Appointment,
+  type AppointmentInput,
+  type AppointmentUpdate,
+  type Product,
+  type ProductInput,
+  type SupplierQuote,
+  type SupplierQuoteInput,
+  type AssistantSettings,
+  type AssistantSettingsUpdate,
+  type CoworkerBrief,
+  type CoworkerBriefUpdate,
+  type Customer,
+  type CustomerInput,
+  type CustomerMessage,
+  type CustomerMessageInput,
+  type CustomerUpdate,
   DEFAULT_DETAILS,
   type Asset,
   type AssetInput,
@@ -14,6 +30,8 @@ import {
   type GenerationCreate,
   type GenerationUpdate,
   type LiveTrendInput,
+  type LocalEvent,
+  type SourceHealthDay,
   type Post,
   type Publication,
   type PublicationCreate,
@@ -29,9 +47,13 @@ import {
   type User,
   type Workspace,
   type WorkspaceInput,
+  type WorkspaceLocation,
+  type WorkspaceLocationInput,
   type WorkspaceRole,
   type WorkspaceUpdate,
 } from "@/lib/types";
+import { demoCustomers } from "./demo-customers";
+import { demoAppointments, demoStock } from "./demo-stock";
 import type { Repository } from "./repository";
 
 /**
@@ -56,14 +78,44 @@ export class StaticRepository implements Repository {
   private trendSignals: TrendSignal[] = [];
   private liveTrends = new Map<string, Trend[]>();
   private idCounter = 0;
+  private briefs = new Map<string, CoworkerBrief[]>();
+  private workspaceLocations = new Map<string, WorkspaceLocation>();
+  private localEvents = new Map<string, LocalEvent>();
+  private sourceHealth = new Map<string, SourceHealthDay>();
+  private customers = new Map<string, Customer[]>();
+  private customerMessages = new Map<string, CustomerMessage[]>();
+  private assistant = new Map<string, AssistantSettings>();
+  private customersSeeded = false;
+  private products = new Map<string, Product[]>();
+  private quotes = new Map<string, SupplierQuote[]>();
+  private appointments = new Map<string, Appointment[]>();
+  private stockSeeded = false;
+
+  private seedStock() {
+    if (this.stockSeeded) return;
+    this.stockSeeded = true;
+    this.seedCustomers();
+    const { products, quotes } = demoStock(DEMO_WORKSPACE_ID);
+    this.products.set(DEMO_WORKSPACE_ID, products);
+    this.quotes.set(DEMO_WORKSPACE_ID, quotes);
+    this.appointments.set(DEMO_WORKSPACE_ID, demoAppointments(DEMO_WORKSPACE_ID));
+  }
+
+  /** Demo patients for the demo workspace, created on first access. */
+  private seedCustomers() {
+    if (this.customersSeeded) return;
+    this.customersSeeded = true;
+    const { customers, messages } = demoCustomers(DEMO_WORKSPACE_ID);
+    this.customers.set(DEMO_WORKSPACE_ID, customers);
+    for (const m of messages) this.customerMessages.set(m.customerId, [...(this.customerMessages.get(m.customerId) ?? []), m]);
+  }
 
   private ds() {
     return getDemoDataset();
   }
 
   async getWorkspace(workspaceId: string) {
-    if (workspaceId === DEMO_WORKSPACE_ID) return this.ds().workspace;
-    return this.workspaceStore.get(workspaceId) ?? null;
+    return this.workspaceStore.get(workspaceId) ?? (workspaceId === DEMO_WORKSPACE_ID ? this.ds().workspace : null);
   }
   async listPosts(workspaceId?: string) {
     return [...this.ds().posts, ...(workspaceId ? (this.publishedPosts.get(workspaceId) ?? []) : [])];
@@ -143,7 +195,7 @@ export class StaticRepository implements Repository {
 
   async createWorkspace(userId: string, data: WorkspaceInput): Promise<Workspace> {
     const id = `ws_${Date.now()}_${++this.idCounter}`;
-    const ws: Workspace = { id, ...data, brand: { ...DEFAULT_BRAND, ...data.brand }, details: mergeDetails(structuredClone(DEFAULT_DETAILS), data.details) };
+    const ws: Workspace = { id, ...data, plan: data.plan ?? "starter", brand: { ...DEFAULT_BRAND, ...data.brand }, details: mergeDetails(structuredClone(DEFAULT_DETAILS), data.details) };
     this.workspaceStore.set(id, ws);
     const list = this.userWorkspaces.get(userId) ?? [];
     list.push({ role: "OWNER", workspace: ws });
@@ -253,6 +305,209 @@ export class StaticRepository implements Repository {
     return updated;
   }
 
+  /* ---------------------------------- co-worker ---------------------------------- */
+
+  async createBrief(workspaceId: string): Promise<CoworkerBrief> {
+    const now = new Date().toISOString();
+    const brief: CoworkerBrief = { id: `brief_${Date.now()}_${++this.idCounter}`, workspaceId, status: "generating", content: null, sources: [], provider: null, error: null, createdAt: now, updatedAt: now };
+    this.briefs.set(workspaceId, [brief, ...(this.briefs.get(workspaceId) ?? [])]);
+    return brief;
+  }
+
+  async updateBrief(workspaceId: string, briefId: string, data: CoworkerBriefUpdate): Promise<CoworkerBrief | null> {
+    const list = this.briefs.get(workspaceId) ?? [];
+    const existing = list.find((b) => b.id === briefId);
+    if (!existing) return null;
+    const updated = { ...existing, ...data, updatedAt: new Date().toISOString() };
+    this.briefs.set(workspaceId, list.map((b) => (b.id === briefId ? updated : b)));
+    return updated;
+  }
+
+  async getLatestBrief(workspaceId: string) {
+    return this.briefs.get(workspaceId)?.[0] ?? null;
+  }
+
+  /* ---------------------------------- customers ---------------------------------- */
+
+  async listCustomers(workspaceId: string) {
+    this.seedCustomers();
+    return [...(this.customers.get(workspaceId) ?? [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+
+  async getCustomer(workspaceId: string, customerId: string) {
+    this.seedCustomers();
+    return this.customers.get(workspaceId)?.find((c) => c.id === customerId) ?? null;
+  }
+
+  async getCustomerByToken(accessToken: string) {
+    this.seedCustomers();
+    for (const list of this.customers.values()) {
+      const found = list.find((c) => c.accessToken === accessToken);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  async createCustomer(workspaceId: string, data: CustomerInput & { accessToken: string }): Promise<Customer> {
+    this.seedCustomers();
+    const now = new Date().toISOString();
+    const customer: Customer = { id: `cust_${Date.now()}_${++this.idCounter}`, workspaceId, ...data, lastSeenAt: null, createdAt: now, updatedAt: now };
+    this.customers.set(workspaceId, [customer, ...(this.customers.get(workspaceId) ?? [])]);
+    return customer;
+  }
+
+  async updateCustomer(workspaceId: string, customerId: string, data: CustomerUpdate) {
+    const existing = await this.getCustomer(workspaceId, customerId);
+    if (!existing) return null;
+    const updated: Customer = { ...existing, ...data, updatedAt: new Date().toISOString() };
+    this.customers.set(workspaceId, (this.customers.get(workspaceId) ?? []).map((c) => (c.id === customerId ? updated : c)));
+    return updated;
+  }
+
+  async deleteCustomer(workspaceId: string, customerId: string) {
+    if (!(await this.getCustomer(workspaceId, customerId))) return;
+    this.customers.set(workspaceId, (this.customers.get(workspaceId) ?? []).filter((c) => c.id !== customerId));
+    this.customerMessages.delete(customerId);
+  }
+
+  async listCustomerMessages(workspaceId: string, customerId: string, options?: { limit?: number }) {
+    if (!(await this.getCustomer(workspaceId, customerId))) return [];
+    const list = this.customerMessages.get(customerId) ?? [];
+    return options?.limit ? list.slice(-options.limit) : [...list];
+  }
+
+  async addCustomerMessage(workspaceId: string, customerId: string, data: CustomerMessageInput): Promise<CustomerMessage> {
+    if (!(await this.getCustomer(workspaceId, customerId))) throw new Error("Customer not found");
+    const message: CustomerMessage = {
+      id: `cmsg_${Date.now()}_${++this.idCounter}`,
+      workspaceId,
+      customerId,
+      ...data,
+      createdById: data.createdById ?? null,
+      readAt: null,
+      createdAt: new Date().toISOString(),
+    };
+    this.customerMessages.set(customerId, [...(this.customerMessages.get(customerId) ?? []), message]);
+    await this.updateCustomer(workspaceId, customerId, {});
+    return message;
+  }
+
+  async markCustomerMessagesRead(workspaceId: string, customerId: string, senders: CustomerMessage["sender"][]) {
+    if (!(await this.getCustomer(workspaceId, customerId))) return;
+    const now = new Date().toISOString();
+    this.customerMessages.set(
+      customerId,
+      (this.customerMessages.get(customerId) ?? []).map((m) => (!m.readAt && senders.includes(m.sender) ? { ...m, readAt: now } : m)),
+    );
+  }
+
+  /* ---------------------------------- assistant ---------------------------------- */
+
+  async getAssistantSettings(workspaceId: string): Promise<AssistantSettings> {
+    return this.assistant.get(workspaceId) ?? { workspaceId, enabled: true, name: "", greeting: "", instructions: "", updatedAt: new Date(0).toISOString() };
+  }
+
+  async saveAssistantSettings(workspaceId: string, data: AssistantSettingsUpdate) {
+    const updated = { ...(await this.getAssistantSettings(workspaceId)), ...data, updatedAt: new Date().toISOString() };
+    this.assistant.set(workspaceId, updated);
+    return updated;
+  }
+
+  /* ---------------------------------- stock & margins ---------------------------------- */
+
+  async listProducts(workspaceId: string) {
+    this.seedStock();
+    return [...(this.products.get(workspaceId) ?? [])].sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  async getProduct(workspaceId: string, productId: string) {
+    this.seedStock();
+    return this.products.get(workspaceId)?.find((p) => p.id === productId) ?? null;
+  }
+
+  async createProduct(workspaceId: string, data: ProductInput): Promise<Product> {
+    this.seedStock();
+    const now = new Date().toISOString();
+    const p: Product = { id: `prod_${Date.now()}_${++this.idCounter}`, workspaceId, ...data, createdAt: now, updatedAt: now };
+    this.products.set(workspaceId, [...(this.products.get(workspaceId) ?? []), p]);
+    return p;
+  }
+
+  async updateProduct(workspaceId: string, productId: string, data: Partial<ProductInput>) {
+    const existing = await this.getProduct(workspaceId, productId);
+    if (!existing) return null;
+    const updated = { ...existing, ...data, updatedAt: new Date().toISOString() };
+    this.products.set(workspaceId, (this.products.get(workspaceId) ?? []).map((p) => (p.id === productId ? updated : p)));
+    return updated;
+  }
+
+  async deleteProduct(workspaceId: string, productId: string) {
+    this.seedStock();
+    this.products.set(workspaceId, (this.products.get(workspaceId) ?? []).filter((p) => p.id !== productId));
+    this.quotes.set(workspaceId, (this.quotes.get(workspaceId) ?? []).filter((q) => q.productId !== productId));
+  }
+
+  async listSupplierQuotes(workspaceId: string, productId?: string) {
+    this.seedStock();
+    return (this.quotes.get(workspaceId) ?? []).filter((q) => !productId || q.productId === productId).sort((a, b) => a.costPrice - b.costPrice);
+  }
+
+  async upsertSupplierQuote(workspaceId: string, productId: string, data: SupplierQuoteInput & { id?: string }): Promise<SupplierQuote> {
+    if (!(await this.getProduct(workspaceId, productId))) throw new Error("Product not found");
+    const list = this.quotes.get(workspaceId) ?? [];
+    const { id, ...fields } = data;
+    const now = new Date().toISOString();
+    if (id) {
+      const existing = list.find((q) => q.id === id && q.productId === productId);
+      if (!existing) throw new Error("Quote not found");
+      const updated = { ...existing, ...fields, updatedAt: now };
+      this.quotes.set(workspaceId, list.map((q) => (q.id === id ? updated : q)));
+      return updated;
+    }
+    const q: SupplierQuote = { id: `quote_${Date.now()}_${++this.idCounter}`, workspaceId, productId, ...fields, updatedAt: now };
+    this.quotes.set(workspaceId, [...list, q]);
+    return q;
+  }
+
+  async deleteSupplierQuote(workspaceId: string, quoteId: string) {
+    this.seedStock();
+    this.quotes.set(workspaceId, (this.quotes.get(workspaceId) ?? []).filter((q) => q.id !== quoteId));
+  }
+
+  /* ---------------------------------- appointments ---------------------------------- */
+
+  async listAppointments(workspaceId: string, range?: { from?: string; to?: string }) {
+    this.seedStock();
+    return (this.appointments.get(workspaceId) ?? [])
+      .filter((a) => (!range?.from || a.startsAt >= range.from) && (!range?.to || a.startsAt < range.to))
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  }
+
+  async createAppointment(workspaceId: string, data: AppointmentInput): Promise<Appointment> {
+    this.seedStock();
+    if (!(await this.getCustomer(workspaceId, data.customerId))) throw new Error("Customer not found");
+    const now = new Date().toISOString();
+    const a: Appointment = { id: `appt_${Date.now()}_${++this.idCounter}`, workspaceId, ...data, startsAt: new Date(data.startsAt).toISOString(), remindedAt: null, createdAt: now, updatedAt: now };
+    this.appointments.set(workspaceId, [...(this.appointments.get(workspaceId) ?? []), a]);
+    return a;
+  }
+
+  async updateAppointment(workspaceId: string, appointmentId: string, data: AppointmentUpdate) {
+    this.seedStock();
+    if (data.customerId && !(await this.getCustomer(workspaceId, data.customerId))) throw new Error("Customer not found");
+    const list = this.appointments.get(workspaceId) ?? [];
+    const existing = list.find((a) => a.id === appointmentId);
+    if (!existing) return null;
+    const updated: Appointment = { ...existing, ...data, ...(data.startsAt ? { startsAt: new Date(data.startsAt).toISOString() } : {}), updatedAt: new Date().toISOString() };
+    this.appointments.set(workspaceId, list.map((a) => (a.id === appointmentId ? updated : a)));
+    return updated;
+  }
+
+  async deleteAppointment(workspaceId: string, appointmentId: string) {
+    this.seedStock();
+    this.appointments.set(workspaceId, (this.appointments.get(workspaceId) ?? []).filter((a) => a.id !== appointmentId));
+  }
+
   async listTrendSignals(filter: { regions?: string[]; source?: TrendSignalSource; seenSince?: Date }): Promise<TrendSignal[]> {
     const since = filter.seenSince?.toISOString();
     return this.trendSignals.filter(
@@ -296,6 +551,40 @@ export class StaticRepository implements Repository {
       workspaceId,
       trends.map((t) => ({ ...t, id: `live_${Date.now()}_${++this.idCounter}`, origin: "live" as const })),
     );
+  }
+
+  async getWorkspaceLocation(workspaceId: string) {
+    return this.workspaceLocations.get(workspaceId) ?? null;
+  }
+
+  async saveWorkspaceLocation(workspaceId: string, input: WorkspaceLocationInput) {
+    const row: WorkspaceLocation = { ...input, id: this.workspaceLocations.get(workspaceId)?.id ?? `loc_${++this.idCounter}`, workspaceId, isPrimary: true };
+    this.workspaceLocations.set(workspaceId, row);
+    return row;
+  }
+
+  async listWorkspaceLocations() {
+    return [...this.workspaceLocations.values()];
+  }
+
+  async listLocalEvents() {
+    return [...this.localEvents.values()];
+  }
+
+  async saveLocalEvents(events: LocalEvent[]) {
+    for (const e of events) this.localEvents.set(e.id, e);
+  }
+
+  async getSourceHealth(source: string, region: string, day: string) {
+    return this.sourceHealth.get(`${source}|${region}|${day}`) ?? null;
+  }
+
+  async saveSourceHealth(row: SourceHealthDay) {
+    this.sourceHealth.set(`${row.source}|${row.region}|${row.day}`, row);
+  }
+
+  async listSourceHealth(sinceDay: string) {
+    return [...this.sourceHealth.values()].filter((r) => r.day >= sinceDay);
   }
 
   /* ---------------------------------- publishing ---------------------------------- */

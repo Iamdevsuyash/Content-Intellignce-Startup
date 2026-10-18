@@ -1,17 +1,18 @@
 import type { TrendNewsItem, TrendSignalInput } from "@/lib/types";
 import { normaliseKey } from "../normalise";
-import { isCountryRegion } from "../regions";
+import { isCountryRegion, isStateRegion } from "../regions";
 import { fetchOrThrow, type TrendSource } from "./types";
 
 /**
- * Google Trends "Trending Now" RSS — free, keyless, country level. Undocumented, so parsing is
- * tolerant: a missing field yields an empty value, never an exception. ~10 items per fetch.
+ * Google Trends "Trending Now" RSS — free, keyless, for a country (geo=IN) and for an Indian state
+ * (geo=IN-UP, mostly local-language searches). Undocumented, so parsing is tolerant: a missing
+ * field yields an empty value, never an exception. ~10 items per fetch.
  */
 export const googleTrendsRssSource: TrendSource = {
   id: "google_trends",
   minIntervalHours: 0,
   enabled: () => process.env.TRENDS_GOOGLE_DISABLED !== "true",
-  supports: isCountryRegion,
+  supports: (region) => isCountryRegion(region) || isStateRegion(region),
   async fetch({ region, fetch }) {
     const res = await fetchOrThrow(fetch, "google_trends", `https://trends.google.com/trending/rss?geo=${encodeURIComponent(region)}`);
     return parseGoogleTrendsRss(await res.text(), region);

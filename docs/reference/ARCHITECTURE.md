@@ -31,6 +31,9 @@ Browser ── page (RSC) ──► getRepository() ──► StaticRepository |
 | Generation pipeline | `src/lib/pipeline/*` | Stages, orchestrator and composer for image posts and short videos |
 | Video rendering | `src/lib/video/*` | Provider-neutral `VideoTimeline` → MP4; ffmpeg (local) and Shotstack (hosted) renderers; WebVTT subtitles |
 | Speech and music | `src/lib/ai/speech/*`, `src/lib/ai/music/*`, `src/lib/audio/*` | Text-to-speech (Gemini) and background-music (ElevenLabs) abstractions, and PCM/WAV helpers for the narration track and the ducked music bed |
+| Trend fetcher | `src/lib/trends/*` | Cron-driven trend signals per region (country, state, city) that become live `Trend` rows for Content Ideas; service areas in `src/lib/trends/location` |
+| Co-worker and customers | `src/lib/coworker/*`, `src/lib/customers/*`, `src/lib/web/*` | Owner's brief and chat; customer/patient portal and assistant; web search abstraction |
+| Plans, stock, appointments | `src/lib/plans.ts`, `src/lib/stock/*`, `src/lib/appointments/*` | Plan/segment feature gating, margin engine, appointment reminders |
 | API | `src/app/api/*` | Zod-validated route handlers; `withAI()` wrapper |
 | UI | `src/app/(app)/*`, `src/components/*` | Server pages → client components; shared design-system components |
 
@@ -40,12 +43,12 @@ Browser ── page (RSC) ──► getRepository() ──► StaticRepository |
 - **Explainable prediction.** The score is a weighted sum of seven named factors, each with an explanation and suggestion. LLM output only *narrates* and proposes edits; it never decides the number.
 - **Deterministic demo.** All demo data derives from fixed seeds and a fixed "today" (2026-09-03), so server and client render identical charts and screenshots are reproducible.
 - **Repository boundary.** Pages never import Prisma directly. Swapping the demo dataset for PostgreSQL (or a live ingestion pipeline) is confined to `src/lib/data`.
-- **Auth and workspaces.** Supabase Auth (email + password) signs users in; `getCurrentUser()` syncs them into the `User` table, onboarding creates a workspace, and memberships carry a role (Owner / Member / Viewer). API routes resolve the active workspace from the session (`src/lib/api.ts`) and the database has row-level security policies.
+- **Auth and workspaces.** Supabase Auth (email + password) signs users in (for development without Supabase, `LOCAL_AUTH` keeps email/password accounts in `.data/local-auth.json` with a signed cookie, `src/lib/auth/local.ts`; not a production auth system); `getCurrentUser()` syncs them into the `User` table, onboarding creates a workspace, and memberships carry a role (Owner / Member / Viewer). API routes resolve the active workspace from the session (`src/lib/api.ts`) and the database has row-level security policies.
 - **Demo Mode.** `/demo` sets a cookie and lands on the app home (`HOME_PATH`, `/generator` on `main`) with read-only access to the seeded demo workspace; writes and generations require sign-in. The shell shows a "Demo mode" badge.
 
 ## Business details, languages and clinic rules
 
-- **Onboarding** (`/onboarding`, `src/lib/onboarding`): a resumable five-step flow (business, offering, contact, doctors for healthcare, look and feel) that saves each step to `Workspace.details`/`brand` through the repository and finishes with a first post. Validation (`steps.ts`) and persistence (`apply.ts`) are pure and unit-tested; the screens are in `src/components/onboarding`. The same fields are edited later in Settings → Contact, hours & doctors.
+- **Onboarding** (`/onboarding`, `src/lib/onboarding`): a resumable five-step flow (business, offering, contact, doctors for healthcare, look and feel) that saves each step to `Workspace.details`/`brand` through the repository and finishes with a first post. Validation (`steps.ts`) and persistence (`apply.ts`) are pure and unit-tested; the screens are in `src/components/onboarding`. The same fields are edited later in Settings → Contact, hours & doctors. The contact step's PIN code and city also seed an unconfirmed `WorkspaceLocation` for local trends (see *Live trend pipeline* below); it never blocks onboarding.
 - **Vertical packs** (`src/lib/verticals`): industry-level suggestions (services, post types, seasons, photo checklist, hidden categories). Skin & Hair and General Physician have packs; other industries get a generic one.
 - **Languages**: interface language is a cookie (`src/lib/i18n`, English source catalog, Hindi typed against it; sections whose Hindi is unreviewed are listed in `HI_NEEDS_NATIVE_REVIEW`); content language is the workspace's `brand.language` (overridable per post). The script and video-script prompts carry a Hindi contract (Devanagari, spoken register, respectful *aap*).
 - **Hindi on images**: Satori cannot shape Devanagari, so text zones with Indic or Arabic script are typeset by sharp/Pango (`compose/shaped-text.ts`) and placed as pictures; measured line counts feed the layout through a `TextMeter`. Latin zones are unchanged.
@@ -66,7 +69,7 @@ Generator UI ──POST──► create ContentGeneration (queued) ──► aft
 
 - Business context comes from the workspace brand profile (`Workspace.brand`) plus the existing account summary.
 - Stages live in `src/lib/pipeline/` as plain async functions returning schema-valid output plus provider metadata. `script` writes the copy (headline, supporting line, CTA, caption, hashtags, alt text); `storyboard` picks a layout template and plans the visual, while the on-image text is copied from the script in code so the typeset words are always the approved copy. `asset_selection` prefers the business's own uploads: rules filter by type and resolution and score the rest, the LLM chooses from a short list or decides to generate, and an asset the business picked is always used.
-- Image providers sit behind an image-provider interface (`src/lib/ai/image/`), like the LLM providers. Implemented: Cloudflare Workers AI (FLUX.2 klein, free tier) and an offline mock. Gemini and OpenAI can be added as adapters without changing callers.
+- Image providers sit behind an image-provider interface (`src/lib/ai/image/`), like the LLM providers. Implemented: Cloudflare Workers AI (FLUX.2 klein, free tier), a Hugging Face Space (FLUX.1-schnell over Gradio; works without a token within a small quota, WebP converted to PNG) and an offline mock. Gemini and OpenAI can be added as adapters without changing callers.
 - `image_generation` draws a background only for scenes no business photo could fill, at the template's image-slot size. A vision-capable LLM reviews each drawn image (`stages/image-review.ts`) for stray or garbled lettering, malformed people or objects, and fit with the planned scene; a rejected image is redrawn with a corrected prompt, at most three times, and the best one is kept with its review.
 - `composition` ends with a second vision check, on the *composed* frames (`stages/frame-review.ts`): the picture with the typeset text on top, all frames of a post or video in one request (video scenes are rebuilt from their background and overlay with sharp, so it needs no ffmpeg and works on hosted renderers). It looks for text over a face or the main subject, a subject cut off by the frame and text that is hard to read. The verdict is stored on the composition output (`frameReview`) and quality check shows each finding as a **warning** (`frame_review`), never a failure: a small model can be wrong, and acting on it would mean a whole new render. No vision model (mock, outage) means no review and no check.
 - `composition` (`src/lib/pipeline/compose/`) typesets the approved copy, the photo or background and the logo with `next/og` (Satori + Resvg) in one of five layouts (`full-bleed`, `split`, `framed`, `card`, `poster`), in the brand fonts and colours; the image model never renders text. `sharp` normalises images (rotation, cover crop, WebP) and encodes the final JPEG. The post is saved as a `generated` Asset.
@@ -124,7 +127,9 @@ Vercel Cron, 6-hourly ─► GET /api/cron/trends/match ─► per workspace: ca
 
   | Source | Kind | Scope | Key |
   |---|---|---|---|
-  | Google Trends "Trending Now" RSS | `topic` | country; what is searched nationally right now (mostly sports, entertainment, politics) | none |
+  | Festival calendar (`festivals`) | `seasonal` | Sitare's own calendar (`data/local-events/<year>.json` plus `LocalEvent` rows): national events for the country, regional ones for their states, city ones (Ganesh Chaturthi in Pune, Chhath in Varanasi) for the businesses' cities. Dates for 2026/27 are hand-curated and approximate | none (no network) |
+  | Google Trends "Trending Now" RSS | `topic` | country (mostly sports, entertainment, politics) and each Indian state a business is in (`geo=IN-UP`: mostly local-language searches) | none |
+  | Weather and air (`weather`, Open-Meteo) | `local` | each business city: heat, cold, heavy rain, strong UV, humidity, air quality above AQI 100; ordinary days produce nothing; one key per condition and city, so the next reading updates it | none |
   | Google News RSS search | `news` | one query per industry, country edition, last 2 days | none |
   | Google Autocomplete | `demand` | what people nearby search for: industry terms × the cities of the workspaces in that industry | none |
   | Reddit hot feeds (Atom) | `news` | industry communities (`INDUSTRY_SUBREDDITS`); one subreddit per run, rotating, because Reddit allows about one unauthenticated request a minute | none |
@@ -133,14 +138,55 @@ Vercel Cron, 6-hourly ─► GET /api/cron/trends/match ─► per workspace: ca
   | GDELT DOC 2.0 | `news` | industry news in the country's outlets | opt-in, `TRENDS_GDELT_ENABLED=true` (it answers HTTP 429 to most clients; Google News replaced it) |
 
   `news` and `demand` signals carry the industry that asked for them (`topic`), and only workspaces in that industry see them.
-- **Debugging trend quality.** `GET /api/cron/trends/debug` (same bearer token; `?workspace=<id>` for one workspace) returns, per source, how many signals are stored and the best few, per workspace the candidates the matcher would offer, and for each live trend the signal it came from. It makes no model call (`src/lib/trends/diagnostics.ts`).
-- **Regions** come from the workspaces: the country (`TRENDS_DEFAULT_COUNTRY`, default `IN`) plus the Indian state found in each workspace's location (`IN-UP`). Country-only sources skip state regions.
+- **Source health.** Every fetch is counted per source, region and day in `SourceHealthDaily` (ok, empty, error, 429, latency p50/p95, item count; `src/lib/trends/health.ts`). Recording never fails a run.
+- **Debugging trend quality.** `GET /api/cron/trends/debug` (same bearer token; `?workspace=<id>` for one workspace) returns, per source, how many signals are stored and the best few, a week of source health, per workspace the candidates the matcher would offer, and for each live trend the signal it came from. It makes no model call (`src/lib/trends/diagnostics.ts`).
+- **Regions** come from the workspaces: the country (`TRENDS_DEFAULT_COUNTRY`, default `IN`) plus, for each Indian business, its state (`IN-UP`) and city (`IN-UP:varanasi`). They are read from the business's service area (`WorkspaceLocation`, `src/lib/trends/location`: PIN code → state, city, coordinates and customer languages; seeded by onboarding, confirmed in Settings, backfilled from the free text with `npm run trends:backfill-locations`), otherwise from the free-text location. Each source declares which regions it serves; most are country-only.
 - **Ingestion** (`ingest.ts`) is global — signals are stored once and shared by all workspaces. Keys are normalised (lowercase, no punctuation or stopwords, sorted tokens) and near-duplicates from the same source and region (token Jaccard ≥ 0.8, last 7 days) update the existing row. Every fetch appends an observation. Each source runs in its own try/catch; a 429 stops that source for the run. Signals unseen for 14 days are pruned; upcoming calendar events are kept.
 - **Scoring** (`score.ts`, pure) maps signals onto the existing Trend metrics: traffic on a log scale, a 24 h freshness half-life (topics from when they leave the Google feed, news from first seen), velocity = peak traffic in the last 6 h vs the previous 24 h average, and a ramp toward calendar events over the last 21 days. Competition has no measured source yet and uses a per-kind default. Labels and opportunity use the formulas in `src/lib/scoring/trend-metrics.ts` (shared with the demo seed).
-- **Matching** (`match.ts`) picks up to 40 candidates per workspace (its regions; industry news and local demand only from its own industry; at most 12 topics, 14 news, 10 demand and 10 events, so national headlines cannot crowd out the rest; cross-source near-duplicates removed), drops obviously unsafe ones with a keyword prefilter (`safety.ts`), then makes one `matchTrends` call (`src/lib/ai/services/match-trends.ts`) that returns relevance, a brand-safety verdict and three ideas per candidate. Safe matches with relevance ≥ 50 become up to 12 live `Trend` rows, replacing the previous set. Topics and news expire after 72 h, events the day after they happen. With no AI provider the deterministic mock (vocabulary overlap) is used.
+- **Matching** (`match.ts`) picks up to 40 candidates per workspace (its country, state and city regions; industry news and local demand only from its own industry; at most 12 topics, 14 news, 10 demand, 10 events and 4 local conditions, so national headlines cannot crowd out the rest; cross-source near-duplicates removed, including the same festival from both calendars a day apart), drops obviously unsafe ones with a keyword prefilter (`safety.ts`: deaths, disasters, crime, violence, politics, communal conflict, adult content, gambling, health scares; religion words pass next to a festival name; "heart attack" passes for clinics), marks solemn occasions (Pitru Paksha) so the model writes a respectful post and no offer, ranks a trend found on several sources higher (+5 per other source, up to two) and names those sources to the model, then makes one `matchTrends` call (`src/lib/ai/services/match-trends.ts`, fast model tier) that returns relevance, a brand-safety verdict and three ideas for each candidate the business can use (at most 15, so the answer is not cut off). Safe matches with relevance ≥ 50 become up to 12 live `Trend` rows, replacing the previous set. Topics and news expire after 72 h, local conditions after 24 h, events the day after they happen. With no AI provider the deterministic mock (vocabulary overlap) is used.
 - Content Ideas needs no special handling: live trends are ordinary `Trend` rows, and their cards carry a *Live* badge.
 - The cron routes require `Authorization: Bearer $CRON_SECRET` and do nothing in demo mode (no database).
 
 - Asset files sit behind a storage interface (`src/lib/storage/`: private Supabase Storage bucket, or the local filesystem in development). The browser never gets a storage URL directly; `/api/assets/[id]/file` checks workspace access first.
+
+## Business Co-worker
+
+An assistant for the business owner (`src/lib/coworker/`), shown at `/coworker`. The brief is built
+the first time it is requested (`GET /api/coworker/brief` builds one when none exists) and rebuilt on
+demand.
+
+```
+business profile + curated industry playbook + Sitare trends + web results (optional)
+        └──► runAITask (provider-agnostic, playbook mock) ──► CoworkerBrief row ──► /coworker
+```
+
+- Web search sits behind `src/lib/web/search.ts` (Tavily or Brave, chosen by env); it never throws and the browser never calls it.
+- `playbooks.ts` holds per-industry trends, pre-packed products to stock, competitive moves and customer-tip topics, so the co-worker is useful with no keys at all.
+- Chat (`/api/coworker/chat`) adds the brief, account context and — for "latest/trend/price" questions — a web search, and returns the sources it used.
+
+## Customer Assistant
+
+Each business can talk to its own customers or patients (`src/lib/customers/`, `/customers`). It is
+separate from Retention (above): retention is an owner-driven follow-up list sent from the owner's
+WhatsApp; customers get a private portal with their messages and an assistant.
+
+```
+business ──send tip / reminder / note / prescription──► CustomerMessage ──► /c/<token> (private portal)
+                                                                              │
+customer ──question──► /api/portal/<token> ──► emergency rule? ──► assistant (grounded) ──► reply stored
+```
+
+- Consent is required to add a customer and to send messages; withdrawing it blocks sending; delete erases the customer and messages (DPDP Act 2023 / Rules 2025).
+- Portal access is a random 32-character token per customer (rotatable). The portal view never includes the business's private notes. Pages are `noindex` with `no-referrer`.
+- Prescriptions are structured (items, dose, frequency, duration, advice, follow-up) and require the doctor's name and registration number; only healthcare workspaces may send them.
+- The assistant answers only from the business profile, the business's own rules and the messages this customer received. It restates prescriptions verbatim, never changes doses or suggests medicines, and emergency phrases are answered by a fixed 112/108 message without a model call. Portal chat is rate-limited per link.
+- Delivery uses the portal link plus prefilled WhatsApp/SMS/email links from the business's own phone, so no messaging API is needed.
+
+## Plans, Stock & Margins, Appointments
+
+- **Plans** (`src/lib/plans.ts`): `Workspace.plan` (`starter` / `growth` / `pro`) and the segment (clinic for `healthcare-*` industries, else business) decide which plan features a workspace has. Navigation shows locked items linking to `/plan`; pages and APIs enforce it (`402`). Plans are commercial gating and sit beside the product module flags in `src/lib/features.ts`, which decide whether a module ships at all.
+- **Stock & Margins** (`src/lib/stock/margins.ts`, pure): true margin per wholesaler quote after schemes, discounts and credit, best supplier, verdicts, reorder and expiry alerts; computed on read, never stored.
+- **Appointments** (`src/lib/appointments/`): per-customer visits with one-tap WhatsApp reminders (deep links, consent required), no-show rate and follow-ups due.
+- Their tables live in `prisma/schema/operations.prisma`.
 
 Status: the image-post pipeline is complete end to end (data model, storage and asset upload, all six stages, orchestrator, `/api/generations`, and the Create Post screen in `/generator`), and short videos run on it (motion and closing card, voiceover and subtitles, background music, the business's own clips, vision review of composed frames). AI calls stay inside per-key, per-model quotas with model chains. Plans, status and what comes next: [plans/](../plans/README.md).

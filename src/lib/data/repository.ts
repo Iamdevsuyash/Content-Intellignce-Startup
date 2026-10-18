@@ -1,4 +1,20 @@
 import type {
+  Appointment,
+  AppointmentInput,
+  AppointmentUpdate,
+  Product,
+  ProductInput,
+  SupplierQuote,
+  SupplierQuoteInput,
+  AssistantSettings,
+  AssistantSettingsUpdate,
+  CoworkerBrief,
+  CoworkerBriefUpdate,
+  Customer,
+  CustomerInput,
+  CustomerMessage,
+  CustomerMessageInput,
+  CustomerUpdate,
   Asset,
   AssetInput,
   AssetType,
@@ -10,6 +26,8 @@ import type {
   GenerationCreate,
   GenerationUpdate,
   LiveTrendInput,
+  LocalEvent,
+  SourceHealthDay,
   Post,
   Publication,
   PublicationCreate,
@@ -24,6 +42,8 @@ import type {
   TrendSignalSource,
   User,
   Workspace,
+  WorkspaceLocation,
+  WorkspaceLocationInput,
   WorkspaceInput,
   WorkspaceRole,
   WorkspaceUpdate,
@@ -77,6 +97,44 @@ export interface Repository {
   listGenerations(workspaceId: string, options?: { limit?: number }): Promise<ContentGeneration[]>;
   updateGeneration(workspaceId: string, generationId: string, data: GenerationUpdate): Promise<ContentGeneration | null>;
 
+  // Business co-worker briefs (newest first)
+  createBrief(workspaceId: string): Promise<CoworkerBrief>;
+  updateBrief(workspaceId: string, briefId: string, data: CoworkerBriefUpdate): Promise<CoworkerBrief | null>;
+  getLatestBrief(workspaceId: string): Promise<CoworkerBrief | null>;
+
+  // Customers / patients — workspace-scoped, except the portal lookup by secret token.
+  listCustomers(workspaceId: string): Promise<Customer[]>;
+  getCustomer(workspaceId: string, customerId: string): Promise<Customer | null>;
+  /** Portal access: finds a customer by their secret token across workspaces. */
+  getCustomerByToken(accessToken: string): Promise<Customer | null>;
+  createCustomer(workspaceId: string, data: CustomerInput & { accessToken: string }): Promise<Customer>;
+  updateCustomer(workspaceId: string, customerId: string, data: CustomerUpdate): Promise<Customer | null>;
+  deleteCustomer(workspaceId: string, customerId: string): Promise<void>;
+  /** Oldest first. */
+  listCustomerMessages(workspaceId: string, customerId: string, options?: { limit?: number }): Promise<CustomerMessage[]>;
+  addCustomerMessage(workspaceId: string, customerId: string, data: CustomerMessageInput): Promise<CustomerMessage>;
+  /** Marks unread messages from the given senders as read. */
+  markCustomerMessagesRead(workspaceId: string, customerId: string, senders: CustomerMessage["sender"][]): Promise<void>;
+
+  // Customer-facing assistant settings (defaults when never saved)
+  getAssistantSettings(workspaceId: string): Promise<AssistantSettings>;
+  saveAssistantSettings(workspaceId: string, data: AssistantSettingsUpdate): Promise<AssistantSettings>;
+
+  // Stock & margins
+  listProducts(workspaceId: string): Promise<Product[]>;
+  getProduct(workspaceId: string, productId: string): Promise<Product | null>;
+  createProduct(workspaceId: string, data: ProductInput): Promise<Product>;
+  updateProduct(workspaceId: string, productId: string, data: Partial<ProductInput>): Promise<Product | null>;
+  deleteProduct(workspaceId: string, productId: string): Promise<void>;
+  listSupplierQuotes(workspaceId: string, productId?: string): Promise<SupplierQuote[]>;
+  upsertSupplierQuote(workspaceId: string, productId: string, data: SupplierQuoteInput & { id?: string }): Promise<SupplierQuote>;
+  deleteSupplierQuote(workspaceId: string, quoteId: string): Promise<void>;
+
+  // Appointments (customerId must belong to the workspace)
+  listAppointments(workspaceId: string, range?: { from?: string; to?: string }): Promise<Appointment[]>;
+  createAppointment(workspaceId: string, data: AppointmentInput): Promise<Appointment>;
+  updateAppointment(workspaceId: string, appointmentId: string, data: AppointmentUpdate): Promise<Appointment | null>;
+  deleteAppointment(workspaceId: string, appointmentId: string): Promise<void>;
   // Trend signals (global, written by the background trend fetcher — see src/lib/trends)
   listTrendSignals(filter: { regions?: string[]; source?: TrendSignalSource; seenSince?: Date }): Promise<TrendSignal[]>;
   /** Upsert by (source, key, region): bumps lastSeenAt/seenCount and appends an observation. */
@@ -87,6 +145,19 @@ export interface Repository {
   listAllWorkspaces(): Promise<Workspace[]>;
   /** Replaces the workspace's live trends with a freshly matched set. */
   replaceLiveTrends(workspaceId: string, trends: LiveTrendInput[]): Promise<void>;
+  /** The workspace's primary service area (where its customers are), or null when never set. */
+  getWorkspaceLocation(workspaceId: string): Promise<WorkspaceLocation | null>;
+  saveWorkspaceLocation(workspaceId: string, input: WorkspaceLocationInput): Promise<WorkspaceLocation>;
+  /** Every workspace's primary service area, for the trend fetcher. */
+  listWorkspaceLocations(): Promise<WorkspaceLocation[]>;
+  /** Festivals and local events stored in the database (the bundled calendar is merged in by src/lib/trends/events.ts). */
+  listLocalEvents(): Promise<LocalEvent[]>;
+  /** Upserts by id. */
+  saveLocalEvents(events: LocalEvent[]): Promise<void>;
+  /** Trend source health, one row per source, region and day (src/lib/trends/health.ts). */
+  getSourceHealth(source: string, region: string, day: string): Promise<SourceHealthDay | null>;
+  saveSourceHealth(row: SourceHealthDay): Promise<void>;
+  listSourceHealth(sinceDay: string): Promise<SourceHealthDay[]>;
 
   // Publishing — scoped to the workspace like assets.
   listPublications(workspaceId: string, filter?: { generationId?: string; limit?: number }): Promise<Publication[]>;

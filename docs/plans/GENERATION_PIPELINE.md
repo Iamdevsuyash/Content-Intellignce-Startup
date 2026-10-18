@@ -5,7 +5,7 @@
 | Status | **Built**: image posts and short videos run end to end |
 | Lane | C Generation |
 | Flag | none (core of `main`) |
-| Updated | 2026-10-17 |
+| Updated | 2026-10-18 |
 | Related | [ARCHITECTURE](../reference/ARCHITECTURE.md) (*Content generation pipeline*) · [VIDEO_PIPELINE](VIDEO_PIPELINE.md) · [VIDEO_EDITOR](VIDEO_EDITOR.md) · [DATA_MODEL](../reference/DATA_MODEL.md) · [research/GENERATION_TOOLING](../research/GENERATION_TOOLING.md) |
 
 ## Goal
@@ -25,7 +25,7 @@ Business Profile → Content Topic → Script → Storyboard → Asset Selection
 | 1 | Data model, repositories, brand profile on `Workspace` | ✅ |
 | 2 | Storage backend and asset upload, Brand Assets page | ✅ |
 | 3 | Script and storyboard stages | ✅ |
-| 4 | Image providers (Cloudflare FLUX.2 klein, mock) and asset selection | ✅ (Gemini and OpenAI adapters optional, see Open work) |
+| 4 | Image providers (Cloudflare FLUX.2 klein, Hugging Face Space, mock) and asset selection | ✅ (Gemini and OpenAI adapters optional, see Open work) |
 | 5 | Composer: five layouts, brand fonts, readable contrast, Devanagari via sharp/Pango | ✅ |
 | 6 | Quality check and orchestrator, versioned regeneration, job health | ✅ |
 | 7 | Generator UI (Create Post) | ✅ |
@@ -33,6 +33,7 @@ Business Profile → Content Topic → Script → Storyboard → Asset Selection
 | — | Image quality pass: Gemini thinking headroom, JSON repair round, vision review of backgrounds (2026-10-07) | ✅ |
 | — | Short video phases 1, 2, 2b, 2c, 3a (2026-10-07 → 10-12) | ✅ see [VIDEO_PIPELINE](VIDEO_PIPELINE.md) |
 | — | AI quotas and model chains (2026-10-08) | ✅ |
+| — | Hugging Face image provider (2026-10-07, merged from `feature/live-trend-pipeline` 2026-10-18) | ✅ |
 
 ## Decisions
 
@@ -153,6 +154,11 @@ Optional or deferred; priorities live in the [roadmap](README.md#roadmap).
   width/height rounded to multiples of 16), FLUX.1 schnell via `IMAGE_MODEL` (JSON, 1024×1024).
   Returned bytes are sniffed for the real format and size.
 - ✅ Mock: deterministic gradient PNG at the requested size, coloured from the brand palette.
+- ✅ Hugging Face Space adapter (`providers/huggingface.ts`): FLUX.1-schnell over the Gradio
+  `/infer` endpoint (submit → stream → download), FLUX-friendly sizes, WebP converted to PNG with
+  sharp. Works without `HF_TOKEN` inside a small anonymous ZeroGPU quota; a refused Space falls
+  back to the mock with the quota reason. Chosen automatically after Cloudflare when `HF_TOKEN` is
+  set (`HF_IMAGE_SPACE` picks another Space). Tests: `tests/hf-image-local-auth.test.ts`.
 - ✅ Config: `IMAGE_PROVIDER`, `IMAGE_MODEL`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`,
   `CLOUDFLARE_AI_BASE_URL`, `IMAGE_FALLBACK_TO_MOCK` (see CONFIGURATION.md).
 - ✅ Tests: `tests/image-providers.test.ts` (fetch stubbed, no network).

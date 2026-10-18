@@ -1,0 +1,480 @@
+{
+ "_note": "Prefix-level (3-digit) PIN table with city-level coordinates, and a few exact PINs. Not a full post-office directory: run `npm run trends:import-pincodes -- --csv <All India Pincode Directory.csv>` to add exact 6-digit entries.",
+ "prefixes": {
+  "110": {
+   "city": "New Delhi",
+   "district": "New Delhi",
+   "stateCode": "IN-DL",
+   "lat": 28.61,
+   "lng": 77.21
+  },
+  "121": {
+   "city": "Faridabad",
+   "district": "Faridabad",
+   "stateCode": "IN-HR",
+   "lat": 28.41,
+   "lng": 77.31
+  },
+  "122": {
+   "city": "Gurugram",
+   "district": "Gurugram",
+   "stateCode": "IN-HR",
+   "lat": 28.46,
+   "lng": 77.03
+  },
+  "124": {
+   "city": "Rohtak",
+   "district": "Rohtak",
+   "stateCode": "IN-HR",
+   "lat": 28.89,
+   "lng": 76.61
+  },
+  "125": {
+   "city": "Hisar",
+   "district": "Hisar",
+   "stateCode": "IN-HR",
+   "lat": 29.15,
+   "lng": 75.72
+  },
+  "132": {
+   "city": "Karnal",
+   "district": "Karnal",
+   "stateCode": "IN-HR",
+   "lat": 29.69,
+   "lng": 76.99
+  },
+  "134": {
+   "city": "Panchkula",
+   "district": "Panchkula",
+   "stateCode": "IN-HR",
+   "lat": 30.69,
+   "lng": 76.86
+  },
+  "141": {
+   "city": "Ludhiana",
+   "district": "Ludhiana",
+   "stateCode": "IN-PB",
+   "lat": 30.9,
+   "lng": 75.86
+  },
+  "143": {
+   "city": "Amritsar",
+   "district": "Amritsar",
+   "stateCode": "IN-PB",
+   "lat": 31.63,
+   "lng": 74.87
+  },
+  "144": {
+   "city": "Jalandhar",
+   "district": "Jalandhar",
+   "stateCode": "IN-PB",
+   "lat": 31.33,
+   "lng": 75.58
+  },
+  "147": {
+   "city": "Patiala",
+   "district": "Patiala",
+   "stateCode": "IN-PB",
+   "lat": 30.34,
+   "lng": 76.39
+  },
+  "160": {
+   "city": "Chandigarh",
+   "district": "Chandigarh",
+   "stateCode": "IN-CH",
+   "lat": 30.73,
+   "lng": 76.78
+  },
+  "171": {
+   "city": "Shimla",
+   "district": "Shimla",
+   "stateCode": "IN-HP",
+   "lat": 31.1,
+   "lng": 77.17
+  },
+  "180": {
+   "city": "Jammu",
+   "district": "Jammu",
+   "stateCode": "IN-JK",
+   "lat": 32.73,
+   "lng": 74.87
+  },
+  "190": {
+   "city": "Srinagar",
+   "district": "Srinagar",
+   "stateCode": "IN-JK",
+   "lat": 34.08,
+   "lng": 74.8
+  },
+  "201": {
+   "city": "Ghaziabad",
+   "district": "Ghaziabad",
+   "stateCode": "IN-UP",
+   "lat": 28.67,
+   "lng": 77.45
+  },
+  "208": {
+   "city": "Kanpur",
+   "district": "Kanpur Nagar",
+   "stateCode": "IN-UP",
+   "lat": 26.45,
+   "lng": 80.35
+  },
+  "211": {
+   "city": "Prayagraj",
+   "district": "Prayagraj",
+   "stateCode": "IN-UP",
+   "lat": 25.43,
+   "lng": 81.85
+  },
+  "221": {
+   "city": "Varanasi",
+   "district": "Varanasi",
+   "stateCode": "IN-UP",
+   "lat": 25.32,
+   "lng": 82.97
+  },
+  "226": {
+   "city": "Lucknow",
+   "district": "Lucknow",
+   "stateCode": "IN-UP",
+   "lat": 26.85,
+   "lng": 80.95
+  },
+  "250": {
+   "city": "Meerut",
+   "district": "Meerut",
+   "stateCode": "IN-UP",
+   "lat": 28.98,
+   "lng": 77.71
+  },
+  "273": {
+   "city": "Gorakhpur",
+   "district": "Gorakhpur",
+   "stateCode": "IN-UP",
+   "lat": 26.76,
+   "lng": 83.37
+  },
+  "281": {
+   "city": "Mathura",
+   "district": "Mathura",
+   "stateCode": "IN-UP",
+   "lat": 27.49,
+   "lng": 77.67
+  },
+  "282": {
+   "city": "Agra",
+   "district": "Agra",
+   "stateCode": "IN-UP",
+   "lat": 27.18,
+   "lng": 78.01
+  },
+  "248": {
+   "city": "Dehradun",
+   "district": "Dehradun",
+   "stateCode": "IN-UT",
+   "lat": 30.32,
+   "lng": 78.03
+  },
+  "302": {
+   "city": "Jaipur",
+   "district": "Jaipur",
+   "stateCode": "IN-RJ",
+   "lat": 26.91,
+   "lng": 75.79
+  },
+  "313": {
+   "city": "Udaipur",
+   "district": "Udaipur",
+   "stateCode": "IN-RJ",
+   "lat": 24.58,
+   "lng": 73.71
+  },
+  "324": {
+   "city": "Kota",
+   "district": "Kota",
+   "stateCode": "IN-RJ",
+   "lat": 25.18,
+   "lng": 75.84
+  },
+  "342": {
+   "city": "Jodhpur",
+   "district": "Jodhpur",
+   "stateCode": "IN-RJ",
+   "lat": 26.24,
+   "lng": 73.02
+  },
+  "360": {
+   "city": "Rajkot",
+   "district": "Rajkot",
+   "stateCode": "IN-GJ",
+   "lat": 22.3,
+   "lng": 70.8
+  },
+  "380": {
+   "city": "Ahmedabad",
+   "district": "Ahmedabad",
+   "stateCode": "IN-GJ",
+   "lat": 23.02,
+   "lng": 72.57
+  },
+  "390": {
+   "city": "Vadodara",
+   "district": "Vadodara",
+   "stateCode": "IN-GJ",
+   "lat": 22.31,
+   "lng": 73.18
+  },
+  "395": {
+   "city": "Surat",
+   "district": "Surat",
+   "stateCode": "IN-GJ",
+   "lat": 21.17,
+   "lng": 72.83
+  },
+  "400": {
+   "city": "Mumbai",
+   "district": "Mumbai",
+   "stateCode": "IN-MH",
+   "lat": 19.08,
+   "lng": 72.88
+  },
+  "411": {
+   "city": "Pune",
+   "district": "Pune",
+   "stateCode": "IN-MH",
+   "lat": 18.52,
+   "lng": 73.86
+  },
+  "422": {
+   "city": "Nashik",
+   "district": "Nashik",
+   "stateCode": "IN-MH",
+   "lat": 20.0,
+   "lng": 73.79
+  },
+  "431": {
+   "city": "Chhatrapati Sambhajinagar",
+   "district": "Aurangabad",
+   "stateCode": "IN-MH",
+   "lat": 19.88,
+   "lng": 75.34
+  },
+  "440": {
+   "city": "Nagpur",
+   "district": "Nagpur",
+   "stateCode": "IN-MH",
+   "lat": 21.15,
+   "lng": 79.09
+  },
+  "452": {
+   "city": "Indore",
+   "district": "Indore",
+   "stateCode": "IN-MP",
+   "lat": 22.72,
+   "lng": 75.86
+  },
+  "462": {
+   "city": "Bhopal",
+   "district": "Bhopal",
+   "stateCode": "IN-MP",
+   "lat": 23.26,
+   "lng": 77.41
+  },
+  "474": {
+   "city": "Gwalior",
+   "district": "Gwalior",
+   "stateCode": "IN-MP",
+   "lat": 26.22,
+   "lng": 78.18
+  },
+  "482": {
+   "city": "Jabalpur",
+   "district": "Jabalpur",
+   "stateCode": "IN-MP",
+   "lat": 23.18,
+   "lng": 79.95
+  },
+  "492": {
+   "city": "Raipur",
+   "district": "Raipur",
+   "stateCode": "IN-CT",
+   "lat": 21.25,
+   "lng": 81.63
+  },
+  "500": {
+   "city": "Hyderabad",
+   "district": "Hyderabad",
+   "stateCode": "IN-TG",
+   "lat": 17.39,
+   "lng": 78.49
+  },
+  "520": {
+   "city": "Vijayawada",
+   "district": "NTR",
+   "stateCode": "IN-AP",
+   "lat": 16.51,
+   "lng": 80.65
+  },
+  "530": {
+   "city": "Visakhapatnam",
+   "district": "Visakhapatnam",
+   "stateCode": "IN-AP",
+   "lat": 17.69,
+   "lng": 83.22
+  },
+  "560": {
+   "city": "Bengaluru",
+   "district": "Bengaluru Urban",
+   "stateCode": "IN-KA",
+   "lat": 12.97,
+   "lng": 77.59
+  },
+  "570": {
+   "city": "Mysuru",
+   "district": "Mysuru",
+   "stateCode": "IN-KA",
+   "lat": 12.3,
+   "lng": 76.64
+  },
+  "575": {
+   "city": "Mangaluru",
+   "district": "Dakshina Kannada",
+   "stateCode": "IN-KA",
+   "lat": 12.91,
+   "lng": 74.86
+  },
+  "580": {
+   "city": "Hubballi",
+   "district": "Dharwad",
+   "stateCode": "IN-KA",
+   "lat": 15.36,
+   "lng": 75.12
+  },
+  "600": {
+   "city": "Chennai",
+   "district": "Chennai",
+   "stateCode": "IN-TN",
+   "lat": 13.08,
+   "lng": 80.27
+  },
+  "620": {
+   "city": "Tiruchirappalli",
+   "district": "Tiruchirappalli",
+   "stateCode": "IN-TN",
+   "lat": 10.8,
+   "lng": 78.69
+  },
+  "625": {
+   "city": "Madurai",
+   "district": "Madurai",
+   "stateCode": "IN-TN",
+   "lat": 9.93,
+   "lng": 78.12
+  },
+  "641": {
+   "city": "Coimbatore",
+   "district": "Coimbatore",
+   "stateCode": "IN-TN",
+   "lat": 11.02,
+   "lng": 76.96
+  },
+  "673": {
+   "city": "Kozhikode",
+   "district": "Kozhikode",
+   "stateCode": "IN-KL",
+   "lat": 11.26,
+   "lng": 75.78
+  },
+  "682": {
+   "city": "Kochi",
+   "district": "Ernakulam",
+   "stateCode": "IN-KL",
+   "lat": 9.93,
+   "lng": 76.27
+  },
+  "695": {
+   "city": "Thiruvananthapuram",
+   "district": "Thiruvananthapuram",
+   "stateCode": "IN-KL",
+   "lat": 8.52,
+   "lng": 76.94
+  },
+  "700": {
+   "city": "Kolkata",
+   "district": "Kolkata",
+   "stateCode": "IN-WB",
+   "lat": 22.57,
+   "lng": 88.36
+  },
+  "711": {
+   "city": "Howrah",
+   "district": "Howrah",
+   "stateCode": "IN-WB",
+   "lat": 22.59,
+   "lng": 88.31
+  },
+  "734": {
+   "city": "Siliguri",
+   "district": "Darjeeling",
+   "stateCode": "IN-WB",
+   "lat": 26.72,
+   "lng": 88.43
+  },
+  "751": {
+   "city": "Bhubaneswar",
+   "district": "Khordha",
+   "stateCode": "IN-OR",
+   "lat": 20.3,
+   "lng": 85.82
+  },
+  "781": {
+   "city": "Guwahati",
+   "district": "Kamrup Metropolitan",
+   "stateCode": "IN-AS",
+   "lat": 26.14,
+   "lng": 91.74
+  },
+  "800": {
+   "city": "Patna",
+   "district": "Patna",
+   "stateCode": "IN-BR",
+   "lat": 25.59,
+   "lng": 85.14
+  },
+  "831": {
+   "city": "Jamshedpur",
+   "district": "East Singhbhum",
+   "stateCode": "IN-JH",
+   "lat": 22.8,
+   "lng": 86.2
+  },
+  "834": {
+   "city": "Ranchi",
+   "district": "Ranchi",
+   "stateCode": "IN-JH",
+   "lat": 23.34,
+   "lng": 85.31
+  }
+ },
+ "pins": {
+  "201301": {
+   "city": "Noida",
+   "district": "Gautam Buddha Nagar",
+   "stateCode": "IN-UP",
+   "lat": 28.5355,
+   "lng": 77.391,
+   "offices": [
+    "Noida Sector 15"
+   ]
+  },
+  "201001": {
+   "city": "Ghaziabad",
+   "district": "Ghaziabad",
+   "stateCode": "IN-UP",
+   "lat": 28.6692,
+   "lng": 77.4538,
+   "offices": []
+  }
+ }
+}
