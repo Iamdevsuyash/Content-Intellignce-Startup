@@ -142,6 +142,7 @@ export const en = {
       uspPlaceholder: "e.g. Same-day appointments and clear pricing",
       addOwn: "Add your own",
       addPlaceholder: "Type and press Add",
+      suggested: "Suggested for you",
       needServices: "Choose at least two services so posts can be about what you do.",
     },
     contact: {

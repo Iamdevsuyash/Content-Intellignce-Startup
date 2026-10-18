@@ -151,6 +151,7 @@ export const hi: Messages = {
       goals: "सोशल मीडिया से आप क्या चाहते हैं?",
       addOwn: "अपना जोड़ें",
       addPlaceholder: "लिखें और जोड़ें दबाएँ",
+      suggested: "आपके लिए सुझाव",
       needServices: "कम से कम दो सेवाएँ चुनें, ताकि पोस्ट आपके काम के बारे में बनें।",
     },
     contact: {

@@ -7,31 +7,44 @@ import { Input } from "@/components/ui/input";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
-/** Tap-to-select chips that post as repeated `name` fields, with an optional "add your own" box. */
+/**
+ * Tap-to-select chips that post as repeated `name` fields, with an optional "add your own" box.
+ * Pass `selected` and `onSelectedChange` to let the parent own the selection (so it can react to it
+ * or add to it); without them the picker keeps its own.
+ */
 export function ChipPicker({
   name,
   options,
   defaultSelected = [],
   allowCustom = true,
+  selected: controlled,
+  onSelectedChange,
 }: {
   name: string;
   options: string[];
   defaultSelected?: string[];
   allowCustom?: boolean;
+  selected?: string[];
+  onSelectedChange?: (selected: string[]) => void;
 }) {
   const t = useT();
   // Chips already saved but not in the suggestions (the owner's own) stay visible and selected.
   const [extra, setExtra] = useState<string[]>(() => defaultSelected.filter((s) => !options.includes(s)));
-  const [selected, setSelected] = useState<string[]>(defaultSelected);
+  const [own, setOwn] = useState<string[]>(defaultSelected);
   const [draft, setDraft] = useState("");
   const all = [...options, ...extra];
+  const selected = controlled ?? own;
+  const select = (next: string[]) => {
+    if (controlled === undefined) setOwn(next);
+    onSelectedChange?.(next);
+  };
 
-  const toggle = (value: string) => setSelected((s) => (s.includes(value) ? s.filter((x) => x !== value) : [...s, value]));
+  const toggle = (value: string) => select(selected.includes(value) ? selected.filter((x) => x !== value) : [...selected, value]);
   const addDraft = () => {
     const value = draft.trim().slice(0, 120);
     if (!value) return;
     if (!all.includes(value)) setExtra((e) => [...e, value]);
-    setSelected((s) => (s.includes(value) ? s : [...s, value]));
+    if (!selected.includes(value)) select([...selected, value]);
     setDraft("");
   };
 
@@ -81,6 +94,32 @@ export function ChipPicker({
       {selected.map((value) => (
         <input key={value} type="hidden" name={name} value={value} />
       ))}
+    </div>
+  );
+}
+
+/** Options that go with what was already picked; tapping one adds it to the selection. Nothing renders until there are some. */
+export function SuggestionRow({ items, onPick }: { items: string[]; onPick: (value: string) => void }) {
+  const t = useT();
+  if (!items.length) return null;
+  return (
+    <div className="space-y-2" role="group" aria-label={t("onboarding.offering.suggested")}>
+      <div className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
+        <Sparkles className="size-4 text-primary" /> {t("onboarding.offering.suggested")}
+      </div>
+      <div className="flex flex-wrap gap-2.5">
+        {items.map((value) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => onPick(value)}
+            className="flex min-h-11 items-center gap-2 rounded-full border-[1.5px] border-dashed border-primary/50 bg-primary/5 px-[18px] py-2 text-[15px] text-primary transition-colors hover:bg-primary/10"
+          >
+            <Plus className="size-4 shrink-0" />
+            {value}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

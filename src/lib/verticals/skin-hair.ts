@@ -41,6 +41,17 @@ export const SKIN_HAIR: VerticalPack = {
     { en: "Share clinic timings and information", hi: "क्लिनिक का समय और जानकारी बताना" },
     { en: "Stay in touch with existing patients", hi: "मौजूदा मरीज़ों से जुड़े रहना" },
   ],
+  suggestionGroups: [
+    ["Acne and pimples", "Acne treatment", "Teenagers with acne", "Skin consultation", "Chemical peels"],
+    ["Hair fall", "Hair fall consultation", "Dandruff and scalp care", "Dandruff treatment", "Men"],
+    ["Pigmentation and dark spots", "Pigmentation treatment", "Chemical peels", "Laser treatments", "Cosmetic dermatology"],
+    ["Eczema and rashes", "Skin allergies", "Skin allergy testing", "Fungal infections"],
+    ["Warts and skin growths", "Minor skin procedures", "Laser treatments", "Nail problems"],
+    ["Cosmetic dermatology", "Laser treatments", "Chemical peels", "Working professionals", "Women"],
+    ["Skin allergies", "Fungal infections", "Senior citizens"],
+    ["Educate people about skin and hair care", "Teenagers with acne", "Parents of young children", "Skin consultation"],
+    ["Share clinic timings and information", "Stay in touch with existing patients", "Be known in my area"],
+  ],
   photoChecklist: [
     { key: "clinic-front", label: { en: "Clinic front or signboard", hi: "क्लिनिक का बाहरी हिस्सा या साइनबोर्ड" } },
     { key: "reception", label: { en: "Reception or waiting area", hi: "रिसेप्शन या वेटिंग एरिया" } },

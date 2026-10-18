@@ -40,6 +40,17 @@ export const GENERAL_PHYSICIAN: VerticalPack = {
     { en: "Share clinic timings and information", hi: "क्लिनिक का समय और जानकारी बताना" },
     { en: "Stay in touch with existing patients", hi: "मौजूदा मरीज़ों से जुड़े रहना" },
   ],
+  suggestionGroups: [
+    ["Diabetes care", "Diabetes management", "Thyroid", "People with diabetes or blood pressure"],
+    ["Blood pressure", "Blood pressure monitoring", "ECG", "People with diabetes or blood pressure", "Senior citizens"],
+    ["Fever and infections", "Seasonal illnesses", "Cough, cold and asthma", "General consultation", "Vaccination"],
+    ["Preventive health check-ups", "Health check-up", "Working professionals", "Educate people about common health problems"],
+    ["Stomach and digestion", "Anaemia and weakness", "General consultation"],
+    ["Anaemia and weakness", "Women", "Health check-up"],
+    ["Joint and body pain", "Senior citizens", "Home visits", "Minor procedures and dressing"],
+    ["Families in the neighbourhood", "Parents of young children", "Vaccination", "Home visits"],
+    ["Share clinic timings and information", "Stay in touch with existing patients", "Be known in my area"],
+  ],
   photoChecklist: [
     { key: "clinic-front", label: { en: "Clinic front or signboard", hi: "क्लिनिक का बाहरी हिस्सा या साइनबोर्ड" } },
     { key: "reception", label: { en: "Reception or waiting area", hi: "रिसेप्शन या वेटिंग एरिया" } },

@@ -19,6 +19,7 @@ import { themeColors } from "@/lib/theme/identity";
 import { getThemeMode } from "@/lib/theme/server";
 import { currentStep, findInProgress } from "@/lib/onboarding/apply";
 import { BRAND_PALETTES } from "@/lib/onboarding/palettes";
+import { localizedGroups } from "@/lib/onboarding/suggest";
 import { stepsFor, type OnboardingStep } from "@/lib/onboarding/steps";
 import { CONTENT_LANGUAGES, type Workspace } from "@/lib/types";
 import { getVertical, seasonalTopics } from "@/lib/verticals";
@@ -86,6 +87,7 @@ function StepFor({ workspace, locale }: { workspace: Workspace; locale: Locale }
       return (
         <OfferingStep
           options={{ specialties: pickAll(pack.specialties), services: pickAll(pack.services), audiences: pickAll(pack.audiences), goals: pickAll(pack.goals) }}
+          related={localizedGroups(pack, locale)}
           defaults={{ specialties: details.specialties, services: brand.services, audience: brand.targetAudience ? brand.targetAudience.split(", ").filter(Boolean) : [], goals: brand.goals, usp: brand.usp }}
           progress={progress}
         />

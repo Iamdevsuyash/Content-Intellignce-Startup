@@ -39,6 +39,12 @@ export interface VerticalPack {
   services: Localized[];
   audiences: Localized[];
   goals: Localized[];
+  /**
+   * Sets of options that belong together, by their English label (any mix of specialties, services,
+   * audiences and goals). Picking one during onboarding suggests the rest of its sets; see
+   * `@/lib/onboarding/suggest`. Optional: a pack without sets simply offers no suggestions.
+   */
+  suggestionGroups?: string[][];
   /** Photos worth uploading, in priority order. */
   photoChecklist: { key: string; label: Localized }[];
   postTypes: PostType[];
