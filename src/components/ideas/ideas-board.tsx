@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { CalendarPlus, Check, Gauge, Lightbulb, RefreshCw, Search, Sparkles, TrendingUp, Wand2 } from "lucide-react";
@@ -83,14 +83,27 @@ async function addToCalendar(idea: IdeaCard, fallbackError: string) {
   }
 }
 
-export function IdeasBoard({ ideas, trends, videoAvailable = false, seasonal }: { ideas: IdeaCard[]; trends: TrendSummary[]; videoAvailable?: boolean; seasonal?: { title: string; topics: string[] } }) {
+export function IdeasBoard({
+  ideas,
+  trends,
+  videoAvailable = false,
+  seasonal,
+  starters = null,
+}: {
+  ideas: IdeaCard[];
+  trends: TrendSummary[];
+  videoAvailable?: boolean;
+  seasonal?: { title: string; topics: string[] };
+  /** Topics to start with while the business has no live trends yet. */
+  starters?: { place: string; topics: string[] } | null;
+}) {
   const t = useT();
   const [search, setSearch] = useState("");
   const [format, setFormat] = useState<ContentFormat | "all">("all");
   const [added, setAdded] = useState<Set<string>>(new Set());
   const [discovery, setDiscovery] = useState<TrendDiscovery | null>(null);
   const [meta, setMeta] = useState<AIMeta | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -106,12 +119,6 @@ export function IdeasBoard({ ideas, trends, videoAvailable = false, seasonal }: 
       setLoading(false);
     }
   }, [t]);
-
-  useEffect(() => {
-    // Deferred so the initial render (with server-derived data) paints before the AI request starts.
-    const id = window.setTimeout(() => void load(), 0);
-    return () => window.clearTimeout(id);
-  }, [load]);
 
   const aiIdeas = useMemo<IdeaCard[]>(() => {
     if (!discovery) return [];
@@ -190,100 +197,131 @@ export function IdeasBoard({ ideas, trends, videoAvailable = false, seasonal }: 
         </section>
       )}
 
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 md:flex-row md:items-center">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("ideas.searchPlaceholder")} className="pl-8" />
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          <Chip active={format === "all"} onClick={() => setFormat("all")}>
-            {t("ideas.allFormats")}
-          </Chip>
-          {CONTENT_FORMATS.filter((f) => f !== "text" && f !== "story").map((f) => (
-            <Chip key={f} active={format === f} onClick={() => setFormat(f)}>
-              {t(`ideas.formats.${f}`)}
-            </Chip>
-          ))}
-        </div>
-      </div>
-
-      <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      {starters && ideas.length === 0 ? (
+        <section className="space-y-3 rounded-xl border border-border bg-card p-4">
           <div className="flex items-center gap-2">
-            <Sparkles className="size-4 text-primary" />
-            <h3 className="text-sm font-semibold">{t("ideas.aiTitle")}</h3>
-            <AIMetaBadge meta={meta} />
+            <Lightbulb className="size-4 text-chart-5" />
+            <h3 className="text-sm font-semibold">{t("ideas.startersTitle")}</h3>
           </div>
-          <Button variant="ghost" size="sm" onClick={load} disabled={loading}>
-            <RefreshCw className={cn("size-3.5", loading && "animate-spin")} /> {t("ideas.regenerate")}
-          </Button>
-        </div>
-        {discovery?.headline && !loading && <p className="text-xs text-muted-foreground">{discovery.headline}</p>}
-        {loading ? (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <Skeleton key={i} className="h-52 rounded-xl" />
-            ))}
-          </div>
-        ) : error ? (
-          <EmptyState
-            icon={Sparkles}
-            title={t("ideas.loadFailedTitle")}
-            description={error}
-            action={
-              <Button variant="outline" size="sm" onClick={load}>
-                {t("ideas.retry")}
-              </Button>
-            }
-          />
-        ) : grouped.length === 0 ? (
-          <EmptyState icon={Search} title={t("ideas.noAiTitle")} description={t("ideas.noAiBody")} />
-        ) : (
-          <div className="space-y-5">
-            {grouped.map(([trendId, list]) => {
-              const trend = trends.find((x) => x.id === trendId);
-              return (
-                <div key={trendId}>
-                  <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
-                    <TrendingUp className="size-3.5 text-muted-foreground" />
-                    <TrendLink trendId={trendId} className="font-medium hover:underline">
-                      {trend?.name}
-                    </TrendLink>
-                    {trend && <TrendLabelBadge label={trend.label} text={t(`ideas.trendLabels.${trend.label}`)} />}
-                    {trend && <span className="text-muted-foreground">{t("ideas.opportunity", { n: trend.opportunityScore })}</span>}
-                  </div>
-                  <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                    <AnimatePresence>
-                      {list.map((idea, i) => (
-                        <IdeaCardView key={idea.id} idea={idea} index={i} added={added.has(idea.id)} videoAvailable={videoAvailable} onAdd={() => onAdd(idea)} />
-                      ))}
-                    </AnimatePresence>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      <section className="space-y-3">
-        <div className="flex items-center gap-2">
-          <Lightbulb className="size-4 text-chart-5" />
-          <h3 className="text-sm font-semibold">{t("ideas.trendTitle")}</h3>
-          <span className="text-xs text-muted-foreground">{t("ideas.trendCount", { n: filteredIdeas.length })}</span>
-        </div>
-        {filteredIdeas.length === 0 ? (
-          <EmptyState icon={Search} title={t("ideas.noMatchTitle")} description={t("ideas.noMatchBody")} />
-        ) : (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            <AnimatePresence>
-              {filteredIdeas.map((idea, i) => (
-                <IdeaCardView key={idea.id} idea={idea} index={i} added={added.has(idea.id)} videoAvailable={videoAvailable} onAdd={() => onAdd(idea)} />
+          <p className="text-sm text-muted-foreground">{t("ideas.startersNote", { place: starters.place })}</p>
+          {starters.topics.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {starters.topics.map((topic) => (
+                <Link key={topic} href={`/generator?topic=${encodeURIComponent(topic)}`} className="rounded-full border border-border bg-background px-3 py-1.5 text-sm transition-colors hover:border-primary hover:text-primary">
+                  {topic}
+                </Link>
               ))}
-            </AnimatePresence>
+            </div>
+          )}
+        </section>
+      ) : (
+        <>
+          <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 md:flex-row md:items-center">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("ideas.searchPlaceholder")} className="pl-8" />
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <Chip active={format === "all"} onClick={() => setFormat("all")}>
+                {t("ideas.allFormats")}
+              </Chip>
+              {CONTENT_FORMATS.filter((f) => f !== "text" && f !== "story").map((f) => (
+                <Chip key={f} active={format === f} onClick={() => setFormat(f)}>
+                  {t(`ideas.formats.${f}`)}
+                </Chip>
+              ))}
+            </div>
           </div>
-        )}
-      </section>
+          <section className="space-y-3">
+            <div className="flex items-center gap-2">
+              <Lightbulb className="size-4 text-chart-5" />
+              <h3 className="text-sm font-semibold">{t("ideas.trendTitle")}</h3>
+              <span className="text-xs text-muted-foreground">{t("ideas.trendCount", { n: filteredIdeas.length })}</span>
+            </div>
+            {filteredIdeas.length === 0 ? (
+              <EmptyState icon={Search} title={t("ideas.noMatchTitle")} description={t("ideas.noMatchBody")} />
+            ) : (
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                <AnimatePresence>
+                  {filteredIdeas.map((idea, i) => (
+                    <IdeaCardView key={idea.id} idea={idea} index={i} added={added.has(idea.id)} videoAvailable={videoAvailable} onAdd={() => onAdd(idea)} />
+                  ))}
+                </AnimatePresence>
+              </div>
+            )}
+          </section>
+        </>
+      )}
+
+      {trends.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Sparkles className="size-4 text-primary" />
+              <h3 className="text-sm font-semibold">{t("ideas.aiTitle")}</h3>
+              <AIMetaBadge meta={meta} />
+            </div>
+            {discovery && (
+              <Button variant="ghost" size="sm" onClick={load} disabled={loading}>
+                <RefreshCw className={cn("size-3.5", loading && "animate-spin")} /> {t("ideas.regenerate")}
+              </Button>
+            )}
+          </div>
+          {discovery?.headline && !loading && <p className="text-xs text-muted-foreground">{discovery.headline}</p>}
+          {!discovery && !loading && !error ? (
+            <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed border-border p-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-muted-foreground">{t("ideas.aiOffer")}</p>
+              <Button variant="outline" size="sm" onClick={load}>
+                <Sparkles className="size-3.5" /> {t("ideas.aiLoad")}
+              </Button>
+            </div>
+          ) : loading ? (
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <Skeleton key={i} className="h-52 rounded-xl" />
+              ))}
+            </div>
+          ) : error ? (
+            <EmptyState
+              icon={Sparkles}
+              title={t("ideas.loadFailedTitle")}
+              description={error}
+              action={
+                <Button variant="outline" size="sm" onClick={load}>
+                  {t("ideas.retry")}
+                </Button>
+              }
+            />
+          ) : grouped.length === 0 ? (
+            <EmptyState icon={Search} title={t("ideas.noAiTitle")} description={t("ideas.noAiBody")} />
+          ) : (
+            <div className="space-y-5">
+              {grouped.map(([trendId, list]) => {
+                const trend = trends.find((x) => x.id === trendId);
+                return (
+                  <div key={trendId}>
+                    <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+                      <TrendingUp className="size-3.5 text-muted-foreground" />
+                      <TrendLink trendId={trendId} className="font-medium hover:underline">
+                        {trend?.name}
+                      </TrendLink>
+                      {trend && <TrendLabelBadge label={trend.label} text={t(`ideas.trendLabels.${trend.label}`)} />}
+                      {trend && <span className="text-muted-foreground">{t("ideas.opportunity", { n: trend.opportunityScore })}</span>}
+                    </div>
+                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                      <AnimatePresence>
+                        {list.map((idea, i) => (
+                          <IdeaCardView key={idea.id} idea={idea} index={i} added={added.has(idea.id)} videoAvailable={videoAvailable} onAdd={() => onAdd(idea)} />
+                        ))}
+                      </AnimatePresence>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 }
@@ -340,7 +378,7 @@ function IdeaCardView({ idea, index, added, videoAvailable, onAdd }: { idea: Ide
         </div>
         <div className="flex flex-wrap gap-1.5 border-t border-border pt-3">
           <Button asChild size="xs" variant="secondary">
-            <Link href={`/generator?topic=${encodeURIComponent(idea.title)}&contentType=${idea.format}`}>
+            <Link href={`/generator?topic=${encodeURIComponent(idea.title)}&contentType=${idea.format}&trend=${encodeURIComponent(idea.trendId)}`}>
               <Wand2 className="size-3" /> {videoAvailable && VIDEO_FORMATS.has(idea.format) ? t("ideas.makeVideo") : SCRIPT_FORMATS.has(idea.format) ? t("ideas.scriptIt") : t("ideas.makePost")}
             </Link>
           </Button>

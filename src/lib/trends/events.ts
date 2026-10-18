@@ -52,3 +52,15 @@ export function festivalNames(events: Pick<LocalEvent, "name" | "aliases">[] = B
 export function solemnNames(events: Pick<LocalEvent, "name" | "aliases" | "sensitivity">[] = BUNDLED_EVENTS): Set<string> {
   return new Set(festivalNames(events.filter((e) => e.sensitivity === "solemn")));
 }
+
+/**
+ * Celebrations on now or coming up in any of the workspace's regions, soonest first: one-tap topics
+ * for Content Ideas while it has no live trends yet. Solemn occasions are left out (no greeting posts).
+ */
+export function upcomingCelebrations(events: LocalEvent[], regions: string[], now: number, limit = 3): LocalEvent[] {
+  return events
+    .filter((e) => e.sensitivity === "celebration" && isUpcoming(e, now) && regions.some((r) => eventAppliesTo(e, r)))
+    .sort((a, b) => eventStartMs(a) - eventStartMs(b))
+    .filter((e, i, list) => list.findIndex((x) => x.name === e.name) === i)
+    .slice(0, limit);
+}

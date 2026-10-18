@@ -5,7 +5,7 @@
 | Status | **Built** on `merge/live-trend-pipeline-with-main`, **not shipped**: checklist steps 1–3 done; PR, live migrations and deploy open |
 | Lane | B Content Intelligence |
 | Flag | core (Content Ideas); the `/trends` page stays on `feature/trends`, flag `trends` off |
-| Updated | 2026-10-19 |
+| Updated | 2026-10-19 (trend → post on `feature/trend-to-post`) |
 | Related | [ARCHITECTURE](../reference/ARCHITECTURE.md#trend-ingestion) · [CONFIGURATION](../guides/CONFIGURATION.md) (*Trend fetcher*) · [DATA_MODEL](../reference/DATA_MODEL.md) · [TREND_SOURCES](../research/TREND_SOURCES.md) · [history/TREND_PIPELINE_AUDIT](../history/TREND_PIPELINE_AUDIT.md) |
 
 ## Goal
@@ -24,7 +24,10 @@ workspace's live `Trend` rows).
 | 3 | City and state regions, festival and weather sources, Google Trends per state, merged safety rules, source health | **Done** (`92549e9`) |
 | 4 | Cross-source bonus; the model returns only usable matches | **Done** (`2c94533`) |
 | 5 | Release checklist steps 1–3: sign-off, local click-through and real-model match, weather after local search | **Done** |
-| 6 | Release checklist steps 4–9: PR, live migrations, deploy, post-deploy check | **Open** |
+| 6 | Release checklist steps 4–9: PR, live migrations, deploy, post-deploy check | **Open** (PR pushed) |
+| 7 | Trend → post: the idea's trend (name, angle, hashtags, solemn flag) reaches the script, caption and image prompts; a removable "Based on" chip in Create Post | **Built** on `feature/trend-to-post` |
+| 8 | Content Ideas stable for real businesses: live trends only (no seeded demo trends), starter topics before the first match, AI recommendations on request | **Built** on `feature/trend-to-post` |
+| 9 | Clinic rules for every clinic type; ideas the ruleset flags are dropped before they are stored or shown | **Built** on `feature/trend-to-post` |
 
 Verified so far: `npm run check` (720 tests); the 17 migrations applied to an empty Postgres give an empty
 diff against the Prisma schema; one live fetch and match against the real public sources with the in-memory
@@ -101,12 +104,11 @@ Local release check (2026-10-19, Docker Postgres reset and reseeded, `AI_FALLBAC
 
 After the release, roughly in order of value:
 
-- **Clinic rules for every clinic type:** onboarding shows dental and other clinics the medical-advertising
-  step, but `complianceDefaults` gives them no ruleset, so their idea and post prompts carry no rules and
-  Ideas does not hide before-and-after or offer ideas. Decide the ruleset for dental (Dental Council of
-  India) and other clinics, and drop ideas that `checkCompliance` flags before they are stored.
-- **Trend → post:** pass the live trend a Content Idea came from into Create Post (title, angle, solemn flag)
-  so the script and image prompts use it. The branch's `GenerationInput.trend` is a starting design.
+- **Legal review of the clinic ruleset for dentists.** Dental clinics now use the NMC-based ruleset; the
+  Dental Council of India's code is similar but has not been checked clause by clause.
+- **Wording the checker misses:** a festive "special" for a clinic passed the keyword rules in the live run.
+  The prompts now carry the rules for every clinic, which should stop most of these at the source.
+- **Trend → post for the reel-script tool** (`/generator?view=script`): it still gets the topic only.
 - **Use the customer languages** stored with the service area: regional Google News editions and native-script
   autocomplete queries (tables exist in `src/lib/trends/location/pincode.ts`).
 - **Show the source on live trend cards** (needs a `Trend` column) and a small admin view of source health

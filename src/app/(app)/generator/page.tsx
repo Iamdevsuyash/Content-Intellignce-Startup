@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireWorkspace } from "@/lib/auth/session";
 import { getRepository } from "@/lib/data";
+import { loadTrendBrief } from "@/lib/trends/brief";
 import { failIfStale } from "@/lib/pipeline";
 import { SCENE_ASSET_TYPES } from "@/lib/pipeline/schemas";
 import { isSceneClip } from "@/lib/pipeline/stages/asset-selection";
@@ -29,7 +30,7 @@ const SCRIPT_FORMATS = new Set(["reel", "video", "text"]);
 /** Idea formats Sitare can make as a finished short video when a renderer is set up. */
 const VIDEO_FORMATS = new Set(["reel", "video"]);
 
-export default async function GeneratorPage({ searchParams }: { searchParams: Promise<{ topic?: string; contentType?: string; view?: string; post?: string }> }) {
+export default async function GeneratorPage({ searchParams }: { searchParams: Promise<{ topic?: string; contentType?: string; view?: string; post?: string; trend?: string }> }) {
   const ctx = await requireWorkspace();
   const { workspace } = ctx;
   if (!workspace) throw new Error("Workspace missing");
@@ -39,10 +40,11 @@ export default async function GeneratorPage({ searchParams }: { searchParams: Pr
   const lockedReason = ctx.mode === "demo" ? t("generator.lockedDemo") : ctx.role === "VIEWER" ? t("generator.lockedViewer") : undefined;
 
   const repo = await getRepository();
-  const [generations, assets, videoRenderer] = await Promise.all([
+  const [generations, assets, videoRenderer, trend] = await Promise.all([
     repo.listGenerations(workspace.id, { limit: 30 }).then((list) => Promise.all(list.map((g) => failIfStale(g)))),
     repo.listAssets(workspace.id),
     describeVideoRenderer(),
+    params.trend && params.topic ? loadTrendBrief(workspace.id, params.trend) : null,
   ]);
   const makeVideo = Boolean(params.contentType && VIDEO_FORMATS.has(params.contentType) && videoRenderer.available);
   // The reel-script tool is a separate screen: asked for by link, or what a reel idea needs when videos can't be made here.
@@ -102,6 +104,7 @@ export default async function GeneratorPage({ searchParams }: { searchParams: Pr
         seasonal={seasonalTopics(workspace.industry, new Date(), 4).map((s) => s.topic[locale])}
         contentLanguage={contentLanguageOf(workspace.brand.language)}
         regulated={workspace.details.compliance.ruleset !== "none"}
+        trend={trend ? { id: trend.id, name: trend.name } : null}
         lockedReason={lockedReason}
       />
       <p className="mt-16 text-center text-sm text-muted-foreground">

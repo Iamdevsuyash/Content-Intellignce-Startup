@@ -102,7 +102,7 @@ export const NMC_RULES: ComplianceRule[] = [
       hi: "पहले-और-बाद की तस्वीरें, सर्जरी के नतीजे और सफलता की कहानियाँ मना हैं, सिवाय वैज्ञानिक या शैक्षणिक उपयोग के, जिसमें मरीज़ की पहचान छिपाकर सहमति ली गई हो।",
     },
     patterns: [
-      phrase("before\\s?(?:and|&|/|-|\\+|vs\\.?)\\s?after|before[- ]after|transformations?|results?\\sphotos?|real\\sresults"),
+      phrase("before[\\s-]*(?:and|&|/|\\+|vs\\.?)?[\\s-]*after|transformations?|results?\\sphotos?|real\\sresults"),
       phrase("पहले\\s?(?:और|व|/|-)\\s?बाद|ट्रांसफ़?ॉर्मेशन|ट्रांसफ़ॉर्मेशन"),
     ],
   },
@@ -172,11 +172,20 @@ export function compliancePromptLines(ruleset: ComplianceRuleset): string[] {
   ];
 }
 
-/** Compliance settings a new workspace starts with, by industry (the owner can change them). */
+/**
+ * Compliance settings a new workspace starts with, by industry (the owner can change the two
+ * switches). Every clinic type gets the NMC-based ruleset: dental (Dental Council of India) and other
+ * councils forbid the same testimonials, offers and solicitation. Legal review is still open.
+ */
 export function complianceDefaults(industry: Industry): ComplianceSettings {
-  return industry === "healthcare-skin" || industry === "healthcare-physician"
+  return industry.startsWith("healthcare-")
     ? { ruleset: "nmc-india", aiMark: true, doctorFooter: true }
     : { ruleset: "none", aiMark: false, doctorFooter: false };
+}
+
+/** Ideas whose wording breaks the ruleset (an offer, a before-and-after, a testimonial) are dropped, not shown. */
+export function compliantIdeas(ideas: string[], ruleset: ComplianceRuleset): string[] {
+  return ruleset === "none" ? ideas : ideas.filter((idea) => checkCompliance([idea], ruleset).length === 0);
 }
 
 /**

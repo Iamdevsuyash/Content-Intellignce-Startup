@@ -1,5 +1,5 @@
-/** Small deterministic text helpers shared by stage mocks. */
-import { INDUSTRIES, type Industry } from "@/lib/types";
+/** Small deterministic text helpers shared by stage mocks, and the trend lines shared by stage prompts. */
+import { INDUSTRIES, type Industry, type TrendBrief } from "@/lib/types";
 
 export function capitalize(s: string) {
   return s.charAt(0).toUpperCase() + s.slice(1);
@@ -22,4 +22,22 @@ export function industryPhrase(industry: Industry) {
 
 export function cityOf(location: string) {
   return location.split(",")[0].trim();
+}
+
+/** Prompt lines for a post started from a trend; empty without one. `visual` is for the art-direction stages. */
+export function trendPromptLines(trend: TrendBrief | undefined, opts: { visual?: boolean } = {}): string[] {
+  if (!trend) return [];
+  if (opts.visual) {
+    return [
+      `TREND: "${trend.name}". ${trend.angle}`.trim(),
+      "Let the picture suit this trend where it fits naturally (season, occasion, setting).",
+      trend.solemn ? "This is a solemn occasion: calm, respectful imagery; nothing festive, playful or commercial." : "",
+    ].filter(Boolean);
+  }
+  return [
+    `TREND: "${trend.name}". ${trend.angle}`.trim(),
+    "Tie the post to this trend naturally, as something happening now, but keep it about the business and the topic. Never invent facts about the trend.",
+    trend.hashtags.length ? `Trend hashtags to use where they fit: ${trend.hashtags.join(" ")}` : "",
+    trend.solemn ? "This is a solemn occasion: write a short, respectful message only. No jokes, no hype, no emoji, no offers and no promotion; the CTA is social or informational." : "",
+  ].filter(Boolean);
 }

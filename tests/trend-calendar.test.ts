@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { validateEvents } from "../scripts/seed-local-events";
-import { BUNDLED_EVENTS, eventAppliesTo, festivalNames, isUpcoming, mergeEvents } from "../src/lib/trends/events";
+import { BUNDLED_EVENTS, eventAppliesTo, festivalNames, isUpcoming, mergeEvents, upcomingCelebrations } from "../src/lib/trends/events";
 import type { LocalEvent } from "../src/lib/types";
 
 const at = (iso: string) => Date.parse(`${iso}T06:00:00+05:30`);
@@ -44,6 +44,19 @@ describe("festival calendar", () => {
     const merged = mergeEvents([extra, local]);
     assert.equal(merged.length, BUNDLED_EVENTS.length + 1);
     assert.equal(merged.find((e) => e.id === "2026-diwali")?.startDate, "2026-11-09");
+  });
+
+  it("offers the celebrations coming up in a business's regions, soonest first, never solemn ones", () => {
+    const varanasi = ["IN", "IN-UP", "IN-UP:varanasi"];
+    const names = (iso: string, regions: string[]) => upcomingCelebrations(BUNDLED_EVENTS, regions, at(iso), 5).map((e) => e.name);
+    const october = names("2026-10-19", varanasi);
+    assert.ok(october.indexOf("Dussehra") < october.indexOf("Diwali"), "soonest first");
+    assert.ok(october.includes("Karwa Chauth"), "a state festival in Uttar Pradesh");
+    assert.equal(names("2026-10-19", ["IN", "IN-WB", "IN-WB:kolkata"]).includes("Karwa Chauth"), false, "not listed for West Bengal");
+    const lateSeptember = names("2026-09-28", varanasi);
+    assert.equal(lateSeptember.includes("Pitru Paksha"), false, "solemn");
+    assert.equal(lateSeptember.includes("Gandhi Jayanti"), false, "solemn");
+    assert.equal(upcomingCelebrations(BUNDLED_EVENTS, varanasi, at("2026-10-19"), 2).length, 2, "at most the limit");
   });
 
   it("lists festival names and aliases for the safety filter", () => {
