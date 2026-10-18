@@ -3,7 +3,7 @@
 Branch: `feature/whatsapp-marketing` (from `main`). Flag: `whatsappMarketing` in `src/lib/features.ts`. Lane D.
 Final reference docs (written in step 9): `docs/WHATSAPP_MARKETING.md`.
 
-**Progress: 4 / 10 steps done.** Update this line and the checkboxes as work lands. Every step ends with
+**Progress: 5 / 10 steps done.** Update this line and the checkboxes as work lands. Every step ends with
 `npm run typecheck && npm run lint && npm test` green and one commit.
 
 ## 0. Findings from inspecting the repo (what we reuse, what is missing)
@@ -82,7 +82,7 @@ Legend: [ ] todo · [~] in progress · [x] done
   literal, contact field), forward-only status, transient-vs-permanent error codes, cost estimate with/without pricing.
 - [x] **4. Stores** (interface, memory, Prisma; tenant scoping, claim/atomic transitions, dedupe, audit).
   Tests: tenant isolation (workspace B cannot read/update/delete A's contacts, campaigns, recipients, account), duplicate phone, import upsert never clears opt-out, claim is exclusive.
-- [ ] **5. Meta Cloud client + mock + credentials** (send template, list templates, validate token, Embedded Signup code exchange, encrypted account storage).
+- [x] **5. Meta Cloud client + mock + credentials** (send template, list templates, validate token, Embedded Signup code exchange, encrypted account storage).
   Tests vs stubbed fetch: request shape (URL, bearer, template components incl. image header), error mapping, token validation, token never in thrown messages/logs, secret round-trip with wrong `aad` fails.
 - [ ] **6. Campaign engine** (create/update draft, preview, launch now / schedule / cancel, enqueue with eligibility snapshot, processor with retry and recovery, cron + process routes).
   Tests: ineligible contacts excluded and counted with reasons, send-now enqueues without sending, processor sends exactly once under double invocation, transient error retries then succeeds, permanent error fails once, ambiguous error not retried, opt-out after enqueue is skipped, scheduled campaign only runs when due, large campaign processed in bounded batches, mock mode sends nothing real.
@@ -107,3 +107,4 @@ Legend: [ ] todo · [~] in progress · [x] done
 | 2026-10-19 | 2 | Six Wa* models + migration `20261019090000_add_whatsapp_marketing` (RLS on). `prisma validate` OK. `prisma generate` types OK; engine DLL copy blocked by the running dev server (EPERM), harmless. |
 | 2026-10-19 | 3 | Pure domain core + CSV import in `src/lib/whatsapp/`; `tests/whatsapp-domain.test.ts` 27 tests pass. Added `paused` campaign status (account-level failures pause instead of failing everyone). |
 | 2026-10-19 | 4 | `WaStore` interface + memory + Prisma stores, shared `contact-rules.ts`; `tests/whatsapp-store.test.ts` 20 tests pass (tenant isolation, exclusive claim, CAS, consent-safe import). Prisma store typechecks but has **not been run against a real Postgres** (none available locally). |
+| 2026-10-19 | 5 | Meta Cloud client (send/templates/validate/subscribe/signup-code exchange), mock client, encrypted credentials (new `whatsapp` key purpose in `secret-box`), connection service; `tests/whatsapp-cloud.test.ts` 27 tests. Full suite 565/565. All Meta behaviour is against stubbed fetch only. |
