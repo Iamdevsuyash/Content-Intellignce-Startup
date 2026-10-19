@@ -9,7 +9,7 @@ read the header and the *Status* table and skip the rest unless you are working 
 |---|---|---|---|---|
 | [Generation pipeline](GENERATION_PIPELINE.md) | C | core | **Built**: image posts and short videos | Optional: paid image adapters, queue, Canva composer |
 | [Short video pipeline](VIDEO_PIPELINE.md) | C | core | **Built** through phase 3a | Phase 3b: AI hero clip, editable output; verify Shotstack live |
-| [Manual video editor](VIDEO_EDITOR.md) | C | `videoEditor` | **In progress**: chunks 1–4b done | Tips strip, memes, polish |
+| [Manual video editor](VIDEO_EDITOR.md) | C | `videoEditor` | **In progress**: chunks 1–5 done | Polish |
 | [Onboarding and local-business focus](ONBOARDING.md) | A | core | **Built**, phases 0–3 mostly | Smart prefill, PWA and share, pilot with clinics |
 | [Retention (WhatsApp follow-ups)](RETENTION.md) | D | `retention` | **Phase 0 built**, phase 1 foundation built | Run the Twilio adapter live; opt-in capture; phases 2–3 |
 | [Local trends for Content Ideas](TRENDS.md) | B | core | **Built**, not shipped; local release checks done; trend → post and clinic rules on `feature/trend-to-post` | Merge both PRs, live migrations, deploy |

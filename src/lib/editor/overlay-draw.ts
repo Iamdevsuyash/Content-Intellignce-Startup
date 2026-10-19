@@ -31,7 +31,7 @@ const PANEL_ALPHA = 0.86;
 
 type Role = keyof typeof SIZES;
 
-async function fontFor(text: string, family: string, weight: FontWeight) {
+export async function fontFor(text: string, family: string, weight: FontWeight) {
   const script = complexScriptFamily(text);
   const name = script ?? family;
   const file = await loadFontFile(name, weight);

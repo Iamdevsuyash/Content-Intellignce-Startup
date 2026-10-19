@@ -18,7 +18,8 @@ either as flagged code on `main` or on a `feature/*` branch.
 Plus the landing page, login/auth, demo mode and `/api/ai/config`.
 
 The Video Studio is part of the MVP and its flag is **on** (`videoEditor: true`). It is not finished: the
-tips strip, memes and polish are still open ([plan](plans/VIDEO_EDITOR.md)), and they count as MVP work. The
+polish is still open (the rule-based tips strip, meme image posts with a caption and memes in the video
+are built, [plan](plans/VIDEO_EDITOR.md)), and it counts as MVP work. The
 flag stays as a kill switch, so an unfinished part can be hidden without a revert.
 
 ## Built on `main`, off for the MVP

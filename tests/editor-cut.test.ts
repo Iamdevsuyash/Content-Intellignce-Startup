@@ -119,6 +119,8 @@ describe("filmstrip and time helpers", () => {
     assert.equal(formatTime(8.44), "0:08.4");
     assert.equal(formatTime(75.9), "1:15.9");
     assert.equal(formatTime(-1), "0:00.0");
+    assert.equal(formatTime(3 + 3 + 3 + 4 - 1.8), "0:11.2", "a sum that lands just under a tenth still reads right");
+    assert.equal(formatTime(59.96), "1:00.0");
   });
 });
 

@@ -54,7 +54,8 @@ export interface ResolvedWorkspaceRequest {
 
 /**
  * Resolves and verifies access to the requested workspace:
- * - Authenticated user: must be a member of the workspace; if not, returns 403 Forbidden.
+ * - Authenticated user: must be a member of the workspace; if not, returns 403 Forbidden. A cookie naming a workspace
+ *   they are not in is ignored (first workspace), an explicit `?workspace=` or header is not.
  * - Demo mode: read-only access to DEMO_WORKSPACE_ID; write operations require sign-in.
  */
 export async function resolveWorkspaceFromRequest(
@@ -63,10 +64,9 @@ export async function resolveWorkspaceFromRequest(
 ): Promise<ResolvedWorkspaceRequest> {
   const url = new URL(req.url);
   const cookieStore = await cookies();
-  const candidate =
-    url.searchParams.get("workspace") ??
-    req.headers.get("x-sitare-workspace") ??
-    cookieStore.get(WORKSPACE_COOKIE)?.value;
+  const explicit = url.searchParams.get("workspace") ?? req.headers.get("x-sitare-workspace");
+  const cookieId = cookieStore.get(WORKSPACE_COOKIE)?.value;
+  const candidate = explicit ?? cookieId;
 
   const user = await getCurrentUser();
 
@@ -77,7 +77,9 @@ export async function resolveWorkspaceFromRequest(
       throw new ApiError("No workspaces found for this user. Please complete onboarding.", 403);
     }
 
-    const targetId = candidate ?? memberships[0].workspace.id;
+    // A workspace asked for by name must be the user's. A stale cookie (another account, a deleted workspace) is not
+    // a request: fall back to the first workspace, as the pages do (`resolveActiveWorkspace`), so files still load.
+    const targetId = explicit ?? (memberships.some((m) => m.workspace.id === cookieId) ? cookieId! : memberships[0].workspace.id);
     const membership = memberships.find((m) => m.workspace.id === targetId);
 
     if (!membership) {

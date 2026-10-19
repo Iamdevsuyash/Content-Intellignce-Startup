@@ -30,7 +30,7 @@ export {
   type VideoStoryboardStageInput,
 } from "./stages/video-storyboard";
 export { runVideoCompositionStage, type VideoCompositionStageInput } from "./stages/video-composition";
-export { runQualityCheckStage, ruleChecks, mockReview, summarize, type QualityCheckStageInput } from "./stages/quality-check";
+export { runQualityCheckStage, ruleChecks, mockReview, summarize, languageComplianceChecks, type QualityCheckStageInput } from "./stages/quality-check";
 export {
   runGeneration,
   createRegeneration,

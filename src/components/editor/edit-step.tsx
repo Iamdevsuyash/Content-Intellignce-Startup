@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Download, Loader2, RotateCcw, Scissors, SunMedium, Type, Wand2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Check, Download, Laugh, Loader2, RotateCcw, Rows3, SunMedium, Type, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { assetFileUrl } from "@/components/assets/asset-thumb";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -10,14 +10,21 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { requestRender, type RenderedEdit } from "@/lib/editor/client";
 import { lengthOf } from "@/lib/editor/default-plan";
-import { fitOverlays } from "@/lib/editor/overlays";
-import { EDITOR_MAX_SEC, type EditPlan } from "@/lib/editor/types";
+import { fitOverlaysReport, overlayOf } from "@/lib/editor/overlays";
+import { partSpans, showTimeOf } from "@/lib/editor/preview";
+import { EDITOR_MAX_SEC, type EditPlan, type Overlay } from "@/lib/editor/types";
 import { useT } from "@/lib/i18n/client";
 import type { Asset } from "@/lib/types";
 import { CardsPanel } from "./cards-panel";
 import { Cutter } from "./cutter";
-import { LightPanel, type LightPreview } from "./light-panel";
-import { PartsList } from "./parts-list";
+import { LightPanel } from "./light-panel";
+import { MemesPanel } from "./memes-panel";
+import { PartPanel } from "./part-panel";
+import { PreviewPlayer } from "./preview-player";
+import { StoryTimeline } from "./story-timeline";
+import { TipsStrip } from "./tips-strip";
+import { useOverlayImages } from "./use-overlay-images";
+import { usePlaybackClock } from "./use-playback";
 
 interface EditStepProps {
   plan: EditPlan;
@@ -27,49 +34,65 @@ interface EditStepProps {
   onRestart: () => void;
 }
 
-type Tool = "cut" | "light" | "cards";
+type Tool = "part" | "light" | "cards" | "memes";
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
-/** The editing screen: tools for the chosen part on top (cut, light), the parts and their transitions below. */
+/**
+ * The editing screen: the video plays on the left exactly as it will come out, the timeline beside it shows what
+ * comes when, and the tools work on what is picked there (a part, the light, the words, the memes). Trimming a
+ * video part opens its own screen and comes back with Done.
+ */
 export function EditStep({ plan, library, disabled, onPlan: setPlan, onRestart }: EditStepProps) {
   const t = useT();
-  // A cut can shorten the video, so the hook and the closing card are re-placed after every change.
-  const onPlan = (next: EditPlan) => setPlan(fitOverlays(next));
+  // A cut can shorten the video, so the cards and memes are re-placed after every change; a meme with no room left goes, and we say so.
+  const onPlan = (next: EditPlan) => {
+    const { plan: fitted, dropped } = fitOverlaysReport(next);
+    if (dropped.length) toast.message(t("editor.memes.dropped"));
+    setPlan(fitted);
+  };
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<RenderedEdit | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
-  const [tool, setTool] = useState<Tool>("cut");
+  const [tool, setTool] = useState<Tool>("part");
+  const [trimming, setTrimming] = useState<string | null>(null);
+  const [memeId, setMemeId] = useState<string | null>(null);
   const total = lengthOf(plan);
   const tooLong = total > EDITOR_MAX_SEC + 0.001;
-  const sourceById = new Map(plan.sources.map((s) => [s.id, s]));
-  const assetOf = (sourceId: string) => library.find((a) => a.id === sourceById.get(sourceId)?.assetId);
-  const isVideoPart = (segmentId: string) => sourceById.get(plan.segments.find((s) => s.id === segmentId)?.sourceId ?? "")?.kind === "video";
+  const spans = useMemo(() => partSpans(plan), [plan]);
+  const clock = usePlaybackClock(total);
+  const overlayImages = useOverlayImages(plan.overlays);
 
-  // The part shown in the tools: the one the user picked (else the first part); the cutter needs a video part.
-  const shownId = picked && plan.segments.some((s) => s.id === picked) ? picked : (plan.segments[0]?.id ?? null);
-  const cutId = shownId && isVideoPart(shownId) ? shownId : (plan.segments.find((s) => isVideoPart(s.id))?.id ?? null);
-  const cutAsset = cutId ? assetOf(plan.segments.find((s) => s.id === cutId)!.sourceId) : undefined;
-  const shownIndex = plan.segments.findIndex((s) => s.id === shownId);
-  const shown = plan.segments[shownIndex];
-  const shownAsset = shown ? assetOf(shown.sourceId) : undefined;
-  const preview: LightPreview | null = shown && shownAsset ? { kind: isVideoPart(shown.id) ? "video" : "photo", src: assetFileUrl(shownAsset.id), atSec: shown.startSec, part: shownIndex + 1 } : null;
+  // The part the tools work on: the one picked on the timeline, else the first.
+  const selectedId = picked && plan.segments.some((s) => s.id === picked) ? picked : (plan.segments[0]?.id ?? null);
+  const trimSeg = trimming ? plan.segments.find((s) => s.id === trimming) : undefined;
+  const trimSource = trimSeg ? plan.sources.find((s) => s.id === trimSeg.sourceId) : undefined;
+  const trimAsset = trimSource?.kind === "video" ? library.find((a) => a.id === trimSource.assetId) : undefined;
 
-  // Frames for the card previews: the hook sits on the first part, the closing card on the last.
-  const frameOf = (index: number, atEnd: boolean): LightPreview | null => {
-    const seg = plan.segments[index];
-    const asset = seg ? assetOf(seg.sourceId) : undefined;
-    if (!seg || !asset) return null;
-    const isVideo = isVideoPart(seg.id);
-    return { kind: isVideo ? "video" : "photo", src: assetFileUrl(asset.id), atSec: atEnd ? Math.max(seg.startSec, seg.endSec - 0.1) : seg.startSec, part: index + 1 };
+  const show = (sec: number) => {
+    clock.pause();
+    clock.seek(sec);
   };
-  const cardPreviews = { hook: frameOf(0, false), followup: frameOf(plan.segments.length - 1, true) };
-
-  const pick = (segmentId: string, cut?: boolean) => {
+  const selectPart = (segmentId: string) => {
     setPicked(segmentId);
-    if (cut) setTool("cut");
+    setTool("part");
+  };
+  const selectOverlay = (o: Overlay, seek = true) => {
+    setTool(o.kind === "meme" ? "memes" : "cards");
+    if (o.kind === "meme") setMemeId(o.id);
+    if (seek) show(showTimeOf(o));
+  };
+  const showCard = (kind: "hook" | "followup") => {
+    const card = overlayOf(plan, kind);
+    if (card) show(showTimeOf(card));
+    else show(kind === "hook" ? 0 : Math.max(0, total - 0.5));
+  };
+  const trim = (segmentId: string) => {
+    clock.pause();
+    setTrimming(segmentId);
   };
 
   const make = async () => {
+    clock.pause();
     setBusy(true);
     try {
       setResult(await requestRender(plan));
@@ -96,6 +119,24 @@ export function EditStep({ plan, library, disabled, onPlan: setPlan, onRestart }
     );
   }
 
+  // Trimming is a screen of its own: the whole clip with the part kept marked on it, then back to the video.
+  if (trimSeg && trimAsset) {
+    const n = plan.segments.indexOf(trimSeg) + 1;
+    return (
+      <SectionCard
+        title={t("editor.trim.title", { n })}
+        description={t("editor.trim.help")}
+        actions={
+          <Button type="button" onClick={() => setTrimming(null)}>
+            <Check className="size-4" /> {t("editor.trim.done")}
+          </Button>
+        }
+      >
+        <Cutter key={trimSeg.id} plan={plan} segmentId={trimSeg.id} src={assetFileUrl(trimAsset.id)} look={plan.look} onPlan={onPlan} />
+      </SectionCard>
+    );
+  }
+
   return (
     <SectionCard
       title={t("editor.edit.title")}
@@ -113,33 +154,43 @@ export function EditStep({ plan, library, disabled, onPlan: setPlan, onRestart }
           <EmptyState icon={Wand2} title={t("editor.edit.noParts")} />
         ) : (
           <>
-            <Tabs value={tool} onValueChange={(v) => setTool(v as Tool)}>
-              <TabsList>
-                <TabsTrigger value="cut" className="gap-1.5 px-3">
-                  <Scissors className="size-3.5" /> {t("editor.tools.cut")}
-                </TabsTrigger>
-                <TabsTrigger value="light" className="gap-1.5 px-3">
-                  <SunMedium className="size-3.5" /> {t("editor.tools.light")}
-                </TabsTrigger>
-                <TabsTrigger value="cards" className="gap-1.5 px-3">
-                  <Type className="size-3.5" /> {t("editor.tools.cards")}
-                </TabsTrigger>
-              </TabsList>
-              <TabsContent value="cut" className="pt-3">
-                {cutId && cutAsset ? (
-                  <Cutter key={cutId} plan={plan} segmentId={cutId} src={assetFileUrl(cutAsset.id)} look={plan.look} onPlan={onPlan} />
-                ) : (
-                  <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">{t("editor.edit.noVideoToCut")}</p>
-                )}
-              </TabsContent>
-              <TabsContent value="light" className="pt-3">
-                <LightPanel plan={plan} preview={preview} disabled={busy} onPlan={onPlan} />
-              </TabsContent>
-              <TabsContent value="cards" className="pt-3">
-                <CardsPanel plan={plan} previews={cardPreviews} disabled={busy} onPlan={onPlan} />
-              </TabsContent>
-            </Tabs>
-            <PartsList plan={plan} library={library} activeId={tool === "cut" ? cutId : shownId} busy={busy} onPlan={onPlan} onPick={pick} />
+            <TipsStrip plan={plan} />
+            <div className="grid gap-6 md:grid-cols-[minmax(0,300px)_minmax(0,1fr)]">
+              <div className="md:sticky md:top-4 md:self-start">
+                <PreviewPlayer plan={plan} spans={spans} clock={clock} overlayImages={overlayImages} total={total} />
+              </div>
+              <div className="min-w-0 space-y-5">
+                <StoryTimeline plan={plan} library={library} spans={spans} total={total} clock={clock} selectedId={selectedId} selectedMemeId={tool === "memes" ? memeId : null} onPlan={onPlan} onSelectPart={selectPart} onSelectOverlay={selectOverlay} />
+                <Tabs value={tool} onValueChange={(v) => setTool(v as Tool)}>
+                  <TabsList className="grid w-full grid-cols-2 group-data-horizontal/tabs:h-auto sm:flex sm:w-fit sm:flex-wrap sm:justify-start">
+                    <TabsTrigger value="part" className="gap-1.5 px-3">
+                      <Rows3 className="size-3.5" /> {t("editor.edit.part", { n: Math.max(1, plan.segments.findIndex((s) => s.id === selectedId) + 1) })}
+                    </TabsTrigger>
+                    <TabsTrigger value="light" className="gap-1.5 px-3">
+                      <SunMedium className="size-3.5" /> {t("editor.tools.light")}
+                    </TabsTrigger>
+                    <TabsTrigger value="cards" className="gap-1.5 px-3">
+                      <Type className="size-3.5" /> {t("editor.tools.cards")}
+                    </TabsTrigger>
+                    <TabsTrigger value="memes" className="gap-1.5 px-3">
+                      <Laugh className="size-3.5" /> {t("editor.memes.tab")}
+                    </TabsTrigger>
+                  </TabsList>
+                  <TabsContent value="part" className="pt-3">
+                    {selectedId && <PartPanel plan={plan} library={library} segmentId={selectedId} busy={busy} onPlan={onPlan} onTrim={() => trim(selectedId)} />}
+                  </TabsContent>
+                  <TabsContent value="light" className="pt-3">
+                    <LightPanel plan={plan} disabled={busy} onPlan={onPlan} />
+                  </TabsContent>
+                  <TabsContent value="cards" className="pt-3">
+                    <CardsPanel plan={plan} disabled={busy} onPlan={onPlan} onShow={showCard} />
+                  </TabsContent>
+                  <TabsContent value="memes" className="pt-3">
+                    <MemesPanel plan={plan} library={library} locked={disabled} clock={clock} selectedId={memeId} onSelect={setMemeId} onPlan={onPlan} onShow={show} />
+                  </TabsContent>
+                </Tabs>
+              </div>
+            </div>
           </>
         )}
       </div>

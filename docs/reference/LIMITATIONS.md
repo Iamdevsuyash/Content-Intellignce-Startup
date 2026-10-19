@@ -24,7 +24,7 @@ An honest map of what is real, what is simulated, and what is unproven. What com
 | Local email/password sign-in for development without Supabase (`LOCAL_AUTH`) | Real for development only |
 | Five-step onboarding (resumable), English and Hindi interface, clinic compliance warnings, doctor and contact facts strip on posts and videos | Real; Hindi unreviewed by a native speaker (see below) |
 | Patient Follow-ups, assisted sending (`retention`): patient list, daily list, wa.me link | Real; the WhatsApp Business API path is built but never run against a live account |
-| Manual Video Studio (`videoEditor`): cut, light, transitions, hook and follow-up cards, MP4 export | Real on ffmpeg; memes and tips not built ([VIDEO_EDITOR](../plans/VIDEO_EDITOR.md)) |
+| Manual Video Studio (`videoEditor`): cut, light, transitions, hook and follow-up cards, MP4 export | Real on ffmpeg; live preview player and timeline, tips strip, meme image posts with a caption and memes in the video built; the preview is silent and draws transitions close to, not exactly as, the export; polish open ([VIDEO_EDITOR](../plans/VIDEO_EDITOR.md)) |
 | Analytics computations, performance predictor, calendar, competitors, strategist (`feature/*` branches) | Real code over the seeded demo dataset; predictor weights are editorial, not learned |
 
 ## What is simulated
