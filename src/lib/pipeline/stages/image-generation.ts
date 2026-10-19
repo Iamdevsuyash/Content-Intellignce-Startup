@@ -8,9 +8,16 @@
  * `MAX_IMAGE_ATTEMPTS` times, and the best one is kept with its review.
  *
  * Scenes (several in a video) are drawn `SCENE_CONCURRENCY` at a time.
+ *
+ * A video that asked for a hero clip (`input.heroClip`) has its opening scene's picture animated by
+ * the configured clip provider (`@/lib/ai/video`). The clip is optional: if it cannot be made the
+ * scene keeps its picture and camera motion, and the reason is kept on the scene.
  */
+import sharp from "sharp";
 import type { AIRequestOverrides } from "@/lib/ai/config";
 import { generateImage, type GeneratedImage } from "@/lib/ai/image";
+import { clipLicence, provideHeroClip, resolveVideoClipConfig } from "@/lib/ai/video";
+import { errorMessage } from "@/lib/errors";
 import { FILE_EXTENSIONS } from "@/lib/assets/upload";
 import { getStorage } from "@/lib/storage";
 import type { GenerationInput, Workspace } from "@/lib/types";
@@ -79,9 +86,14 @@ export async function runImageGenerationStage({ workspace, input, generationId, 
     }
 
     const { image, review } = best!;
-    const storagePath = `${generationFolder(workspace.id, generationId)}/${scene.id}-${Date.now()}.${FILE_EXTENSIONS[image.mimeType]}`;
+    const folder = generationFolder(workspace.id, generationId);
+    const storagePath = `${folder}/${scene.id}-${Date.now()}.${FILE_EXTENSIONS[image.mimeType]}`;
     const storage = await getStorage();
     await storage.put(storagePath, image.bytes, image.mimeType);
+
+    // Only the opening scene is animated, and only from a real picture: a placeholder is not worth paying to move.
+    const hero = input.heroClip && scene.id === storyboard.scenes[0].id ? await makeHeroClip({ scene, image, folder }) : null;
+    if (hero && "clip" in hero) costUsd += hero.clip.costUsd;
 
     return {
       sceneId: scene.id,
@@ -98,6 +110,8 @@ export async function runImageGenerationStage({ workspace, input, generationId, 
       costUsd,
       attempts,
       ...(review ? { review } : {}),
+      ...(hero && "clip" in hero ? { heroClip: hero.clip } : {}),
+      ...(hero && "error" in hero ? { heroClipError: hero.error } : {}),
     };
   });
 
@@ -120,3 +134,38 @@ export function retryPrompt(prompt: string, review: ImageReview): string {
   if (review.distortions) extra.push("Natural, anatomically correct people with relaxed, well-formed hands.");
   return [prompt, ...extra].join(" ");
 }
+
+type HeroClip = NonNullable<SceneImage["heroClip"]>;
+
+/** Animate the opening scene's picture and keep the clip next to it; a failure is reported, not thrown. */
+async function makeHeroClip({ scene, image, folder }: { scene: Storyboard["scenes"][number]; image: GeneratedImage; folder: string }): Promise<{ clip: HeroClip } | { error: string } | null> {
+  const cfg = resolveVideoClipConfig();
+  if (!cfg) return { error: "AI clips are not set up on this server." };
+  if (image.mock && cfg.provider !== "mock") return { error: "The picture is a placeholder, so it was not animated." };
+  try {
+    const clip = await provideHeroClip(
+      {
+        image: image.mimeType === "image/webp" ? { bytes: await sharp(image.bytes).jpeg({ quality: 92 }).toBuffer(), mimeType: "image/jpeg" } : { bytes: image.bytes, mimeType: image.mimeType },
+        motion: `${scene.visual.description}. ${CAMERA_WORDS[scene.motion ?? "zoom-in"]}`,
+        durationSec: scene.durationSec ?? 4,
+        aspect: "9:16",
+      },
+      cfg,
+    );
+    const storagePath = `${folder}/${scene.id}-clip-${Date.now()}.mp4`;
+    await (await getStorage()).put(storagePath, clip.bytes, clip.mimeType);
+    return { clip: { storagePath, durationSec: clip.durationSec, provider: clip.provider, model: clip.model, mock: clip.provider === "mock", costUsd: clip.costUsd, licence: clipLicence(clip.provider) } };
+  } catch (err) {
+    const reason = errorMessage(err);
+    console.warn(`[sitare/video-clip] hero clip skipped: ${reason}`);
+    return { error: reason };
+  }
+}
+
+const CAMERA_WORDS: Record<NonNullable<Storyboard["scenes"][number]["motion"]>, string> = {
+  "zoom-in": "The camera pushes in slowly.",
+  "zoom-out": "The camera pulls back slowly.",
+  "pan-left": "The camera pans slowly to the left.",
+  "pan-right": "The camera pans slowly to the right.",
+  none: "The camera stays still; only the people and things in the scene move a little.",
+};

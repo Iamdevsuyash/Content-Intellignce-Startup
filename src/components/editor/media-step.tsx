@@ -34,7 +34,9 @@ export function MediaStep({ library, selected, kind, disabled, onLibrary, onSele
   const [filter, setFilter] = useState<EditorKind>(kind);
   const [status, setStatus] = useState("");
   const busy = status !== "";
-  const visible = library.filter((a) => (filter === "video" ? a.mimeType.startsWith("video/") : a.mimeType.startsWith("image/")));
+  const isKind = (a: Asset, k: EditorKind) => a.mimeType.startsWith(k === "video" ? "video/" : "image/");
+  const visible = library.filter((a) => isKind(a, filter));
+  const inOtherTab = library.filter((a) => isKind(a, filter === "video" ? "photo" : "video")).length;
 
   const toggle = (a: Asset) => {
     if (tooLong(a)) return;
@@ -99,7 +101,7 @@ export function MediaStep({ library, selected, kind, disabled, onLibrary, onSele
         </div>
         {status && <p className="text-xs text-muted-foreground" role="status">{status}</p>}
         {visible.length === 0 ? (
-          <EmptyState icon={Upload} title={t("editor.media.empty")} />
+          <EmptyState icon={Upload} title={t("editor.media.empty")} description={inOtherTab ? t("editor.media.emptyOther", { n: inOtherTab }) : t("editor.media.emptyHint")} />
         ) : (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {visible.map((a) => {

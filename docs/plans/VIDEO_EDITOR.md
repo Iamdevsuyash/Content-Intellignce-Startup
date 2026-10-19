@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Status | **In progress**: chunks 1–5 built (tips, meme cards, image posts with a caption, memes in the video), live preview and timeline built; polish remains |
+| Status | **Built**: chunks 1–6 (tips, meme cards, image posts with a caption, memes in the video, live preview and timeline, polish); open work below |
 | Flag | `videoEditor` in `src/lib/features.ts` |
-| Updated | 2026-10-18 |
+| Updated | 2026-10-19 |
 | Branch | `editor-memes-tips` (tips and memes), see [Memes and tips: implementation plan](#memes-and-tips-implementation-plan) |
 | Related | [VIDEO_PIPELINE](VIDEO_PIPELINE.md) · [API](../reference/API.md) (`POST /api/editor/render`) |
 
@@ -30,7 +30,7 @@ step is optional: the caption for a meme **image post** comes from the generator
 | 4c | Tips strip: rule-based, saved EN and HI text, no model | done, no model (`editor-memes-tips`, task T) |
 | 5 | Memes: cards drawn by us (text cards, drawn formats, the owner's own images), keyword matching, an image post with a caption and a video overlay | done: M1 (cards, preview, image post) and M2 (caption, memes in the video) |
 | 6a | Live preview and timeline: the whole edit plays in the browser (parts, light, photo zoom, transitions, cards, memes); a timeline shows what comes when; tools work on what is picked there; trimming is its own screen | done (see [Live preview and timeline](#live-preview-and-timeline)) |
-| 6 | Polish: motion and empty states, i18n (`en.ts` and `hi.ts`), docs | not started |
+| 6 | Polish: motion and empty states, i18n (`en.ts` and `hi.ts`), docs | done 2026-10-19 (`feature/video-editor-polish-and-hero-clip`); see *Polish* below |
 
 ## User flow
 
@@ -420,6 +420,18 @@ then see it in the video. Now the meme lives in the video from the first tap and
   first run `/api/assets/video/complete` answered 500 once (cause not captured) and did not recur in the next
   three runs. Not covered: a viewer-role account (the routes refuse it in code, `requireWrite`) and the
   phone layout while signed in.
+
+## Polish (chunk 6)
+
+- Steps fade and slide in through `MotionConfig reducedMotion="user"`, so a device set to reduce motion gets a
+  plain fade (the preview player and timeline are not animated by this).
+- The progress list's label is translated (`editor.steps.progress`); no editor text is left hard-coded.
+- Empty states say what to do: the file picker explains how to upload, or points at the other tab when the
+  files are there; a hint explains why Continue is off until a file is picked.
+- The finished screen has **Keep editing** next to **Edit another**, so a wrong detail does not mean starting
+  over. The edit plan is kept.
+- New Hindi strings are under `editor.*`, so they are covered by the existing native-review flag.
+- Not done: the preview is still silent, and no viewer-role or phone-width check while signed in (see *Open work*).
 
 ## Open work
 

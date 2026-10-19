@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { Check } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -67,7 +67,7 @@ export function EditorStudio({ assets, lockedReason }: EditorStudioProps) {
         </Alert>
       )}
       {stage !== "entry" && (
-        <ol className="flex items-center gap-2 text-sm" aria-label="Progress">
+        <ol className="flex items-center gap-2 text-sm" aria-label={t("editor.steps.progress")}>
           {STEPS.map((s, i) => (
             <li key={s} className="flex items-center gap-2" aria-current={i === at ? "step" : undefined}>
               <span className={cn("flex size-6 items-center justify-center rounded-full text-xs font-semibold", i < at ? "bg-primary text-primary-foreground" : i === at ? "bg-primary/15 text-primary ring-2 ring-primary" : "bg-muted text-muted-foreground")}>
@@ -80,23 +80,29 @@ export function EditorStudio({ assets, lockedReason }: EditorStudioProps) {
         </ol>
       )}
 
-      <AnimatePresence mode="wait">
-        <motion.div key={stage} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }}>
-          {stage === "entry" && <EntryChoice onPick={begin} />}
-          {stage === "media" && <MediaStep library={library} selected={selected} kind={kind} disabled={Boolean(lockedReason)} onLibrary={(created) => setLibrary((list) => [...created, ...list])} onSelected={setSelected} />}
-          {stage === "context" && <ContextStep value={context} onChange={setContext} />}
-          {stage === "edit" && plan && <EditStep plan={plan} library={library} disabled={Boolean(lockedReason)} onPlan={setPlan} onRestart={restart} />}
-        </motion.div>
-      </AnimatePresence>
+      {/* Steps slide in; people who ask their device for less motion get a plain fade. */}
+      <MotionConfig reducedMotion="user">
+        <AnimatePresence mode="wait">
+          <motion.div key={stage} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }}>
+            {stage === "entry" && <EntryChoice onPick={begin} />}
+            {stage === "media" && <MediaStep library={library} selected={selected} kind={kind} disabled={Boolean(lockedReason)} onLibrary={(created) => setLibrary((list) => [...created, ...list])} onSelected={setSelected} />}
+            {stage === "context" && <ContextStep value={context} onChange={setContext} />}
+            {stage === "edit" && plan && <EditStep plan={plan} library={library} disabled={Boolean(lockedReason)} onPlan={setPlan} onRestart={restart} />}
+          </motion.div>
+        </AnimatePresence>
+      </MotionConfig>
 
       {(stage === "media" || stage === "context") && (
-        <div className="flex justify-between">
-          <Button type="button" variant="ghost" onClick={() => setStage(stage === "media" ? "entry" : "media")}>
-            {t("editor.nav.back")}
-          </Button>
-          <Button type="button" disabled={stage === "media" && (selected.length === 0 || selected.length > MAX_SOURCES)} onClick={stage === "media" ? toContext : toEdit}>
-            {t("editor.nav.continue")}
-          </Button>
+        <div className="space-y-2">
+          <div className="flex justify-between">
+            <Button type="button" variant="ghost" onClick={() => setStage(stage === "media" ? "entry" : "media")}>
+              {t("editor.nav.back")}
+            </Button>
+            <Button type="button" disabled={stage === "media" && (selected.length === 0 || selected.length > MAX_SOURCES)} onClick={stage === "media" ? toContext : toEdit}>
+              {t("editor.nav.continue")}
+            </Button>
+          </div>
+          {stage === "media" && selected.length === 0 && <p className="text-right text-xs text-muted-foreground">{t("editor.nav.pickFirst")}</p>}
         </div>
       )}
     </div>
