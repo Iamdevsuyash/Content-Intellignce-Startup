@@ -6,10 +6,11 @@
  * a picture a JPEG (a photographic PNG is several MB, over what a serverless response can carry). Server-only.
  */
 import "server-only";
-import sharp, { type OverlayOptions } from "sharp";
+import sharp, { type OverlayOptions, type Sharp } from "sharp";
 import { INK, PAPER, blend, parseHex, scenePalette, toHex } from "@/lib/pipeline/compose/colors";
 import { complexScriptFamily, type FontWeight } from "@/lib/pipeline/compose/fonts";
 import { renderShapedText, type ShapedImage } from "@/lib/pipeline/compose/shaped-text";
+import { VIDEO_SIZE } from "@/lib/pipeline/schemas";
 import type { BrandProfile } from "@/lib/types";
 import type { TimelineImage } from "@/lib/video";
 import { MEME_SIZES, type MemeCard, type MemeSize } from "./meme-templates";
@@ -70,7 +71,8 @@ async function outlined(text: string, brand: Brand, width: number, maxH: number)
   };
 }
 
-export async function drawMeme(card: MemeCard, brand: Brand, opts: MemeDrawOptions): Promise<TimelineImage> {
+/** The card composited onto its background, not yet encoded. */
+async function memeCanvas(card: MemeCard, brand: Brand, opts: MemeDrawOptions): Promise<{ canvas: Sharp; width: number; height: number }> {
   const { width: W, height: H } = MEME_SIZES[opts.size];
   const palette = scenePalette(brand.colors, "dark");
   const bg = { from: palette.background, to: toHex(blend(rgb(palette.accent), rgb(palette.background), 0.4)) };
@@ -146,7 +148,29 @@ export async function drawMeme(card: MemeCard, brand: Brand, opts: MemeDrawOptio
     layers.push({ input: tag.png, left: centre(tag), top: areaH + Math.round((FOOTER_H - tag.height) / 2) });
   }
 
-  const canvas = sharp({ create: { width: W, height: H, channels: 3, background: palette.background } }).composite(layers);
+  return { canvas: sharp({ create: { width: W, height: H, channels: 3, background: palette.background } }).composite(layers), width: W, height: H };
+}
+
+export async function drawMeme(card: MemeCard, brand: Brand, opts: MemeDrawOptions): Promise<TimelineImage> {
+  const { canvas, width: W, height: H } = await memeCanvas(card, brand, opts);
   if (opts.images.length === 0) return { bytes: new Uint8Array(await canvas.png().toBuffer()), mimeType: "image/png", width: W, height: H };
   return { bytes: new Uint8Array(await canvas.jpeg({ quality: 90 }).toBuffer()), mimeType: "image/jpeg", width: W, height: H };
+}
+
+/** The card on a video frame: the portrait post drawn by `drawMeme`, scaled to fit between the platform's buttons and set on a transparent frame with rounded corners. */
+const FRAME_CARD = { width: 920, top: 300, radius: 36 } as const;
+
+export async function drawMemeOverlay(card: MemeCard, brand: Brand, images: Uint8Array[]): Promise<TimelineImage> {
+  const { width: W, height: H } = VIDEO_SIZE;
+  const { canvas, width, height } = await memeCanvas(card, brand, { size: "portrait", images, background: "gradient" });
+  const w = FRAME_CARD.width;
+  const h = Math.round((height * w) / width);
+  const mask = svg(w, h, `<rect width="${w}" height="${h}" rx="${FRAME_CARD.radius}" fill="#fff"/>`);
+  // Sharp resizes before it composites, so the finished card is encoded first and then scaled.
+  const rounded = await sharp(await sharp(await canvas.png().toBuffer()).resize(w, h).toBuffer()).ensureAlpha().composite([{ input: mask, blend: "dest-in" }]).png().toBuffer();
+  const png = await sharp({ create: { width: W, height: H, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .composite([{ input: rounded, left: Math.round((W - w) / 2), top: FRAME_CARD.top }])
+    .png()
+    .toBuffer();
+  return { bytes: new Uint8Array(png), mimeType: "image/png", width: W, height: H };
 }

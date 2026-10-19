@@ -20,6 +20,9 @@ export const MAX_OVERLAYS = 30;
 /** Blanks a template can have, and the longest thing the owner can type into one. */
 export const MAX_FIELDS = 4;
 export const FIELD_MAX_CHARS = 60;
+/** Memes in one video, and the pictures one meme can use (the two panels of a format). */
+export const MAX_MEMES = 2;
+export const MAX_OVERLAY_IMAGES = 2;
 
 /** "cut" is a hard join; the rest overlap the two pieces for `durationSec`. */
 export const TRANSITION_KINDS = ["cut", "fade", "slide", "wipe", "zoom", "whip"] as const;
@@ -91,6 +94,8 @@ export const overlaySchema = z.object({
     .record(z.string().min(1).max(40), z.string().trim().max(FIELD_MAX_CHARS))
     .refine((f) => Object.keys(f).length <= MAX_FIELDS, `At most ${MAX_FIELDS} blanks per template.`)
     .optional(),
+  /** Asset ids of the owner's pictures behind a meme (panels or background). The server checks they belong to the workspace. */
+  images: z.array(z.string().min(1).max(100)).max(MAX_OVERLAY_IMAGES).optional(),
   /** Keeps the overlay at the start or the end of the video when the cut changes (see `fitOverlays`). */
   anchor: z.enum(["start", "end"]).optional(),
 });
@@ -141,6 +146,13 @@ export const editPlanSchema = z
     if (total > EDITOR_MAX_SEC + 0.001) ctx.addIssue({ code: "custom", path: ["segments"], message: `The finished video can be at most ${EDITOR_MAX_SEC} seconds.` });
     plan.overlays.forEach((o, i) => {
       if (o.startSec + o.durationSec > total + 0.001) ctx.addIssue({ code: "custom", path: ["overlays", i], message: "This overlay runs past the end of the video." });
+    });
+    // A meme sits alone on screen: it may not cover the hook or the closing card, nor another meme.
+    const memes = plan.overlays.map((o, i) => ({ o, i })).filter(({ o }) => o.kind === "meme");
+    if (memes.length > MAX_MEMES) ctx.addIssue({ code: "custom", path: ["overlays"], message: `A video holds at most ${MAX_MEMES} memes.` });
+    memes.forEach(({ o, i }) => {
+      const clash = plan.overlays.some((other) => other !== o && (other.kind !== "meme" || plan.overlays.indexOf(other) < i) && o.startSec < other.startSec + other.durationSec - 0.001 && other.startSec < o.startSec + o.durationSec - 0.001);
+      if (clash) ctx.addIssue({ code: "custom", path: ["overlays", i], message: "A meme cannot cover the hook, the closing card or another meme." });
     });
   });
 export type EditPlan = z.infer<typeof editPlanSchema>;

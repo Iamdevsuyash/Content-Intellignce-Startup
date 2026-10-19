@@ -10,9 +10,10 @@ import { readAssetBytes, saveGeneratedAsset } from "@/lib/assets/service";
 import { getRepository } from "@/lib/data";
 import type { Asset, Workspace } from "@/lib/types";
 import type { TimelineImage } from "@/lib/video";
-import { drawMeme } from "./meme-draw";
+import { drawMeme, drawMemeOverlay } from "./meme-draw";
 import { composeMeme, memeById, type MemeRequest, type SavedMemePost } from "./meme-templates";
 import { businessOf } from "./overlay-service";
+import type { Overlay } from "./types";
 
 /** An error with a message safe to show the user and the HTTP status it deserves. */
 export class MemeError extends Error {
@@ -65,8 +66,18 @@ export async function drawMemePost(workspace: WorkspaceLike, input: MemeRequest)
   return { image: await drawMeme(card, workspace.brand, { size: input.size, images: bytes, background: input.background }), sources: assets };
 }
 
+/** The meme as a frame-sized transparent PNG for the video, or null when it is unknown or a blank is empty. A picture that is gone or not an image stops the render with a message. */
+export async function drawMemeFrame(workspace: WorkspaceLike, overlay: Pick<Overlay, "templateId" | "fields" | "images">): Promise<TimelineImage | null> {
+  const template = memeById(overlay.templateId);
+  if (!template) return null;
+  const card = composeMeme(template.id, overlay.fields, businessOf(workspace));
+  if (!card) return null;
+  const { bytes } = await readImages(workspace.id, (overlay.images ?? []).slice(0, Math.max(1, template.images)));
+  return drawMemeOverlay(card, workspace.brand, bytes);
+}
+
 /** Draws the meme and saves it as a `generated` image asset. */
-export async function saveMemePost(workspace: WorkspaceLike, input: MemeRequest): Promise<SavedMemePost | null> {
+export async function saveMemePost(workspace: WorkspaceLike, input: MemeRequest & { caption?: string }): Promise<SavedMemePost | null> {
   const drawn = await drawMemePost(workspace, input);
   if (!drawn) return null;
   const { image, sources } = drawn;
@@ -78,7 +89,7 @@ export async function saveMemePost(workspace: WorkspaceLike, input: MemeRequest)
     workspace.id,
     `${workspace.id}/editor/meme-${stamp}.${ext}`,
     image,
-    { description: `Meme image post: ${typed}`, tags: ["meme", "image-post", input.templateId, input.size, ...(sources.some((a) => sourceOf(a) === "uploaded") ? ["source:uploaded"] : [])] },
+    { description: [`Meme image post: ${typed.slice(0, 120)}`, input.caption].filter(Boolean).join("\n\n"), tags: ["meme", "image-post", input.templateId, input.size, ...(sources.some((a) => sourceOf(a) === "uploaded") ? ["source:uploaded"] : [])] },
   );
-  return { asset, caption: null, sources: sources.map((a) => ({ assetId: a.id, source: sourceOf(a) })) };
+  return { asset, caption: input.caption || null, sources: sources.map((a) => ({ assetId: a.id, source: sourceOf(a) })) };
 }

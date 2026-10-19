@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **In progress**: chunks 1–4c built and meme cards with image posts (M1) built; the meme caption and video overlay (M2) and polish remain |
+| Status | **In progress**: chunks 1–5 built (tips, meme cards, image posts with a caption, memes in the video), live preview and timeline built; polish remains |
 | Flag | `videoEditor` in `src/lib/features.ts` |
 | Updated | 2026-10-18 |
 | Branch | `editor-memes-tips` (tips and memes), see [Memes and tips: implementation plan](#memes-and-tips-implementation-plan) |
@@ -28,7 +28,8 @@ step is optional: the caption for a meme **image post** comes from the generator
 | 4a | Light tool (presets, sliders, faithful preview) and the transition picker between parts | done (`gen/video-editor-look`) |
 | 4b | Hook and follow-up templates drawn into the video, including the four local-retail hooks (stock drop, sensory demo, local alternative, secret counter); stock and offers typed by the owner, never invented | done |
 | 4c | Tips strip: rule-based, saved EN and HI text, no model | done, no model (`editor-memes-tips`, task T) |
-| 5 | Memes: cards drawn by us (text cards, drawn formats, the owner's own images), keyword matching, an image post with a caption and a video overlay | M1 done (cards, preview, image post without a caption); M2 (caption, video overlay) planned |
+| 5 | Memes: cards drawn by us (text cards, drawn formats, the owner's own images), keyword matching, an image post with a caption and a video overlay | done: M1 (cards, preview, image post) and M2 (caption, memes in the video) |
+| 6a | Live preview and timeline: the whole edit plays in the browser (parts, light, photo zoom, transitions, cards, memes); a timeline shows what comes when; tools work on what is picked there; trimming is its own screen | done (see [Live preview and timeline](#live-preview-and-timeline)) |
 | 6 | Polish: motion and empty states, i18n (`en.ts` and `hi.ts`), docs | not started |
 
 ## User flow
@@ -37,21 +38,31 @@ step is optional: the caption for a meme **image post** comes from the generator
    generator), *my own video*, or *my own photos*.
 2. Own video or photos: pick files (videos up to 60 s each) and answer a short **context** box: what it
    is about, plus tags.
-3. They land on the **editing page**, which is the product. Minimal, one screen:
-   - **Cut** tool: preview on top, **filmstrip timeline** below it. Drag two handles to pick a part; the
-     chosen part is stated in a bar above the strip. **Split** cuts the video into small chunks.
-   - **Light** tool: one-tap looks (Natural, Brighter, Warm, Punchy, Cool) and brightness, contrast,
-     colour and warmth sliders, previewed live. Manual: nothing measures the footage.
-   - **Parts list** below the tools: every chunk in order (reorder, remove, photo time on screen), with a
-     chip between each pair to pick its transition (cut, fade, slide, wipe, zoom, whip) and its length.
-   - **Hook & card** tool: an opening hook (first seconds) and a closing card (last seconds). The owner
-     picks a template, types its blanks (what is in stock, the offer) and sees the card drawn exactly as the
-     export will draw it, over a frame of the first or last part. Business name, Instagram handle and place
-     come from the Business Profile.
-   - Still to come: a **Memes** tool (cards suggested from the context; export as an image post with a
-     caption, or place the card in the video) and a **tips strip** with short, saved advice that follows
-     what the user is doing ("Open with your hook in the first 2 seconds", "No cut for 8 s here"). Tips
-     come from saved text and the user's own cut points, not from analysing the picture, and no model.
+3. They land on the **editing page**, which is the product. Minimal, one screen. The aim is a simple post with a
+   little manual effort, not a full editor:
+   - **Player** (left on a computer, on top on a phone): the finished video plays exactly as it will come out, in
+     order, with the lighting, the photo zoom, the transitions, the hook, the memes and the closing card. Tap the
+     picture or Play.
+   - **Timeline** beside it: the words and memes on top where they show (Hook, Meme, Closing card), every part
+     below in order and to scale, and the playhead. Drag along it to look through; tap a part to work on it, tap a
+     card to change it.
+   - **Tools** under the timeline, one tab each:
+     - **Part N** (the part picked on the timeline): *Trim or split* for a video, time on screen for a photo, how
+       it starts (cut, fade, slide, wipe, zoom, whip and its length), Move earlier, Move later, Remove.
+     - **Trim** is its own screen: preview on top, **filmstrip** below it with two handles for the part to keep,
+       frame steps, **Split here**; **Done** goes back to the video.
+     - **Light**: one-tap looks (Natural, Brighter, Warm, Punchy, Cool) and brightness, contrast, colour and
+       warmth sliders, seen live in the player. Manual: nothing measures the footage.
+     - **Hook & card**: an opening hook (first seconds) and a closing card (last seconds). The owner picks a
+       template and types its blanks (what is in stock, the offer); the player jumps to the card and shows it
+       exactly as the export will draw it. Business name, Instagram handle and place come from the Business Profile.
+     - **Memes**: one tap, *Add a meme at 0:04.5*, puts a ready meme where the player is: the best-matching card
+       with ready-made words. From then on every change shows in the player at once: the words, the card style
+       (picked from small drawn copies), a photo, and when it shows (drag it on the timeline, drag its ends, or
+       *Start at* the playhead, *Shorter*, *Longer*). Up to 2 memes. *Also make it an image post* is folded away.
+   - **Tips strip** above it with short, saved advice that follows what the user is doing ("Open with your hook
+     in the first 2 seconds", "No cut for 8 s here"). Tips come from saved text and the user's own cut points, not
+     from analysing the picture, and no model.
 4. Export an MP4.
 
 ## Architecture
@@ -76,8 +87,8 @@ browser editor ──► EditPlan (JSON, Zod)  ──► planToTimeline ──�
 - `planToTimeline` (`src/lib/editor/plan.ts`) converts a plan to the renderer-neutral `VideoTimeline`. The
   caller supplies each source's storage key and still and a function that draws each overlay, so the
   seam needs no files. Photos become still scenes with a slow zoom; videos become trimmed clip scenes.
-- The browser only previews (a `<video>` element, canvas thumbnails, and an SVG colour matrix for the
-  lighting, see below). The server renders.
+- The browser only previews (the live player, canvas thumbnails, and an SVG colour matrix for the lighting,
+  see below and [Live preview and timeline](#live-preview-and-timeline)). The server renders.
 
 ## Rendering
 
@@ -135,8 +146,8 @@ the renderer's ffmpeg filters as one 4×5 colour matrix:
 - `colorbalance` with the same shift in shadows, midtones and highlights moves red and blue by 70 % of the
   shift at every brightness.
 
-The browser applies the matrix with an SVG `feColorMatrix` filter (`look-filter.tsx`) on the preview video, the
-cutter and its frames. Measured:
+The browser applies the matrix with an SVG `feColorMatrix` filter (`look-filter.tsx`) on the player's footage (not
+its cards, as in the export), the cutter and its frames. Measured:
 
 - **Model vs export:** `tests/editor-look-fidelity.test.ts` renders swatches with real ffmpeg under every
   preset and every slider at ±1. Mean error 4.3 levels of 255, worst 12 (a saturated blue with every slider
@@ -146,7 +157,7 @@ cutter and its frames. Measured:
 
 ## Memes and tips: implementation plan
 
-Decided on 2026-10-18 (not built yet). Branch `editor-memes-tips`, from `origin/main`.
+Decided on 2026-10-18; built the same day (see [Built](#built-tips-strip-and-meme-cards)). Branch `editor-memes-tips`, from `origin/main`.
 
 ### Decisions
 
@@ -223,7 +234,7 @@ one-line card above the tool tabs with Next tip and Hide; Hide is remembered per
 | T | `tips.ts`, `tips-strip.tsx`, `editor.tips.*`, a test for each rule and for one-part and photo-only plans | one PR, independent |
 
 M1 and T are independent and run in parallel, each by one agent in its own worktree off `editor-memes-tips`
-(`editor-memes-tips-memes`, `editor-memes-tips-tips`). The shared spots are `edit-step.tsx` (one mount line each),
+(`editor-memes-tips-memes`, `editor-memes-tips-tips`); M2 followed on the combined branch. The shared spots are `edit-step.tsx` (one mount line each),
 the `editor.*` i18n namespace (each owns its sub-key, English and Hindi in the same PR) and this document
 (updated once, at the end, with `API.md`, `MVP_SCOPE.md` and `LIMITATIONS.md`). Each PR stays under about 400
 changed lines, runs `npm run check` before it is committed, and adds a deterministic mock wherever AI is used (only
@@ -234,13 +245,15 @@ the caption). The upload step's wording ("We never analyse your footage") stays 
 - Uploaded memes can carry someone else's picture; the notice and `source` field are the mitigation, not a
   guarantee.
 - Meme text in Hindi relies on sharp/Pango shaping, as the cards do; the first PR checks it with a rendered test.
-- The caption stages are shared with the generator and have uncommitted edits elsewhere; M2 uses only their
-  exported entry points.
+- The caption stage is shared with the generator; M2 uses only its exported entry points (`runScriptStage`,
+  `languageComplianceChecks`). A change to the script prompt changes meme captions too.
 
 ## Built: tips strip and meme cards
 
-Built on `editor-memes-tips` (tips `6ab1fd6`, memes `3995b2d`); the combined branch passes `npm run check`
-(695 tests). Not yet looked at in a browser.
+Built on `editor-memes-tips` (tips `6ab1fd6`, memes `3995b2d`, memes in the video and caption M2); the branch passes
+`npm run check` (735 tests). The M2 Memes tab was driven in headless Chromium against a fixture (desktop and 390 px:
+add, second meme placed around the first, third refused, remove, caption written and shown, no horizontal scroll, no
+console errors). The tips strip has not been looked at in a browser.
 
 **Tips** (`src/lib/editor/tips.ts`, `tips-strip.tsx`): `tipsFor(plan)` returns tips in priority order (no hook,
 late hook, short video, long video, long shot, long photo, no closing card, heavy transition, busy memes); each
@@ -265,16 +278,107 @@ debounced 400 ms and drawn on the server like the cards). Decisions made while b
 - A fresh upload goes through `POST /api/assets` (type `photo`), so it also appears in Brand Assets.
 - The Memes tab does not pass the profile industry to `matchMemes` yet (needs a small change in `page.tsx`,
   `editor-studio` and `edit-step`).
-- Image posts are saved as assets only, not in generation history (still an open decision). No caption yet (M2).
-- The transparent video-frame variant of a card is not drawn yet (M2).
+- Image posts are saved as assets only, not in generation history (still an open decision).
+
+**Memes, M2** (`meme-caption.ts`, `overlays.ts`, `meme-draw.ts`, `render.ts`). Where this differs from the plan above:
+
+- **Caption is its own action.** The plan had `post` return the caption; the owner has to edit it *before* saving, so
+  `POST /api/editor/meme` has a third action, `caption`, and `post` takes the caption the owner kept. `caption` calls
+  `runScriptStage` (the mock offline) and checks the text with `languageComplianceChecks`, which this PR exports from
+  `lib/pipeline/index.ts` (one added export, the only shared-core edit). **`runQualityCheckStage` is not used**: it
+  needs a composed post (storyboard, selection, images, composition) that a meme does not have. The checks only warn,
+  as in the generator, and a warning triggers one retry with the findings as feedback. Both `caption` and `post` need
+  write access (the caption spends AI quota); the preview stays read-only.
+- **Caption storage.** The asset description is capped at 500 characters, so it holds the typed words (120 at most) and
+  the caption cut to fit; the full caption is in the response and shown to the owner with a Copy button.
+- **Video overlay.** `drawMemeOverlay` draws the same portrait card as the post, scales it to 920 px wide, rounds its
+  corners and sets it on a transparent 1080×1920 frame at y 300–1450, clear of the platform's buttons (the hook sits at
+  300 too). It always uses the brand gradient (no solid/background choice in the video). `overlay.images` holds the
+  owner's pictures; `drawMemeFrame` reads them server-side and refuses a picture from another workspace or a
+  non-image, and `renderEditPlan` turns that into a 404/422 message. Memes are no longer in `skippedOverlays` unless a
+  blank is empty.
+- **Plan rules** (schema and `fitOverlaysReport`): at most 2 memes; a meme may not overlap the hook, the closing
+  card or another meme. After a cut a meme keeps its place if it can, otherwise moves to the nearest free gap, then
+  shortens into the biggest gap, then is dropped; the editor shows "A meme no longer fits after your cut and was
+  removed." `addMeme` does the same when the owner's spot is taken (so the start shown in the list can differ from the
+  slider) and refuses a third meme, an empty blank, or a video with no free half second.
+- **Placement UI.** Replaced on 2026-10-18 by the in-place meme editor (see [Memes, made simple](#memes-made-simple)).
+
+## Live preview and timeline
+
+Built 2026-10-18 on `editor-memes-tips`, after the owner asked for the video to play while editing, an easier flow,
+and to see what comes first and second. The goal stays a simple post, not a full editor.
+
+- **Timing** (`src/lib/editor/preview.ts`, pure, tested in `tests/editor-preview.test.ts`): `partSpans(plan)` puts
+  every part on the finished video with the renderer's maths (a non-cut join overlaps the end of the part before it
+  by its length, so the last part ends at `planDuration`); `frameAt(spans, t)` says which part is on top, which second
+  of its own video shows, how far through a photo is (for the zoom) and, during a transition, the part being left and
+  the progress; `overlaysAt` lists the cards on screen. `PHOTO_ZOOM` equals the renderer's `MOTION_ZOOM` (a test keeps
+  them equal).
+- **Clock** (`use-playback.ts`): one clock per editing screen, in seconds of the finished video, outside React state
+  (`useSyncExternalStore`) so only the player, the playhead and the time redraw while it plays. It is the master: it
+  stands still while the video on screen loads (at most 2.5 s, so it never stalls for good) and stops at the end.
+- **Player** (`preview-player.tsx`): one muted `<video>` per source file (the export has no sound either), slaved to the
+  clock (moved back when it drifts over 0.3 s; a paused video seeks to the latest wish when a seek lands late). The
+  next part's video waits ready at its first frame. Photos zoom from the centre as in the export. Transitions are CSS
+  versions of ffmpeg's `fade`, `slideleft`, `wipeleft`, `zoomin` and `smoothleft`, close enough to judge, with the
+  same timing as the export. When two chunks of one video meet with a transition, the last frame of the first is
+  copied to a canvas and shown underneath, since one video element cannot be at two times. The lighting filter is on
+  the footage layer only; the cards and memes sit above it.
+- **Cards in the player** (`use-overlay-images.ts`): every hook, closing card and meme in the plan is drawn by the
+  server with the render's own code, frame-sized and transparent (`POST /api/editor/overlay` for cards,
+  `POST /api/editor/meme` with `action: "frame"` for memes, both read-only so they work in demo mode), so the player
+  shows exactly what the MP4 will have. Keyed by what the card looks like, so moving or lengthening one draws nothing.
+- **Timeline** (`story-timeline.tsx`): the cards row (Hook, Meme, Closing card, coloured by kind) and the parts row
+  (thumbnails, number, length) to scale, with a band where a transition joins two parts (their blocks meet halfway
+  through it), and the playhead. A press seeks, a drag scrubs (captured only after 4 px, so a tap still reaches the
+  part or card), arrow keys on the time row move 0.5 s (Shift 2 s), Home and End jump.
+- **Panels**: `part-panel.tsx` replaces the parts list; the Light and Hook & card tabs lost their own small previews
+  (the player shows both); the Memes tab was rebuilt (below).
+- Verified in headless Chromium (2026-10-18) against a temporary fixture page with WebM test clips that show their own
+  timestamp, served through the DevTools protocol with range requests: the frame at set times (a same-video fade, a
+  photo with a wipe and the meme on top, a slide, the closing card) matched the maths (source seconds, opacity, clip and
+  slide offsets, zoom); 2 s of playback put the video at 3.02 s for an expected 3.0; the next part's video waited at
+  its first frame; tapping a part, the meme pill, dragging, Trim and Done; 1280 px, 390 px and a 390×844 phone, no
+  horizontal scroll, no console errors. H.264 playback was not checked (the headless browser here has no H.264); the
+  real uploads are MP4.
+
+## Memes, made simple
+
+Rebuilt on 2026-10-18 after the owner said making a meme and putting it in the video was too complex and gave too
+little control. The first version was form-first: pick a card, type, set two abstract sliders, press Add, and only
+then see it in the video. Now the meme lives in the video from the first tap and is edited in place:
+
+- **Add**: *Add a meme at {time}* (the player's time, live on the button) adds the best-matching card not used yet
+  (`matchMemes`) with ready-made words (`starterFields`, `editor.memes.d.*`), at the playhead or the nearest free spot
+  (`addMeme`). It is complete at once, so it shows in the player straight away. The starter words are neutral ("you
+  finally found a place that gets it right", "Our regulars / the usual, please") so they fit any small business; the
+  owner types over them. Changing the card style carries the owner's own first line over to the new card.
+- **Edit in place** (`memes-panel.tsx`): Words, Card style, Your photo, When it shows, Remove. Each change goes into the
+  plan (`updateMeme`), and the player, kept on the meme, redraws it (`use-overlay-images.ts`). An emptied blank is
+  allowed while typing; the meme is then not drawn and the panel says "Type the words to see your meme in the video".
+- **Card style** shows each card drawn small with its ready words in the brand's colours (`use-meme-thumbs.ts`,
+  `POST /api/editor/meme` `preview` with `thumb: true`, 270 px wide, at most 4 drawn at once, kept for the page's
+  life), so the owner picks by look, not by name.
+- **Timing** (`overlays.ts`, pure, tested in `tests/editor-memes-edit.test.ts`): `moveMeme` (keeps the length, nearest
+  free spot when the one asked for is taken), `resizeMeme` (one end, inside the free stretch between the cards around
+  it, 0.5–6 s). On the timeline a meme is dragged by its middle to move it and by an end (grips, 14 px) to stretch it;
+  the player follows the edge being moved, and a press that does not move opens the meme. Buttons do the same without
+  dragging: *Start at {time}*, *Shorter* and *Longer* (0.5 s).
+- **Image post** (`meme-post.tsx`): the same meme as a post (size, background, caption written on request, save), in a
+  fold that draws nothing until it is opened.
+- Verified in headless Chromium against a temporary fixture (1280 px and 390 px): Add at 0:05.0 gave a POV card with
+  ready words at 5–7.5 s, drawn in the player; typing and a style change redrew it; all 12 style copies drew; Longer,
+  Shorter, a drag of the middle (+1.1 s) and of the end, *Start at* the playhead, and the image-post fold all worked;
+  no horizontal scroll, no console errors.
 
 ## Review before shipping (flagged)
 
 - **Tip thresholds** above are proposals, and the wording of the nine tips, in English and Hindi.
 - **Starter meme content**: the 12 card labels, hints, fixed phrases ("POV:", "Nobody: / Me:", "Unpopular
-  opinion:", "Fun fact:", "X be like:", "This / That / VS", "Expectation / Reality"), the placeholder examples and
-  the tag keywords that drive suggestions.
-- **Hindi** under `editor.tips.*` and `editor.memes.*` is AI-written and needs native review (for example
+  opinion:", "Fun fact:", "X be like:", "This / That / VS", "Expectation / Reality"), the placeholder examples, the
+  ready-made starter words (`editor.memes.d.*`, shown on every new meme) and the tag keywords that drive suggestions.
+- **Hindi** under `editor.tips.*` and `editor.memes.*` (including the caption and "Put it in my video" strings) is AI-written and needs native review (for example
   "कल्पना कीजिए:" for "POV:", "मेरी अलग राय:", "का हाल:", "बनाम", "उम्मीद / हक़ीक़त", and हुक, क्लोज़िंग कार्ड, मीम).
 - **Licence notice** next to Upload: "Only use pictures you own or have the right to use."
 
@@ -283,8 +387,9 @@ debounced 400 ms and drawn on the server like the cards). Decisions made while b
 - `/editor` (`src/app/(app)/editor/`), listed in the sidebar as **Video Studio** while `videoEditor` is on.
   Without the flag the page is a 404, like the render route.
 - `src/components/editor/`: `editor-studio` (the guided flow), `entry-choice`, `media-step`, `context-step`,
-  `edit-step` (Cut, Light and Hook & card tabs over the parts list), `cutter`, `use-filmstrip`, `light-panel`,
-  `cards-panel`, `use-card-preview`, `memes-panel`, `use-meme-preview`, `tips-strip`, `look-filter`, `parts-list`, `join-picker`. Text lives under `editor.*` in `en.ts` and `hi.ts` (Hindi is
+  `edit-step` (player, timeline, and the Part, Light, Hook & card and Memes tabs; trimming as its own screen),
+  `preview-player`, `use-playback`, `use-overlay-images`, `story-timeline`, `part-panel`, `cutter`, `use-filmstrip`,
+  `light-panel`, `cards-panel`, `memes-panel`, `meme-post`, `use-meme-thumbs`, `use-meme-preview`, `tips-strip`, `look-filter`, `join-picker`. Text lives under `editor.*` in `en.ts` and `hi.ts` (Hindi is
   listed for native review).
 - The first card, *AI-made trending video*, links to `/generator?contentType=video`, so the existing
   generator is untouched.
@@ -292,15 +397,15 @@ debounced 400 ms and drawn on the server like the cards). Decisions made while b
   frame steps, filmstrip timing, transitions: `setJoin`, `joinRoom`), `looks.ts` (presets, sliders, preview
   matrix), `client.ts` (posts the plan to `/api/editor/render`). All pure except `client.ts`, and tested.
 - Uploads reuse the Brand Assets endpoints, so a video over 60 s is refused until the upload limit is raised (see *One-minute limit* below).
-- **Cutter**: select a video part with the scissors button and a preview, a frame strip and two handles
-  appear. Drag a handle, or focus it and use the arrow keys (0.1 s, Shift 1 s, Alt one frame). Back and
+- **Cutter**: pick a video part on the timeline and tap *Trim or split*; a screen with a preview, a frame strip and
+  two handles opens. Drag a handle, or focus it and use the arrow keys (0.1 s, Shift 1 s, Alt one frame). Back and
   forward buttons step one frame, Play plays only the kept part, and **Split here** cuts the part into two
   chunks at the playhead (the second follows with a hard cut; every chunk of the same video stays outlined on
   the strip). Pieces shorter than 0.5 s and anything that would pass 60 s are refused.
 - The strip's thumbnails are made in the browser (`use-filmstrip.ts`: a hidden video seeks and a canvas
   grabs frames). If the browser cannot read frames (storage without CORS headers) the strip shows a message
   and the handles still work.
-- **Transitions**: the chip between two parts opens a small picker. A transition can be at most half the
+- **Transitions**: the "How it starts" chip in the Part tab opens a small picker. A transition can be at most half the
   shorter of its two parts (and 1 s); every part is at least 0.5 s, so there is always room for 0.25 s.
   Choosing Cut removes it. The finished video is shorter by each transition's overlap.
 - Verified in headless Edge with a generated test video (temporary harnesses, not in the repo): the cutter
@@ -318,13 +423,13 @@ debounced 400 ms and drawn on the server like the cards). Decisions made while b
 
 ## Open work
 
-- **Memes are not in the video yet** (M2). Hooks and follow-up cards are, and meme cards can be exported as image posts; the render service skips any other overlay and
-  reports it in `skippedOverlays` (also when a card's required blank is empty).
+- **The preview is silent and approximate in one place.** Like the export it has no sound; transitions move like
+  ffmpeg's but are drawn by CSS, so the export is the exact version. The render skips an overlay whose template is unknown or whose required blank is empty and
+  reports it in `skippedOverlays`.
 - **No facts strip.** The generator adds the doctor and contact strip that regulated businesses must show;
   the editor does not, because the footage is the owner's own. A clinic should add a follow-up card with its
   details until this is decided.
 - **Hindi wording** of the templates and the editor's other new text is listed for native review.
-- **Transitions are not previewed.** The picker names them; the finished video shows them.
 - **Renders run inside the request.** `POST /api/editor/render` is synchronous (`maxDuration` 300, about a
   minute for a minute of footage on one core). Move it to a job like generations if renders get longer or
   the host's request limit is lower.

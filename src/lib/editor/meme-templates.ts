@@ -35,12 +35,17 @@ export interface MemeTemplate {
   label: MessageKey;
   hint: MessageKey;
   /** At most 4 blanks, required ones first. */
-  fields: TemplateField[];
+  fields: MemeField[];
   /** Pictures the layout can show: 0 = text only, but a background picture is still allowed. */
   images: 0 | 1 | 2;
   /** Plain keywords the suggestion ranking matches the upload context and the industry against. */
   tags: string[];
   licence: MemeLicence;
+}
+
+/** A blank of a meme card, with the ready-made words it starts with (editable, never about a particular business). */
+export interface MemeField extends TemplateField {
+  starter: MessageKey;
 }
 
 export type MemeLine = { role: "label" | "big"; text: string };
@@ -56,9 +61,9 @@ export type MemeCard =
   | { layout: "top-bottom"; top: string; bottom: string; tag: string | null }
   | { layout: "caption-bar"; caption: string; tag: string | null };
 
-const f = (key: string, required: boolean, label: MessageKey, placeholder: MessageKey): TemplateField => ({ key, required, label, placeholder });
-const text = (id: string, label: MessageKey, hint: MessageKey, fields: TemplateField[], tags: string[]): MemeTemplate => ({ id, kind: "text", layout: "stack", label, hint, fields, images: 0, tags, licence: "own" });
-const format = (id: string, layout: MemeLayout, images: 1 | 2, label: MessageKey, hint: MessageKey, fields: TemplateField[], tags: string[]): MemeTemplate => ({ id, kind: "format", layout, label, hint, fields, images, tags, licence: "own" });
+const f = (key: string, required: boolean, label: MessageKey, placeholder: MessageKey): MemeField => ({ key, required, label, placeholder, starter: `editor.memes.d.${key}` as MessageKey });
+const text = (id: string, label: MessageKey, hint: MessageKey, fields: MemeField[], tags: string[]): MemeTemplate => ({ id, kind: "text", layout: "stack", label, hint, fields, images: 0, tags, licence: "own" });
+const format = (id: string, layout: MemeLayout, images: 1 | 2, label: MessageKey, hint: MessageKey, fields: MemeField[], tags: string[]): MemeTemplate => ({ id, kind: "format", layout, label, hint, fields, images, tags, licence: "own" });
 
 export const MEME_TEMPLATES: MemeTemplate[] = [
   text("pov", "editor.memes.tpl.pov.label", "editor.memes.tpl.pov.hint", [f("situation", true, "editor.memes.f.situation", "editor.memes.p.situation")], ["pov", "day", "morning", "story", "shop", "opening", "behind", "work"]),
@@ -80,6 +85,16 @@ export function memeById(id: string): MemeTemplate | undefined {
 }
 
 const clean = (s: string | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
+
+/**
+ * A card's blanks filled with its ready-made words (`words` looks them up in the owner's language), so a meme is
+ * complete the moment it is added. Words the owner already typed under the same blank are kept.
+ */
+export function starterFields(templateId: string, words: (key: MessageKey) => string, keep: Record<string, string> = {}): Record<string, string> {
+  const tpl = memeById(templateId);
+  if (!tpl) return {};
+  return Object.fromEntries(tpl.fields.map((fd) => [fd.key, clean(keep[fd.key]) ? keep[fd.key] : words(fd.starter)]));
+}
 
 /** Keys of required blanks the owner has not filled in yet. */
 export function missingMemeFields(templateId: string, fields: Record<string, string> | undefined): string[] {
@@ -173,14 +188,33 @@ const requestFields = z.object({
   size: z.enum(["square", "portrait", "story"]).default(DEFAULT_MEME_SIZE),
 });
 
-/** Body of `POST /api/editor/meme`: `preview` draws, `post` draws and saves. */
-export const memeBodySchema = z.discriminatedUnion("action", [requestFields.extend({ action: z.literal("preview") }), requestFields.extend({ action: z.literal("post") })]);
+/** Longest caption the post can carry (Instagram's limit). */
+export const MEME_CAPTION_MAX = 2200;
+
+/**
+ * Body of `POST /api/editor/meme`: `preview` draws the post, `frame` draws the card as it sits in the video (for the
+ * editor's live preview), `caption` writes the caption (and hashtags) with the generator's script stage, `post` draws
+ * and saves, with the caption the owner kept or edited.
+ */
+export const memeBodySchema = z.discriminatedUnion("action", [
+  /** `thumb` returns a small copy (270 px wide), for the card-style picker. */
+  requestFields.extend({ action: z.literal("preview"), thumb: z.boolean().optional() }),
+  requestFields.extend({ action: z.literal("frame") }),
+  requestFields.extend({ action: z.literal("caption") }),
+  requestFields.extend({ action: z.literal("post"), caption: z.string().trim().max(MEME_CAPTION_MAX).optional() }),
+]);
 export type MemeRequest = z.infer<typeof requestFields>;
 export type MemeBody = z.infer<typeof memeBodySchema>;
 
+/** A caption for the post with its hashtags, and what the generator's checks found (shown, never blocking). */
+export interface MemeCaption {
+  caption: string;
+  warnings: string[];
+}
+
 export interface SavedMemePost {
   asset: Asset;
-  /** The caption comes from the generator's stages in a later step; the post is complete without one. */
+  /** The caption the owner kept, also stored in the asset's description (cut to its 500 characters); null when the post was made without one. */
   caption: string | null;
   /** The owner's pictures behind the post. `uploaded` means the owner supplied them and answers for the right to use them. */
   sources: { assetId: string; source: "uploaded" | "library" }[];

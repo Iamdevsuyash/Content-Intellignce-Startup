@@ -183,6 +183,24 @@ describe("POST /api/editor/meme rules", () => {
     assert.equal(blank.status, 422);
   });
 
+  it("draws the card as it sits in the video (a transparent frame) for a read-only member, for the live preview", async () => {
+    const { ws } = await setup();
+    const res = await call({ ...body, action: "frame" }, { resolve: reader(ws.id) });
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("content-type"), "image/png");
+    const meta = await sharp(Buffer.from(await res.arrayBuffer())).metadata();
+    assert.deepEqual([meta.width, meta.height, meta.hasAlpha], [1080, 1920, true]);
+    assert.equal((await call({ ...body, action: "frame", fields: {} }, { resolve: reader(ws.id) })).status, 422);
+  });
+
+  it("draws a small copy for the card-style picker", async () => {
+    const { ws } = await setup();
+    const res = await call({ ...body, thumb: true }, { resolve: reader(ws.id) });
+    assert.equal(res.status, 200);
+    const meta = await sharp(Buffer.from(await res.arrayBuffer())).metadata();
+    assert.deepEqual([meta.width, meta.height], [270, 338]);
+  });
+
   it("makes a post for an editor and refuses viewers and demo mode", async () => {
     const { ws, repo } = await setup();
     const before = (await repo.listAssets(ws.id)).length;
