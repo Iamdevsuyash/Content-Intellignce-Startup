@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — `feature/editor-memes`
+
+- **Famous Indian memes in the Video Studio** (Memes tab, `GET /api/editor/memes`): 18 famous Indian meme formats ranked for the business's industry, the owner's own words and what is hot on Indian meme pages this week (titles read from public Reddit feeds, cached per community, safety-filtered, shown with a link). One tap adds a ready caption (English or Hindi) to the video on the existing caption-bar meme card; no picture or text is copied from a post. `EDITOR_MEMES_SCRAPE_DISABLED=true` turns the scraping off. Live check: `npx tsx scripts/memes-live.ts`.
+
 ## Unreleased — retention and WhatsApp campaigns join the MVP
 
 - Patient Follow-ups (`/retention`) and WhatsApp Campaigns (`/whatsapp`) are part of the MVP: flags `retention` and `whatsappMarketing` are now on. MVP_SCOPE, CLAUDE.md, README, USER_GUIDE and FEATURES updated to match. Campaigns have only run against the offline mock, never live Meta.

@@ -372,6 +372,48 @@ then see it in the video. Now the meme lives in the video from the first tap and
   Shorter, a drag of the middle (+1.1 s) and of the end, *Start at* the playhead, and the image-post fold all worked;
   no horizontal scroll, no console errors.
 
+## Famous Indian memes (trending suggestions)
+
+An add-on to the meme cards above, on `feature/editor-memes`. In the Memes tab, *Famous Indian memes for your
+business* (folded away until opened) lists up to eight famous Indian meme **formats** ranked for the business, each
+with two ready captions in the business's language. *Add at 0:04.5* puts a caption in the video on the existing
+**Picture with a caption** card (`caption-bar`, no photo; the owner can then change the words, the card style, add
+a photo or move it in the meme editor below, like any other meme). The panel code is `trending-memes.tsx`; the
+card, the drawing and the limit of two memes are unchanged.
+
+**What is scraped, and what is not.** `src/lib/editor/memes/trending.ts` reads the weekly top feed of four Indian
+meme communities on Reddit (`IndianDankMemes`, `indiameme`, `IndianMeyMeys`, `BollywoodMemes`; public Atom, no key).
+Only each post's **title, link and rank** are kept. A title lifts a format whose keywords it contains ("Baburao",
+"Jethalal", "Shark Tank"…) and is shown with a link as the evidence ("Seen on r/IndianDankMemes"), plus a short
+"top this week" list for inspiration. The picture and text of a post are never copied, stored or put on a video:
+they belong to their authors. This keeps to the rule above: no famous meme picture and no third-party image is
+shipped; every caption is ours (`catalogue.ts`).
+
+**Ranking** (`recommend.ts`, pure and tested): a format made for the business's industry scores 4 plus a bonus that
+is larger the fewer industries it lists; a format for everyone scores 1.5; each whole word from the owner's
+description, tags or business name that the format lists as a good fit adds 1 (up to 3); hot posts add up to 3 (a
+top rank counts most, several mentions add up, capped so heat cannot outrank fit). The catalogue has 18 formats,
+each with its industries, keywords, fit words and captions in English and Hindi. A `{item}` blank is filled with
+what the owner types (at most 20 characters), else the business name; nothing is invented. Captions are at most 60
+characters, the size of a card blank (`FIELD_MAX_CHARS`); a test checks every caption in both languages.
+
+**Safety.** Titles pass the trend engine's brand-safety filter (`trends/safety.ts`: politics, crime, tragedy,
+adult, religion…) and a meme-specific one (slurs, rude gestures, culture-war slang) before they are kept. Captions
+avoid politics, religion, caste and real people's looks; the panel tells the owner to check a joke suits their
+customers.
+
+**Rate limits.** Reddit allows an anonymous client about one request a minute. Each community is cached on its own
+for 3 hours; a refresh visits the stale ones oldest first, stops at the first 429, and the next visit (after 90 s)
+carries on, so all four fill in over a few visits. Posts from the last 24 hours of cache are served while Reddit
+is unavailable. With nothing readable (offline, blocked, `EDITOR_MEMES_SCRAPE_DISABLED=true`) the list is ranked by
+business fit alone and the panel says so. Live check: `npx tsx scripts/memes-live.ts`.
+
+**Not done.** The Hindi captions and panel text and the 18-format catalogue need a native-speaker pass for fit and
+taste; formats are not learned from performance (Lane D's feedback loop could rank them by what the business's
+posts earned); a format's own picture or sound is not offered (needs licensed or CC0 clips); the suggestions panel
+was checked in a browser only against the earlier standalone version of the panel, not inside the finished
+editor (uploads need a signed-in account), so its tap-to-add is covered by tests of `addMeme` and the card only.
+
 ## Review before shipping (flagged)
 
 - **Tip thresholds** above are proposals, and the wording of the nine tips, in English and Hindi.

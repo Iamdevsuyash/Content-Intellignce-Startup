@@ -352,6 +352,7 @@ See `docs/reference/ARCHITECTURE.md` → *Trend ingestion*.
 | `TRENDS_GDELT_ENABLED` | unset | Opt-in: GDELT answers HTTP 429 to most clients; Google News covers the same need. |
 | `YOUTUBE_API_KEY` | unset | Turns the YouTube `mostPopular` source on (1 quota unit per call). |
 | `TRENDS_GOOGLE_DISABLED`, `TRENDS_GOOGLE_NEWS_DISABLED`, `TRENDS_AUTOCOMPLETE_DISABLED`, `TRENDS_REDDIT_DISABLED`, `TRENDS_YOUTUBE_DISABLED`, `TRENDS_FESTIVALS_DISABLED`, `TRENDS_WEATHER_DISABLED` | unset | Set to `true` to switch a source off. |
+| `EDITOR_MEMES_SCRAPE_DISABLED` | unset | Set to `true` to stop the Video Studio from reading Indian meme communities on Reddit; meme ideas are then ranked by business fit only. |
 
 ### Co-worker, customers and demo writes
 

@@ -18,6 +18,7 @@ import { useT } from "@/lib/i18n/client";
 import type { Asset } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Chip, MemePost } from "./meme-post";
+import { TrendingMemes } from "./trending-memes";
 import { useMemeThumbs } from "./use-meme-thumbs";
 import { usePlayback, type PlaybackClock } from "./use-playback";
 
@@ -79,6 +80,7 @@ export function MemesPanel({ plan, library, locked, clock, selectedId, onSelect,
         )}
       </div>
       {!meme && <p className="text-sm text-muted-foreground">{t("editor.memes.addHelp")}</p>}
+      <TrendingMemes plan={plan} clock={clock} onPlan={onPlan} onSelect={onSelect} onShow={onShow} />
       {meme && (
         <MemeEditor
           key={meme.id}
