@@ -1,9 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "crons": [
-    { "path": "/api/cron/trends/fetch", "schedule": "0 * * * *" },
-    { "path": "/api/cron/trends/match", "schedule": "15 */6 * * *" },
-    { "path": "/api/cron/insights/sync", "schedule": "30 */6 * * *" },
-    { "path": "/api/cron/whatsapp", "schedule": "* * * * *" }
+    { "path": "/api/cron/trends/fetch", "schedule": "0 3 * * *" },
+    { "path": "/api/cron/trends/match", "schedule": "30 3 * * *" },
+    { "path": "/api/cron/insights/sync", "schedule": "0 4 * * *" },
+    { "path": "/api/cron/whatsapp", "schedule": "30 4 * * *" }
   ]
 }
