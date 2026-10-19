@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — retention and WhatsApp campaigns join the MVP
+
+- Patient Follow-ups (`/retention`) and WhatsApp Campaigns (`/whatsapp`) are part of the MVP: flags `retention` and `whatsappMarketing` are now on. MVP_SCOPE, CLAUDE.md, README, USER_GUIDE and FEATURES updated to match. Campaigns have only run against the offline mock, never live Meta.
+
 ## Unreleased — `feature/live-trend-pipeline` merged with `main` (2026-10-18)
 
 - One trend engine: `main`'s background fetcher (`src/lib/trends`) feeding Content Ideas stays, and takes from the branch its location model (PIN code → state, city, customer languages; `WorkspaceLocation`, set in onboarding and Settings), festival calendar (`LocalEvent`, `data/local-events`), daily source health (`SourceHealthDaily`) and the other improvements listed in `docs/reference/ARCHITECTURE.md`. The branch's on-demand scan, Trends page, ranking v2, learning loop and nightly weights job were not merged; they remain on `feature/live-trend-pipeline`.
