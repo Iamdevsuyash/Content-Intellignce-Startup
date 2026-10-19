@@ -27,9 +27,21 @@ const MAX_THREADS = 4;
 
 const available = new Map<string, Promise<boolean>>();
 
-/** The ffmpeg binary to use (`FFMPEG_PATH`, else `ffmpeg` on PATH), or null when it does not run. */
+/**
+ * The ffmpeg binary to use: `FFMPEG_PATH`, else `ffmpeg` on PATH, else the static build bundled
+ * with `ffmpeg-static` (what serverless hosts such as Vercel have). Null when none runs.
+ */
 export async function findFfmpeg(): Promise<string | null> {
-  const bin = process.env.FFMPEG_PATH?.trim() || "ffmpeg";
+  const candidates = [process.env.FFMPEG_PATH?.trim() || "ffmpeg"];
+  if (!process.env.FFMPEG_PATH?.trim()) candidates.push("bundled");
+  for (const candidate of candidates) {
+    const bin = candidate === "bundled" ? await bundledFfmpeg() : candidate;
+    if (bin && (await runs(bin))) return bin;
+  }
+  return null;
+}
+
+function runs(bin: string): Promise<boolean> {
   if (!available.has(bin)) {
     available.set(
       bin,
@@ -39,7 +51,16 @@ export async function findFfmpeg(): Promise<string | null> {
       ),
     );
   }
-  return (await available.get(bin)) ? bin : null;
+  return available.get(bin)!;
+}
+
+async function bundledFfmpeg(): Promise<string | null> {
+  try {
+    const mod = (await import("ffmpeg-static")) as { default?: string | null };
+    return mod.default ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export const ffmpegRenderer: VideoRenderer = {
