@@ -503,6 +503,16 @@ export class PrismaRepository implements Repository {
     return rows.map(toGeneration);
   }
 
+  async countGenerations(filter: { format?: ContentGeneration["format"]; workspaceId?: string; since: Date; before?: Date }): Promise<number> {
+    return this.prisma.contentGeneration.count({
+      where: {
+        ...(filter.workspaceId ? { workspaceId: filter.workspaceId } : {}),
+        ...(filter.format ? { format: filter.format } : {}),
+        createdAt: { gte: filter.since, ...(filter.before ? { lt: filter.before } : {}) },
+      },
+    });
+  }
+
   async updateGeneration(workspaceId: string, generationId: string, data: GenerationUpdate): Promise<ContentGeneration | null> {
     const { stages, completedAt, ...rest } = data;
     const { count } = await this.prisma.contentGeneration.updateMany({

@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased — `feature/vercel-ffmpeg`
+
+- **Short videos on Vercel Hobby at no cost:** `ffmpeg-static` ships with the video routes and `findFfmpeg()` falls back to it when `FFMPEG_PATH` and `PATH` have no ffmpeg. New free-tier guard rails, all off unless set: `VIDEO_DAILY_LIMIT`, `VIDEO_DAILY_LIMIT_PER_WORKSPACE` (429 with a plain message; image posts keep working), `VIDEO_VOICEOVER_DAILY_LIMIT` (only the first N videos of the UTC day are narrated, the quality check explains a silent one) and `GENERATION_BUDGET_MS` (a retry that cannot finish before the function limit is skipped; ffmpeg stops 30 s earlier). New repository method `countGenerations`. See docs/guides/CONFIGURATION.md.
 ## Unreleased — `feature/editor-memes`
 
 - **Famous Indian memes in the Video Studio** (Memes tab, `GET /api/editor/memes`): 18 famous Indian meme formats ranked for the business's industry, the owner's own words and what is hot on Indian meme pages this week (titles read from public Reddit feeds, cached per community, safety-filtered, shown with a link). One tap adds a ready caption (English or Hindi) to the video on the existing caption-bar meme card; no picture or text is copied from a post. `EDITOR_MEMES_SCRAPE_DISABLED=true` turns the scraping off. Live check: `npx tsx scripts/memes-live.ts`.

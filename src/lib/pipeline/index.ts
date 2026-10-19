@@ -43,6 +43,7 @@ export {
   type RunGenerationOptions,
   type RegenerateRequest,
 } from "./orchestrator";
+export { VideoLimitError, assertVideoAllowed, shouldNarrate, videoLimitsFromEnv } from "./video-limits";
 export { composeScene, type ComposedPost, type CompositionReport } from "./compose";
 export type { StageOptions } from "./stages/options";
 export * from "./schemas";

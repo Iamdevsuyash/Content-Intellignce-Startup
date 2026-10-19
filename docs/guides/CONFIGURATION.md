@@ -93,7 +93,11 @@ renderer behind `src/lib/video/`. See [VIDEO_PIPELINE.md](../plans/VIDEO_PIPELIN
 |---|---|---|
 | `VIDEO_RENDERER` | auto | `ffmpeg` or `shotstack`. If unset (or `auto`), ffmpeg is used when it runs, otherwise Shotstack when `SHOTSTACK_API_KEY` is set. With neither, the *Short video* option is disabled. |
 | `FFPROBE_PATH` | next to `FFMPEG_PATH`, else `ffprobe` on `PATH` | ffprobe binary, used to read uploaded video clips (length, size, rotation) and to take poster frames. Without it the browser's own measurements are used. |
-| `FFMPEG_PATH` | `ffmpeg` on `PATH` | Path to the ffmpeg binary (any build with libx264, the zoompan, xfade and overlay filters; ffmpeg 6+). |
+| `FFMPEG_PATH` | `ffmpeg` on `PATH`, else the bundled `ffmpeg-static` | Path to the ffmpeg binary (any build with libx264, the zoompan, xfade and overlay filters; ffmpeg 6+). When it is unset and no `ffmpeg` runs, the static build that ships in `node_modules/ffmpeg-static` is used, which is how videos render on Vercel. |
+| `VIDEO_DAILY_LIMIT` | no limit | Videos that can be started per UTC day, all workspaces together (new videos and new versions both count). Over it, the request gets a 429 with a plain message and image posts keep working. Sized to the free image allowance: a video uses about 6 pictures, Cloudflare's free tier gives about 60 a day. |
+| `VIDEO_DAILY_LIMIT_PER_WORKSPACE` | no limit | The same, for one workspace. |
+| `VIDEO_VOICEOVER_DAILY_LIMIT` | no limit | Only the first N videos started each UTC day (all workspaces) are narrated; later ones are silent, and their quality check says why. A video uses about 5 TTS calls and Gemini's free tier allows about 10 a day per model. Failed and regenerated videos count. |
+| `GENERATION_BUDGET_MS` | `270000` | Time budget of one run, kept inside the host's function limit (Vercel: 300 s). ffmpeg is stopped 30 s before it ends, and a quality retry that cannot finish in what is left is skipped: the video is delivered with its report. |
 | `VIDEO_RENDER_PRESET` | `veryfast` | x264 preset. `ultrafast` renders ~2× faster with larger files (used by the tests). |
 | `SHOTSTACK_API_KEY` | unset | Key for Shotstack's Edit API (hosted rendering). Needs storage that can sign URLs (Supabase); local storage cannot. |
 | `SHOTSTACK_ENV` | `stage` | `stage` is Shotstack's free sandbox (watermarked output); `v1` is production, billed per rendered minute. Use the key that matches the environment. |

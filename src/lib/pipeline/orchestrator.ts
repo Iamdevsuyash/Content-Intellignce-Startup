@@ -43,6 +43,7 @@ import { runQualityCheckStage } from "./stages/quality-check";
 import { runScriptStage } from "./stages/script";
 import { applyScriptToStoryboard, runStoryboardStage } from "./stages/storyboard";
 import { runVideoCompositionStage } from "./stages/video-composition";
+import { generationBudgetMs, hasTimeForRetry, renderDeadline, shouldNarrate } from "./video-limits";
 import { runVideoScriptStage } from "./stages/video-script";
 import { applyScriptToVideoStoryboard, runVideoStoryboardStage, syncVoiceover } from "./stages/video-storyboard";
 
@@ -76,6 +77,8 @@ export async function runGeneration(workspaceId: string, generationId: string, o
   const gen = await repo.getGeneration(workspaceId, generationId);
   if (!gen) return null;
 
+  // One run has to fit the host's function limit (Vercel: 300 s); see `video-limits.ts`.
+  const deadline = Date.now() + generationBudgetMs();
   const stages: Stages = structuredClone(gen.stages);
   const feedback = { ...opts.feedback };
   const video = gen.format === "video";
@@ -160,7 +163,14 @@ export async function runGeneration(workspaceId: string, generationId: string, o
             images: outputOf(stages, "image_generation", imageGenerationSchema),
           };
           if (video) {
-            const r = await runVideoCompositionStage({ ...args, tone: gen.input.tone ?? ctx.workspace.brand.tone, topic: gen.input.topic, overrides: opts.overrides });
+            const r = await runVideoCompositionStage({
+              ...args,
+              tone: gen.input.tone ?? ctx.workspace.brand.tone,
+              topic: gen.input.topic,
+              overrides: opts.overrides,
+              narrate: await shouldNarrate(gen),
+              deadline: renderDeadline(deadline),
+            });
             result = { output: r.output, provider: r.renderer, model: "satori overlays", costUsd: r.costUsd };
           } else {
             const r = await runCompositionStage({ ...args, topic: gen.input.topic, overrides: opts.overrides });
@@ -190,7 +200,11 @@ export async function runGeneration(workspaceId: string, generationId: string, o
 
       if (stage === "quality_check") {
         const report = qualityReportSchema.parse(result.output);
-        if (!report.passed && report.retryStage && qcRounds < MAX_QC_ROUNDS) {
+        const retryFits = hasTimeForRetry(deadline, gen.format);
+        if (!report.passed && report.retryStage && qcRounds < MAX_QC_ROUNDS && !retryFits) {
+          console.warn(`[sitare/pipeline] generation ${generationId}: quality retry skipped, not enough time left; delivered with its report`);
+        }
+        if (!report.passed && report.retryStage && qcRounds < MAX_QC_ROUNDS && retryFits) {
           qcRounds++;
           feedback[report.retryStage] = report.feedback;
           if (report.retryStage === "script" && hasVisuals(stages)) {

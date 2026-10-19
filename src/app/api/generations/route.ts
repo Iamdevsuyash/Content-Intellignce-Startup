@@ -4,7 +4,7 @@ import { describeVideoClipConfig } from "@/lib/ai/video";
 import { resolveAIOverrides } from "@/lib/ai/workspace-secrets";
 import { ApiError, fail, ok, parseBody, resolveWorkspaceFromRequest } from "@/lib/api";
 import { getRepository } from "@/lib/data";
-import { MAX_ACTIVE_PER_WORKSPACE, countActiveGenerations, failIfStale, runGeneration } from "@/lib/pipeline";
+import { MAX_ACTIVE_PER_WORKSPACE, VideoLimitError, assertVideoAllowed, countActiveGenerations, failIfStale, runGeneration } from "@/lib/pipeline";
 import { loadTrendBrief } from "@/lib/trends/brief";
 import { CONTENT_LANGUAGE_CODES, GENERATION_FORMATS, PLATFORMS, TONES, type ContentLanguage } from "@/lib/types";
 import { describeVideoRenderer } from "@/lib/video";
@@ -54,6 +54,9 @@ export async function POST(req: Request) {
     if (format === "video") {
       const renderer = await describeVideoRenderer();
       if (!renderer.available) throw new ApiError(`Videos can't be made on this server yet. ${renderer.reason}`, 503);
+      await assertVideoAllowed(workspaceId).catch((err) => {
+        throw err instanceof VideoLimitError ? new ApiError(err.message, 429) : err;
+      });
     }
     if (fields.heroClip) {
       if (format !== "video") throw new ApiError("An AI clip is only for videos.");

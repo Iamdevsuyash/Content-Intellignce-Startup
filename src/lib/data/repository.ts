@@ -95,6 +95,8 @@ export interface Repository {
   createGeneration(workspaceId: string, data: GenerationCreate): Promise<ContentGeneration>;
   getGeneration(workspaceId: string, generationId: string): Promise<ContentGeneration | null>;
   listGenerations(workspaceId: string, options?: { limit?: number }): Promise<ContentGeneration[]>;
+  /** How many generations were created in the window (`since` inclusive, `before` exclusive), across all workspaces unless one is named. Used for the daily free-tier limits. */
+  countGenerations(filter: { format?: ContentGeneration["format"]; workspaceId?: string; since: Date; before?: Date }): Promise<number>;
   updateGeneration(workspaceId: string, generationId: string, data: GenerationUpdate): Promise<ContentGeneration | null>;
 
   // Business co-worker briefs (newest first)
