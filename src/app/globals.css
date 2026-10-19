@@ -7,9 +7,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-jakarta), var(--font-mukta), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-geist-sans);
+  --font-heading: var(--font-poppins), var(--font-mukta), var(--font-jakarta), system-ui, sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -83,7 +83,7 @@
   --chart-5: oklch(0.78 0.16 75);
   --surface: oklch(0.975 0.004 280);
   --surface-raised: oklch(1 0 0);
-  --radius: 0.625rem;
+  --radius: 0.875rem;
   --sidebar: oklch(0.975 0.004 280);
   --sidebar-foreground: oklch(0.2 0.02 280);
   --sidebar-primary: oklch(0.55 0.23 285);
@@ -144,6 +144,11 @@
   }
   html:not(.dark) {
     color-scheme: light;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
   }
   body {
     @apply bg-background text-foreground;

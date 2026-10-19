@@ -44,13 +44,13 @@ export function Topbar({ workspace, mode, user, role, memberships = [], onOpenMo
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border bg-background/80 px-4 backdrop-blur-md md:px-6">
+    <header className="sticky top-0 z-30 flex h-[76px] items-center gap-3 bg-background/85 px-4 backdrop-blur-md md:px-8 lg:px-10">
       <Button variant="ghost" size="icon" className="lg:hidden" onClick={onOpenMobileNav} aria-label={t("workspace.openMenu")}>
         <Menu className="size-5" />
       </Button>
       <BusinessMark name={identity.name} initials={identity.initials} logoAssetId={identity.logoAssetId} size={32} className="lg:hidden" />
 
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 lg:sr-only">
         <div className="flex items-center gap-2">
           <h1 className="truncate text-[15px] font-semibold tracking-tight">{current ? navLabel(current.key) : identity.name}</h1>
           {mode === "demo" ? (
@@ -70,9 +70,9 @@ export function Topbar({ workspace, mode, user, role, memberships = [], onOpenMo
       <button
         type="button"
         onClick={() => setPaletteOpen(true)}
-        className="hidden h-9 w-64 items-center gap-2 rounded-md border border-input bg-surface px-3 text-sm text-muted-foreground transition-colors hover:bg-accent md:flex"
+        className="hidden h-12 w-[420px] max-w-full items-center gap-3 rounded-full border border-border bg-card px-5 text-[15px] text-muted-foreground transition-colors hover:bg-accent md:flex lg:order-first lg:mr-auto"
       >
-        <Search className="size-4" />
+        <Search className="size-5" />
         <span className="flex-1 text-left">Search pages, posts, trends…</span>
         <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px]">⌘K</kbd>
       </button>
@@ -81,14 +81,14 @@ export function Topbar({ workspace, mode, user, role, memberships = [], onOpenMo
       </Button>
 
       {mode === "demo" ? (
-        <Button asChild size="sm" className="hidden gap-1.5 sm:inline-flex">
+        <Button asChild size="sm" className="hidden h-11 gap-1.5 rounded-full px-5 text-sm sm:inline-flex">
           <Link href="/login">
             <Sparkles className="size-4" />
             Sign In to Save
           </Link>
         </Button>
       ) : FEATURES.strategist ? (
-        <Button asChild size="sm" className="hidden gap-1.5 sm:inline-flex">
+        <Button asChild size="sm" className="hidden h-11 gap-1.5 rounded-full px-5 text-sm sm:inline-flex">
           <Link href="/strategist">
             <Sparkles className="size-4" />
             Ask Strategist
@@ -96,19 +96,19 @@ export function Topbar({ workspace, mode, user, role, memberships = [], onOpenMo
         </Button>
       ) : null}
 
-      <LanguageSwitcher className="hidden sm:inline-flex" />
-      <ThemeToggle />
+      <LanguageSwitcher className="hidden h-11 rounded-full bg-card px-4 text-sm text-foreground sm:inline-flex" />
+      <ThemeToggle className="size-11 rounded-full border border-border bg-card" />
 
-      <Button variant="ghost" size="icon" aria-label="Notifications" className="relative">
+      <Button variant="ghost" size="icon" aria-label="Notifications" className="relative size-11 rounded-full border border-border bg-card">
         <Bell className="size-5" />
-        <span className="absolute right-2 top-2 size-1.5 rounded-full bg-primary" />
+        <span className="absolute right-3 top-3 size-2 rounded-full bg-primary" />
       </Button>
 
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button type="button" className="rounded-full outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring" aria-label="Account menu">
-            <Avatar className="size-8 border border-border">
-              <AvatarFallback className="bg-primary/15 text-xs font-semibold text-primary">
+            <Avatar className="size-11 border border-border">
+              <AvatarFallback className="bg-accent text-sm font-semibold text-accent-foreground">
                 {user?.fullName
                   ? user.fullName
                       .split(" ")
@@ -127,7 +127,7 @@ export function Topbar({ workspace, mode, user, role, memberships = [], onOpenMo
         <DropdownMenuContent align="end" className="w-64">
           <DropdownMenuLabel>
             <div className="text-sm font-medium">{user?.fullName || workspace.name}</div>
-            <div className="text-xs font-normal text-muted-foreground">{user?.email || workspace.handle}</div>
+            <div className="text-[13px] font-normal text-muted-foreground">{user?.email || workspace.handle}</div>
           </DropdownMenuLabel>
 
           {memberships.length > 1 && (
@@ -141,7 +141,7 @@ export function Topbar({ workspace, mode, user, role, memberships = [], onOpenMo
                   <DropdownMenuItem
                     key={m.workspace.id}
                     onClick={() => handleSwitch(m.workspace.id)}
-                    className="flex items-center justify-between text-xs"
+                    className="flex items-center justify-between text-sm"
                     disabled={isPending}
                   >
                     <div className="min-w-0 flex-1 truncate font-medium">{m.workspace.name}</div>
@@ -156,7 +156,7 @@ export function Topbar({ workspace, mode, user, role, memberships = [], onOpenMo
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
-                <Link href="/onboarding" className="flex items-center gap-2 text-xs">
+                <Link href="/onboarding" className="flex items-center gap-2 text-sm">
                   <Plus className="size-3.5" />
                   Create another workspace
                 </Link>
