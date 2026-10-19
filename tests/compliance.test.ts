@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ideaRules } from "../src/lib/ai/services/discover-trends";
-import { checkCompliance, complianceAfterIndustryChange, compliancePromptLines, complianceDefaults, rulesFor } from "../src/lib/compliance";
+import { checkCompliance, complianceAfterIndustryChange, compliancePromptLines, complianceDefaults, compliantIdeas, rulesFor } from "../src/lib/compliance";
 
 const ids = (texts: string[]) => checkCompliance(texts, "nmc-india").map((f) => f.ruleId).sort();
 
@@ -21,6 +21,7 @@ describe("Compliance check (nmc-india)", () => {
     assert.deepEqual(ids(["Flat 30% off on peels"]), ["inducement"]);
     assert.deepEqual(ids(["What our happy patients say"]), ["testimonial"]);
     assert.deepEqual(ids(["Real before and after photos"]), ["before_after"]);
+    for (const spelling of ["before-and-after", "before & after", "before/after", "before - after", "Before vs. after"]) assert.deepEqual(ids([`Our ${spelling} gallery`]), ["before_after"], spelling);
     assert.deepEqual(ids(["Book now before slots fill"]), ["solicitation"]);
     assert.deepEqual(ids(["10,000+ patients treated"]), ["patient_count"]);
     const [finding] = checkCompliance(["Free consultation"], "nmc-india");
@@ -67,11 +68,24 @@ describe("Compliance check (nmc-india)", () => {
     assert.equal(found.filter((f) => f.ruleId === "inducement").length, 1);
   });
 
-  it("gives the prompt rules and defaults only to the clinic types it was drafted for", () => {
+  it("gives the prompt rules and defaults to every clinic type, and to nothing else", () => {
     assert.ok(compliancePromptLines("nmc-india").some((l) => /testimonial/i.test(l)));
-    assert.deepEqual(complianceDefaults("healthcare-skin"), { ruleset: "nmc-india", aiMark: true, doctorFooter: true });
-    assert.deepEqual(complianceDefaults("healthcare-physician"), { ruleset: "nmc-india", aiMark: true, doctorFooter: true });
+    for (const clinic of ["healthcare-skin", "healthcare-physician", "healthcare-dental", "healthcare-clinic"] as const) {
+      assert.deepEqual(complianceDefaults(clinic), { ruleset: "nmc-india", aiMark: true, doctorFooter: true }, clinic);
+    }
     assert.deepEqual(complianceDefaults("restaurant"), { ruleset: "none", aiMark: false, doctorFooter: false });
+  });
+
+  it("drops ideas that break the rules, and keeps every idea without a ruleset", () => {
+    // Two of these came back from a live trend match for a dental clinic.
+    const ideas = [
+      "Create a carousel highlighting early warning signs of gum disease.",
+      "Post a before-and-after case breakdown of teeth straightening.",
+      "Announce a Diwali offer on teeth whitening.",
+      "Share what our happy patients say about root canal treatment.",
+    ];
+    assert.deepEqual(compliantIdeas(ideas, "nmc-india"), [ideas[0]]);
+    assert.deepEqual(compliantIdeas(ideas, "none"), ideas);
   });
 });
 

@@ -23,6 +23,7 @@ interface GdeltArticle {
  * (see topics.ts), limited to outlets in the region's country, last 24 hours. Each article title
  * becomes a `news` signal tagged with the industry, so only that industry's workspaces see it.
  *
+ * Opt-in (TRENDS_GDELT_ENABLED=true): it answers HTTP 429 to most clients, and Google News covers the same need.
  * GDELT throttles hard (and slowly: a 429 can take ~12 s). Queries stop before they would run past
  * the fetch deadline, and a 429 after earlier queries succeeded keeps what they returned.
  */
@@ -30,7 +31,7 @@ export function createGdeltSource(spacingMs = GDELT_SPACING_MS): TrendSource {
   return {
     id: "gdelt",
     minIntervalHours: 0,
-    enabled: () => process.env.TRENDS_GDELT_DISABLED !== "true",
+    enabled: () => process.env.TRENDS_GDELT_ENABLED === "true",
     supports: (region) => isCountryRegion(region) && region in GDELT_COUNTRY,
     async fetch({ region, topics, fetch, deadline }) {
       const max = Math.max(1, Number(process.env.TRENDS_GDELT_MAX_QUERIES) || 4);

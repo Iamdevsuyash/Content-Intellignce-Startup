@@ -25,7 +25,7 @@ export async function GET(req: Request, { params }: Params) {
 /** Edit metadata: `type`, `description`, `tags[]`. Generated assets and videos keep their type. */
 export async function PATCH(req: Request, { params }: Params) {
   try {
-    const { workspaceId } = await resolveWorkspaceFromRequest(req, { requireWrite: true });
+    const { workspaceId } = await resolveWorkspaceFromRequest(req, { requireWrite: true, allowDemoWrite: true });
     const { id } = await params;
     const update = await parseBody(req, assetUpdateSchema);
     const repo = await getRepository();
@@ -40,7 +40,7 @@ export async function PATCH(req: Request, { params }: Params) {
 
 export async function DELETE(req: Request, { params }: Params) {
   try {
-    const { workspaceId } = await resolveWorkspaceFromRequest(req, { requireWrite: true });
+    const { workspaceId } = await resolveWorkspaceFromRequest(req, { requireWrite: true, allowDemoWrite: true });
     const { id } = await params;
     if (!(await deleteAssetAndFile(workspaceId, id))) throw new ApiError("Asset not found", 404);
     return ok({ id });

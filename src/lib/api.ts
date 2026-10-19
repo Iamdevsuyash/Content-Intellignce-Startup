@@ -8,6 +8,7 @@ import { loadWorkspaceContext, type WorkspaceContext } from "@/lib/ai/context";
 import { DEMO_WORKSPACE_ID, getRepository } from "@/lib/data";
 import { getCurrentUser, WORKSPACE_COOKIE } from "@/lib/auth/session";
 import { getSessionMode } from "@/lib/demo/mode";
+import { FEATURES, hasFeature, moduleEnabled, PLANS, requiredPlan, type FeatureKey } from "@/lib/plans";
 import type { WorkspaceRole } from "@/lib/types";
 
 export class ApiError extends Error {
@@ -58,7 +59,7 @@ export interface ResolvedWorkspaceRequest {
  */
 export async function resolveWorkspaceFromRequest(
   req: Request,
-  options?: { requireWrite?: boolean }
+  options?: { requireWrite?: boolean; allowDemoWrite?: boolean }
 ): Promise<ResolvedWorkspaceRequest> {
   const url = new URL(req.url);
   const cookieStore = await cookies();
@@ -98,7 +99,7 @@ export async function resolveWorkspaceFromRequest(
   // Unauthenticated: check demo mode
   const mode = await getSessionMode();
   if (mode === "demo" && (!candidate || candidate === DEMO_WORKSPACE_ID)) {
-    if (options?.requireWrite) {
+    if (options?.requireWrite && !(options.allowDemoWrite && (await demoWritesAllowed()))) {
       throw new ApiError("Unauthorized: Please sign in to create or modify data", 401);
     }
     return {
@@ -110,6 +111,16 @@ export async function resolveWorkspaceFromRequest(
   }
 
   throw new ApiError("Unauthorized: Authentication required", 401);
+}
+
+/**
+ * Demo visitors may run write-type features that only touch their own in-memory data (e.g.
+ * content generation) when the in-memory dataset is active, or when SITARE_DEMO_GENERATION=true.
+ */
+export async function demoWritesAllowed() {
+  if (process.env.SITARE_DEMO_GENERATION === "false") return false;
+  if (process.env.SITARE_DEMO_GENERATION === "true") return true;
+  return (await getRepository()).kind === "static";
 }
 
 /** Legacy helper, wraps resolveWorkspaceFromRequest */
@@ -129,4 +140,18 @@ export async function withAI<T>(req: Request, fn: (ctx: WorkspaceContext, overri
   } catch (err) {
     return fail(err);
   }
+}
+
+/**
+ * Plan gate for API routes: throws 402 with an upgrade message when the workspace's plan does
+ * not include the feature (or 404 when the feature is not offered to its segment).
+ */
+export async function requireFeature(workspaceId: string, key: FeatureKey) {
+  if (!moduleEnabled(key)) throw new ApiError("Not found", 404);
+  const workspace = await (await getRepository()).getWorkspace(workspaceId);
+  if (!workspace) throw new ApiError("Workspace not found", 404);
+  if (hasFeature(workspace, key)) return workspace;
+  const plan = requiredPlan(workspace.industry, key);
+  if (!plan) throw new ApiError(`${FEATURES[key].label} is not available for this type of business`, 404);
+  throw new ApiError(`${FEATURES[key].label} is part of the ${PLANS[plan].name} plan. Upgrade in Settings → Plan.`, 402);
 }

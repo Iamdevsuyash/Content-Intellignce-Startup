@@ -30,7 +30,8 @@ beforeEach(() => {
   process.env.META_APP_SECRET = "meta-app-secret";
   process.env.YOUTUBE_CLIENT_ID = "yt-client-id";
   process.env.YOUTUBE_CLIENT_SECRET = "yt-client-secret";
-  Object.assign(containerPolling, { intervalMs: 1, maxWaitMs: 50 });
+  // A generous wall-clock budget: the full suite runs files in parallel and timers can lag under load.
+  Object.assign(containerPolling, { intervalMs: 1, maxWaitMs: 1_000 });
   console.warn = () => undefined;
 });
 afterEach(() => {

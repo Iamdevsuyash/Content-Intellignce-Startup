@@ -111,6 +111,8 @@ export const POST_TEMPLATES = {
   "full-bleed": "Image fills the canvas; a soft gradient behind the text keeps it readable. Best for strong, simple photos.",
   split: "Image fills the top ~60%; the text sits on a solid brand-colour panel below. Best for busy photos or long supporting lines.",
   framed: "Solid brand-colour background with the image inset as a rounded card; text above and below. Best for products and portraits.",
+  card: "Image fills the canvas; the text sits on a solid brand-colour card over it, so readability never depends on the photo. Best for busy or bright photos.",
+  poster: "Type-led: headline, supporting line and CTA fill a solid brand-colour canvas, with a wide image as a rounded card at the bottom. Best for offers, announcements and tips.",
 } as const;
 export type PostTemplate = keyof typeof POST_TEMPLATES;
 export const POST_TEMPLATE_IDS = Object.keys(POST_TEMPLATES) as [PostTemplate, ...PostTemplate[]];
@@ -118,14 +120,33 @@ export const POST_TEMPLATE_IDS = Object.keys(POST_TEMPLATES) as [PostTemplate, .
 /** Video scene layout: the picture fills the vertical frame and moves; text stays in the safe area. */
 export const VIDEO_TEMPLATES = {
   reel: "Full-screen vertical picture with slow camera motion; the text sits inside the Reels/Shorts safe area over a soft gradient.",
+  "reel-card": "Same moving picture; the text sits on a solid brand-colour card inside the safe area, readable over any footage.",
 } as const;
 export type VideoTemplate = keyof typeof VIDEO_TEMPLATES;
+export const VIDEO_TEMPLATE_IDS = Object.keys(VIDEO_TEMPLATES) as [VideoTemplate, ...VideoTemplate[]];
 /** Any layout a storyboard scene can use. */
 export type SceneTemplate = PostTemplate | VideoTemplate;
-export const SCENE_TEMPLATE_IDS = [...POST_TEMPLATE_IDS, "reel"] as [SceneTemplate, ...SceneTemplate[]];
+export const SCENE_TEMPLATE_IDS = [...POST_TEMPLATE_IDS, ...VIDEO_TEMPLATE_IDS] as [SceneTemplate, ...SceneTemplate[]];
 /** Layouts the composer can render: scene templates plus the video's closing brand card. */
 export type LayoutId = SceneTemplate | "end-card";
 export const LAYOUT_IDS = [...SCENE_TEMPLATE_IDS, "end-card"] as [LayoutId, ...LayoutId[]];
+
+/** How one scene gives way to the next. */
+export const TRANSITIONS = ["fade", "slide", "wipe"] as const;
+export type Transition = (typeof TRANSITIONS)[number];
+
+/**
+ * Video looks: a scene layout plus a transition, chosen as one name so the pieces always go
+ * together. Code expands the name (`buildVideoStoryboard`); descriptions are shown to the LLM.
+ */
+export const VIDEO_STYLES = {
+  classic: { template: "reel", transition: "fade", description: "Text over a soft gradient, gentle cross-fades. The safe default." },
+  card: { template: "reel-card", transition: "fade", description: "Text on solid brand-colour cards, gentle cross-fades. For busy footage or longer lines." },
+  dynamic: { template: "reel", transition: "slide", description: "Text over a gradient, quick slides between scenes. For energetic topics: launches, events, offers." },
+  bold: { template: "reel-card", transition: "wipe", description: "Text on cards, hard wipes between scenes. For sales and strong calls to action." },
+} as const satisfies Record<string, { template: VideoTemplate; transition: Transition; description: string }>;
+export type VideoStyle = keyof typeof VIDEO_STYLES;
+export const VIDEO_STYLE_IDS = Object.keys(VIDEO_STYLES) as [VideoStyle, ...VideoStyle[]];
 
 /** Camera motion over a video scene's picture. */
 export const MOTIONS = ["zoom-in", "zoom-out", "pan-left", "pan-right", "none"] as const;
@@ -183,6 +204,8 @@ export const videoStoryboardDraftSchema = z.object({
     )
     .min(1)
     .max(6),
+  /** Scene layout and transition as one named look (see `VIDEO_STYLES`). */
+  style: z.enum(VIDEO_STYLE_IDS).default("classic"),
   /** Colours of the closing brand card. */
   endCardScheme: z.enum(["dark", "light", "brand"]).default("brand"),
   rationale: prose(400).default(""),
@@ -226,6 +249,8 @@ export const storyboardSchema = z.object({
   scenes: z.array(sceneSchema).min(1),
   /** Video only: the brand card after the last scene. */
   endCard: endCardSchema.nullable().default(null),
+  /** Video only: how scenes give way to each other; absent (older storyboards) means a cross-fade. */
+  transition: z.enum(TRANSITIONS).optional(),
   rationale: z.string(),
 });
 export type Storyboard = z.infer<typeof storyboardSchema>;
@@ -240,7 +265,10 @@ export const TEMPLATE_IMAGE_SLOTS: Record<SceneTemplate, { width: number; height
   "full-bleed": { width: 1080, height: 1350 },
   split: { width: 1080, height: 810 },
   framed: { width: 880, height: 700 },
+  card: { width: 1080, height: 1350 },
+  poster: { width: 880, height: 520 },
   reel: { width: 1080, height: 1920 },
+  "reel-card": { width: 1080, height: 1920 },
 };
 
 export const sceneAssetChoiceSchema = z.object({

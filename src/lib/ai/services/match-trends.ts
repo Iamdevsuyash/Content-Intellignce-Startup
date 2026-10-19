@@ -12,7 +12,7 @@ import type { Platform } from "@/lib/types";
 export interface TrendCandidate {
   id: string;
   title: string;
-  kind: "topic" | "news" | "seasonal";
+  kind: "topic" | "news" | "seasonal" | "demand" | "local";
   /** e.g. "10000+ searches", "festival on 2026-10-20" */
   detail: string;
   headlines: string[];
@@ -36,7 +36,9 @@ export async function matchTrends(ctx: WorkspaceContext, candidates: TrendCandid
         role: "user",
         content: `These are things trending right now. Decide which ones THIS business can post about naturally, and propose content for those.
 
-For every candidate return {id, relevance, safe, safetyReason?, name, angle, contentIdeas, hashtags, platforms}:
+Candidate kinds: "topic" = a search or video trending nationally right now (usually sports, entertainment or politics, so most are unrelated); "news" = an industry headline or a community discussion (the detail names the source); "demand" = something people nearby search for repeatedly, not a spike. Treat demand as evidence of what customers want to know and build educational or local-service posts from it; "seasonal" = a festival or holiday ahead; "local" = the weather or air quality in the business's city right now (heat, rain, AQI): useful for practical, caring posts when the business has a real link to it (skin and heat, asthma and air, food and rain).
+
+For each candidate this business can use return {id, relevance, safe, safetyReason?, name, angle, contentIdeas, hashtags, platforms}:
 - relevance 0-100: how naturally the business's audience would accept a post from this business about it. 80+ = direct link to its services or local community; 50-79 = credible angle (seasonal habit, audience interest, light-hearted moment); below 50 = forced. Most news about unrelated sports, celebrities or other cities is below 50.
 - safe=false for tragedies, deaths, accidents, disasters, crime, violence, war, terrorism, communal or religious conflict, partisan politics or elections, legal disputes, health scares that would exploit fear, and anything mocking a person or group. When unsure, safe=false. Explain in safetyReason.
 - name: short display name (max 6 words).
@@ -44,7 +46,7 @@ For every candidate return {id, relevance, safe, safetyReason?, name, angle, con
 - contentIdeas: 3 specific post ideas for this business (empty when relevance < 50 or unsafe). Never claim endorsement by a person or brand in the trend.
 - hashtags: up to 5, without spaces. platforms: best of instagram|facebook|youtube|linkedin.
 
-Return JSON {matches:[...]} with one entry per candidate.
+Return JSON {matches:[...]} with entries only for candidates with relevance 50 or more that are safe, best first, at most 15. Leave the others out.
 
 CANDIDATES:
 ${candidates.map((c) => `- ${c.id}: ${c.title} (${c.kind}; ${c.detail})${c.headlines.length ? ` — headlines: ${c.headlines.slice(0, 2).join(" | ")}` : ""}`).join("\n")}

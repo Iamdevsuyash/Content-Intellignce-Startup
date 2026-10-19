@@ -11,7 +11,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { availableParallelism, tmpdir } from "node:os";
 import path from "node:path";
 import type { Motion } from "@/lib/pipeline/schemas";
-import { VideoRenderError, round3, sceneFrames, timelineDuration, type RenderContext, type VideoRenderer, type VideoTimeline } from "./types";
+import { LOOK_SCALE, VideoRenderError, hasPerJoin, joinOverlap, round3, sceneFrames, timelineDuration, type JoinKind, type RenderContext, type TimelineLook, type VideoRenderer, type VideoTimeline } from "./types";
 
 /**
  * Every picture is converted once, before motion, to what players expect from HD video: BT.709,
@@ -160,26 +160,51 @@ export function buildFfmpegArgs(
 
   const n = t.scenes.length;
   const layers = opts.layers ?? [];
-  // With layers, the scenes end in `vbase` and each layer is drawn over the one before.
-  const joined = layers.length ? "vbase" : "v";
+  const look = lookFilter(t.look);
+  // With layers or a look, the scenes end in `vbase` and each step is drawn over the one before.
+  const joined = layers.length || look ? "vbase" : "v";
   if (n === 1) {
     graph.push(`[s0]null[${joined}]`);
+  } else if (hasPerJoin(t)) {
+    // Each join has its own kind and length: `acc` is how long the chain built so far plays, and an xfade
+    // starts `overlap` seconds before its end. A cut joins with concat, which keeps that arithmetic exact.
+    let prev = "s0";
+    let acc = sceneFrames(t.scenes[0], fps) / fps;
+    for (let k = 1; k < n; k++) {
+      const label = k === n - 1 ? joined : `x${k}`;
+      const overlap = joinOverlap(t, k);
+      const own = sceneFrames(t.scenes[k], fps) / fps;
+      if (overlap > 0) {
+        graph.push(`[${prev}][s${k}]xfade=transition=${XFADE[t.scenes[k].transitionIn!.kind]}:duration=${overlap}:offset=${round3(acc - overlap)}[${label}]`);
+      } else {
+        graph.push(`[${prev}][s${k}]concat=n=2:v=1:a=0[${label}]`);
+      }
+      acc += own - overlap;
+      prev = label;
+    }
   } else if (t.transitionSec > 0) {
     let prev = "s0";
     let offset = 0;
     for (let k = 1; k < n; k++) {
       offset += sceneFrames(t.scenes[k - 1], fps) / fps - t.transitionSec;
       const label = k === n - 1 ? joined : `x${k}`;
-      graph.push(`[${prev}][s${k}]xfade=transition=fade:duration=${t.transitionSec}:offset=${round3(offset)}[${label}]`);
+      graph.push(`[${prev}][s${k}]xfade=transition=${XFADE[t.transition ?? "fade"]}:duration=${t.transitionSec}:offset=${round3(offset)}[${label}]`);
       prev = label;
     }
   } else {
     graph.push(`${t.scenes.map((_, k) => `[s${k}]`).join("")}concat=n=${n}:v=1:a=0[${joined}]`);
   }
 
+  // Lighting applies to the footage only, so the layers (AI mark, doctor strip, templates) keep their colours.
+  let below = joined;
+  if (look) {
+    const out = layers.length ? "vlook" : "v";
+    graph.push(`[${joined}]${look}[${out}]`);
+    below = out;
+  }
+
   // Layers last the whole video as a looped still, switched on for their stretch (and faded in).
   const total = Math.round(timelineDuration(t) * fps) + 2;
-  let below = joined;
   layers.forEach((layer, i) => {
     inputs.push("-i", layer.file);
     const fade = layer.fadeSec > 0 ? `,fade=t=in:st=${round3(layer.startSec)}:d=${layer.fadeSec}:alpha=1` : "";
@@ -224,6 +249,27 @@ export function buildFfmpegArgs(
     "+faststart",
     output,
   ];
+}
+
+/** ffmpeg `xfade` transition for each join kind (`cut` never reaches it). */
+const XFADE: Record<JoinKind, string> = { cut: "fade", fade: "fade", slide: "slideleft", wipe: "wipeleft", zoom: "zoomin", whip: "smoothleft" };
+
+/**
+ * ffmpeg filters for the lighting sliders, or null when nothing is changed. Strengths come from
+ * `LOOK_SCALE`; warmth shifts red against blue in the shadows, mids and highlights alike: strong enough
+ * to see, not enough to ruin a picture.
+ */
+export function lookFilter(look: TimelineLook | null | undefined): string | null {
+  if (!look) return null;
+  const c = (v: number) => Math.max(-1, Math.min(1, Number.isFinite(v) ? v : 0));
+  const [b, k, s, w] = [c(look.brightness), c(look.contrast), c(look.saturation), c(look.warmth)];
+  const parts: string[] = [];
+  if (b || k || s) parts.push(`eq=brightness=${round3(b * LOOK_SCALE.brightness)}:contrast=${round3(1 + k * LOOK_SCALE.contrast)}:saturation=${round3(1 + s * LOOK_SCALE.saturation)}`);
+  if (w) {
+    const x = round3(w * LOOK_SCALE.warmth);
+    parts.push(`colorbalance=rs=${x}:bs=${-x}:rm=${x}:bm=${-x}:rh=${x}:bh=${-x}`);
+  }
+  return parts.length ? parts.join(",") : null;
 }
 
 /** zoompan zoom and position over `frames` frames; `on` is the output frame number. */

@@ -209,12 +209,14 @@ export interface Workspace {
   followers: number;
   platforms: Platform[];
   timezone: string;
+  /** Subscription plan id (see `@/lib/plans`); missing or unknown values behave as "starter". */
+  plan?: string;
   brand: BrandProfile;
   details: BusinessDetails;
 }
 
-/** Fields accepted when creating a workspace; brand and details fall back to their defaults. */
-export type WorkspaceInput = Omit<Workspace, "id" | "brand" | "details"> & { brand?: Partial<BrandProfile>; details?: Partial<BusinessDetails> };
+/** Fields accepted when creating a workspace; brand and details fall back to their defaults, plan to "starter". */
+export type WorkspaceInput = Omit<Workspace, "id" | "brand" | "details" | "plan"> & { plan?: string; brand?: Partial<BrandProfile>; details?: Partial<BusinessDetails> };
 export type WorkspaceUpdate = Partial<Omit<Workspace, "id" | "brand" | "details">> & { brand?: Partial<BrandProfile>; details?: Partial<BusinessDetails> };
 
 /* ---------------------------------------------------------------------------------------------- */
@@ -301,6 +303,19 @@ export interface GenerationInput {
   assetIds?: string[];
   /** Assets not to use (set when the business asks for a different photo on regeneration). */
   excludeAssetIds?: string[];
+  /** The trend the post was started from (Content Ideas). A snapshot, so later versions keep it. */
+  trend?: TrendBrief;
+}
+
+/** What the generation stages need to know about a trend; built on the server from the workspace's own Trend row. */
+export interface TrendBrief {
+  id: string;
+  name: string;
+  /** Why the business can post about it now (the matcher's angle). */
+  angle: string;
+  hashtags: string[];
+  /** A solemn occasion: a respectful message only, never promotion. */
+  solemn: boolean;
 }
 
 export interface ContentGeneration {
@@ -470,8 +485,12 @@ export type TrendOrigin = "seed" | "live";
 /* Trend signals — raw trending keywords collected by the background fetcher (src/lib/trends)      */
 /* ---------------------------------------------------------------------------------------------- */
 
-export type TrendSignalSource = "google_trends" | "gdelt" | "calendar";
-export type TrendSignalKind = "topic" | "news" | "seasonal";
+export type TrendSignalSource = "google_trends" | "gdelt" | "calendar" | "festivals" | "weather" | "google_news" | "autocomplete" | "reddit" | "youtube";
+/**
+ * "demand" = what people search for locally (autocomplete); like "news" it is scoped to one industry.
+ * "local" = conditions in the business's city right now (heat, rain, air quality).
+ */
+export type TrendSignalKind = "topic" | "news" | "seasonal" | "demand" | "local";
 
 export interface TrendNewsItem {
   title: string;
@@ -486,10 +505,10 @@ export interface TrendSignalInput {
   key: string;
   title: string;
   kind: TrendSignalKind;
-  /** "IN" for a country, "IN-KA" for a state. */
+  /** "IN" for a country, "IN-KA" for a state, "IN-KA:bengaluru" for a city. */
   region: string;
   language: string;
-  /** Approximate search traffic (Google Trends buckets); 0 when the source has none. */
+  /** Approximate search traffic (Google Trends buckets); for "local" signals, how strong the condition is (0-100); 0 when unknown. */
   traffic: number;
   newsItems: TrendNewsItem[];
   imageUrl?: string | null;
@@ -510,6 +529,77 @@ export interface TrendSignal extends TrendSignalInput {
 
 /** A matched trend to store for one workspace (see Repository.replaceLiveTrends). */
 export type LiveTrendInput = Omit<Trend, "id" | "origin" | "signalId" | "expiresAt"> & { signalId: string; expiresAt: string };
+
+/** A business's service area: where its customers are, for local trends (src/lib/trends/location). One primary row per workspace. */
+export interface WorkspaceLocation {
+  id: string;
+  workspaceId: string;
+  isPrimary: boolean;
+  countryCode: string;
+  /** ISO 3166-2, e.g. IN-MH. */
+  stateCode: string;
+  stateName: string;
+  district?: string;
+  city: string;
+  /** Canonical spelling of the city (Bengaluru, not Bangalore). */
+  cityCanonical: string;
+  locality?: string;
+  pincode?: string;
+  lat?: number;
+  lng?: number;
+  /** "pincode" | "manual" | "backfill" */
+  geoSource: string;
+  /** ISO 639-1 codes of the customers' languages, most important first. */
+  customerLanguages: string[];
+  serviceRadiusKm: number;
+  /** Set when the owner confirmed the area; backfilled rows stay unconfirmed. */
+  confirmedAt?: string | null;
+}
+
+export type WorkspaceLocationInput = Omit<WorkspaceLocation, "id" | "workspaceId">;
+
+/** One trend source's health for one region and day (src/lib/trends/health.ts). */
+export interface SourceHealthDay {
+  source: string;
+  region: string;
+  /** YYYY-MM-DD, UTC. */
+  day: string;
+  attempts: number;
+  ok: number;
+  empty: number;
+  error: number;
+  http429: number;
+  /** The most recent latencies, for the percentiles. */
+  latencySamples: number[];
+  p50Ms: number;
+  p95Ms: number;
+  /** Items in the latest successful answer. */
+  itemCount: number;
+}
+
+/** A festival or local event (data/local-events, extendable in the LocalEvent table) — see src/lib/trends/events.ts. */
+export interface LocalEvent {
+  id: string;
+  name: string;
+  aliases: string[];
+  kind: "festival" | "national" | "observance" | "local";
+  /** ISO 3166-2 codes (IN-WB). Empty together with `cities` = national. */
+  states: string[];
+  /** City slugs (kolkata). */
+  cities: string[];
+  /** YYYY-MM-DD, India time. */
+  startDate: string;
+  endDate: string;
+  year: number;
+  /** Start offering it this many days before `startDate`. */
+  leadDays: number;
+  peakDays: number;
+  /** Industry → 0..1: how naturally that kind of business can join in. */
+  industryAffinity: Record<string, number>;
+  /** "solemn": safe to mention, never promotional. */
+  sensitivity: "celebration" | "solemn";
+  source: string;
+}
 
 export interface CompetitorPost {
   id: string;
@@ -690,3 +780,187 @@ export type ActiveWorkspaceContext =
       role: null;
       memberships: [];
     };
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Business co-worker                                                                              */
+/* ---------------------------------------------------------------------------------------------- */
+
+export type BriefStatus = "generating" | "ready" | "failed";
+
+export interface WebSource {
+  title: string;
+  url: string;
+  snippet: string;
+}
+
+/** The co-worker's business brief: trends, products to stock, competitive moves, weekly plan. */
+export interface CoworkerBrief {
+  id: string;
+  workspaceId: string;
+  status: BriefStatus;
+  /** Validated by `coworkerBriefContentSchema` in `@/lib/coworker/schemas`; null while generating. */
+  content: unknown;
+  sources: WebSource[];
+  provider: string | null;
+  error: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type CoworkerBriefUpdate = Partial<Pick<CoworkerBrief, "status" | "content" | "sources" | "provider" | "error">>;
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Customers / patients and the per-business assistant                                             */
+/* ---------------------------------------------------------------------------------------------- */
+
+export interface Customer {
+  id: string;
+  workspaceId: string;
+  name: string;
+  phone: string;
+  email: string;
+  /** Business-only notes (condition, preferences). Shown to the assistant for this customer only. */
+  notes: string;
+  tags: string[];
+  /** When the customer agreed to receive messages and have their data processed (DPDP). */
+  consentAt: string | null;
+  consentNote: string;
+  /** Secret for the customer's private portal link (`/c/<token>`). Rotating it revokes old links. */
+  accessToken: string;
+  lastSeenAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type CustomerInput = Pick<Customer, "name" | "phone" | "email" | "notes" | "tags" | "consentAt" | "consentNote">;
+export type CustomerUpdate = Partial<CustomerInput & Pick<Customer, "accessToken" | "lastSeenAt">>;
+
+export type CustomerMessageKind = "tip" | "prescription" | "reminder" | "note" | "chat";
+export const CUSTOMER_MESSAGE_KINDS: CustomerMessageKind[] = ["tip", "prescription", "reminder", "note", "chat"];
+export type CustomerMessageSender = "business" | "customer" | "assistant";
+
+export interface PrescriptionItem {
+  medicine: string;
+  dose: string;
+  frequency: string;
+  duration: string;
+  instructions: string;
+}
+
+export interface PrescriptionData {
+  doctorName: string;
+  /** Medical council registration number — required on Indian prescriptions. */
+  registrationNumber: string;
+  diagnosis: string;
+  items: PrescriptionItem[];
+  advice: string;
+  followUp: string;
+}
+
+export interface CustomerMessage {
+  id: string;
+  workspaceId: string;
+  customerId: string;
+  kind: CustomerMessageKind;
+  sender: CustomerMessageSender;
+  title: string;
+  body: string;
+  /** Kind-specific payload, e.g. PrescriptionData for prescriptions. */
+  data: Record<string, unknown>;
+  createdById: string | null;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export type CustomerMessageInput = Pick<CustomerMessage, "kind" | "sender" | "title" | "body" | "data"> & { createdById?: string | null };
+
+/** How the business's customer-facing assistant behaves. */
+export interface AssistantSettings {
+  workspaceId: string;
+  enabled: boolean;
+  /** Display name, e.g. "SmileCare Assistant". Empty → "<business> Assistant". */
+  name: string;
+  greeting: string;
+  /** Extra rules from the business (hours, what not to discuss, escalation number). */
+  instructions: string;
+  updatedAt: string;
+}
+
+export type AssistantSettingsUpdate = Partial<Pick<AssistantSettings, "enabled" | "name" | "greeting" | "instructions">>;
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Stock & margins                                                                                 */
+/* ---------------------------------------------------------------------------------------------- */
+
+export interface Product {
+  id: string;
+  workspaceId: string;
+  name: string;
+  category: string;
+  /** Unit the price refers to, e.g. "pack", "strip", "kg". */
+  unit: string;
+  mrp: number;
+  /** What the business actually charges (≤ MRP). */
+  sellingPrice: number;
+  stock: number;
+  reorderLevel: number;
+  /** Units sold per month (estimate or from billing); drives "worth carrying". */
+  monthlySales: number;
+  /** Nearest expiry of the stock on hand (YYYY-MM-DD), for medicines and food. */
+  expiryDate: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ProductInput = Omit<Product, "id" | "workspaceId" | "createdAt" | "updatedAt">;
+
+export interface SupplierQuote {
+  id: string;
+  workspaceId: string;
+  productId: string;
+  /** Wholesaler / distributor / stockist name. */
+  supplier: string;
+  phone: string;
+  /** Invoice price per unit before schemes. */
+  costPrice: number;
+  /** "Buy X get Y free" scheme, e.g. 10 + 1. 0 = none. */
+  schemeBuy: number;
+  schemeFree: number;
+  /** Extra cash/trade discount on the invoice, in percent. */
+  discountPct: number;
+  /** Days of credit the supplier gives. */
+  creditDays: number;
+  minOrderQty: number;
+  notes: string;
+  updatedAt: string;
+}
+
+export type SupplierQuoteInput = Omit<SupplierQuote, "id" | "workspaceId" | "productId" | "updatedAt">;
+
+/* ---------------------------------------------------------------------------------------------- */
+/* Appointments                                                                                    */
+/* ---------------------------------------------------------------------------------------------- */
+
+export type AppointmentStatus = "booked" | "confirmed" | "completed" | "no-show" | "cancelled";
+export const APPOINTMENT_STATUSES: AppointmentStatus[] = ["booked", "confirmed", "completed", "no-show", "cancelled"];
+
+export interface Appointment {
+  id: string;
+  workspaceId: string;
+  customerId: string;
+  /** ISO date-time. */
+  startsAt: string;
+  durationMin: number;
+  service: string;
+  status: AppointmentStatus;
+  /** When a reminder was last sent (opened in WhatsApp/SMS). */
+  remindedAt: string | null;
+  /** Next visit due (recall / review), YYYY-MM-DD. */
+  followUpOn: string | null;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type AppointmentInput = Pick<Appointment, "customerId" | "startsAt" | "durationMin" | "service" | "status" | "followUpOn" | "notes">;
+export type AppointmentUpdate = Partial<AppointmentInput & Pick<Appointment, "remindedAt">>;

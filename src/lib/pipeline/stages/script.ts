@@ -8,7 +8,7 @@ import { runAITask, type AITaskResult } from "@/lib/ai/client";
 import { SYSTEM_PERSONA, summarizeContext, type WorkspaceContext } from "@/lib/ai/context";
 import type { GenerationInput, Tone, Workspace } from "@/lib/types";
 import { COPY_TARGETS, postScriptSchema, type PostScript } from "../schemas";
-import { capitalize, cityOf, clampWords, industryPhrase } from "../text";
+import { capitalize, cityOf, clampWords, industryPhrase, trendPromptLines } from "../text";
 import type { StageOptions } from "./options";
 
 export async function runScriptStage(
@@ -32,6 +32,7 @@ export async function runScriptStage(
           `Write the copy for ONE branded single-image ${input.platform} post (1080×1350). The image model never renders text; your headline, supporting line and CTA are typeset on the image by a designer, so they must read well on their own.`,
           `TOPIC: ${input.topic}`,
           input.notes ? `EXTRA DIRECTION FROM THE BUSINESS: ${input.notes}` : "",
+          ...trendPromptLines(input.trend),
           `TONE: ${tone}. ${languageInstruction(workspace.brand.language)}`,
           "",
           "Rules:",

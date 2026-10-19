@@ -76,5 +76,7 @@ export const SKIN_HAIR: VerticalPack = {
     ideas: { en: "What to post", hi: "क्या पोस्ट करें" },
     assets: { en: "Clinic photos", hi: "क्लिनिक की फ़ोटो" },
     settings: { en: "Clinic profile", hi: "क्लिनिक प्रोफ़ाइल" },
+    customers: { en: "Patients", hi: "मरीज़" },
+    stock: { en: "Pharmacy Stock", hi: "दवा का स्टॉक" },
   },
 };

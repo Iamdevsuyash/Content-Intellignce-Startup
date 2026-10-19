@@ -1,0 +1,114 @@
+// Business operations: customers/patients and their assistant, appointments, stock and supplier
+// quotes. Gated per workspace by plan (src/lib/plans.ts). Not yet assigned a lane in docs/TEAM.md.
+
+model Customer {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  phone       String    @default("")
+  email       String    @default("")
+  notes       String    @default("")
+  tags        String[]  @default([])
+  consentAt   DateTime?
+  consentNote String    @default("")
+  accessToken String    @unique
+  lastSeenAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  messages     CustomerMessage[]
+  appointments Appointment[]
+
+  @@index([workspaceId, updatedAt])
+}
+
+model CustomerMessage {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  customerId  String
+  customer    Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  kind        String
+  sender      String
+  title       String    @default("")
+  body        String
+  data        Json      @default("{}")
+  createdById String?
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([customerId, createdAt])
+  @@index([workspaceId, createdAt])
+}
+
+model AssistantSettings {
+  workspaceId  String    @id
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  enabled      Boolean   @default(true)
+  name         String    @default("")
+  greeting     String    @default("")
+  instructions String    @default("")
+  updatedAt    DateTime  @updatedAt
+}
+
+model Product {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name         String
+  category     String    @default("")
+  unit         String    @default("unit")
+  mrp          Float     @default(0)
+  sellingPrice Float     @default(0)
+  stock        Int       @default(0)
+  reorderLevel Int       @default(0)
+  monthlySales Int       @default(0)
+  expiryDate   String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  quotes SupplierQuote[]
+
+  @@index([workspaceId, name])
+}
+
+model SupplierQuote {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  supplier    String
+  phone       String    @default("")
+  costPrice   Float
+  schemeBuy   Int       @default(0)
+  schemeFree  Int       @default(0)
+  discountPct Float     @default(0)
+  creditDays  Int       @default(0)
+  minOrderQty Int       @default(0)
+  notes       String    @default("")
+  updatedAt   DateTime  @updatedAt
+
+  @@index([workspaceId, productId])
+}
+
+model Appointment {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  customerId  String
+  customer    Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  startsAt    DateTime
+  durationMin Int       @default(15)
+  service     String    @default("")
+  status      String    @default("booked")
+  remindedAt  DateTime?
+  followUpOn  String?
+  notes       String    @default("")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([workspaceId, startsAt])
+  @@index([customerId])
+}

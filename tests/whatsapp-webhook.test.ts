@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { GET, POST } from "../src/app/api/whatsapp/webhook/route";
+import { FEATURES } from "../src/lib/features";
 import { getWaStoreForSystem } from "../src/lib/whatsapp";
 import { MemoryWaStore } from "../src/lib/whatsapp/memory-store";
 import type { WaStore } from "../src/lib/whatsapp/store";
@@ -234,14 +235,17 @@ describe("applying events", () => {
 });
 
 describe("public route", () => {
+  const savedFlag = FEATURES.whatsappMarketing;
   const saved = { provider: process.env.WHATSAPP_MARKETING_PROVIDER, secret: process.env.META_APP_SECRET, verify: process.env.META_WEBHOOK_VERIFY_TOKEN };
   beforeEach(() => {
+    FEATURES.whatsappMarketing = true; // the module is off by default on main; the route is only reachable with it on
     process.env.WHATSAPP_MARKETING_PROVIDER = "meta";
     process.env.META_APP_SECRET = SECRET;
     process.env.META_WEBHOOK_VERIFY_TOKEN = "verify-me";
     delete (globalThis as { __sitareWaMemory?: unknown }).__sitareWaMemory; // each route test starts with an empty process-wide store
   });
   afterEach(() => {
+    FEATURES.whatsappMarketing = savedFlag;
     for (const [k, v] of [["WHATSAPP_MARKETING_PROVIDER", saved.provider], ["META_APP_SECRET", saved.secret], ["META_WEBHOOK_VERIFY_TOKEN", saved.verify]] as const) {
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;

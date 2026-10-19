@@ -3,18 +3,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
-import { ChevronsLeft, ChevronsRight, MapPin } from "lucide-react";
+import { ChevronsLeft, ChevronsRight, Lock, MapPin } from "lucide-react";
 import { Logo } from "@/components/shared/logo";
 import { BusinessMark } from "@/components/theme/business-mark";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { HOME_PATH } from "@/lib/features";
 import { useT } from "@/lib/i18n/client";
-import { NAV_ITEMS } from "@/lib/navigation";
+import { navFor } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
-import type { WorkspaceRole } from "@/lib/types";
+import type { Workspace, WorkspaceRole } from "@/lib/types";
 import { useIdentity, useNavLabel } from "./identity-context";
 
 interface SidebarProps {
+  workspace: Pick<Workspace, "industry" | "plan">;
   role?: WorkspaceRole | null;
   collapsed: boolean;
   onToggle: () => void;
@@ -22,7 +23,7 @@ interface SidebarProps {
   className?: string;
 }
 
-export function Sidebar({ role, collapsed, onToggle, onNavigate, className }: SidebarProps) {
+export function Sidebar({ workspace, role, collapsed, onToggle, onNavigate, className }: SidebarProps) {
   const pathname = usePathname();
   const t = useT();
   const identity = useIdentity();
@@ -48,17 +49,18 @@ export function Sidebar({ role, collapsed, onToggle, onNavigate, className }: Si
       </div>
 
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-2 py-3 scrollbar-thin">
-        {NAV_ITEMS.map((item) => {
+        {navFor(workspace).map((item) => {
           const active = pathname === item.href || pathname.startsWith(item.href + "/");
           const Icon = item.icon;
           const link = (
             <Link
               key={item.href}
-              href={item.href}
+              href={item.locked ? `/plan?feature=${item.plan}` : item.href}
               onClick={onNavigate}
               className={cn(
                 "group relative flex items-center gap-3 rounded-md px-2.5 py-2 text-[13.5px] font-medium text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground",
                 active && "text-sidebar-foreground",
+                item.locked && "opacity-55",
                 collapsed && "justify-center px-0",
               )}
             >
@@ -73,7 +75,9 @@ export function Sidebar({ role, collapsed, onToggle, onNavigate, className }: Si
               {!collapsed && (
                 <span className="relative z-10 flex flex-1 items-center justify-between">
                   {navLabel(item.key)}
-                  {item.badge && (
+                  {item.locked ? (
+                    <Lock className="size-3 text-muted-foreground" aria-label="Upgrade to unlock" />
+                  ) : item.badge && (
                     <span className="rounded-sm bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-primary">{item.badge}</span>
                   )}
                 </span>

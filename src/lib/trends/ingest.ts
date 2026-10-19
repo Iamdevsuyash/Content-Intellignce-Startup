@@ -1,8 +1,12 @@
 import "server-only";
 import { getRepository } from "@/lib/data";
+import type { Repository } from "@/lib/data";
 import type { TrendSignal, TrendSignalInput } from "@/lib/types";
+import { mergeEvents } from "./events";
+import { foldRun, utcDay, type SourceRun } from "./health";
+import type { TrendPlace } from "./location/types";
 import { DUPLICATE_SIMILARITY, keySimilarity } from "./normalise";
-import { defaultCountry, regionsForWorkspace } from "./regions";
+import { defaultCountry, placeOf, regionsForWorkspace } from "./regions";
 import { SourceRateLimitedError, TREND_SOURCES, type TrendSource } from "./sources";
 import { topicQueries } from "./topics";
 
@@ -40,16 +44,24 @@ export interface RunTrendFetchOptions {
 }
 
 /**
- * One fetch cycle: poll every enabled source for every region Sitare's workspaces are in,
- * de-duplicate, store, and prune old signals. One failing source never stops the others.
+ * One fetch cycle: poll every enabled source for every region Sitare's workspaces are in (country,
+ * states, and the cities of their service areas), de-duplicate, store, and prune old signals. One
+ * failing source never stops the others; each fetch is counted in the source's daily health.
  */
 export async function runTrendFetch(opts: RunTrendFetchOptions = {}): Promise<FetchReport> {
   const now = opts.now ?? new Date();
   const deadline = Date.now() + (opts.budgetMs ?? FETCH_BUDGET_MS);
   const repo = await getRepository();
   const workspaces = await repo.listAllWorkspaces();
-  const regions = [...new Set([defaultCountry(), ...workspaces.flatMap(regionsForWorkspace)])].sort();
-  const topics = topicQueries(workspaces);
+  const areas = new Map((await repo.listWorkspaceLocations()).map((l) => [l.workspaceId, l]));
+  const regions = [...new Set([defaultCountry(), ...workspaces.flatMap((w) => regionsForWorkspace(w, areas.get(w.id)))])].sort();
+  const places = new Map<string, TrendPlace>();
+  for (const w of workspaces) {
+    const place = placeOf(w, areas.get(w.id));
+    if (place && !places.has(place.key)) places.set(place.key, place);
+  }
+  const topics = topicQueries(workspaces, areas);
+  const localEvents = mergeEvents(await repo.listLocalEvents());
   const recent = await repo.listTrendSignals({ seenSince: new Date(now.getTime() - DEDUPE_WINDOW_DAYS * DAY) });
   const report: FetchReport = { startedAt: now.toISOString(), regions, sources: [], pruned: 0 };
 
@@ -64,14 +76,18 @@ export async function runTrendFetch(opts: RunTrendFetchOptions = {}): Promise<Fe
         report.sources.push({ source: source.id, region, status: "skipped", error: "fetch time budget used up" });
         continue;
       }
+      const started = Date.now();
       try {
-        const raw = await source.fetch({ region, topics, now, fetch: opts.fetchImpl ?? fetch, deadline });
+        const raw = await source.fetch({ region, topics, place: places.get(region), localEvents, now, fetch: opts.fetchImpl ?? fetch, deadline });
+        const latencyMs = Date.now() - started;
         const signals = dedupeSignals(raw, stored);
         const { created, updated } = await repo.recordTrendSignals(signals, now);
         report.sources.push({ source: source.id, region, status: "ok", fetched: raw.length, created, updated });
+        await recordHealth(repo, { source: source.id, region, outcome: raw.length ? "ok" : "empty", latencyMs, itemCount: raw.length }, now);
       } catch (err) {
         const rateLimited = err instanceof SourceRateLimitedError;
         report.sources.push({ source: source.id, region, status: rateLimited ? "rate_limited" : "error", error: err instanceof Error ? err.message : String(err) });
+        await recordHealth(repo, { source: source.id, region, outcome: "error", latencyMs: Date.now() - started, itemCount: 0, http429: rateLimited }, now);
         if (rateLimited) break;
       }
     }
@@ -80,6 +96,16 @@ export async function runTrendFetch(opts: RunTrendFetchOptions = {}): Promise<Fe
   report.pruned = await repo.pruneTrendSignals(new Date(now.getTime() - RETENTION_DAYS * DAY));
   console.info("[sitare/trends] fetch", JSON.stringify(report.sources));
   return report;
+}
+
+/** Health must never fail a fetch run. */
+async function recordHealth(repo: Repository, run: SourceRun, now: Date) {
+  try {
+    const day = utcDay(now.getTime());
+    await repo.saveSourceHealth(foldRun(await repo.getSourceHealth(run.source, run.region, day), run, day));
+  } catch (err) {
+    console.warn(`[sitare/trends] health not recorded for ${run.source}:`, err instanceof Error ? err.message : err);
+  }
 }
 
 function fetchedWithin(stored: TrendSignal[], now: Date, hours: number) {

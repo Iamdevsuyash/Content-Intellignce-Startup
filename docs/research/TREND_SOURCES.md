@@ -21,7 +21,7 @@ The cheapest workable stack is three free sources behind a source-adapter interf
 Signals are stored once (shared by all workspaces), de-duplicated, scored for velocity/freshness,
 then matched to each business with one batched LLM call that also applies brand-safety rules.
 Scheduling uses Vercel Cron (Supabase `pg_cron` is the free alternative). See
-`docs/ARCHITECTURE.md` → *Trend ingestion* for how this is built.
+`docs/reference/ARCHITECTURE.md` → *Trend ingestion* for how this is built.
 
 ## Recommended sources
 
@@ -40,6 +40,22 @@ environment. Re-checked 2026-10-07: still 429 on a single, well-spaced request (
 or a browser User-Agent), and each 429 took ~12 s to arrive. The fetcher therefore runs GDELT last,
 gives sources a 40 s budget inside the route's 60 s limit (`FETCH_BUDGET_MS` in `ingest.ts`), and
 keeps the results of earlier GDELT queries when a later one is throttled.
+
+## Live test of more sources (2026-10-14)
+
+Probed from the development machine, then built into `src/lib/trends/sources/` (see `docs/reference/ARCHITECTURE.md` → *Trend ingestion*).
+
+| Source | Result | Notes |
+|---|---|---|
+| Google News RSS search `news.google.com/rss/search?q=…+when:2d&hl=en-IN&gl=IN&ceid=IN:en` | Works, keyless | Industry headlines with outlet. Mixed relevance: some non-Indian stories; adding "India" to the query swaps them for business news and press releases, so the matcher does the filtering. Replaced GDELT. |
+| Google Autocomplete `suggestqueries.google.com/complete/search?client=firefox` | Works, keyless | Real local demand ("dentist in lucknow gomti nagar"). Unofficial. |
+| Reddit `…/r/<sub>/hot.rss` | Works, keyless | The `.json` endpoint is 403. Unauthenticated allowance is about one request a minute (`x-ratelimit-*` headers). Posts are mostly professional chatter (r/Dentistry), so expect low relevance for consumer-facing businesses. Datacenter IPs (Vercel) may be blocked more aggressively — verify after deploy. Reddit OAuth would lift the limit. |
+| YouTube Data API `videos.list?chart=mostPopular&regionCode=IN` | Needs a free API key (403 without) | Official. Built against the documented response shape; **never run against the live API**. |
+| Wikimedia top pageviews | Works | Global and US-centric (Main_Page, Special:Search); not built. |
+| Bluesky `getTrendingTopics`, Mastodon `trends/tags` | Work | Mostly US politics and hobby tags; not built. |
+| getdaytrends.com / trends24.in (X/Twitter hashtags) | Reachable | Third-party scrapes of X; fragile and a terms-of-service grey area; not built. |
+| TikTok Creative Center, Instagram | No free access | No usable endpoint. Trending audio, formats and hashtags on these platforms need a paid vendor or a hand-curated format library. |
+| GDELT | HTTP 429 again | Kept as an opt-in source. |
 
 ## Avoid
 
@@ -91,10 +107,8 @@ $25/month for 1,000), **DataForSEO** (~$0.0027 per task, up to 5 keywords per ta
 
 ## Gaps — not verified, not ruled out
 
-- **Sources:** YouTube Data API `videos.list?chart=mostPopular&regionCode=IN`, Wikimedia top
-  pageviews, Reddit, Hacker News, Google News RSS, GNews, Bluesky, Mastodon trends, TikTok
-  Creative Center, Meta/Instagram, Pinterest Trends, Exploding Topics, local-event APIs.
-  YouTube mostPopular and Wikimedia pageviews are the strongest next candidates (official, free).
+- **Sources:** Hacker News, GNews, Pinterest Trends, Exploding Topics, local-event APIs, Reddit
+  OAuth. TikTok and Instagram trend data has no free route (see the live test above).
 - **Methods:** relevance scoring against a business profile, velocity/decay formulas, brand-safety
   filtering and trend-jacking practice. Sitare's current design for these is engineering
   judgement, not verified research.

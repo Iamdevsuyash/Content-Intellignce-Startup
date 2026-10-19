@@ -21,7 +21,7 @@ import type { FooterContent } from "./footer";
 import { renderFooter } from "./footer-render";
 import { loadPostFonts } from "./fonts";
 import { encodePost, prepareLogo, prepareSceneImage, regionColors, type PreparedImage } from "./images";
-import { CTA_PADDING, LOGO_CHIP_PAD, planScene, type LayoutScene, type ScenePlan } from "./layout";
+import { CTA_PADDING, LOGO_CHIP_PAD, isOnImage, planScene, type LayoutScene, type ScenePlan } from "./layout";
 import { ShapedMeter } from "./shaped-text";
 import { PostTemplate, type ShapedPictures } from "./templates";
 
@@ -104,11 +104,12 @@ export async function composeScene(args: ComposeArgs): Promise<ComposedPost> {
   }
   if (shaper?.hasPending) console.warn("[sitare/compose] text measurement did not settle; layout uses estimates for part of the text");
 
+  // An overlay only needs the picture to tune a scrim; layouts with a solid card or panel never look at it.
   const [image, logo] = await Promise.all([
-    args.image ? prepareSceneImage(args.image, plan.image.width, plan.image.height) : null,
+    args.image && (!overlay || isOnImage(plan.template)) ? prepareSceneImage(args.image, plan.image.width, plan.image.height) : null,
     args.logo && plan.logo ? prepareLogo(args.logo, plan.logo.width - 2 * LOGO_CHIP_PAD, plan.logo.height - 2 * LOGO_CHIP_PAD) : null,
   ]);
-  const textOnImage = (plan.template === "full-bleed" || plan.template === "reel") && Boolean(image);
+  const textOnImage = isOnImage(plan.template) && Boolean(image);
 
   let overlayText = palette.text;
   let scrim: string | null = null;
@@ -175,7 +176,7 @@ export async function composeScene(args: ComposeArgs): Promise<ComposedPost> {
 
 /** Draws every shaped zone of the plan in the colour and alignment its Satori counterpart would use. */
 async function renderShapedZones(shaper: ShapedMeter, plan: ScenePlan, colors: { palette: PostPalette; overlayText: string }): Promise<ShapedPictures> {
-  const onImage = plan.template === "full-bleed" || plan.template === "reel";
+  const onImage = isOnImage(plan.template);
   const text = onImage ? colors.overlayText : colors.palette.text;
   const align = plan.template === "framed" ? "center" : plan.align;
   const out: ShapedPictures = {};

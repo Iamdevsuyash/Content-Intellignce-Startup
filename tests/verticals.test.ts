@@ -61,7 +61,8 @@ describe("Vertical packs", () => {
   });
 
   it("offers clinics no promotional, testimonial or before-after posts, and everything to other businesses", () => {
-    for (const industry of clinicIndustries) {
+    // Clinics without a pack of their own (dental, other) fall under the same advertising rules.
+    for (const industry of [...clinicIndustries, "healthcare-dental", "healthcare-clinic"] as const) {
       const allowed = allowedCategories(industry, CONTENT_CATEGORIES);
       for (const hidden of ["promotional", "testimonial", "before-after"] as const) assert.ok(!allowed.includes(hidden), `${industry} hides ${hidden}`);
       assert.ok(allowed.includes("educational") && allowed.includes("faq"));

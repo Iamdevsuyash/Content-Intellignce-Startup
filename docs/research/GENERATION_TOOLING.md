@@ -179,4 +179,4 @@ stay planned as optional adapters behind the same interface.
    **ffmpeg** (free, default) and **Shotstack** (hosted, for serverless hosts) are implemented.
    Remotion was not used: its licence needs a paid Company License once the team is 4+ people, and
    the overlays already come from the existing Satori composer. Measured on this machine: an 18.5 s
-   1080×1920 render takes 16 s on one CPU core. See `docs/VIDEO_PIPELINE_PLAN.md`.
+   1080×1920 render takes 16 s on one CPU core. See `docs/plans/VIDEO_PIPELINE.md`.

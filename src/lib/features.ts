@@ -1,7 +1,8 @@
 /**
- * Optional product modules. The MVP ships with these off; each one lives on its own
+ * Product module flags. The MVP ships with the optional ones off; most live on their own
  * `feature/<key>` branch, which restores the module's pages, components and API routes
- * and flips its flag here. Kept pages check these flags instead of linking to the
+ * and flips its flag here. `publishing`, `performance` and `retention` are built on `main`
+ * and only need their flag. `videoEditor` is part of the MVP and is on. Kept pages check these flags instead of linking to the
  * module directly, so the branches merge independently and without conflicts.
  *
  * Keep one flag per line with a comment line in between: git then merges flag flips
@@ -22,17 +23,46 @@ export const FEATURES: Record<FeatureKey, boolean> = {
   calendar: false,
   /** AI strategist chat (/strategist) — branch feature/strategist */
   strategist: false,
-  /** Publish finished posts to social platforms (generator, settings) — branch feature/publishing */
-  publishing: true,
-  /** Sync post performance back into recommendations (cron, ideas) — branch feature/publishing */
-  performance: true,
-  /** Patient/customer retention: assisted WhatsApp follow-ups (/retention) — see docs/RETENTION.md */
-  retention: true,
-  /** Bulk WhatsApp marketing campaigns through the Meta Cloud API (/whatsapp) — see docs/WHATSAPP_MARKETING.md */
-  whatsappMarketing: true,
+  /** Publish finished posts to social platforms (generator, settings) — built on main, off for the MVP */
+  publishing: false,
+  /** Sync post performance back into recommendations (cron, ideas) — built on main, off for the MVP */
+  performance: false,
+  /** Patient/customer retention: assisted WhatsApp follow-ups (/retention) — see docs/plans/RETENTION.md */
+  retention: false,
+  /** Manual video editor: cut, transitions, hook/meme/follow-up templates (/editor) — part of the MVP, kept as a kill switch; see docs/plans/VIDEO_EDITOR.md */
+  videoEditor: true,
+  /** Business co-worker: weekly brief and chat (/coworker) — built on main, off for the MVP */
+  coworker: false,
+  /** Customer list, tips and the public customer portal + assistant (/customers, /c/[token]) — built on main, off for the MVP */
+  customers: false,
+  /** Appointments for clinics (/appointments) — built on main, off for the MVP */
+  appointments: false,
+  /** Stock & margins (/stock) — built on main, off for the MVP */
+  stock: false,
+  /** Paid plans: plan page, plan switch, upgrade prompts (/plan) — built on main, off until billing exists */
+  plans: false,
+  /** Bulk WhatsApp marketing campaigns through the Meta Cloud API (/whatsapp) — built on main, off for the MVP; see docs/guides/WHATSAPP_MARKETING.md */
+  whatsappMarketing: false,
 };
 
-export type FeatureKey = "dashboard" | "analytics" | "trends" | "predict" | "competitors" | "calendar" | "strategist" | "publishing" | "performance" | "retention" | "whatsappMarketing";
+export type FeatureKey =
+  | "dashboard"
+  | "analytics"
+  | "trends"
+  | "predict"
+  | "competitors"
+  | "calendar"
+  | "strategist"
+  | "publishing"
+  | "performance"
+  | "retention"
+  | "videoEditor"
+  | "coworker"
+  | "customers"
+  | "appointments"
+  | "stock"
+  | "plans"
+  | "whatsappMarketing";
 
 /** Where sign-in, onboarding and the demo entry land. */
 export const HOME_PATH = FEATURES.dashboard ? "/dashboard" : "/generator";

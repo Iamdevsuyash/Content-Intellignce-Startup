@@ -10,7 +10,7 @@
  * billed per rendered minute.
  */
 import "server-only";
-import type { Motion } from "@/lib/pipeline/schemas";
+import type { Motion, Transition } from "@/lib/pipeline/schemas";
 import { VideoRenderError, round3, sceneFrames, sceneStarts, timelineDuration, type RenderContext, type VideoRenderer, type VideoTimeline } from "./types";
 
 export type ShotstackEnv = "stage" | "v1";
@@ -21,6 +21,8 @@ const DEFAULT_TIMEOUT_MS = 240_000;
 const REQUEST_TIMEOUT_MS = 30_000;
 
 /** Shotstack's built-in motion effects; "Slow" variants suit a few seconds per picture. */
+/** Shotstack transition-in for the picture of each scene after the first. */
+const SCENE_TRANSITIONS: Record<Transition, string> = { fade: "fade", slide: "slideLeft", wipe: "wipeLeft" };
 const EFFECTS: Record<Motion, string | null> = {
   "zoom-in": "zoomInSlow",
   "zoom-out": "zoomOutSlow",
@@ -161,7 +163,7 @@ export function buildShotstackEdit(
           length,
           fit: "cover",
           ...(effect && !clipUrl ? { effect } : {}),
-          ...(k > 0 && t.transitionSec > 0 ? { transition: { in: "fade" } } : {}),
+          ...(k > 0 && t.transitionSec > 0 ? { transition: { in: SCENE_TRANSITIONS[t.transition ?? "fade"] } } : {}),
         },
       ],
     });

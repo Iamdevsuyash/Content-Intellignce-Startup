@@ -5,7 +5,11 @@ import { DataSettings } from "@/components/settings/data-settings";
 import { DetailsSettings } from "@/components/settings/details-settings";
 import { ConnectionsSettings } from "@/components/settings/connections-settings";
 import { WorkspaceSettings } from "@/components/settings/workspace-settings";
+import { LocationSettings } from "@/components/location/location-settings";
+import { initialLocationFor } from "@/lib/trends/location/picker-value";
+import Link from "next/link";
 import { PageHeader } from "@/components/shared/page-header";
+import { normalizePlan, PLANS } from "@/lib/plans";
 import { getRepository } from "@/lib/data";
 import { FEATURES } from "@/lib/features";
 import { requireWorkspace } from "@/lib/auth/session";
@@ -28,14 +32,24 @@ export default async function SettingsPage() {
     workspace.brand.logoAssetId ? repo.getAsset(workspace.id, workspace.brand.logoAssetId) : null,
   ]);
   // Keep the current logo selectable even if its asset type was later changed.
+  const area = await initialLocationFor(workspace);
   const logos = currentLogo && !logoAssets.some((a) => a.id === currentLogo.id) ? [currentLogo, ...logoAssets] : logoAssets;
 
   return (
     <>
       <PageHeader title="Settings" description="Workspace details, AI provider configuration, data and appearance." />
+      {FEATURES.plans && (
+        <Link href="/plan" className="hover:bg-muted mb-6 flex items-center justify-between rounded-lg border px-4 py-3 text-sm">
+          <span>
+            Plan: <span className="font-medium">{PLANS[normalizePlan(workspace.plan)].name}</span>
+          </span>
+          <span className="text-primary">Compare plans →</span>
+        </Link>
+      )}
       <div className="mx-auto max-w-3xl space-y-6">
         <WorkspaceSettings workspace={workspace} logos={logos} lockedReason={lockedReason} />
         <DetailsSettings workspace={workspace} lockedReason={lockedReason} />
+        <LocationSettings initial={area.value} confirmed={area.confirmed} guessedFrom={area.guessedFrom} lockedReason={lockedReason} />
         {FEATURES.publishing && <ConnectionsSettings lockedReason={lockedReason} />}
         <AIProviderSettings lockedReason={lockedReason} />
         <DataSettings

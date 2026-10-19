@@ -41,6 +41,8 @@ const CHAR_WIDTH_EM: Partial<Record<BrandFont, number>> = {
   "Noto Sans": 0.56,
 };
 const DEFAULT_CHAR_WIDTH_EM = 0.58;
+/** Headlines and CTA labels render at weight 700, wider than the average above; without it a headline can wrap one line more than planned. */
+const BOLD_WIDTH_FACTOR = 1.07;
 
 export interface TextStyle {
   role: TextRole;
@@ -86,6 +88,8 @@ export interface ScenePlan {
   image: Rect;
   /** The text block (all roles stacked, including gaps). */
   textBlock: Rect;
+  /** Solid card drawn behind the text block (card layouts), else absent. */
+  panel?: Rect;
   align: "left" | "center";
   textPosition: Scene["textPosition"];
   text: TextStyle[];
@@ -149,11 +153,28 @@ export const TEXT_RULES: Record<LayoutId, Record<TextRole, RoleRule>> = {
     supporting: { max: 34, min: 26, maxLines: 2, lineHeight: 1.3 },
     cta: { max: 32, min: 26, maxLines: 1, lineHeight: 1.15 },
   },
+  // Text sits on a card 90 px narrower than the canvas, so a little smaller than full-bleed.
+  card: {
+    headline: { max: 88, min: 48, maxLines: 3, lineHeight: 1.06 },
+    supporting: { max: 38, min: 28, maxLines: 3, lineHeight: 1.3 },
+    cta: { max: 32, min: 26, maxLines: 1, lineHeight: 1.15 },
+  },
+  // Text leads the design, so the headline gets the most room of any post layout.
+  poster: {
+    headline: { max: 100, min: 52, maxLines: 4, lineHeight: 1.04 },
+    supporting: { max: 40, min: 28, maxLines: 3, lineHeight: 1.3 },
+    cta: { max: 34, min: 28, maxLines: 1, lineHeight: 1.15 },
+  },
   // Video text is read in a few seconds on a phone: fewer, bigger words.
   reel: {
     headline: { max: 104, min: 60, maxLines: 4, lineHeight: 1.08 },
     supporting: { max: 44, min: 32, maxLines: 3, lineHeight: 1.3 },
     cta: { max: 40, min: 30, maxLines: 1, lineHeight: 1.15 },
+  },
+  "reel-card": {
+    headline: { max: 92, min: 56, maxLines: 4, lineHeight: 1.08 },
+    supporting: { max: 42, min: 32, maxLines: 3, lineHeight: 1.3 },
+    cta: { max: 38, min: 30, maxLines: 1, lineHeight: 1.15 },
   },
   "end-card": {
     headline: { max: 96, min: 56, maxLines: 2, lineHeight: 1.08 },
@@ -189,7 +210,7 @@ function fitBlock(scene: LayoutScene, template: LayoutId, boxWidth: number, avai
     const text = scene.textZones.map((z): TextStyle => {
       const rule = rules[z.role];
       const scaled = { ...rule, max: Math.max(rule.min, Math.round(rule.max * scale)) };
-      const em = CHAR_WIDTH_EM[z.role === "headline" ? fonts.heading : fonts.body];
+      const em = (CHAR_WIDTH_EM[z.role === "headline" ? fonts.heading : fonts.body] ?? DEFAULT_CHAR_WIDTH_EM) * (z.role === "supporting" ? 1 : BOLD_WIDTH_FACTOR);
       const innerWidth = z.role === "cta" ? boxWidth - 2 * CTA_PAD.x : boxWidth;
       const shaped = fitShaped(z, innerWidth, scaled, rule.lineHeight, meter);
       if (shaped) {
@@ -208,9 +229,30 @@ function fitBlock(scene: LayoutScene, template: LayoutId, boxWidth: number, avai
   return best!;
 }
 
+/** Layouts where text sits straight on the picture, so a scrim is tuned for it. */
+export function isOnImage(template: LayoutId): boolean {
+  return template === "full-bleed" || template === "reel";
+}
+
+/** Space around a text card (post) and inside it, px. */
+const CARD_MARGIN = 48;
+const CARD_PAD = 44;
 export const CTA_PADDING = CTA_PAD;
 /** Accent bar above the headline on solid panels. */
 export const ACCENT_BAR = { width: 96, height: 8, gap: 28 };
+
+/**
+ * A text card inside `zone`: the card's rect and the text block within it. The card is as wide as
+ * the zone and as tall as the text, the accent bar and its padding; `position` picks the edge.
+ */
+function placeCard(blockHeight: number, zone: Rect, position: Scene["textPosition"]): { panel: Rect; textBlock: Rect } {
+  const height = blockHeight + ACCENT_BAR.height + ACCENT_BAR.gap + 2 * CARD_PAD;
+  const top = position === "top" ? zone.top : position === "center" ? zone.top + Math.round((zone.height - height) / 2) : zone.top + zone.height - height;
+  return {
+    panel: { left: zone.left, top, width: zone.width, height },
+    textBlock: { left: zone.left + CARD_PAD, top: top + CARD_PAD, width: zone.width - 2 * CARD_PAD, height: height - 2 * CARD_PAD },
+  };
+}
 
 /**
  * `bottomReserve` keeps that many px free at the foot of the closing card's safe area, for the facts
@@ -306,7 +348,56 @@ export function planScene(scene: LayoutScene, canvas: { width: number; height: n
         logo: corner ? logoAt(corner, { left: 0, top: 0, width: W, height: H }) : null,
       };
     }
-    case "reel": {
+    case "card": {
+      // The picture fills the canvas; the text sits on a solid card, so no scrim is needed.
+      const image = { left: 0, top: 0, width: W, height: H };
+      const reserveTop = corner?.startsWith("top") ? LOGO_RESERVE : 0;
+      const reserveBottom = corner?.startsWith("bottom") ? LOGO_RESERVE : 0;
+      const zone = { left: CARD_MARGIN, top: CARD_MARGIN + reserveTop, width: W - 2 * CARD_MARGIN, height: H - 2 * CARD_MARGIN - reserveTop - reserveBottom };
+      const chrome = ACCENT_BAR.height + ACCENT_BAR.gap + 2 * CARD_PAD;
+      const block = fitBlock(scene, "card", zone.width - 2 * CARD_PAD, Math.min(zone.height, Math.round(H * 0.5)) - chrome, fonts, meter);
+      const { panel, textBlock } = placeCard(block.height, zone, scene.textPosition);
+      return {
+        template: "card",
+        width: W,
+        height: H,
+        image,
+        textBlock,
+        panel,
+        align: "left",
+        textPosition: scene.textPosition,
+        text: block.text,
+        gaps: block.gaps,
+        logo: corner ? logoAt(corner, image) : null,
+      };
+    }
+    case "poster": {
+      // Type first: the text block on top, a wide picture card below, the pair centred.
+      const slot = TEMPLATE_IMAGE_SLOTS.poster;
+      const padY = 56;
+      const imageGap = 48;
+      const reserveTop = corner?.startsWith("top") ? LOGO_RESERVE - 8 : 0;
+      const reserveBottom = corner?.startsWith("bottom") ? LOGO_RESERVE - 8 : 0;
+      const chrome = ACCENT_BAR.height + ACCENT_BAR.gap;
+      const block = fitBlock(scene, "poster", boxWidth, H - slot.height - 2 * padY - imageGap - reserveTop - reserveBottom - chrome, fonts, meter);
+      const textHeight = block.height + chrome;
+      const contentHeight = textHeight + imageGap + slot.height;
+      const top = padY + reserveTop + Math.max(0, Math.round((H - 2 * padY - reserveTop - reserveBottom - contentHeight) / 2));
+      return {
+        template: "poster",
+        width: W,
+        height: H,
+        image: { left: Math.round((W - slot.width) / 2), top: top + textHeight + imageGap, width: slot.width, height: slot.height },
+        textBlock: { left: CANVAS_PAD, top, width: boxWidth, height: textHeight },
+        align: "left",
+        textPosition: scene.textPosition,
+        text: block.text,
+        gaps: block.gaps,
+        logo: corner ? logoAt(corner, { left: 0, top: 0, width: W, height: H }) : null,
+      };
+    }
+    case "reel":
+    case "reel-card": {
       // The picture fills the frame (and moves); text and logo stay inside the platform safe area.
       const safe = REEL_SAFE_AREA;
       const image = { left: 0, top: 0, width: W, height: H };
@@ -314,6 +405,27 @@ export function planScene(scene: LayoutScene, canvas: { width: number; height: n
       const safeHeight = H - safe.top - safe.bottom;
       const reserveTop = corner?.startsWith("top") ? LOGO_RESERVE : 0;
       const reserveBottom = corner?.startsWith("bottom") ? LOGO_RESERVE : 0;
+      const area = { left: safe.left - LOGO_INSET, top: safe.top - LOGO_INSET, width: W - safe.left - safe.right + 2 * LOGO_INSET, height: safeHeight + 2 * LOGO_INSET };
+      if (scene.template === "reel-card") {
+        // The same safe area, with the text on a solid card instead of a gradient.
+        const zone = { left: safe.left, top: safe.top + reserveTop, width: box, height: safeHeight - reserveTop - reserveBottom };
+        const chrome = ACCENT_BAR.height + ACCENT_BAR.gap + 2 * CARD_PAD;
+        const block = fitBlock(scene, "reel-card", box - 2 * CARD_PAD, Math.round(zone.height * 0.7) - chrome, fonts, meter);
+        const { panel, textBlock } = placeCard(block.height, zone, scene.textPosition);
+        return {
+          template: "reel-card",
+          width: W,
+          height: H,
+          image,
+          textBlock,
+          panel,
+          align: "left",
+          textPosition: scene.textPosition,
+          text: block.text,
+          gaps: block.gaps,
+          logo: corner ? logoAt(corner, area) : null,
+        };
+      }
       const block = fitBlock(scene, "reel", box, Math.round((safeHeight - reserveTop - reserveBottom) * 0.7), fonts, meter);
       const top =
         scene.textPosition === "top"
@@ -321,7 +433,6 @@ export function planScene(scene: LayoutScene, canvas: { width: number; height: n
           : scene.textPosition === "center"
             ? safe.top + reserveTop + Math.round((safeHeight - reserveTop - reserveBottom - block.height) / 2)
             : H - safe.bottom - reserveBottom - block.height;
-      const area = { left: safe.left - LOGO_INSET, top: safe.top - LOGO_INSET, width: W - safe.left - safe.right + 2 * LOGO_INSET, height: safeHeight + 2 * LOGO_INSET };
       return {
         template: "reel",
         width: W,

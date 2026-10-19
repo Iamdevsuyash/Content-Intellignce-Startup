@@ -1,5 +1,46 @@
-import type { Asset as AssetRow, ContentGeneration as GenerationRow, Post as PostRow, Prisma, PrismaClient, Publication as PublicationRow, SocialConnection as ConnectionRow, WorkspaceAiSecret as AiSecretRow, TrendObservation as ObservationRow, TrendSignal as SignalRow, Workspace as WorkspaceRow } from "@prisma/client";
 import type {
+  Appointment as AppointmentRow,
+  Product as ProductRow,
+  SupplierQuote as QuoteRow,
+  Asset as AssetRow,
+  AssistantSettings as AssistantRow,
+  ContentGeneration as GenerationRow,
+  CoworkerBrief as BriefRow,
+  Customer as CustomerRow,
+  CustomerMessage as CustomerMessageRow,
+  SourceHealthDaily as SourceHealthRow,
+  WorkspaceLocation as WorkspaceLocationRow,
+  Post as PostRow,
+  Prisma,
+  PrismaClient,
+  Publication as PublicationRow,
+  SocialConnection as ConnectionRow,
+  WorkspaceAiSecret as AiSecretRow,
+  TrendObservation as ObservationRow,
+  TrendSignal as SignalRow,
+  Workspace as WorkspaceRow,
+} from "@prisma/client";
+import type {
+  Appointment,
+  AppointmentInput,
+  AppointmentStatus,
+  AppointmentUpdate,
+  Product,
+  ProductInput,
+  SupplierQuote,
+  SupplierQuoteInput,
+  AssistantSettings,
+  AssistantSettingsUpdate,
+  CoworkerBrief,
+  CoworkerBriefUpdate,
+  Customer,
+  CustomerInput,
+  CustomerMessage,
+  CustomerMessageInput,
+  CustomerMessageKind,
+  CustomerMessageSender,
+  CustomerUpdate,
+  WebSource,
   Asset,
   AssetInput,
   AssetSource,
@@ -33,6 +74,8 @@ import type {
   WorkspaceAiSecretRecord,
   Tone,
   LiveTrendInput,
+  LocalEvent,
+  SourceHealthDay,
   Trend,
   TrendLabel,
   TrendNewsItem,
@@ -45,6 +88,8 @@ import type {
   User,
   Workspace,
   WorkspaceInput,
+  WorkspaceLocation,
+  WorkspaceLocationInput,
   WorkspaceRole,
   WorkspaceUpdate,
 } from "@/lib/types";
@@ -329,6 +374,7 @@ export class PrismaRepository implements Repository {
           followers: data.followers ?? 0,
           platforms: data.platforms ?? ["instagram"],
           timezone: data.timezone ?? "Asia/Kolkata",
+          ...(data.plan ? { plan: data.plan } : {}),
           ...brandToColumns(data.brand ?? {}),
           details: mergeDetails(structuredClone(DEFAULT_DETAILS), data.details) as unknown as Prisma.InputJsonValue,
         },
@@ -362,6 +408,7 @@ export class PrismaRepository implements Repository {
         ...(data.followers !== undefined ? { followers: data.followers } : {}),
         ...(data.platforms ? { platforms: data.platforms } : {}),
         ...(data.timezone ? { timezone: data.timezone } : {}),
+        ...(data.plan ? { plan: data.plan } : {}),
         ...(data.brand ? brandToColumns(data.brand) : {}),
         ...(details ? { details: details as unknown as Prisma.InputJsonValue } : {}),
       },
@@ -468,6 +515,200 @@ export class PrismaRepository implements Repository {
     });
     return count ? this.getGeneration(workspaceId, generationId) : null;
   }
+  /* ---------------------------------- co-worker ---------------------------------- */
+
+  async createBrief(workspaceId: string): Promise<CoworkerBrief> {
+    return toBrief(await this.prisma.coworkerBrief.create({ data: { workspaceId } }));
+  }
+
+  async updateBrief(workspaceId: string, briefId: string, data: CoworkerBriefUpdate): Promise<CoworkerBrief | null> {
+    const { count } = await this.prisma.coworkerBrief.updateMany({
+      where: { id: briefId, workspaceId },
+      data: {
+        ...(data.status !== undefined ? { status: data.status } : {}),
+        ...(data.content !== undefined ? { content: data.content as Prisma.InputJsonValue } : {}),
+        ...(data.sources !== undefined ? { sources: data.sources as unknown as Prisma.InputJsonValue } : {}),
+        ...(data.provider !== undefined ? { provider: data.provider } : {}),
+        ...(data.error !== undefined ? { error: data.error } : {}),
+      },
+    });
+    if (!count) return null;
+    const row = await this.prisma.coworkerBrief.findFirst({ where: { id: briefId, workspaceId } });
+    return row ? toBrief(row) : null;
+  }
+
+  async getLatestBrief(workspaceId: string): Promise<CoworkerBrief | null> {
+    const row = await this.prisma.coworkerBrief.findFirst({ where: { workspaceId }, orderBy: { createdAt: "desc" } });
+    return row ? toBrief(row) : null;
+  }
+
+  /* ---------------------------------- customers ---------------------------------- */
+
+  async listCustomers(workspaceId: string): Promise<Customer[]> {
+    const rows = await this.prisma.customer.findMany({ where: { workspaceId }, orderBy: { updatedAt: "desc" } });
+    return rows.map(toCustomer);
+  }
+
+  async getCustomer(workspaceId: string, customerId: string): Promise<Customer | null> {
+    const row = await this.prisma.customer.findFirst({ where: { id: customerId, workspaceId } });
+    return row ? toCustomer(row) : null;
+  }
+
+  async getCustomerByToken(accessToken: string): Promise<Customer | null> {
+    const row = await this.prisma.customer.findUnique({ where: { accessToken } });
+    return row ? toCustomer(row) : null;
+  }
+
+  async createCustomer(workspaceId: string, data: CustomerInput & { accessToken: string }): Promise<Customer> {
+    const row = await this.prisma.customer.create({ data: { workspaceId, ...data, consentAt: data.consentAt ? new Date(data.consentAt) : null } });
+    return toCustomer(row);
+  }
+
+  async updateCustomer(workspaceId: string, customerId: string, data: CustomerUpdate): Promise<Customer | null> {
+    const { consentAt, lastSeenAt, ...rest } = data;
+    const { count } = await this.prisma.customer.updateMany({
+      where: { id: customerId, workspaceId },
+      data: {
+        ...rest,
+        ...(consentAt !== undefined ? { consentAt: consentAt ? new Date(consentAt) : null } : {}),
+        ...(lastSeenAt !== undefined ? { lastSeenAt: lastSeenAt ? new Date(lastSeenAt) : null } : {}),
+        updatedAt: new Date(),
+      },
+    });
+    return count ? this.getCustomer(workspaceId, customerId) : null;
+  }
+
+  async deleteCustomer(workspaceId: string, customerId: string) {
+    await this.prisma.customer.deleteMany({ where: { id: customerId, workspaceId } });
+  }
+
+  async listCustomerMessages(workspaceId: string, customerId: string, options?: { limit?: number }): Promise<CustomerMessage[]> {
+    const rows = await this.prisma.customerMessage.findMany({
+      where: { workspaceId, customerId },
+      orderBy: { createdAt: "desc" },
+      take: options?.limit ?? 500,
+    });
+    return rows.reverse().map(toCustomerMessage);
+  }
+
+  async addCustomerMessage(workspaceId: string, customerId: string, data: CustomerMessageInput): Promise<CustomerMessage> {
+    const customer = await this.getCustomer(workspaceId, customerId);
+    if (!customer) throw new Error("Customer not found");
+    const [row] = await this.prisma.$transaction([
+      this.prisma.customerMessage.create({
+        data: {
+          workspaceId,
+          customerId,
+          kind: data.kind,
+          sender: data.sender,
+          title: data.title,
+          body: data.body,
+          data: data.data as Prisma.InputJsonValue,
+          createdById: data.createdById ?? null,
+        },
+      }),
+      this.prisma.customer.update({ where: { id: customerId }, data: { updatedAt: new Date() } }),
+    ]);
+    return toCustomerMessage(row);
+  }
+
+  async markCustomerMessagesRead(workspaceId: string, customerId: string, senders: CustomerMessage["sender"][]) {
+    await this.prisma.customerMessage.updateMany({
+      where: { workspaceId, customerId, readAt: null, sender: { in: senders } },
+      data: { readAt: new Date() },
+    });
+  }
+
+  /* ---------------------------------- assistant ---------------------------------- */
+
+  async getAssistantSettings(workspaceId: string): Promise<AssistantSettings> {
+    const row = await this.prisma.assistantSettings.findUnique({ where: { workspaceId } });
+    return row ? toAssistant(row) : { workspaceId, enabled: true, name: "", greeting: "", instructions: "", updatedAt: new Date(0).toISOString() };
+  }
+
+  async saveAssistantSettings(workspaceId: string, data: AssistantSettingsUpdate): Promise<AssistantSettings> {
+    const row = await this.prisma.assistantSettings.upsert({ where: { workspaceId }, create: { workspaceId, ...data }, update: data });
+    return toAssistant(row);
+  }
+  /* ---------------------------------- stock & margins ---------------------------------- */
+
+  async listProducts(workspaceId: string): Promise<Product[]> {
+    return (await this.prisma.product.findMany({ where: { workspaceId }, orderBy: { name: "asc" } })).map(toProduct);
+  }
+
+  async getProduct(workspaceId: string, productId: string): Promise<Product | null> {
+    const row = await this.prisma.product.findFirst({ where: { id: productId, workspaceId } });
+    return row ? toProduct(row) : null;
+  }
+
+  async createProduct(workspaceId: string, data: ProductInput): Promise<Product> {
+    return toProduct(await this.prisma.product.create({ data: { workspaceId, ...data } }));
+  }
+
+  async updateProduct(workspaceId: string, productId: string, data: Partial<ProductInput>): Promise<Product | null> {
+    const { count } = await this.prisma.product.updateMany({ where: { id: productId, workspaceId }, data });
+    return count ? this.getProduct(workspaceId, productId) : null;
+  }
+
+  async deleteProduct(workspaceId: string, productId: string) {
+    await this.prisma.product.deleteMany({ where: { id: productId, workspaceId } });
+  }
+
+  async listSupplierQuotes(workspaceId: string, productId?: string): Promise<SupplierQuote[]> {
+    const rows = await this.prisma.supplierQuote.findMany({ where: { workspaceId, ...(productId ? { productId } : {}) }, orderBy: { costPrice: "asc" } });
+    return rows.map(toQuote);
+  }
+
+  async upsertSupplierQuote(workspaceId: string, productId: string, data: SupplierQuoteInput & { id?: string }): Promise<SupplierQuote> {
+    if (!(await this.getProduct(workspaceId, productId))) throw new Error("Product not found");
+    const { id, ...fields } = data;
+    if (id) {
+      const { count } = await this.prisma.supplierQuote.updateMany({ where: { id, workspaceId, productId }, data: fields });
+      if (!count) throw new Error("Quote not found");
+      return toQuote((await this.prisma.supplierQuote.findUnique({ where: { id } }))!);
+    }
+    return toQuote(await this.prisma.supplierQuote.create({ data: { workspaceId, productId, ...fields } }));
+  }
+
+  async deleteSupplierQuote(workspaceId: string, quoteId: string) {
+    await this.prisma.supplierQuote.deleteMany({ where: { id: quoteId, workspaceId } });
+  }
+
+  /* ---------------------------------- appointments ---------------------------------- */
+
+  async listAppointments(workspaceId: string, range?: { from?: string; to?: string }): Promise<Appointment[]> {
+    const rows = await this.prisma.appointment.findMany({
+      where: { workspaceId, startsAt: { ...(range?.from ? { gte: new Date(range.from) } : {}), ...(range?.to ? { lt: new Date(range.to) } : {}) } },
+      orderBy: { startsAt: "asc" },
+    });
+    return rows.map(toAppointment);
+  }
+
+  async createAppointment(workspaceId: string, data: AppointmentInput): Promise<Appointment> {
+    if (!(await this.getCustomer(workspaceId, data.customerId))) throw new Error("Customer not found");
+    return toAppointment(await this.prisma.appointment.create({ data: { workspaceId, ...data, startsAt: new Date(data.startsAt) } }));
+  }
+
+  async updateAppointment(workspaceId: string, appointmentId: string, data: AppointmentUpdate): Promise<Appointment | null> {
+    if (data.customerId && !(await this.getCustomer(workspaceId, data.customerId))) throw new Error("Customer not found");
+    const { startsAt, remindedAt, ...rest } = data;
+    const { count } = await this.prisma.appointment.updateMany({
+      where: { id: appointmentId, workspaceId },
+      data: {
+        ...rest,
+        ...(startsAt ? { startsAt: new Date(startsAt) } : {}),
+        ...(remindedAt !== undefined ? { remindedAt: remindedAt ? new Date(remindedAt) : null } : {}),
+      },
+    });
+    if (!count) return null;
+    const row = await this.prisma.appointment.findUnique({ where: { id: appointmentId } });
+    return row ? toAppointment(row) : null;
+  }
+
+  async deleteAppointment(workspaceId: string, appointmentId: string) {
+    await this.prisma.appointment.deleteMany({ where: { id: appointmentId, workspaceId } });
+  }
+
   async listTrendSignals(filter: { regions?: string[]; source?: TrendSignalSource; seenSince?: Date }): Promise<TrendSignal[]> {
     const rows = await this.prisma.trendSignal.findMany({
       where: {
@@ -558,6 +799,66 @@ export class PrismaRepository implements Repository {
         })),
       }),
     ]);
+  }
+
+  async getWorkspaceLocation(workspaceId: string): Promise<WorkspaceLocation | null> {
+    const row = await this.prisma.workspaceLocation.findFirst({ where: { workspaceId, isPrimary: true }, orderBy: { updatedAt: "desc" } });
+    return row ? toWorkspaceLocation(row) : null;
+  }
+
+  async saveWorkspaceLocation(workspaceId: string, input: WorkspaceLocationInput): Promise<WorkspaceLocation> {
+    const { confirmedAt, ...rest } = input;
+    const data = { ...rest, isPrimary: true, confirmedAt: confirmedAt ? new Date(confirmedAt) : null };
+    const existing = await this.prisma.workspaceLocation.findFirst({ where: { workspaceId, isPrimary: true }, select: { id: true } });
+    const row = existing
+      ? await this.prisma.workspaceLocation.update({ where: { id: existing.id }, data })
+      : await this.prisma.workspaceLocation.create({ data: { ...data, workspaceId } });
+    return toWorkspaceLocation(row);
+  }
+
+  async listWorkspaceLocations(): Promise<WorkspaceLocation[]> {
+    return (await this.prisma.workspaceLocation.findMany({ where: { isPrimary: true } })).map(toWorkspaceLocation);
+  }
+
+  async listLocalEvents(): Promise<LocalEvent[]> {
+    const rows = await this.prisma.localEvent.findMany();
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      aliases: r.aliases,
+      kind: r.kind as LocalEvent["kind"],
+      states: r.states,
+      cities: r.cities,
+      startDate: r.startDate,
+      endDate: r.endDate,
+      year: r.year,
+      leadDays: r.leadDays,
+      peakDays: r.peakDays,
+      industryAffinity: (r.industryAffinity ?? {}) as Record<string, number>,
+      sensitivity: r.sensitivity === "solemn" ? "solemn" : "celebration",
+      source: r.source,
+    }));
+  }
+
+  async saveLocalEvents(events: LocalEvent[]) {
+    for (const e of events) {
+      const data = { ...e, industryAffinity: e.industryAffinity as Prisma.InputJsonValue };
+      await this.prisma.localEvent.upsert({ where: { id: e.id }, create: data, update: data });
+    }
+  }
+
+  async getSourceHealth(source: string, region: string, day: string): Promise<SourceHealthDay | null> {
+    const row = await this.prisma.sourceHealthDaily.findUnique({ where: { source_region_day: { source, region, day } } });
+    return row ? toSourceHealth(row) : null;
+  }
+
+  async saveSourceHealth(row: SourceHealthDay) {
+    const data = { ...row, latencySamples: row.latencySamples as Prisma.InputJsonValue };
+    await this.prisma.sourceHealthDaily.upsert({ where: { source_region_day: { source: row.source, region: row.region, day: row.day } }, create: data, update: data });
+  }
+
+  async listSourceHealth(sinceDay: string): Promise<SourceHealthDay[]> {
+    return (await this.prisma.sourceHealthDaily.findMany({ where: { day: { gte: sinceDay } } })).map(toSourceHealth);
   }
 
   /* ---------------------------------- publishing ---------------------------------- */
@@ -705,6 +1006,7 @@ function toWorkspace(w: WorkspaceRow): Workspace {
     followers: w.followers,
     platforms: w.platforms as Platform[],
     timezone: w.timezone,
+    plan: w.plan,
     brand: {
       services: w.services,
       targetAudience: w.targetAudience,
@@ -783,6 +1085,116 @@ function toGeneration(g: GenerationRow): ContentGeneration {
     createdAt: g.createdAt.toISOString(),
     updatedAt: g.updatedAt.toISOString(),
     completedAt: g.completedAt?.toISOString() ?? null,
+  };
+}
+
+function toBrief(b: BriefRow): CoworkerBrief {
+  return {
+    id: b.id,
+    workspaceId: b.workspaceId,
+    status: b.status as CoworkerBrief["status"],
+    content: b.content ?? null,
+    sources: (Array.isArray(b.sources) ? b.sources : []) as unknown as WebSource[],
+    provider: b.provider,
+    error: b.error,
+    createdAt: b.createdAt.toISOString(),
+    updatedAt: b.updatedAt.toISOString(),
+  };
+}
+
+function toSourceHealth(r: SourceHealthRow): SourceHealthDay {
+  return {
+    source: r.source,
+    region: r.region,
+    day: r.day,
+    attempts: r.attempts,
+    ok: r.ok,
+    empty: r.empty,
+    error: r.error,
+    http429: r.http429,
+    latencySamples: Array.isArray(r.latencySamples) ? (r.latencySamples as number[]) : [],
+    p50Ms: r.p50Ms,
+    p95Ms: r.p95Ms,
+    itemCount: r.itemCount,
+  };
+}
+
+function toWorkspaceLocation(r: WorkspaceLocationRow): WorkspaceLocation {
+  return {
+    id: r.id,
+    workspaceId: r.workspaceId,
+    isPrimary: r.isPrimary,
+    countryCode: r.countryCode,
+    stateCode: r.stateCode,
+    stateName: r.stateName,
+    district: r.district ?? undefined,
+    city: r.city,
+    cityCanonical: r.cityCanonical,
+    locality: r.locality ?? undefined,
+    pincode: r.pincode ?? undefined,
+    lat: r.lat ?? undefined,
+    lng: r.lng ?? undefined,
+    geoSource: r.geoSource,
+    customerLanguages: r.customerLanguages,
+    serviceRadiusKm: r.serviceRadiusKm,
+    confirmedAt: r.confirmedAt?.toISOString() ?? null,
+  };
+}
+
+function toCustomer(c: CustomerRow): Customer {
+  return {
+    id: c.id,
+    workspaceId: c.workspaceId,
+    name: c.name,
+    phone: c.phone,
+    email: c.email,
+    notes: c.notes,
+    tags: c.tags,
+    consentAt: c.consentAt?.toISOString() ?? null,
+    consentNote: c.consentNote,
+    accessToken: c.accessToken,
+    lastSeenAt: c.lastSeenAt?.toISOString() ?? null,
+    createdAt: c.createdAt.toISOString(),
+    updatedAt: c.updatedAt.toISOString(),
+  };
+}
+
+function toCustomerMessage(m: CustomerMessageRow): CustomerMessage {
+  return {
+    id: m.id,
+    workspaceId: m.workspaceId,
+    customerId: m.customerId,
+    kind: m.kind as CustomerMessageKind,
+    sender: m.sender as CustomerMessageSender,
+    title: m.title,
+    body: m.body,
+    data: (m.data && typeof m.data === "object" && !Array.isArray(m.data) ? m.data : {}) as Record<string, unknown>,
+    createdById: m.createdById,
+    readAt: m.readAt?.toISOString() ?? null,
+    createdAt: m.createdAt.toISOString(),
+  };
+}
+
+function toAssistant(a: AssistantRow): AssistantSettings {
+  return { workspaceId: a.workspaceId, enabled: a.enabled, name: a.name, greeting: a.greeting, instructions: a.instructions, updatedAt: a.updatedAt.toISOString() };
+}
+
+function toProduct(p: ProductRow): Product {
+  return { ...p, createdAt: p.createdAt.toISOString(), updatedAt: p.updatedAt.toISOString() };
+}
+
+function toQuote(q: QuoteRow): SupplierQuote {
+  return { ...q, updatedAt: q.updatedAt.toISOString() };
+}
+
+function toAppointment(a: AppointmentRow): Appointment {
+  return {
+    ...a,
+    status: a.status as AppointmentStatus,
+    startsAt: a.startsAt.toISOString(),
+    remindedAt: a.remindedAt?.toISOString() ?? null,
+    createdAt: a.createdAt.toISOString(),
+    updatedAt: a.updatedAt.toISOString(),
   };
 }
 

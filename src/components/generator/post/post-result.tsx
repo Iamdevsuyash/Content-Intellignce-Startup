@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   AlertTriangle,
   Check,
@@ -10,7 +11,9 @@ import {
   ImageIcon,
   LayoutTemplate,
   Loader2,
+  Pencil,
   PenLine,
+  Plus,
   RefreshCw,
   Share2,
   ShieldCheck,
@@ -47,45 +50,68 @@ interface Props {
   platforms?: Platform[];
   onRegenerate: (source: ContentGeneration, body: RegenerateBody) => Promise<void>;
   onSelectVersion: (id: string) => void;
+  /** Back to the empty form to make another post. */
+  onNew: () => void;
 }
 
-export function PostResult({ generation: g, versions, business, readOnly, platforms = [], onRegenerate, onSelectVersion }: Props) {
+/**
+ * One post at a time: the post as it will look in the feed beside what to do with it. While it is
+ * being made that is one progress bar; once ready it is Download/Share first, and everything else
+ * (changes, details) one quiet tap away.
+ */
+export function PostResult({ generation: g, versions, business, readOnly, platforms = [], onRegenerate, onSelectVersion, onNew }: Props) {
+  const t = useT();
   const script = scriptOf(g);
+  const running = isActive(g);
+  const failed = g.status === "failed";
 
   return (
-    <div className="space-y-4">
-      {versions.length > 1 && <VersionPills versions={versions} activeId={g.id} onSelect={onSelectVersion} />}
-
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
-        <PostPreview business={business} caption={script?.caption} hashtags={script?.hashtags} aspect={isVideo(g) ? "9/16" : "4/5"}>
-          <Media generation={g} />
-        </PostPreview>
-
-        <div className="space-y-4">
-          {isActive(g) ? (
-            <Card className="p-5">
-              <PostProgress generation={g} />
-            </Card>
-          ) : g.status === "failed" ? (
-            <FailedPanel generation={g} readOnly={readOnly} onRegenerate={onRegenerate} />
-          ) : (
-            <>
-              <ReadyPanel generation={g} script={script} readOnly={readOnly} onRegenerate={onRegenerate} />
-              {FEATURES.publishing && !readOnly && <PublishPanel key={`publish-${g.id}`} generationId={g.id} platforms={platforms} />}
-              {!readOnly && <ChangePanel key={`change-${g.id}`} generation={g} script={script} onRegenerate={onRegenerate} />}
-              <DetailsPanel generation={g} />
-            </>
-          )}
-        </div>
+    <div className={cn("mx-auto w-full space-y-6", failed ? "max-w-md" : "max-w-4xl")}>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <Button variant="ghost" size="sm" className="-ml-2 h-8 gap-1.5 px-2 text-sm text-muted-foreground" onClick={onNew}>
+          <Plus className="size-4" /> {t("post.result.newPost")}
+        </Button>
+        {versions.length > 1 && <VersionPills versions={versions} activeId={g.id} onSelect={onSelectVersion} />}
       </div>
+
+      {failed ? (
+        <FailedPanel generation={g} readOnly={readOnly} onRegenerate={onRegenerate} />
+      ) : (
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,400px)_minmax(0,1fr)] lg:gap-10">
+          {/* On a phone the progress card is what matters while it is being made, so the empty frame steps aside. */}
+          <PostPreview business={business} caption={script?.caption} hashtags={script?.hashtags} aspect={isVideo(g) ? "9/16" : "4/5"} className={cn(running && "hidden lg:block")}>
+            <Media generation={g} />
+          </PostPreview>
+
+          <div className="space-y-4">
+            {running ? (
+              <Card className="p-5">
+                <PostProgress generation={g} />
+              </Card>
+            ) : (
+              <>
+                <ReadyPanel
+                  generation={g}
+                  script={script}
+                  readOnly={readOnly}
+                  onRegenerate={onRegenerate}
+                  publish={FEATURES.publishing && !readOnly ? <PublishPanel key={`publish-${g.id}`} generationId={g.id} platforms={platforms} /> : null}
+                />
+                {!readOnly && <ChangePanel key={`change-${g.id}`} generation={g} script={script} onRegenerate={onRegenerate} />}
+                <DetailsPanel generation={g} />
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
 /* ---------------------------------- preview media ---------------------------------- */
 
+/** The finished picture or video, or a calm placeholder while it is being made (a failed post shows no preview at all). */
 function Media({ generation: g }: { generation: ContentGeneration }) {
-  const t = useT();
   const [loaded, setLoaded] = useState(false);
   if (g.status === "completed" && g.outputAssetId && isVideo(g)) {
     return (
@@ -116,19 +142,10 @@ function Media({ generation: g }: { generation: ContentGeneration }) {
       </>
     );
   }
-  if (g.status === "failed") {
-    return (
-      <div className="flex size-full flex-col items-center justify-center gap-2 text-muted-foreground">
-        <ImageIcon className="size-8" />
-        <span className="text-xs">{t(isVideo(g) ? "post.result.noVideo" : "post.result.noImage")}</span>
-      </div>
-    );
-  }
   return (
-    <div className="flex size-full flex-col items-center justify-center gap-3 bg-gradient-to-br from-primary/10 via-muted to-muted">
+    <div className="flex size-full items-center justify-center bg-gradient-to-br from-primary/10 via-muted to-muted" aria-hidden>
       <div className="absolute inset-0 animate-pulse bg-gradient-to-t from-primary/5 to-transparent" />
-      <Wand2 className="relative size-8 animate-pulse text-primary/70" />
-      <span className="relative text-xs font-medium text-muted-foreground">{g.currentStage ? stageLabels(g.format, t)[g.currentStage].doing : t("post.result.mediaStarting")}…</span>
+      <Wand2 className="relative size-9 animate-pulse text-primary/70" />
     </div>
   );
 }
@@ -203,15 +220,19 @@ function ReadyPanel({
   script,
   readOnly,
   onRegenerate,
+  publish,
 }: {
   generation: ContentGeneration;
   script: Script | null;
   readOnly: boolean;
   onRegenerate: Props["onRegenerate"];
+  /** The publish section when publishing is switched on; it sits under the main buttons. */
+  publish: ReactNode;
 }) {
   const t = useT();
   const report = reportOf(g);
   const issues = report?.checks.filter((c) => c.status === "fail") ?? [];
+  const note = placeholderNote(g, t);
   const [busy, setBusy] = useState<"download" | "share" | "fix" | null>(null);
   const [copied, setCopied] = useState(false);
   const canShare = useSyncExternalStore(noSubscribe, isVideo(g) ? canShareVideos : canShareImages, () => false);
@@ -257,26 +278,22 @@ function ReadyPanel({
   };
 
   return (
-    <Card className="gap-4 p-5">
+    <Card className="gap-5 p-5">
       {report?.passed ? (
         <div className="flex items-start gap-3">
-          <span className="rounded-full bg-success/15 p-2 text-success">
-            <ShieldCheck className="size-5" />
-          </span>
+          <ShieldCheck className="mt-0.5 size-6 shrink-0 text-success" aria-hidden />
           <div>
-            <h3 className="text-base font-semibold">{t("post.result.readyTitle")}</h3>
-            <p className="text-sm text-muted-foreground">{t(isVideo(g) ? "post.result.readyBodyVideo" : "post.result.readyBodyPost")}</p>
+            <h3 className="text-lg font-semibold leading-tight">{t("post.result.readyTitle")}</h3>
+            <p className="mt-0.5 text-sm text-muted-foreground">{t(isVideo(g) ? "post.result.readyBodyVideo" : "post.result.readyBodyPost")}</p>
           </div>
         </div>
       ) : (
         <div className="space-y-3">
           <div className="flex items-start gap-3">
-            <span className="rounded-full bg-warning/15 p-2 text-warning">
-              <AlertTriangle className="size-5" />
-            </span>
+            <AlertTriangle className="mt-0.5 size-6 shrink-0 text-warning" aria-hidden />
             <div>
-              <h3 className="text-base font-semibold">{t("post.result.lookTitle")}</h3>
-              <p className="text-sm text-muted-foreground">{t(issues.length === 1 ? "post.result.lookOne" : "post.result.lookMany")}</p>
+              <h3 className="text-lg font-semibold leading-tight">{t("post.result.lookTitle")}</h3>
+              <p className="mt-0.5 text-sm text-muted-foreground">{t(issues.length === 1 ? "post.result.lookOne" : "post.result.lookMany")}</p>
             </div>
           </div>
           {issues.length > 0 && (
@@ -292,8 +309,7 @@ function ReadyPanel({
           {!readOnly && report?.retryStage && (
             <Button
               variant="outline"
-              size="sm"
-              className="gap-1.5"
+              className="h-10 gap-2"
               disabled={busy !== null}
               onClick={async () => {
                 setBusy("fix");
@@ -301,33 +317,46 @@ function ReadyPanel({
                 setBusy(null);
               }}
             >
-              {busy === "fix" ? <Loader2 className="size-3.5 animate-spin" /> : <Wand2 className="size-3.5" />} {t("post.result.tryFix")}
+              {busy === "fix" ? <Loader2 className="size-4 animate-spin" /> : <Wand2 className="size-4" />} {t("post.result.tryFix")}
             </Button>
           )}
         </div>
       )}
 
-      {placeholderNote(g, t) && <p className="rounded-lg bg-muted px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">{placeholderNote(g, t)}</p>}
-
-      <div className="grid gap-2 sm:grid-cols-2">
-        {canShare && (
-          <Button className="h-11 gap-2 text-[15px] sm:col-span-2" onClick={share} disabled={busy !== null}>
-            {busy === "share" ? <Loader2 className="size-4 animate-spin" /> : <Share2 className="size-4" />} {t("post.result.share")}
-          </Button>
-        )}
-        <Button variant={canShare ? "outline" : "default"} className="h-11 gap-2 text-[15px]" onClick={download} disabled={busy !== null}>
-          {busy === "download" ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />} {t(isVideo(g) ? "post.result.downloadVideo" : "post.result.downloadImage")}
-        </Button>
-        <Button variant="outline" className="h-11 gap-2 text-[15px]" onClick={() => copyCaption()} disabled={!script}>
-          {copied ? <Check className="size-4 text-success" /> : <Copy className="size-4" />} {copied ? t("post.result.captionCopied") : t("post.result.copyCaption")}
-        </Button>
-      </div>
-      {canShare && <p className="-mt-1 text-xs text-muted-foreground">{t("post.result.shareHint")}</p>}
-      {compositionOf(g)?.video?.captions && (
-        <button type="button" onClick={() => downloadCaptions(g)} className="-mt-1 inline-flex items-center gap-1.5 self-start text-xs font-medium text-primary hover:underline">
-          <Subtitles className="size-3.5" /> {t("post.result.subtitles")}
-        </button>
+      {note && (
+        <p className="rounded-lg bg-muted px-3 py-2.5 text-sm leading-relaxed text-muted-foreground">
+          {note.text}{" "}
+          {note.suggestPhotos && (
+            <Link href="/assets" className="font-medium text-primary hover:underline">
+              {t("generator.form.addPhotos")}
+            </Link>
+          )}
+        </p>
       )}
+
+      <div className="space-y-2">
+        <div className="grid gap-2 sm:grid-cols-2">
+          {canShare && (
+            <Button className="h-12 gap-2 text-base sm:col-span-2" onClick={share} disabled={busy !== null}>
+              {busy === "share" ? <Loader2 className="size-4 animate-spin" /> : <Share2 className="size-4" />} {t("post.result.share")}
+            </Button>
+          )}
+          <Button variant={canShare ? "outline" : "default"} className="h-12 gap-2 text-base" onClick={download} disabled={busy !== null}>
+            {busy === "download" ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />} {t(isVideo(g) ? "post.result.downloadVideo" : "post.result.downloadImage")}
+          </Button>
+          <Button variant="outline" className="h-12 gap-2 text-base" onClick={() => copyCaption()} disabled={!script}>
+            {copied ? <Check className="size-4 text-success" /> : <Copy className="size-4" />} {copied ? t("post.result.captionCopied") : t("post.result.copyCaption")}
+          </Button>
+        </div>
+        {canShare && <p className="text-[13px] text-muted-foreground">{t("post.result.shareHint")}</p>}
+        {compositionOf(g)?.video?.captions && (
+          <button type="button" onClick={() => downloadCaptions(g)} className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline">
+            <Subtitles className="size-3.5" /> {t("post.result.subtitles")}
+          </button>
+        )}
+      </div>
+
+      {publish}
     </Card>
   );
 }
@@ -350,8 +379,13 @@ function buildChanges(video: boolean, t: TFunction): Change[] {
   ];
 }
 
+/**
+ * "Want to change something?" is one button; the four ways to change a post appear only when it is
+ * pressed, and each one's explanation only once it is chosen.
+ */
 function ChangePanel({ generation: g, script, onRegenerate }: { generation: ContentGeneration; script: Script | null; onRegenerate: Props["onRegenerate"] }) {
   const t = useT();
+  const [expanded, setExpanded] = useState(false);
   const [open, setOpen] = useState<ChangeKind | null>(null);
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState(false);
@@ -365,53 +399,61 @@ function ChangePanel({ generation: g, script, onRegenerate }: { generation: Cont
   };
 
   return (
-    <Card className="gap-3 p-5">
-      <h3 className="text-sm font-semibold">{t("post.change.title")}</h3>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {changes.filter((c) => c.kind !== "words" || script).map((c) => (
-          <button
-            key={c.kind}
-            type="button"
-            onClick={() => {
-              setOpen((k) => (k === c.kind ? null : c.kind));
-              setFeedback("");
-            }}
-            aria-expanded={open === c.kind}
-            className={cn(
-              "flex items-start gap-3 rounded-lg border p-3 text-left transition-colors",
-              open === c.kind ? "border-primary/50 bg-primary/5" : "border-border hover:border-foreground/20 hover:bg-muted/40",
-            )}
-          >
-            <c.icon className={cn("mt-0.5 size-4 shrink-0", open === c.kind ? "text-primary" : "text-muted-foreground")} />
-            <span>
-              <span className="block text-sm font-medium">{c.title}</span>
-              <span className="block text-xs text-muted-foreground">{c.hint}</span>
-            </span>
-          </button>
-        ))}
-      </div>
+    <div>
+      <Button variant="outline" className="h-11 w-full justify-between gap-2 text-[15px]" onClick={() => setExpanded((e) => !e)} aria-expanded={expanded} aria-controls="post-change-options">
+        <span className="flex items-center gap-2">
+          <Pencil className="size-4 text-muted-foreground" /> {t("post.change.title")}
+        </span>
+        <ChevronDown className={cn("size-4 text-muted-foreground transition-transform", expanded && "rotate-180")} />
+      </Button>
 
-      {open === "words" && script && <EditWords script={script} busy={busy} onSave={(edits) => run({ fromStage: "composition", edits })} />}
+      {expanded && (
+        <Card id="post-change-options" className="mt-3 gap-4 p-4">
+          <div className="grid grid-cols-2 gap-2">
+            {changes.filter((c) => c.kind !== "words" || script).map((c) => (
+              <button
+                key={c.kind}
+                type="button"
+                onClick={() => {
+                  setOpen((k) => (k === c.kind ? null : c.kind));
+                  setFeedback("");
+                }}
+                aria-pressed={open === c.kind}
+                className={cn(
+                  "flex items-center gap-2 rounded-lg border px-3 py-2.5 text-left text-sm font-medium transition-colors",
+                  open === c.kind ? "border-primary/50 bg-primary/5 text-primary" : "border-border hover:border-foreground/20 hover:bg-muted/40",
+                )}
+              >
+                <c.icon className={cn("size-4 shrink-0", open === c.kind ? "text-primary" : "text-muted-foreground")} />
+                {c.title}
+              </button>
+            ))}
+          </div>
 
-      {change && change.kind !== "words" && (
-        <form
-          className="space-y-2.5"
-          onSubmit={(e) => {
-            e.preventDefault();
-            run({ fromStage: change.stage, ...(feedback.trim() ? { feedback: feedback.trim() } : {}), ...(change.kind === "photo" ? { differentPhoto: true } : {}) });
-          }}
-        >
-          <Label htmlFor="change-feedback" className="text-xs font-normal text-muted-foreground">
-            {t("post.change.specific")}
-          </Label>
-          <Input id="change-feedback" value={feedback} onChange={(e) => setFeedback(e.target.value)} placeholder={change.placeholder} maxLength={500} />
-          <Button type="submit" className="w-full gap-2" disabled={busy}>
-            {busy ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />} {t("post.change.makeVersion", { n: g.version + 1 })}
-          </Button>
-          <p className="text-center text-xs text-muted-foreground">{t("post.change.staysSaved")}</p>
-        </form>
+          {open === "words" && script && <EditWords script={script} busy={busy} onSave={(edits) => run({ fromStage: "composition", edits })} />}
+
+          {change && change.kind !== "words" && (
+            <form
+              className="space-y-2.5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                run({ fromStage: change.stage, ...(feedback.trim() ? { feedback: feedback.trim() } : {}), ...(change.kind === "photo" ? { differentPhoto: true } : {}) });
+              }}
+            >
+              <p className="text-sm text-muted-foreground">{change.hint}</p>
+              <Label htmlFor="change-feedback" className="text-xs font-normal text-muted-foreground">
+                {t("post.change.specific")}
+              </Label>
+              <Input id="change-feedback" value={feedback} onChange={(e) => setFeedback(e.target.value)} placeholder={change.placeholder} maxLength={500} />
+              <Button type="submit" className="h-11 w-full gap-2 text-[15px]" disabled={busy}>
+                {busy ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />} {t("post.change.makeVersion", { n: g.version + 1 })}
+              </Button>
+              <p className="text-center text-xs text-muted-foreground">{t("post.change.staysSaved")}</p>
+            </form>
+          )}
+        </Card>
       )}
-    </Card>
+    </div>
   );
 }
 
@@ -547,13 +589,18 @@ function DetailsPanel({ generation: g }: { generation: ContentGeneration }) {
   const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
 
   return (
-    <div className="rounded-xl border border-border">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center justify-between px-4 py-3 text-sm font-medium">
+    <div>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex items-center gap-1 rounded-md text-[13px] font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} />
         {t(isVideo(g) ? "post.details.howVideo" : "post.details.howPost")}
-        <ChevronDown className={cn("size-4 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
       {open && (
-        <div className="space-y-4 border-t border-border px-4 py-4 text-sm">
+        <div className="mt-3 space-y-4 rounded-xl border border-border px-4 py-4 text-sm">
           {choices.length > 0 && (
             <section className="space-y-1">
               <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t(choices.length > 1 ? "post.details.pictures" : "post.details.picture")}</h4>

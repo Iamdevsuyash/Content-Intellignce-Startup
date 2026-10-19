@@ -1,6 +1,6 @@
 /**
  * WhatsApp marketing campaigns (Meta Cloud API). Bulk, consent-gated sends to a business's own customers.
- * Separate from retention (one-to-one patient follow-ups). See docs/WHATSAPP_MARKETING.md.
+ * Separate from retention (one-to-one patient follow-ups). See docs/guides/WHATSAPP_MARKETING.md.
  */
 
 /** "opted_in": the customer agreed to marketing messages. "unknown": not recorded. "opted_out": never message. */

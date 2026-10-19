@@ -1,0 +1,1041 @@
+[
+ {
+  "id": "2026-holi",
+  "name": "Holi",
+  "aliases": [
+   "Holika Dahan",
+   "Rangwali Holi",
+   "होली"
+  ],
+  "kind": "festival",
+  "states": [],
+  "cities": [],
+  "startDate": "2026-03-03",
+  "endDate": "2026-03-04",
+  "year": 2026,
+  "leadDays": 21,
+  "peakDays": 4,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.6,
+   "fitness": 0.4,
+   "beauty": 0.8,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.8,
+   "personal-brand": 0.4,
+   "ecommerce": 0.8,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-eid-al-fitr",
+  "name": "Eid al-Fitr",
+  "aliases": [
+   "Eid",
+   "Eid Mubarak",
+   "ईद"
+  ],
+  "kind": "festival",
+  "states": [],
+  "cities": [],
+  "startDate": "2026-03-21",
+  "endDate": "2026-03-21",
+  "year": 2026,
+  "leadDays": 21,
+  "peakDays": 3,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.9,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.9,
+   "personal-brand": 0.4,
+   "ecommerce": 0.9,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-ram-navami",
+  "name": "Ram Navami",
+  "aliases": [
+   "रामनवमी"
+  ],
+  "kind": "festival",
+  "states": [],
+  "cities": [],
+  "startDate": "2026-03-26",
+  "endDate": "2026-03-26",
+  "year": 2026,
+  "leadDays": 10,
+  "peakDays": 2,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.4,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.4,
+   "personal-brand": 0.4,
+   "ecommerce": 0.4,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-good-friday",
+  "name": "Good Friday",
+  "aliases": [],
+  "kind": "observance",
+  "states": [],
+  "cities": [],
+  "startDate": "2026-04-03",
+  "endDate": "2026-04-03",
+  "year": 2026,
+  "leadDays": 7,
+  "peakDays": 1,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.4,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.4,
+   "personal-brand": 0.4,
+   "ecommerce": 0.4,
+   "finance": 0.4
+  },
+  "sensitivity": "solemn",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-bihu-rongali",
+  "name": "Rongali Bihu",
+  "aliases": [
+   "Bohag Bihu",
+   "Assamese New Year"
+  ],
+  "kind": "festival",
+  "states": [
+   "IN-AS"
+  ],
+  "cities": [],
+  "startDate": "2026-04-14",
+  "endDate": "2026-04-16",
+  "year": 2026,
+  "leadDays": 14,
+  "peakDays": 3,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.7,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.8,
+   "personal-brand": 0.4,
+   "ecommerce": 0.8,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-eid-al-adha",
+  "name": "Eid al-Adha",
+  "aliases": [
+   "Bakrid",
+   "Bakra Eid"
+  ],
+  "kind": "festival",
+  "states": [],
+  "cities": [],
+  "startDate": "2026-05-27",
+  "endDate": "2026-05-27",
+  "year": 2026,
+  "leadDays": 14,
+  "peakDays": 2,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.4,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.9,
+   "personal-brand": 0.4,
+   "ecommerce": 0.8,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-muharram",
+  "name": "Muharram / Ashura",
+  "aliases": [
+   "Ashura"
+  ],
+  "kind": "observance",
+  "states": [],
+  "cities": [],
+  "startDate": "2026-06-26",
+  "endDate": "2026-06-26",
+  "year": 2026,
+  "leadDays": 5,
+  "peakDays": 1,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.4,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.4,
+   "personal-brand": 0.4,
+   "ecommerce": 0.4,
+   "finance": 0.4
+  },
+  "sensitivity": "solemn",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-bonalu",
+  "name": "Bonalu",
+  "aliases": [
+   "Ashada Bonalu"
+  ],
+  "kind": "festival",
+  "states": [
+   "IN-TG"
+  ],
+  "cities": [
+   "hyderabad",
+   "secunderabad"
+  ],
+  "startDate": "2026-07-12",
+  "endDate": "2026-08-09",
+  "year": 2026,
+  "leadDays": 14,
+  "peakDays": 3,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.4,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.4,
+   "personal-brand": 0.4,
+   "ecommerce": 0.4,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-kargil-vijay-diwas",
+  "name": "Kargil Vijay Diwas",
+  "aliases": [],
+  "kind": "observance",
+  "states": [],
+  "cities": [],
+  "startDate": "2026-07-26",
+  "endDate": "2026-07-26",
+  "year": 2026,
+  "leadDays": 3,
+  "peakDays": 1,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.4,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.4,
+   "personal-brand": 0.4,
+   "ecommerce": 0.4,
+   "finance": 0.4
+  },
+  "sensitivity": "solemn",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-independence-day",
+  "name": "Independence Day",
+  "aliases": [
+   "15 August",
+   "स्वतंत्रता दिवस"
+  ],
+  "kind": "national",
+  "states": [],
+  "cities": [],
+  "startDate": "2026-08-15",
+  "endDate": "2026-08-15",
+  "year": 2026,
+  "leadDays": 14,
+  "peakDays": 3,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.4,
+   "real-estate": 0.6,
+   "education": 0.4,
+   "restaurant": 0.7,
+   "personal-brand": 0.7,
+   "ecommerce": 0.9,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-onam",
+  "name": "Onam",
+  "aliases": [
+   "Thiruvonam",
+   "Onam Sadya",
+   "ഓണം"
+  ],
+  "kind": "festival",
+  "states": [
+   "IN-KL"
+  ],
+  "cities": [],
+  "startDate": "2026-08-16",
+  "endDate": "2026-08-26",
+  "year": 2026,
+  "leadDays": 21,
+  "peakDays": 4,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.8,
+   "real-estate": 0.6,
+   "education": 0.4,
+   "restaurant": 0.9,
+   "personal-brand": 0.4,
+   "ecommerce": 0.9,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-raksha-bandhan",
+  "name": "Raksha Bandhan",
+  "aliases": [
+   "Rakhi",
+   "राखी"
+  ],
+  "kind": "festival",
+  "states": [],
+  "cities": [],
+  "startDate": "2026-08-28",
+  "endDate": "2026-08-28",
+  "year": 2026,
+  "leadDays": 14,
+  "peakDays": 3,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.7,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.8,
+   "personal-brand": 0.4,
+   "ecommerce": 1.0,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-janmashtami",
+  "name": "Janmashtami",
+  "aliases": [
+   "Krishna Janmashtami",
+   "जन्माष्टमी"
+  ],
+  "kind": "festival",
+  "states": [],
+  "cities": [],
+  "startDate": "2026-09-04",
+  "endDate": "2026-09-04",
+  "year": 2026,
+  "leadDays": 10,
+  "peakDays": 2,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.4,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.4,
+   "personal-brand": 0.4,
+   "ecommerce": 0.4,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-ganesh-chaturthi",
+  "name": "Ganesh Chaturthi",
+  "aliases": [
+   "Ganeshotsav",
+   "Ganpati",
+   "गणेश चतुर्थी",
+   "गणपती"
+  ],
+  "kind": "festival",
+  "states": [
+   "IN-MH"
+  ],
+  "cities": [
+   "mumbai",
+   "pune",
+   "nagpur",
+   "nashik",
+   "thane"
+  ],
+  "startDate": "2026-09-14",
+  "endDate": "2026-09-24",
+  "year": 2026,
+  "leadDays": 21,
+  "peakDays": 4,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.6,
+   "real-estate": 0.6,
+   "education": 0.4,
+   "restaurant": 0.9,
+   "personal-brand": 0.4,
+   "ecommerce": 0.9,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-ganesh-chaturthi-south",
+  "name": "Ganesh Chaturthi",
+  "aliases": [
+   "Ganpati"
+  ],
+  "kind": "festival",
+  "states": [
+   "IN-KA",
+   "IN-TG",
+   "IN-AP",
+   "IN-GA"
+  ],
+  "cities": [],
+  "startDate": "2026-09-14",
+  "endDate": "2026-09-24",
+  "year": 2026,
+  "leadDays": 14,
+  "peakDays": 3,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.4,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.4,
+   "personal-brand": 0.4,
+   "ecommerce": 0.4,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-bathukamma",
+  "name": "Bathukamma",
+  "aliases": [
+   "Saddula Bathukamma"
+  ],
+  "kind": "festival",
+  "states": [
+   "IN-TG"
+  ],
+  "cities": [],
+  "startDate": "2026-09-11",
+  "endDate": "2026-09-19",
+  "year": 2026,
+  "leadDays": 10,
+  "peakDays": 3,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.4,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.4,
+   "personal-brand": 0.4,
+   "ecommerce": 0.4,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-pitru-paksha",
+  "name": "Pitru Paksha",
+  "aliases": [
+   "Shraddh"
+  ],
+  "kind": "observance",
+  "states": [],
+  "cities": [],
+  "startDate": "2026-09-26",
+  "endDate": "2026-10-10",
+  "year": 2026,
+  "leadDays": 5,
+  "peakDays": 1,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.4,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.4,
+   "personal-brand": 0.4,
+   "ecommerce": 0.4,
+   "finance": 0.4
+  },
+  "sensitivity": "solemn",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-gandhi-jayanti",
+  "name": "Gandhi Jayanti",
+  "aliases": [
+   "2 October"
+  ],
+  "kind": "national",
+  "states": [],
+  "cities": [],
+  "startDate": "2026-10-02",
+  "endDate": "2026-10-02",
+  "year": 2026,
+  "leadDays": 5,
+  "peakDays": 1,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.4,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.4,
+   "personal-brand": 0.4,
+   "ecommerce": 0.4,
+   "finance": 0.4
+  },
+  "sensitivity": "solemn",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-navratri-gujarat",
+  "name": "Navratri",
+  "aliases": [
+   "Sharad Navratri",
+   "Garba",
+   "Dandiya",
+   "नवरात्रि",
+   "ગરબા"
+  ],
+  "kind": "festival",
+  "states": [
+   "IN-GJ"
+  ],
+  "cities": [
+   "ahmedabad",
+   "surat",
+   "vadodara",
+   "rajkot"
+  ],
+  "startDate": "2026-10-11",
+  "endDate": "2026-10-19",
+  "year": 2026,
+  "leadDays": 21,
+  "peakDays": 4,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.7,
+   "beauty": 1.0,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.8,
+   "personal-brand": 0.4,
+   "ecommerce": 0.9,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-navratri",
+  "name": "Navratri",
+  "aliases": [
+   "Sharad Navratri",
+   "नवरात्रि"
+  ],
+  "kind": "festival",
+  "states": [],
+  "cities": [],
+  "startDate": "2026-10-11",
+  "endDate": "2026-10-19",
+  "year": 2026,
+  "leadDays": 14,
+  "peakDays": 3,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.7,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.8,
+   "personal-brand": 0.4,
+   "ecommerce": 0.7,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-mysuru-dasara",
+  "name": "Mysuru Dasara",
+  "aliases": [
+   "Dasara",
+   "Nada Habba"
+  ],
+  "kind": "festival",
+  "states": [
+   "IN-KA"
+  ],
+  "cities": [
+   "mysuru",
+   "mysore",
+   "bengaluru",
+   "bangalore"
+  ],
+  "startDate": "2026-10-11",
+  "endDate": "2026-10-20",
+  "year": 2026,
+  "leadDays": 21,
+  "peakDays": 4,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.4,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.8,
+   "personal-brand": 0.4,
+   "ecommerce": 0.9,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-durga-puja",
+  "name": "Durga Puja",
+  "aliases": [
+   "Durgotsav",
+   "Pujo",
+   "Maha Saptami",
+   "Maha Ashtami",
+   "দুর্গাপূজা"
+  ],
+  "kind": "festival",
+  "states": [
+   "IN-WB"
+  ],
+  "cities": [
+   "kolkata",
+   "howrah",
+   "siliguri",
+   "durgapur"
+  ],
+  "startDate": "2026-10-16",
+  "endDate": "2026-10-21",
+  "year": 2026,
+  "leadDays": 30,
+  "peakDays": 5,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.6,
+   "beauty": 1.0,
+   "real-estate": 0.5,
+   "education": 0.4,
+   "restaurant": 0.9,
+   "personal-brand": 0.4,
+   "ecommerce": 1.0,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-durga-puja-other",
+  "name": "Durga Puja",
+  "aliases": [
+   "Durgotsav",
+   "Pujo"
+  ],
+  "kind": "festival",
+  "states": [
+   "IN-AS",
+   "IN-OR",
+   "IN-BR",
+   "IN-JH",
+   "IN-DL"
+  ],
+  "cities": [],
+  "startDate": "2026-10-16",
+  "endDate": "2026-10-21",
+  "year": 2026,
+  "leadDays": 21,
+  "peakDays": 4,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.4,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.4,
+   "personal-brand": 0.4,
+   "ecommerce": 0.4,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-dussehra",
+  "name": "Dussehra",
+  "aliases": [
+   "Vijayadashami",
+   "Dasara",
+   "दशहरा"
+  ],
+  "kind": "festival",
+  "states": [],
+  "cities": [],
+  "startDate": "2026-10-20",
+  "endDate": "2026-10-20",
+  "year": 2026,
+  "leadDays": 14,
+  "peakDays": 3,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.4,
+   "real-estate": 0.8,
+   "education": 0.4,
+   "restaurant": 0.7,
+   "personal-brand": 0.4,
+   "ecommerce": 0.9,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-karwa-chauth",
+  "name": "Karwa Chauth",
+  "aliases": [
+   "करवा चौथ"
+  ],
+  "kind": "festival",
+  "states": [
+   "IN-UP",
+   "IN-DL",
+   "IN-HR",
+   "IN-PB",
+   "IN-RJ",
+   "IN-MP"
+  ],
+  "cities": [],
+  "startDate": "2026-10-29",
+  "endDate": "2026-10-29",
+  "year": 2026,
+  "leadDays": 14,
+  "peakDays": 3,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 1.0,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.6,
+   "personal-brand": 0.4,
+   "ecommerce": 0.9,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-dhanteras",
+  "name": "Dhanteras",
+  "aliases": [
+   "धनतेरस"
+  ],
+  "kind": "festival",
+  "states": [],
+  "cities": [],
+  "startDate": "2026-11-06",
+  "endDate": "2026-11-06",
+  "year": 2026,
+  "leadDays": 14,
+  "peakDays": 3,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.4,
+   "real-estate": 0.9,
+   "education": 0.4,
+   "restaurant": 0.4,
+   "personal-brand": 0.4,
+   "ecommerce": 1.0,
+   "finance": 1.0
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-diwali",
+  "name": "Diwali",
+  "aliases": [
+   "Deepavali",
+   "Deepawali",
+   "Lakshmi Puja",
+   "Happy Diwali",
+   "दिवाली",
+   "दीपावली"
+  ],
+  "kind": "festival",
+  "states": [],
+  "cities": [],
+  "startDate": "2026-11-08",
+  "endDate": "2026-11-08",
+  "year": 2026,
+  "leadDays": 30,
+  "peakDays": 5,
+  "industryAffinity": {
+   "healthcare-dental": 0.7,
+   "healthcare-clinic": 0.6,
+   "fitness": 0.6,
+   "beauty": 0.8,
+   "real-estate": 0.8,
+   "education": 0.4,
+   "restaurant": 0.9,
+   "personal-brand": 0.6,
+   "ecommerce": 1.0,
+   "finance": 0.8
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-bhai-dooj",
+  "name": "Bhai Dooj",
+  "aliases": [
+   "Bhaubeej",
+   "भाई दूज"
+  ],
+  "kind": "festival",
+  "states": [],
+  "cities": [],
+  "startDate": "2026-11-10",
+  "endDate": "2026-11-10",
+  "year": 2026,
+  "leadDays": 10,
+  "peakDays": 2,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.4,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.7,
+   "personal-brand": 0.4,
+   "ecommerce": 0.9,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-chhath",
+  "name": "Chhath Puja",
+  "aliases": [
+   "Chhath",
+   "छठ पूजा",
+   "Chhath Mahaparv"
+  ],
+  "kind": "festival",
+  "states": [
+   "IN-BR",
+   "IN-JH",
+   "IN-DL"
+  ],
+  "cities": [
+   "varanasi",
+   "gorakhpur",
+   "prayagraj",
+   "ghazipur",
+   "ballia",
+   "azamgarh",
+   "mirzapur",
+   "jaunpur",
+   "deoria",
+   "kushinagar"
+  ],
+  "startDate": "2026-11-13",
+  "endDate": "2026-11-16",
+  "year": 2026,
+  "leadDays": 21,
+  "peakDays": 4,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.6,
+   "fitness": 0.4,
+   "beauty": 0.4,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.6,
+   "personal-brand": 0.4,
+   "ecommerce": 0.8,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-guru-nanak-jayanti",
+  "name": "Guru Nanak Jayanti",
+  "aliases": [
+   "Gurpurab"
+  ],
+  "kind": "festival",
+  "states": [
+   "IN-PB",
+   "IN-HR",
+   "IN-DL",
+   "IN-CH"
+  ],
+  "cities": [],
+  "startDate": "2026-11-24",
+  "endDate": "2026-11-24",
+  "year": 2026,
+  "leadDays": 10,
+  "peakDays": 2,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.4,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.4,
+   "personal-brand": 0.4,
+   "ecommerce": 0.4,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-christmas",
+  "name": "Christmas",
+  "aliases": [
+   "Merry Christmas",
+   "Xmas"
+  ],
+  "kind": "festival",
+  "states": [],
+  "cities": [],
+  "startDate": "2026-12-25",
+  "endDate": "2026-12-25",
+  "year": 2026,
+  "leadDays": 21,
+  "peakDays": 4,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 0.4,
+   "beauty": 0.7,
+   "real-estate": 0.4,
+   "education": 0.4,
+   "restaurant": 0.9,
+   "personal-brand": 0.4,
+   "ecommerce": 0.9,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ },
+ {
+  "id": "2026-new-year",
+  "name": "New Year",
+  "aliases": [
+   "Happy New Year",
+   "New Year Eve"
+  ],
+  "kind": "national",
+  "states": [],
+  "cities": [],
+  "startDate": "2026-12-31",
+  "endDate": "2027-01-01",
+  "year": 2026,
+  "leadDays": 14,
+  "peakDays": 3,
+  "industryAffinity": {
+   "healthcare-dental": 0.4,
+   "healthcare-clinic": 0.4,
+   "fitness": 1.0,
+   "beauty": 0.4,
+   "real-estate": 0.4,
+   "education": 0.7,
+   "restaurant": 0.9,
+   "personal-brand": 0.8,
+   "ecommerce": 0.4,
+   "finance": 0.4
+  },
+  "sensitivity": "celebration",
+  "source": "curated-approx: verify dates against a panchang / official holiday list before relying on them"
+ }
+]

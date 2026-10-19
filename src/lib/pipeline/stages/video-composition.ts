@@ -148,7 +148,7 @@ export async function runVideoCompositionStage({ workspace, generationId, script
     if (storyboard.endCard) timelineScenes[timelineScenes.length - 1].durationSec = timing.endCard;
   }
 
-  const timeline: VideoTimeline = { ...canvas, fps: VIDEO_FPS, transitionSec: VIDEO_TRANSITION_SEC, scenes: timelineScenes };
+  const timeline: VideoTimeline = { ...canvas, fps: VIDEO_FPS, transitionSec: VIDEO_TRANSITION_SEC, transition: storyboard.transition, scenes: timelineScenes };
   const starts = sceneStarts(timeline);
   const layers = factsLayers(facts, timeline, starts, Boolean(storyboard.endCard));
   if (layers.length) timeline.layers = layers;

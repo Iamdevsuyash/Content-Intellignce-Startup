@@ -3,7 +3,7 @@
  * `VideoTimeline` and calls `renderVideo`; it never talks to ffmpeg or a render API directly.
  *
  * `VIDEO_RENDERER=ffmpeg|shotstack` picks one; unset (or `auto`) uses ffmpeg when it is installed,
- * else Shotstack when `SHOTSTACK_API_KEY` is set. See docs/CONFIGURATION.md.
+ * else Shotstack when `SHOTSTACK_API_KEY` is set. See docs/guides/CONFIGURATION.md.
  */
 import "server-only";
 import { getStorage } from "@/lib/storage";
@@ -12,7 +12,7 @@ import { createShotstackRenderer, type ShotstackEnv } from "./shotstack";
 import { VideoRenderError, type RenderContext, type RenderedVideo, type TimelineMedia, type VideoRenderer, type VideoRendererName, type VideoTimeline } from "./types";
 
 export * from "./types";
-export { buildFfmpegArgs, findFfmpeg, MOTION_ZOOM } from "./ffmpeg";
+export { buildFfmpegArgs, findFfmpeg, lookFilter, MOTION_ZOOM } from "./ffmpeg";
 export { buildShotstackEdit, createShotstackRenderer } from "./shotstack";
 export { buildWebVtt, type CaptionLine } from "./captions";
 
