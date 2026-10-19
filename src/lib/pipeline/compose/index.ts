@@ -16,9 +16,11 @@ import { ImageResponse } from "next/og";
 import sharp from "sharp";
 import type { BrandProfile } from "@/lib/types";
 import type { LayoutId, Scene } from "../schemas";
+import type { TrendBadge } from "../trend-style";
 import { INK, PAPER, blend, contrastRatio, parseHex, scenePalette, type PostPalette, type RGB } from "./colors";
 import type { FooterContent } from "./footer";
 import { renderFooter } from "./footer-render";
+import { renderTrendHeader } from "./header-render";
 import { loadPostFonts } from "./fonts";
 import { encodePost, prepareLogo, prepareSceneImage, regionColors, type PreparedImage } from "./images";
 import { CTA_PADDING, LOGO_CHIP_PAD, isOnImage, planScene, type LayoutScene, type ScenePlan } from "./layout";
@@ -42,6 +44,8 @@ export interface ComposeArgs {
   mode?: "post" | "overlay";
   /** Facts strip (doctor identity, contact, AI mark) drawn under the post; the layout is planned above it. Posts only. */
   footer?: FooterContent | null;
+  /** Trend strip across the top of an image post that was started from a trend; the layout is planned below it. Posts only. */
+  trendBadge?: TrendBadge | null;
   /** Overlay mode, closing card: px kept free at the foot of its safe area for the facts strip a video lays over it. */
   reserveBottom?: number;
 }
@@ -62,6 +66,8 @@ export interface CompositionReport {
   logoPlaced: boolean;
   /** What the facts strip carries (all false when there was none) and its height in px. */
   footer: { doctor: boolean; contact: boolean; aiMark: boolean; registration: boolean; heightPx: number };
+  /** Whether the trend strip was drawn across the top. */
+  trendHeader: boolean;
   /** Text roles typeset with the shaping engine (Indic and Arabic scripts) instead of Satori. */
   shapedRoles: string[];
   /** Brand/script font families that could not be loaded (fallback font used). */
@@ -95,7 +101,8 @@ export async function composeScene(args: ComposeArgs): Promise<ComposedPost> {
   const palette = scenePalette(brand.colors, scene.colorScheme);
   // The facts strip takes the foot of the canvas; the design is planned in what is left above it.
   const footer = !overlay && args.footer ? await renderFooter(args.footer, { width: canvas.width, palette, bodyFont: brand.bodyFont }) : null;
-  const layoutCanvas = footer ? { width: canvas.width, height: canvas.height - footer.height } : canvas;
+  const header = !overlay && args.trendBadge ? await renderTrendHeader(args.trendBadge, { width: canvas.width, palette, bodyFont: brand.bodyFont }) : null;
+  const layoutCanvas = footer || header ? { width: canvas.width, height: canvas.height - (footer?.height ?? 0) - (header?.height ?? 0) } : canvas;
   let plan = planScene(scene, layoutCanvas, fonts, Boolean(args.logo), shaper?.meter, args.reserveBottom);
   // Planning asks for sizes the meter has not measured yet; measure them and plan again.
   for (let pass = 0; shaper?.hasPending && pass < MAX_MEASURE_PASSES; pass++) {
@@ -140,11 +147,13 @@ export async function composeScene(args: ComposeArgs): Promise<ComposedPost> {
     { width: layoutCanvas.width, height: layoutCanvas.height, ...(fontSet.fonts.length ? { fonts: fontSet.fonts } : {}) },
   );
   let png = new Uint8Array(await response.arrayBuffer());
-  if (footer) {
+  if (footer || header) {
+    const top = header?.height ?? 0;
     const base = await sharp({ create: { width: canvas.width, height: canvas.height, channels: 4, background: palette.background } })
       .composite([
-        { input: Buffer.from(png), left: 0, top: 0 },
-        { input: footer.png, left: 0, top: canvas.height - footer.height },
+        ...(header ? [{ input: header.png, left: 0, top: 0 }] : []),
+        { input: Buffer.from(png), left: 0, top },
+        ...(footer ? [{ input: footer.png, left: 0, top: canvas.height - footer.height }] : []),
       ])
       .png()
       .toBuffer();
@@ -166,6 +175,7 @@ export async function composeScene(args: ComposeArgs): Promise<ComposedPost> {
       scrimOpacity,
       text: plan.text.map((t) => ({ role: t.role, fontSize: t.fontSize, lines: t.lines })),
       logoPlaced: Boolean(logo && plan.logo),
+      trendHeader: Boolean(header),
       footer: { ...(footer && args.footer ? args.footer.has : { doctor: false, contact: false, aiMark: false, registration: false }), heightPx: footer?.height ?? 0 },
       shapedRoles: Object.keys(shaped),
       fontsMissing: fontSet.missing,

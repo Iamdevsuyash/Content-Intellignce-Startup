@@ -27,7 +27,7 @@ export interface RenderedFooter {
 }
 
 /** The font for the strip's text: the script's family for Hindi and the like, else the brand body font, else the system's. */
-async function footerFont(text: string, bodyFont: string) {
+export async function footerFont(text: string, bodyFont: string) {
   const family = complexScriptFamily(text) ?? bodyFont;
   const file = async (weight: FontWeight) => (await loadFontFile(family, weight)) ?? undefined;
   const [regular, bold] = await Promise.all([file(400), file(700)]);

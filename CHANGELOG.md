@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — `trend-image-templates`
+
+- **Image posts now look like the trend they came from.** When a post starts from a trend on Content Ideas, the storyboard stage gets the trend's kind (seasonal, topic, hashtag, format, industry) as well as its name and angle, and tells the model which of the five layouts suit it and what the picture should show (for example diyas and marigolds for Diwali). The image prompt carries the same imagery cue. The composer draws a header strip across the top ("FESTIVE SEASON · Diwali shopping"), planned like the facts strip so it never overlaps the text. Solemn occasions get calm layouts only (`framed`, `split`), whatever the model picked, and a respectful "In remembrance" strip. Logic is in `src/lib/pipeline/trend-style.ts`; the strip is `compose/header-render.ts`. Posts started without a trend are unchanged; videos are not affected.
+
 ## Unreleased — `feature/editor-memes`
 
 - **Famous Indian memes in the Video Studio** (Memes tab, `GET /api/editor/memes`): 18 famous Indian meme formats ranked for the business's industry, the owner's own words and what is hot on Indian meme pages this week (titles read from public Reddit feeds, cached per community, safety-filtered, shown with a link). One tap adds a ready caption (English or Hindi) to the video on the existing caption-bar meme card; no picture or text is copied from a post. `EDITOR_MEMES_SCRAPE_DISABLED=true` turns the scraping off. Live check: `npx tsx scripts/memes-live.ts`.

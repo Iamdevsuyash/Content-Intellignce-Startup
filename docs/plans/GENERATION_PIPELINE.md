@@ -56,7 +56,7 @@ Estimated cost per post: ~$0 on the Cloudflare free tier, ~$0.002–0.005 at pai
 | Stage | Output | Implementation |
 |---|---|---|
 | `script` | Headline, supporting line, CTA, caption, hashtags | LLM via existing `runAITask` + Zod schema + mock |
-| `storyboard` | Layout plan (one scene): template, background prompt, text zones, logo placement | LLM + Zod; stored as `scenes[]` so video can reuse it |
+| `storyboard` | Layout plan (one scene): template, background prompt, text zones, logo placement | LLM + Zod; stored as `scenes[]` so video can reuse it; a post started from a trend also gets trend-matched layouts, imagery and a header strip (`trend-style.ts`) |
 | `asset_selection` | Chosen business asset(s) or "generate background" decision | Rules + LLM over asset metadata; prefers authentic assets |
 | `image_generation` | Background image (skipped if an asset is used) | `generateImage()` in `src/lib/ai/image/` (Cloudflare / mock; Gemini / OpenAI later) |
 | `composition` | Final 1080×1350 PNG | `next/og` brand templates (2–3 layouts) |

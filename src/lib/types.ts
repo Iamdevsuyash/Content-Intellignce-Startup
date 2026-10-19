@@ -318,6 +318,8 @@ export interface TrendBrief {
   hashtags: string[];
   /** A solemn occasion: a respectful message only, never promotion. */
   solemn: boolean;
+  /** What kind of trend it is; steers the layout and imagery. Absent on snapshots saved before this existed. */
+  kind?: TrendType;
 }
 
 export interface ContentGeneration {
