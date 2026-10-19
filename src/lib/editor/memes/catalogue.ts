@@ -2,10 +2,11 @@
  * Famous Indian meme formats the editor can suggest. Pure data: no files, no network, no AI.
  *
  * What is stored is the *format*, never someone else's picture or post: a name, where it comes from, who
- * it suits, the words that find it in a scraped feed, and a few short captions written for it. The editor
- * draws the caption itself in the common reel-meme layout (a caption strip over the footage), so nothing
- * here is copied from a meme page and every caption is ours to use. `{item}` is filled with what the
- * owner types (a product, a service); a caption that needs it is skipped when the blank is empty.
+ * it suits, the words that find it in a scraped feed, and a few short captions written for it. A caption
+ * goes onto the editor's caption-bar meme card (`meme-templates.ts`), drawn by us in the brand's colours,
+ * so nothing here is copied from a meme page and every caption is ours to use. `{item}` is filled with what
+ * the owner types (a product, a service), else the business name. A caption must fit a card blank
+ * (`FIELD_MAX_CHARS`, 60) with a 20-character blank; the tests check it.
  *
  * Edit freely: adding a format is one entry. Keep captions short, in everyday words, and free of
  * politics, religion, caste and anything about real people's looks (the tests check the length and that
@@ -40,8 +41,8 @@ export const MEME_FORMATS: MemeFormat[] = [
     keywords: ["hera pheri", "baburao", "babu bhaiya", "babu rao", "utha le re baba", "ye babu rao ka style"],
     fit: ["offer", "discount", "sale", "price", "shop", "store"],
     captions: {
-      en: ["Ye {item} ka style hai, Baburao!", "Other shops: full price. Us: Baburao style offer"],
-      hi: ["ये {item} का स्टाइल है, बाबू भैया!", "बाकी दुकानें: पूरा दाम। हम: बाबूराव स्टाइल ऑफर"],
+      en: ["Ye {item} ka style hai, Baburao!", "Other shops: full price. Us: Baburao style"],
+      hi: ["ये {item} का स्टाइल है, बाबू भैया!", "बाकी दुकानें: पूरा दाम। हम: बाबूराव स्टाइल"],
     },
   },
   {
@@ -52,8 +53,8 @@ export const MEME_FORMATS: MemeFormat[] = [
     keywords: ["paisa double", "25 din", "phir hera pheri", "double paisa", "get rich quick"],
     fit: ["save", "invest", "loan", "emi", "plan", "course", "property", "deal"],
     captions: {
-      en: ["Them: 25 din mein paisa double. Us: honest {item}, no tricks", "Not 25 days. Not double. Just an honest, fair deal"],
-      hi: ["वो: 25 दिन में पैसा डबल। हम: ईमानदार {item}, कोई चक्कर नहीं", "25 दिन नहीं, डबल नहीं। बस ईमानदार और सही डील"],
+      en: ["25 din mein paisa double? Us: honest {item}", "No double. Just a fair deal."],
+      hi: ["25 दिन में डबल? हम: ईमानदार {item}", "डबल नहीं, बस सही डील"],
     },
   },
   {
@@ -64,8 +65,8 @@ export const MEME_FORMATS: MemeFormat[] = [
     keywords: ["jethalal", "jetha", "gada electronics", "taarak mehta", "tmkoc", "babita ji", "champaklal"],
     fit: ["shop", "store", "customer", "stock", "new", "arrival", "order"],
     captions: {
-      en: ["Customer: kuch naya hai? Me: {item} abhi aaya hai", "Jethalal when a customer asks for {item}"],
-      hi: ["ग्राहक: कुछ नया आया? मैं: {item} अभी आया है", "जेठालाल जब कोई {item} माँगता है"],
+      en: ["Kuch naya hai? Me: {item} abhi aaya hai", "Jethalal when someone asks for {item}"],
+      hi: ["कुछ नया है? मैं: {item} अभी आया है", "जेठालाल जब कोई {item} माँगे"],
     },
   },
   {
@@ -76,8 +77,8 @@ export const MEME_FORMATS: MemeFormat[] = [
     keywords: ["rasode", "gopi bahu", "kokila", "saath nibhana", "rasoda"],
     fit: ["food", "kitchen", "chef", "recipe", "menu", "cook", "sweet", "cafe"],
     captions: {
-      en: ["Rasode mein kaun tha? The chef. Who made this {item}? Also the chef", "Kitchen mein kaun tha? Fresh {item}, that's who"],
-      hi: ["रसोड़े में कौन था? शेफ़। ये {item} किसने बनाया? शेफ़ ने", "किचन में कौन था? ताज़ा {item}, और कौन"],
+      en: ["Rasode mein kaun tha? The chef.", "Who made this {item}? Also the chef"],
+      hi: ["रसोड़े में कौन था? शेफ़।", "ये {item} किसने बनाया? शेफ़ ने"],
     },
   },
   {
@@ -88,8 +89,8 @@ export const MEME_FORMATS: MemeFormat[] = [
     keywords: ["kaleen bhaiya", "mirzapur", "munna bhaiya", "guddu pandit", "tripathi"],
     fit: ["quality", "trusted", "premium", "service"],
     captions: {
-      en: ["Slow and steady. Quality {item} takes its time", "Sab kuch time pe, quality ke saath"],
-      hi: ["धीरे-धीरे, पर बढ़िया। अच्छा {item} वक़्त लेता है", "सब कुछ टाइम पे, क्वालिटी के साथ"],
+      en: ["Quality {item} takes its time", "Sab kuch time pe, quality ke saath"],
+      hi: ["अच्छा {item} वक़्त लेता है", "सब कुछ टाइम पे, क्वालिटी के साथ"],
     },
   },
   {
@@ -100,8 +101,8 @@ export const MEME_FORMATS: MemeFormat[] = [
     keywords: ["sharma ji", "sharmaji", "sharma ji ka beta", "padosi ka beta", "parents comparison"],
     fit: ["marks", "result", "student", "gym", "fit", "skin", "glow", "coach"],
     captions: {
-      en: ["Sharma ji ka beta did {item}. Now it's your turn", "Be the Sharma ji ka beta of your street"],
-      hi: ["शर्मा जी के बेटे ने {item} कर लिया। अब तुम्हारी बारी", "अपनी गली के शर्मा जी के बेटे बनो"],
+      en: ["Sharma ji ka beta did {item}. Your turn", "Be the Sharma ji ka beta of your street"],
+      hi: ["शर्मा जी के बेटे ने {item} कर लिया", "अपनी गली के शर्मा जी के बेटे बनो"],
     },
   },
   {
@@ -112,8 +113,8 @@ export const MEME_FORMATS: MemeFormat[] = [
     keywords: ["all is well", "3 idiots", "rancho", "aal izz well", "three idiots", "chatur", "silencer"],
     fit: ["health", "care", "doctor", "treatment", "check", "clinic", "exam", "stress", "pain"],
     captions: {
-      en: ["Dil pe haath rakh, bol: all is well. Then book your {item}", "Aal izz well, once you've sorted your {item}"],
-      hi: ["दिल पे हाथ रख, बोल: ऑल इज़ वेल। फिर {item} बुक कर", "ऑल इज़ वेल, जब {item} हो जाए"],
+      en: ["Bol: all is well. Then book {item}", "Aal izz well, once {item} is sorted"],
+      hi: ["बोल: ऑल इज़ वेल। फिर {item} बुक कर", "ऑल इज़ वेल, जब {item} हो जाए"],
     },
   },
   {
@@ -124,8 +125,8 @@ export const MEME_FORMATS: MemeFormat[] = [
     keywords: ["munna bhai", "jaadu ki jhappi", "circuit", "mbbs", "lage raho"],
     fit: ["patient", "doctor", "care", "kind", "clinic", "checkup"],
     captions: {
-      en: ["Not every cure needs a jaadu ki jhappi. Some need {item}", "Kind words first, then {item}"],
-      hi: ["हर इलाज में जादू की झप्पी नहीं चलती, कभी {item} भी चाहिए", "पहले प्यार से बात, फिर {item}"],
+      en: ["Kind words first, then {item}", "Some cures need {item}, not a jhappi"],
+      hi: ["पहले प्यार से बात, फिर {item}", "कभी जादू की झप्पी नहीं, {item} चाहिए"],
     },
   },
   {
@@ -136,8 +137,8 @@ export const MEME_FORMATS: MemeFormat[] = [
     keywords: ["binod", "dekh raha hai", "vinod", "dekh rha hai binod"],
     fit: ["new", "launch", "offer", "arrival", "deal"],
     captions: {
-      en: ["Dekh raha hai Binod? Yeh {item} kitna sasta hai", "Binod is watching. {item} is back"],
-      hi: ["देख रहा है बिनोद? ये {item} कितना सस्ता है", "बिनोद देख रहा है। {item} वापस आ गया"],
+      en: ["Dekh raha hai Binod? {item} is back", "Binod, yeh {item} kitna sasta hai"],
+      hi: ["देख रहा है बिनोद? {item} वापस आ गया", "बिनोद, ये {item} कितना सस्ता है"],
     },
   },
   {
@@ -160,8 +161,8 @@ export const MEME_FORMATS: MemeFormat[] = [
     keywords: ["mere paas maa hai", "mere paas", "deewar", "deewaar", "mere pass"],
     fit: ["own", "have", "collection", "stock", "home", "flat"],
     captions: {
-      en: ["Unke paas gaadi hai, bungla hai. Mere paas {item} hai", "Mere paas {item} hai. Tumhare paas?"],
-      hi: ["उनके पास गाड़ी है, बंगला है। मेरे पास {item} है", "मेरे पास {item} है। तुम्हारे पास?"],
+      en: ["Unke paas gaadi hai. Mere paas {item} hai", "Mere paas {item} hai. Tumhare paas?"],
+      hi: ["उनके पास गाड़ी है। मेरे पास {item} है", "मेरे पास {item} है। तुम्हारे पास?"],
     },
   },
   {
@@ -172,8 +173,8 @@ export const MEME_FORMATS: MemeFormat[] = [
     keywords: ["shark tank", "i'm out", "im out", "deal", "ashneer", "anupam", "peyush", "namita", "aman gupta"],
     fit: ["business", "startup", "price", "offer", "margin", "deal", "loan"],
     captions: {
-      en: ["Shark: what's the price? Us: {item}. Shark: deal!", "Other prices: I'm out. Ours: deal"],
-      hi: ["शार्क: दाम क्या है? हम: {item}। शार्क: डील!", "बाकी दाम: मैं आउट। हमारा: डील"],
+      en: ["Price? {item}. Shark: deal!", "Other prices: I'm out. Ours: deal"],
+      hi: ["दाम? {item}। शार्क: डील!", "बाकी दाम: मैं आउट। हमारा: डील"],
     },
   },
   {
@@ -184,8 +185,8 @@ export const MEME_FORMATS: MemeFormat[] = [
     keywords: ["main apni favourite", "jab we met", "geet", "apni favourite hoon"],
     fit: ["glow", "self", "care", "look", "skin", "hair", "gym", "style"],
     captions: {
-      en: ["Main apni favourite hoon. {item} day, obviously", "Self care is {item}. Main apni favourite hoon"],
-      hi: ["मैं अपनी फेवरेट हूँ। आज {item} का दिन", "सेल्फ़ केयर यानी {item}। मैं अपनी फेवरेट हूँ"],
+      en: ["Main apni favourite hoon. {item} day!", "Self care is {item}. Apni favourite hoon"],
+      hi: ["मैं अपनी फेवरेट हूँ। आज {item}!", "सेल्फ़ केयर यानी {item}"],
     },
   },
   {
@@ -196,8 +197,8 @@ export const MEME_FORMATS: MemeFormat[] = [
     keywords: ["sattar minute", "70 minute", "chak de", "kabir khan", "seventy minutes"],
     fit: ["train", "workout", "gym", "batch", "class", "practice", "coach"],
     captions: {
-      en: ["Tumhare paas sattar minute hain. {item} shuru karo", "Sattar minute, {item}, no excuses"],
-      hi: ["तुम्हारे पास सत्तर मिनट हैं। {item} शुरू करो", "सत्तर मिनट, {item}, कोई बहाना नहीं"],
+      en: ["Sattar minute hain. {item} shuru karo", "Sattar minute, {item}, no excuses"],
+      hi: ["सत्तर मिनट हैं। {item} शुरू करो", "सत्तर मिनट, {item}, कोई बहाना नहीं"],
     },
   },
   {
@@ -208,8 +209,8 @@ export const MEME_FORMATS: MemeFormat[] = [
     keywords: ["dhoni", "finisher", "helicopter shot", "thala", "msd", "kohli", "chase master"],
     fit: ["last", "deadline", "ends", "final", "goal", "target"],
     captions: {
-      en: ["Last day for {item}? Finisher mode on", "Chase done. {item} sorted, Dhoni style"],
-      hi: ["{item} का आख़िरी दिन? फ़िनिशर मोड ऑन", "चेज़ पूरा। {item} हो गया, धोनी स्टाइल"],
+      en: ["Last day for {item}? Finisher mode on", "{item} sorted, Dhoni style"],
+      hi: ["{item} का आख़िरी दिन? फ़िनिशर मोड ऑन", "{item} हो गया, धोनी स्टाइल"],
     },
   },
   {
@@ -220,8 +221,8 @@ export const MEME_FORMATS: MemeFormat[] = [
     keywords: ["ja simran", "ddlj", "dilwale dulhania", "simran", "palat", "raj"],
     fit: ["life", "treat", "weekend", "try", "enjoy"],
     captions: {
-      en: ["Ja Simran, ja. Try the {item}, jee le apni zindagi", "Palat. If you looked back, {item} is yours"],
-      hi: ["जा सिमरन जा, {item} चख ले, जी ले अपनी ज़िंदगी", "पलट। पलटी तो {item} तेरा"],
+      en: ["Ja Simran, ja. Try the {item}", "Palat. If you looked back, {item} is yours"],
+      hi: ["जा सिमरन जा, {item} चख ले", "पलट। पलटी तो {item} तेरा"],
     },
   },
   {
@@ -233,7 +234,7 @@ export const MEME_FORMATS: MemeFormat[] = [
     fit: ["tea", "chai", "morning", "break", "snack", "cafe"],
     captions: {
       en: ["Chai pe charcha: why {item} is worth it", "Chai ready. {item} ready. What else?"],
-      hi: ["चाय पे चर्चा: {item} क्यों ज़रूरी है", "चाय तैयार। {item} तैयार। और क्या चाहिए?"],
+      hi: ["चाय पे चर्चा: {item} क्यों ज़रूरी है", "चाय तैयार। {item} तैयार। और क्या?"],
     },
   },
   {
@@ -244,8 +245,8 @@ export const MEME_FORMATS: MemeFormat[] = [
     keywords: ["monday", "weekend", "friday", "salary", "month end", "payday", "emi", "office"],
     fit: ["weekend", "salary", "offer", "sale"],
     captions: {
-      en: ["Salary day: aaj {item} pakka", "Month end: me. Salary day: me with {item}"],
-      hi: ["सैलरी डे: आज {item} पक्का", "महीने का आख़िर: मैं। सैलरी डे: मैं और {item}"],
+      en: ["Salary day: aaj {item} pakka", "Month end: me. Salary day: me + {item}"],
+      hi: ["सैलरी डे: आज {item} पक्का", "महीने का आख़िर: मैं। सैलरी: मैं और {item}"],
     },
   },
 ];

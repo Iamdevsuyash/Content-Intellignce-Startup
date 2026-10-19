@@ -113,7 +113,8 @@ export function thumbCount(widthPx: number): number {
 
 /** `0:08.4` style time for the selection bar. */
 export function formatTime(sec: number): string {
-  const s = Math.max(0, sec);
-  const whole = Math.floor(s);
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}.${Math.floor((s - whole) * 10)}`;
+  // Counted in whole tenths, so 11.2 (stored as 11.1999…) reads 0:11.2.
+  const tenths = Math.round(Math.max(0, sec) * 10);
+  const whole = Math.floor(tenths / 10);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}.${tenths % 10}`;
 }

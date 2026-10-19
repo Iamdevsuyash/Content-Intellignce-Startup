@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Status | **Built**: phases 1, 2, 2b, 2c and 3a shipped; 3b not started |
+| Status | **Built**: phases 1, 2, 2b, 2c, 3a and 3b shipped; 3c (editable output) not started |
 | Lane | C Generation |
 | Flag | none (core of `main`); *Short video* is hidden when no renderer is available |
-| Updated | 2026-10-17 |
+| Updated | 2026-10-19 |
 | Related | [GENERATION_PIPELINE](GENERATION_PIPELINE.md) · [VIDEO_EDITOR](VIDEO_EDITOR.md) · [ARCHITECTURE](../reference/ARCHITECTURE.md) · [research/GENERATION_TOOLING](../research/GENERATION_TOOLING.md) · [TESTING](../guides/TESTING.md) (suites `video-*`, `voiceover`, `music`, `frame-review`) |
 
 ## Goal
@@ -23,7 +23,8 @@ branded 15–30 second social-media video**, as an asset-first vertical video on
 | 2c | Vision review of composed frames (warn-only) | ✅ 2026-10-12 |
 | 3a | The business's own video clips as scenes | ✅ 2026-10-12 |
 | — | Doctor identity and AI mark as timeline layers | ✅ 2026-10-14 |
-| 3b | AI clip for one hero shot; Canva or Creatomate adapter for editable output; more transitions and text animations | not started |
+| 3b | AI clip for one hero shot behind `src/lib/ai/video` (Veo adapter, offline mock; opt-in per video) | ✅ 2026-10-19, Veo unverified live |
+| 3c | Canva or Creatomate adapter for editable output; more transitions and text animations | not started (Canva is off for now) |
 
 The manual editor for the owner's own footage is a separate plan: [VIDEO_EDITOR](VIDEO_EDITOR.md).
 
@@ -281,13 +282,28 @@ quota was used up. That run was delivered silent with the QC warning, as designe
   screen, its last frame is held, the next scene is a picture, a missing file falls back to the
   still, and a whole video opens with a chosen clip).
 
-### Phase 3b — AI hero clip and editable output (not started)
-- An AI clip for one hero shot behind a video-generation abstraction (~$0.50 per clip).
-- A Canva or Creatomate adapter for editable output; more transitions and text animations.
+### ✅ Phase 3b — AI hero clip (2026-10-19)
+- **Abstraction:** `src/lib/ai/video` (`provideHeroClip`), modelled on music: a provider interface, a Veo adapter
+  (Gemini API image-to-video, long-running operation) and an offline `mock` (a push-in made with ffmpeg).
+  Nothing outside a provider knows prompts, polling or formats.
+- **Opt-in twice:** the server names `VIDEO_CLIP_PROVIDER` (a key alone never enables it) and the request sets
+  `heroClip` (`POST /api/generations`, videos only). Cost is added to the scene's `costUsd`.
+- **Where:** the `image_generation` stage animates the opening scene's finished picture and stores the clip beside
+  it (`SceneImage.heroClip`). Composition passes it to the renderer as the scene's existing `TimelineClip`, so
+  ffmpeg and Shotstack needed no change and the picture stands in if a renderer cannot open the clip.
+- **Failure is quiet:** one attempt (a started clip is billed); on any failure, or when the picture is only the
+  offline placeholder, the scene keeps its picture and camera motion and `heroClipError` says why.
+- Not done: a generator toggle (the generator is another lane; API only for now), a vision check of the clip, a
+  live Veo run, and cost limits per workspace.
+- Tests: `tests/video-hero-clip.test.ts`.
+
+### Phase 3c — editable output (not started)
+- A Canva or Creatomate adapter for editable output (Canva is off for now); more transitions and text animations.
 
 ## Open work
 
-- **Phase 3b** as above (an AI clip costs about $0.50 each).
+- **Phase 3b follow-ups:** a toggle in the generator, a vision check of the clip, a live Veo run (about $0.50 each)
+  and a per-workspace spend limit. **Phase 3c** (editable output) as above.
 - **Hosting:** Vercel has no ffmpeg. Use Shotstack, or bundle a static ffmpeg (`ffmpeg-static` with
   `outputFileTracingIncludes`; not done, not tested).
 - **Shotstack is not verified live:** the clip instructions and the facts layers are unit-tested only.

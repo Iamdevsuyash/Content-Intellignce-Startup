@@ -47,6 +47,14 @@ The trend data jobs (`trends:seed-events`, `trends:backfill-locations`, `trends:
 - Send rules: consent required, opted-out never messaged, cooldown per kind across channels, compliance check, every attempt (blocked and failed included) recorded with `whatsapp-api`, failed attempts do not hold the cooldown, a pending send does, templates, workspace isolation, phase 0 unchanged.
 - Webhook events: late callbacks ignored, failed delivery recorded, STOP opts the number out in every workspace.
 
+### WhatsApp marketing (`tests/whatsapp-*.test.ts`, 139 tests, all offline; nothing has talked to the live Meta API)
+- **`whatsapp-domain` (27)**: consent matrix and one-message-per-phone selection, audience tags, consent never inferred or downgraded, whole-message opt-out words, template variable resolution and sanitising, media URL rules, contact and CSV validation with line-level errors and duplicates, forward-only delivery status, failure classification (what is safe to retry), backoff, cost estimates only from a configured rate.
+- **`whatsapp-store` (20)**: tenant isolation of every store method (contacts, templates, campaigns, recipients, account, audit), the same number in two workspaces, opt-out scoped to one workspace, a phone number connectable to one workspace, exclusive claiming under concurrent workers, compare-and-set updates, stale `sending` recovery, stats from recipient rows only.
+- **`whatsapp-cloud` (27)**: Meta payload and URL shapes against stubbed `fetch`, bearer token never in URLs or error messages, `appsecret_proof`, error mapping to transient / permanent / unknown, template listing by cursor (never following `paging.next`), the offline mock, configuration, encrypted token round-trip and workspace binding, the connection service (nothing saved when Meta rejects the token, expired token marks the account invalid).
+- **`whatsapp-campaigns` (34)**: draft validation, preview and estimate, launch queues without sending, ineligible contacts recorded as skipped with reasons, double launch launches once, exactly-once sending with two workers, bounded batches, opt-out between queue and send honoured, retries with backoff then success or give-up, permanent and unknown failures never retried, crashed-worker rows never re-sent, expired token pauses and resume continues, cancel, scheduled start, workspace-scoped runs.
+- **`whatsapp-webhook` (19)**: signature and handshake, Meta payload parsing, out-of-order and duplicate callbacks, concurrent callbacks, pricing capture, failed-after-delivered ignored, STOP scoped to the receiving workspace, and the public route handler (bad signature changes nothing, valid one applies, 404 when off).
+- **`whatsapp-contacts` (12)**: contact service, audited consent changes, tenant scoping, CSV dry run and real import.
+
 ### `tests/ai-layer.test.ts`
 - No configuration â†’ mock provider; keys auto-detect the provider; per-request overrides win.
 - Comma-separated key pools round-robin and a 429 puts the failing key into cooldown.
@@ -94,6 +102,9 @@ Video voiceover: WAV parse/write, silence trimming, placement and levelling to â
 ### `tests/image-review.test.ts`
 Vision review in the image-generation stage: an image with lettering is redrawn with a corrected prompt and the passing one kept, the best of `MAX_IMAGE_ATTEMPTS` kept when every image has problems, the first image kept unreviewed when no model can look at it, positive fixes added for what the review found, and long prose fields clamped at a word boundary instead of rejected.
 
+### `tests/video-hero-clip.test.ts`
+AI hero clip: config (off unless a provider is named, a key alone does not enable it), the Veo request, polling and download against a stubbed `fetch`, refused and failed clips, no retry (a retry would bill twice), the offline mock, and whole offline videos that animate only the opening scene, make no clip unless asked, and keep the picture with a reason when the provider fails (rendering tests skip without ffmpeg).
+
 ### `tests/music.test.ts`
 Background music: loop, level, fade and duck maths (the music drops ~14 dB under a spoken line and recovers between lines), the ElevenLabs request and raw-PCM reading (mono and stereo), the per-tone track cache, error and retry paths, the offline mock, and whole offline videos with music, with it off and with a failing provider (rendering tests skip without ffmpeg).
 
@@ -115,12 +126,12 @@ Clips as scenes: which uploads can play and how they rank, the ffmpeg and Shotst
 ### `tests/frame-review.test.ts`
 Vision review of composed frames: one request for all frames, scene stills (overlay over picture), findings becoming quality-check warnings (never failures), no review without a vision model, and whole offline posts and videos with a stubbed vision model.
 
-### `tests/editor-memes.test.ts` (39 tests, offline)
+### `tests/editor-meme-trends.test.ts` (34 tests, offline)
 - Catalogue: unique ids, English and Hindi captions that fit the 120-character limit with a long blank, every industry has at least three formats.
 - Scraping (fake `fetch`): Atom parsing keeps only title, link and rank and drops threads, junk and foreign links; spaced per-community requests; a 429 keeps what was read and stops asking; a dead community is skipped and not retried; the cache serves for 3 h, shares one request between concurrent callers, backs off after a 429, serves the last good result on failure and makes no request when `EDITOR_MEMES_SCRAPE_DISABLED=true`.
 - Safety: political, abusive and tragic titles are dropped before they are kept; whole-word matching (`emi` is not found in `feminist`).
 - Ranking: industry fit beats generic, specific beats broad, a hot post lifts its format with the post as evidence, heat is capped, the owner's words count, the same input gives the same list, captions come in the business's language with the blank filled (business name, then a neutral word, never an invented product).
-- Plan and drawing: `setMeme` places one meme after the hook, replaces rather than adds, survives a cut, stays valid; the caption strip is a white strip in the upper part of a 1080x1920 transparent frame, grows with the text and draws Hindi; a real ffmpeg render shows the strip only during its seconds (skipped without ffmpeg).
+- On the card: every caption in both languages becomes a valid meme on the `caption-bar` card and keeps the plan valid, an empty caption makes no meme, a third meme is refused.
 - Live check, not part of `npm test`: `npx tsx scripts/memes-live.ts` reads the real feeds once and prints the suggestions for four kinds of business.
 
 ### `tests/trend-sources.test.ts`, `tests/trend-ingest.test.ts`, `tests/trend-match.test.ts`

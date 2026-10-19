@@ -21,7 +21,7 @@ Business Context → Content Intelligence → Recommendation → Content Creatio
 | **Brand Assets** (`/assets`) | Done. Upload logos and real photos (PNG/JPEG/WebP, up to 8 MB) with type, description and tags; private Supabase Storage or local disk |
 | **Content Ideas** (`/ideas`) | Done. Trend-backed and AI-recommended ideas; a background trend fetcher (Google Trends RSS, GDELT news, Calendarific holidays) adds **Live** trends matched to each business |
 | **AI Generator** (`/generator`, home after sign-in) | **Image posts** (1080×1350) and **short videos** (15–30 s, 1080×1920) with a voiceover and WebVTT subtitles. Also the Reel script and Optimize tools |
-| **Video Studio** (`/editor`) | In progress. Cut and polish the owner's own videos and photos (light, transitions, hook and follow-up cards) and export an MP4 on ffmpeg; tips strip, memes and polish still to build ([plan](docs/plans/VIDEO_EDITOR.md)) |
+| **Video Studio** (`/editor`) | In progress. Cut and polish the owner's own videos and photos (light, transitions, hook and follow-up cards) and export an MP4 on ffmpeg; a rule-based tips strip and meme cards as image posts are built; meme captions, memes in the video and polish still to build ([plan](docs/plans/VIDEO_EDITOR.md)) |
 
 How a post or video is made: **script → storyboard → asset selection → image generation → composition → quality check**. The business's own photos are preferred; missing pictures are drawn by an image model and checked by a vision review; text is typeset by Sitare in the brand fonts (the image model never writes text); quality-check failures go back to the stage that caused them. Every change makes a new version, and a single scene's words can be changed without paying for new pictures.
 
@@ -37,7 +37,9 @@ How a post or video is made: **script → storyboard → asset selection → ima
 **Next**
 - Prove publishing live: run the Ayrshare adapter against a real account and try the Publish panel in a browser; direct Instagram/YouTube adapters; calibrate the predictor from outcomes.
 
-**Optional modules** — Patient Follow-ups, publishing and the performance sync are built on `main` but off for the MVP (flags `retention`, `publishing`, `performance` in `src/lib/features.ts`). Overview dashboard, Analytics, Predict Performance, Competitors, Content Calendar and AI Strategist are kept off `main`: each lives on its own `feature/*` branch behind a flag and merges back cleanly; see [docs/MVP_SCOPE.md](docs/MVP_SCOPE.md).
+**MVP WhatsApp modules** — Patient Follow-ups and WhatsApp Campaigns are part of the MVP (flags `retention` and `whatsappMarketing`, both on in `src/lib/features.ts`).
+
+**Optional modules** — publishing and the performance sync are built on `main` but off for the MVP (flags `publishing`, `performance`). Overview dashboard, Analytics, Predict Performance, Competitors, Content Calendar and AI Strategist are kept off `main`: each lives on its own `feature/*` branch behind a flag and merges back cleanly; see [docs/MVP_SCOPE.md](docs/MVP_SCOPE.md).
 
 **From `feature/live-trend-pipeline`** (merged 2026-10-18) — local trends for Content Ideas: a confirmed service area per business (PIN code → state, city, customer languages, set in onboarding and Settings), and the festival calendar, local weather, state-level search trends and source health added to the trend fetcher (`src/lib/trends`). The same branch brought the Business Co-worker, Customers / Patients with a private portal and assistant, Appointments, Stock & Margins and Starter / Growth / Pro plans, all off for the MVP (flags `coworker`, `customers`, `appointments`, `stock`, `plans`), a Hugging Face image provider and a local sign-in for development without Supabase.
 

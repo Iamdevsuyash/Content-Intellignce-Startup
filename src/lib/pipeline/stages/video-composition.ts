@@ -268,5 +268,7 @@ async function loadSceneMedia(workspace: Workspace, images: ImageGenerationOutpu
       return { picture: poster, clip: { storagePath: asset.storagePath, durationSec: asset.durationSec, trimStartSec: 0 } };
     }
   }
+  // An AI clip made for this scene plays over the picture it was made from (which stands in if a renderer cannot open it).
+  if (chosen?.heroClip) return { picture: await loadSceneImage(workspace, images, sceneId), clip: { storagePath: chosen.heroClip.storagePath, durationSec: chosen.heroClip.durationSec, trimStartSec: 0 } };
   return { picture: await loadSceneImage(workspace, images, sceneId), clip: null };
 }

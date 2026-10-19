@@ -1,11 +1,11 @@
 # Sitare — Feature Reference
 
-> **MVP scope:** `main` ships `/onboarding`, `/settings`, `/assets`, `/ideas`, `/generator` and `/editor`. `/retention`
-> and publishing are built on `main` but off behind their flags, and so are `/coworker`, `/customers`, `/appointments`,
+> **MVP scope:** `main` ships `/onboarding`, `/settings`, `/assets`, `/ideas`, `/generator`, `/editor`, `/retention` and `/whatsapp`.
+> Publishing is built on `main` but off behind its flag, and so are `/coworker`, `/customers`, `/appointments`,
 > `/stock` and `/plan` (flags `coworker`, `customers`, `appointments`, `stock`, `plans`; inside them, access also
 > depends on the plan, `src/lib/plans.ts`). The Overview, Analytics, Predict, Competitors, Calendar and Strategist routes below live on
 > `feature/*` branches; see [MVP_SCOPE.md](../MVP_SCOPE.md).
-> Retention and the video editor are described in their plans ([RETENTION](../plans/RETENTION.md), [VIDEO_EDITOR](../plans/VIDEO_EDITOR.md)), not in this page.
+> Retention, WhatsApp campaigns and the video editor are described in their plans ([RETENTION](../plans/RETENTION.md), [WHATSAPP_MARKETING](../plans/WHATSAPP_MARKETING.md), [VIDEO_EDITOR](../plans/VIDEO_EDITOR.md)), not in this page.
 
 Route-by-route description of what was built, the data it uses, and the AI endpoints it calls. All routes work in Demo Mode without a database or API key.
 

@@ -330,6 +330,20 @@ export const sceneImageSchema = z.object({
   attempts: z.number().int().positive().default(1),
   /** Vision review of the kept image; absent for business photos, the mock, or when no model could look. */
   review: imageReviewSchema.extend({ passed: z.boolean() }).optional(),
+  /** An AI clip that animates this picture (the opening scene of a video that asked for one); the picture stays as its stand-in. */
+  heroClip: z
+    .object({
+      storagePath: z.string(),
+      durationSec: z.number().positive(),
+      provider: z.string(),
+      model: z.string(),
+      mock: z.boolean(),
+      costUsd: z.number().default(0),
+      licence: z.string(),
+    })
+    .optional(),
+  /** Why a requested clip was not made (the scene keeps its picture and camera motion). */
+  heroClipError: z.string().optional(),
 });
 export type SceneImage = z.infer<typeof sceneImageSchema>;
 

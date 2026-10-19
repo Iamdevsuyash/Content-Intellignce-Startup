@@ -31,7 +31,7 @@ const PANEL_ALPHA = 0.86;
 
 type Role = keyof typeof SIZES;
 
-async function fontFor(text: string, family: string, weight: FontWeight) {
+export async function fontFor(text: string, family: string, weight: FontWeight) {
   const script = complexScriptFamily(text);
   const name = script ?? family;
   const file = await loadFontFile(name, weight);
@@ -77,31 +77,6 @@ export async function drawOverlayCard(card: CardText, kind: OverlayKind, brand: 
 
   const png = await sharp({ create: { width: W, height: H, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
     .composite(layers)
-    .png()
-    .toBuffer();
-  return { bytes: new Uint8Array(png), mimeType: "image/png", width: W, height: H };
-}
-
-const MEME = { top: HOOK_TOP, padX: 44, padY: 30, fontSize: 60, lineHeight: 1.12, ink: "#111111", paper: "#ffffff" } as const;
-
-/**
- * A meme caption in the common reel-meme layout: black bold words on a white strip across the upper
- * part of the frame, drawn by us (no borrowed picture). The strip is opaque so the words read over any
- * footage. Server-only, like `drawOverlayCard`.
- */
-export async function drawMemeCard(text: string, brand: Pick<BrandProfile, "headingFont">): Promise<TimelineImage> {
-  const { width: W, height: H } = VIDEO_SIZE;
-  const stripW = W - 2 * MARGIN_X;
-  const textW = stripW - 2 * MEME.padX;
-  const font = await fontFor(text, brand.headingFont, 700);
-  const words = await renderShapedText({ ...font, text, fontSize: MEME.fontSize, lineHeight: MEME.lineHeight, width: textW, align: "center", color: MEME.ink });
-  const stripH = words.height + 2 * MEME.padY;
-  const strip = `<svg xmlns="http://www.w3.org/2000/svg" width="${stripW}" height="${stripH}"><rect width="${stripW}" height="${stripH}" rx="22" fill="${MEME.paper}"/></svg>`;
-  const png = await sharp({ create: { width: W, height: H, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
-    .composite([
-      { input: Buffer.from(strip), left: MARGIN_X, top: MEME.top },
-      { input: words.png, left: MARGIN_X + MEME.padX, top: MEME.top + MEME.padY },
-    ])
     .png()
     .toBuffer();
   return { bytes: new Uint8Array(png), mimeType: "image/png", width: W, height: H };

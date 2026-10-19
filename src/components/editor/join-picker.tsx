@@ -24,11 +24,13 @@ interface JoinPickerProps {
   /** 1-based number of the part this join starts. */
   part: number;
   disabled?: boolean;
+  /** Just the chip, without the line it sits on between two parts in a list. */
+  plain?: boolean;
   onPlan: (plan: EditPlan) => void;
 }
 
 /** The chip between two parts: shows how the later part begins and lets the user pick a transition. */
-export function JoinPicker({ plan, segmentId, part, disabled, onPlan }: JoinPickerProps) {
+export function JoinPicker({ plan, segmentId, part, disabled, plain, onPlan }: JoinPickerProps) {
   const t = useT();
   const join = plan.segments.find((s) => s.id === segmentId)?.transitionIn;
   const kind: TransitionKind = join?.kind ?? "cut";
@@ -38,8 +40,8 @@ export function JoinPicker({ plan, segmentId, part, disabled, onPlan }: JoinPick
   const name = kind === "cut" ? t(label) : `${t(label)} · ${length} s`;
 
   return (
-    <div className="relative flex justify-center py-0.5">
-      <span aria-hidden className="absolute inset-x-8 top-1/2 h-px bg-border" />
+    <div className={cn("relative flex", plain ? "" : "justify-center py-0.5")}>
+      {!plain && <span aria-hidden className="absolute inset-x-8 top-1/2 h-px bg-border" />}
       <Popover>
         <PopoverTrigger asChild>
           <button

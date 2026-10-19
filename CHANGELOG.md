@@ -1,8 +1,12 @@
 # Changelog
 
-## Unreleased — `feature/editor-memes` (2026-10-19)
+## Unreleased — `feature/editor-memes`
 
-- **Video Studio memes** (Memes tab, `GET /api/editor/memes`): famous Indian meme formats ranked for the business's industry, the owner's own words and what is hot on Indian meme pages this week (titles read from public Reddit feeds, cached per community, safety-filtered, shown with a link). Captions in English and Hindi are drawn by us in a white strip over the footage and placed on the finished video; no picture or text is copied from a post. `EDITOR_MEMES_SCRAPE_DISABLED=true` turns the scraping off. Live check: `npx tsx scripts/memes-live.ts`.
+- **Famous Indian memes in the Video Studio** (Memes tab, `GET /api/editor/memes`): 18 famous Indian meme formats ranked for the business's industry, the owner's own words and what is hot on Indian meme pages this week (titles read from public Reddit feeds, cached per community, safety-filtered, shown with a link). One tap adds a ready caption (English or Hindi) to the video on the existing caption-bar meme card; no picture or text is copied from a post. `EDITOR_MEMES_SCRAPE_DISABLED=true` turns the scraping off. Live check: `npx tsx scripts/memes-live.ts`.
+
+## Unreleased — retention and WhatsApp campaigns join the MVP
+
+- Patient Follow-ups (`/retention`) and WhatsApp Campaigns (`/whatsapp`) are part of the MVP: flags `retention` and `whatsappMarketing` are now on. MVP_SCOPE, CLAUDE.md, README, USER_GUIDE and FEATURES updated to match. Campaigns have only run against the offline mock, never live Meta.
 
 ## Unreleased — `feature/live-trend-pipeline` merged with `main` (2026-10-18)
 
@@ -10,6 +14,7 @@
 - The Business Co-worker, Customers / Patients and portal, Appointments, Stock & Margins and plans are merged behind flags that are off (`coworker`, `customers`, `appointments`, `stock`, `plans`). Every workspace stays on the `starter` plan until billing exists.
 - Hugging Face Space image provider; local email/password sign-in for development without Supabase (never on in production with Supabase configured).
 - Merged with `main`'s docs layout and split Prisma schema: `CoworkerBrief` and the trend models in `prisma/schema/intelligence.prisma`; customers, assistant, stock and appointments in a new `prisma/schema/operations.prisma`; `Workspace.plan` in `business.prisma`.
+- **WhatsApp marketing campaigns** (flag `whatsappMarketing`, branch `feature/whatsapp-marketing`): connect a WhatsApp Business Account through the Meta Cloud API, sync approved templates, manage contacts with recorded consent and opt-out, build, preview, schedule and send campaigns through a batched, retry-safe queue, and see delivery results from signed Meta webhooks. Multi-tenant, no plan quotas, offline `mock` mode for development. Never run against live Meta; see docs/WHATSAPP_MARKETING.md.
 
 ## 0.5.0 — 2026-10-07
 

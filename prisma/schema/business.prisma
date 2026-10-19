@@ -57,6 +57,12 @@ model Workspace {
   products         Product[]
   supplierQuotes   SupplierQuote[]
   appointments     Appointment[]
+
+  waAccount         WaAccount?
+  waContacts        WaContact[]
+  waTemplates       WaTemplate[]
+  waCampaigns       WaCampaign[]
+  waAuditLogs       WaAuditLog[]
 }
 
 enum WorkspaceRole {

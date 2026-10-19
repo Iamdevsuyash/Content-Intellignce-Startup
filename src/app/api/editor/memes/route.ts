@@ -2,7 +2,8 @@ import { z } from "zod";
 import { ApiError, fail, ok, resolveWorkspaceFromRequest } from "@/lib/api";
 import { getRepository } from "@/lib/data";
 import { suggestMemes } from "@/lib/editor/memes/service";
-import { editContextSchema, FIELD_MAX_CHARS } from "@/lib/editor/types";
+import { MEME_ITEM_MAX } from "@/lib/editor/memes/recommend";
+import { editContextSchema } from "@/lib/editor/types";
 import { FEATURES } from "@/lib/features";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +14,7 @@ const querySchema = z.object({
   description: editContextSchema.shape.description,
   /** Comma-separated, like the upload form. */
   tags: z.string().max(400).default(""),
-  item: z.string().trim().max(FIELD_MAX_CHARS).default(""),
+  item: z.string().trim().max(MEME_ITEM_MAX).default(""),
 });
 
 /** Meme formats that suit this business, ranked, with captions ready to use. Read-only. See docs/plans/VIDEO_EDITOR.md. */

@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { z } from "zod";
+import { describeVideoClipConfig } from "@/lib/ai/video";
 import { resolveAIOverrides } from "@/lib/ai/workspace-secrets";
 import { ApiError, fail, ok, parseBody, resolveWorkspaceFromRequest } from "@/lib/api";
 import { getRepository } from "@/lib/data";
@@ -24,6 +25,8 @@ const createSchema = z.object({
   assetIds: z.array(z.string().min(1)).max(5).optional(),
   /** The workspace's trend the post was started from (Content Ideas); its details are read from the database. */
   trendId: z.string().min(1).max(100).optional(),
+  /** Videos only: bring the opening scene to life with an AI clip (paid; off unless the server has a clip provider). */
+  heroClip: z.boolean().optional(),
 });
 
 /** Generation history for the workspace, newest first. */
@@ -51,6 +54,10 @@ export async function POST(req: Request) {
     if (format === "video") {
       const renderer = await describeVideoRenderer();
       if (!renderer.available) throw new ApiError(`Videos can't be made on this server yet. ${renderer.reason}`, 503);
+    }
+    if (fields.heroClip) {
+      if (format !== "video") throw new ApiError("An AI clip is only for videos.");
+      if (!describeVideoClipConfig().enabled) throw new ApiError("AI clips are not set up on this server.", 503);
     }
     if (fields.assetIds?.length) {
       const owned = await Promise.all(fields.assetIds.map((id) => repo.getAsset(workspaceId, id)));

@@ -21,6 +21,8 @@ const KEY_ENV = {
   social: "SOCIAL_TOKEN_KEY",
   /** Workspace AI provider keys (`WorkspaceAiSecret`). */
   ai: "AI_SECRETS_KEY",
+  /** WhatsApp Business access tokens (`WaAccount`). */
+  whatsapp: "WHATSAPP_TOKEN_KEY",
 } as const;
 
 export type SecretPurpose = keyof typeof KEY_ENV;

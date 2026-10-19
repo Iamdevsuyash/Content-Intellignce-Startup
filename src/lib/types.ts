@@ -305,6 +305,8 @@ export interface GenerationInput {
   excludeAssetIds?: string[];
   /** The trend the post was started from (Content Ideas). A snapshot, so later versions keep it. */
   trend?: TrendBrief;
+  /** Videos only: animate the opening scene with an AI clip (costs about $0.50; needs `VIDEO_CLIP_PROVIDER`). */
+  heroClip?: boolean;
 }
 
 /** What the generation stages need to know about a trend; built on the server from the workspace's own Trend row. */
