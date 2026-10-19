@@ -6,19 +6,24 @@ import { Reveal } from "./reveal";
 
 const PROOF = ["landing.proof.p1", "landing.proof.p2", "landing.proof.p3", "landing.proof.p4"] as const;
 
+/** Scrolling strip of promises under the hero; it pauses for people who prefer reduced motion. */
 export async function ProofStrip() {
   const { t } = await getT();
+  const row = (suffix: string) => (
+    <ul className="flex shrink-0 items-center gap-10 pr-10" aria-hidden={suffix === "dup"}>
+      {PROOF.map((p) => (
+        <li key={`${p}${suffix}`} className="flex items-center gap-3 whitespace-nowrap text-sm font-semibold text-muted-foreground sm:text-base">
+          <span className="size-2 rounded-full bg-primary" aria-hidden />
+          {t(p)}
+        </li>
+      ))}
+    </ul>
+  );
   return (
-    <section className="border-y border-border bg-surface py-8">
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <ul className="grid gap-3 text-center text-sm text-muted-foreground sm:grid-cols-2 lg:grid-cols-4">
-          {PROOF.map((p) => (
-            <li key={p} className="flex items-center justify-center gap-2">
-              <span className="size-1.5 rounded-full bg-primary" aria-hidden />
-              {t(p)}
-            </li>
-          ))}
-        </ul>
+    <section className="overflow-hidden border-y border-border bg-surface py-6">
+      <div className="animate-marquee flex w-max [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
+        {row("a")}
+        {row("dup")}
       </div>
     </section>
   );
@@ -27,23 +32,22 @@ export async function ProofStrip() {
 export async function FinalCta() {
   const { t } = await getT();
   return (
-    <section className="py-20 sm:py-28">
+    <section id="start" className="scroll-mt-20 py-20 sm:py-28">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <Reveal>
-          <div className="relative overflow-hidden rounded-2xl border border-border bg-card px-6 py-14 text-center sm:px-12">
-            <div className="grid-bg pointer-events-none absolute inset-0 opacity-60 [mask-image:radial-gradient(ellipse_60%_80%_at_50%_50%,black,transparent)]" aria-hidden />
-            <div className="pointer-events-none absolute left-1/2 top-1/2 h-48 w-96 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/20 blur-[90px]" aria-hidden />
+          <div className="relative overflow-hidden rounded-[2rem] border border-border bg-card px-6 py-16 text-center shadow-[0_1px_2px_rgb(0_0_0/0.03),0_24px_60px_-24px_rgb(0_0_0/0.35)] sm:px-12">
+            <div className="pointer-events-none absolute left-1/2 top-1/2 h-56 w-[28rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/20 blur-[100px]" aria-hidden />
             <div className="relative">
-              <h2 className="text-balance text-3xl font-semibold tracking-tight sm:text-4xl">{t("landing.cta.title")}</h2>
+              <h2 className="text-balance font-heading text-3xl font-bold tracking-tight sm:text-4xl">{t("landing.cta.title")}</h2>
               <p className="mx-auto mt-4 max-w-xl text-pretty text-muted-foreground">{t("landing.cta.body")}</p>
               <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-                <Button asChild size="lg" className="h-11 px-5 text-[15px] glow-primary">
+                <Button asChild size="lg" className="glow-primary">
                   <Link href="/demo">
                     {t("landing.cta.tryDemo")}
                     <ArrowRight data-icon="inline-end" />
                   </Link>
                 </Button>
-                <Button asChild variant="outline" size="lg" className="h-11 px-5 text-[15px]">
+                <Button asChild variant="outline" size="lg">
                   <a href="#features">{t("landing.cta.explore")}</a>
                 </Button>
               </div>
