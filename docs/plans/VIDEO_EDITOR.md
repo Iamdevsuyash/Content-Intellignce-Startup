@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Status | **In progress**: chunks 1–4b built; tips, memes and polish remain |
+| Status | **In progress**: chunks 1–4b and 5 built; tips and polish remain |
 | Flag | `videoEditor` in `src/lib/features.ts` |
-| Updated | 2026-10-17 |
+| Updated | 2026-10-19 |
 | Related | [VIDEO_PIPELINE](VIDEO_PIPELINE.md) · [API](../reference/API.md) (`POST /api/editor/render`) |
 
 ## Goal
@@ -25,7 +25,7 @@ tip suggestions are plain keyword matching on it.
 | 4a | Light tool (presets, sliders, faithful preview) and the transition picker between parts | done (`gen/video-editor-look`) |
 | 4b | Hook and follow-up templates drawn into the video, including the four local-retail hooks (stock drop, sensory demo, local alternative, secret counter); stock and offers typed by the owner, never invented | done |
 | 4c | Tips strip | not started |
-| 5 | Memes: library with licence field, keyword matching, placement | not started |
+| 5 | Memes: famous Indian meme formats ranked for the business and for what is hot on Indian meme pages this week, captions drawn by us, placed on the video (`feature/editor-memes`) | done, see [Memes](#memes-chunk-5) |
 | 6 | Polish: motion and empty states, i18n (`en.ts` and `hi.ts`), docs | not started |
 
 ## User flow
@@ -180,8 +180,9 @@ cutter and its frames. Measured:
 
 ## Open work
 
-- **Memes are not drawn yet.** Hooks and follow-up cards are; the render service skips any other overlay and
-  reports it in `skippedOverlays` (also when a card's required blank is empty).
+- **Memes are captions only.** The editor draws a caption strip; it does not place a meme's picture, GIF or
+  sticker (see [Memes](#memes-chunk-5) for why). The render service still skips an overlay whose card cannot be
+  drawn (an empty blank or caption) and reports it in `skippedOverlays`.
 - **No facts strip.** The generator adds the doctor and contact strip that regulated businesses must show;
   the editor does not, because the footage is the owner's own. A clinic should add a follow-up card with its
   details until this is decided.
@@ -199,9 +200,48 @@ cutter and its frames. Measured:
   `validateVideoMeta`).
 - **Entry question** is on `/editor`; its AI card links to the generator. Asking it inside the generator
   itself (`app/(app)/generator`) needs agreement from whoever is working on the generator.
-- **Meme licensing.** Ship only memes we may use: our own text and sticker cards, or CC0 clips. Each meme
-  stores its licence.
+- **Meme licensing.** Ship only what we may use: our own captions and cards. A scraped post is a signal with a
+  link, never material (see [Memes](#memes-chunk-5)).
 - **Hosting.** The ffmpeg renderer needs an ffmpeg binary on the server (see VIDEO_PIPELINE.md).
+
+## Memes (chunk 5)
+
+The owner opens the **Memes** tab, optionally types what the caption is about (a product or service), and sees
+up to eight famous Indian meme *formats* ranked for the business, each with two ready captions in the business's
+language. Picking one draws the caption on the frame exactly as the export will; the owner can edit the words,
+choose when it appears and how long it stays, or remove it. One meme per video (overlay id `meme`).
+
+**What is scraped, and what is not.** `src/lib/editor/memes/trending.ts` reads the weekly top feed of four Indian
+meme communities on Reddit (`IndianDankMemes`, `indiameme`, `IndianMeyMeys`, `BollywoodMemes`; public Atom, no key).
+Only each post's **title, link and rank** are kept. Titles lift a format whose keywords they contain ("Baburao",
+"Jethalal", "Shark Tank"…) and are shown with a link as the evidence ("Seen on r/IndianDankMemes"), plus a short
+"top this week" strip for inspiration. The picture and text of a post are never copied, stored or put on a video:
+they belong to their authors, and Reddit's and the original shows' rights apply. The caption on the video is
+ours, in a white strip we draw (`drawMemeCard`), in the common reel-meme layout.
+
+**Ranking** (`recommend.ts`, pure and tested): a format made for the business's industry scores 4 plus a bonus
+that is larger the fewer industries it lists; a format for everyone scores 1.5; each word from the owner's
+description, tags or business name that the format lists as a good fit adds 1 (up to 3, whole words only); hot
+posts add up to 3 (a top rank counts most, several mentions add up, capped so heat cannot outrank fit). The
+catalogue is `catalogue.ts`: one entry per format with its industries, keywords, fit words and captions in
+English and Hindi. A `{item}` blank is filled with what the owner typed, else with the business name; nothing
+is invented.
+
+**Safety.** Titles pass the trend engine's brand-safety filter (`trends/safety.ts`: politics, crime, tragedy,
+adult, religion…) and a meme-specific one (slurs, rude gestures, culture-war slang) before they are kept. The
+captions are short, in everyday words, and avoid politics, religion, caste and real people's looks; the owner is
+told to check a joke suits their customers.
+
+**Rate limits.** Reddit allows an anonymous client about one request a minute. Each community is cached on its
+own for 3 hours; a refresh visits the stale ones oldest first, stops at the first 429, and the next visit (after
+90 s) carries on, so all four fill in over a few visits. Posts from the last 24 hours of cache are served while
+Reddit is unavailable. With nothing readable (offline, blocked, `EDITOR_MEMES_SCRAPE_DISABLED=true`) the list is
+ranked by business fit alone and the panel says so. Live check: `npx tsx scripts/memes-live.ts`.
+
+**Not done.** Hindi captions and panel text are for native review (listed under `editor` in
+`HI_NEEDS_NATIVE_REVIEW`); the catalogue has 17 formats and needs a native-speaker pass for fit and taste;
+formats are not yet learned from performance (Lane D's feedback loop could rank them by what the business's
+posts earned); a format's picture or sound is not offered (needs licensed or CC0 clips).
 
 ## Shared-core change (chunk 4a)
 

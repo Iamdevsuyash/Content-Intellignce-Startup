@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — `feature/editor-memes` (2026-10-19)
+
+- **Video Studio memes** (Memes tab, `GET /api/editor/memes`): famous Indian meme formats ranked for the business's industry, the owner's own words and what is hot on Indian meme pages this week (titles read from public Reddit feeds, cached per community, safety-filtered, shown with a link). Captions in English and Hindi are drawn by us in a white strip over the footage and placed on the finished video; no picture or text is copied from a post. `EDITOR_MEMES_SCRAPE_DISABLED=true` turns the scraping off. Live check: `npx tsx scripts/memes-live.ts`.
+
 ## Unreleased — `feature/live-trend-pipeline` merged with `main` (2026-10-18)
 
 - One trend engine: `main`'s background fetcher (`src/lib/trends`) feeding Content Ideas stays, and takes from the branch its location model (PIN code → state, city, customer languages; `WorkspaceLocation`, set in onboarding and Settings), festival calendar (`LocalEvent`, `data/local-events`), daily source health (`SourceHealthDaily`) and the other improvements listed in `docs/reference/ARCHITECTURE.md`. The branch's on-demand scan, Trends page, ranking v2, learning loop and nightly weights job were not merged; they remain on `feature/live-trend-pipeline`.

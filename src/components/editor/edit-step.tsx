@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Download, Loader2, RotateCcw, Scissors, SunMedium, Type, Wand2 } from "lucide-react";
+import { Download, Laugh, Loader2, RotateCcw, Scissors, SunMedium, Type, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { assetFileUrl } from "@/components/assets/asset-thumb";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -17,6 +17,7 @@ import type { Asset } from "@/lib/types";
 import { CardsPanel } from "./cards-panel";
 import { Cutter } from "./cutter";
 import { LightPanel, type LightPreview } from "./light-panel";
+import { MemesPanel } from "./memes-panel";
 import { PartsList } from "./parts-list";
 
 interface EditStepProps {
@@ -27,7 +28,7 @@ interface EditStepProps {
   onRestart: () => void;
 }
 
-type Tool = "cut" | "light" | "cards";
+type Tool = "cut" | "light" | "cards" | "memes";
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 /** The editing screen: tools for the chosen part on top (cut, light), the parts and their transitions below. */
@@ -124,6 +125,9 @@ export function EditStep({ plan, library, disabled, onPlan: setPlan, onRestart }
                 <TabsTrigger value="cards" className="gap-1.5 px-3">
                   <Type className="size-3.5" /> {t("editor.tools.cards")}
                 </TabsTrigger>
+                <TabsTrigger value="memes" className="gap-1.5 px-3">
+                  <Laugh className="size-3.5" /> {t("editor.tools.memes")}
+                </TabsTrigger>
               </TabsList>
               <TabsContent value="cut" className="pt-3">
                 {cutId && cutAsset ? (
@@ -137,6 +141,9 @@ export function EditStep({ plan, library, disabled, onPlan: setPlan, onRestart }
               </TabsContent>
               <TabsContent value="cards" className="pt-3">
                 <CardsPanel plan={plan} previews={cardPreviews} disabled={busy} onPlan={onPlan} />
+              </TabsContent>
+              <TabsContent value="memes" className="pt-3">
+                <MemesPanel plan={plan} preview={cardPreviews.hook} disabled={busy} onPlan={onPlan} />
               </TabsContent>
             </Tabs>
             <PartsList plan={plan} library={library} activeId={tool === "cut" ? cutId : shownId} busy={busy} onPlan={onPlan} onPick={pick} />

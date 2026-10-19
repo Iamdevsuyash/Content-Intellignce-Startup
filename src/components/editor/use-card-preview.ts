@@ -11,12 +11,13 @@ const WAIT_MS = 350;
 /**
  * The card as the export will draw it: the server draws it (same code as the render), so the preview and
  * the video cannot drift apart. Waits for the owner to stop typing, and does nothing until the required
- * blanks are filled.
+ * blanks are filled (for a meme, until it has a caption).
  */
-export function useCardPreview(kind: OverlayKind, templateId: string | null, fields: Record<string, string>): CardPreview {
+export function useCardPreview(kind: OverlayKind, templateId: string | null, fields: Record<string, string>, text?: string): CardPreview {
   const [result, setResult] = useState<CardPreview>({ state: "idle", url: null });
-  const key = JSON.stringify([kind, templateId, fields]);
-  const ready = templateId !== null && missingFields(templateId, fields).length === 0;
+  const key = JSON.stringify([kind, templateId, fields, text]);
+  // A meme is just its caption; the other cards need their template's required blanks.
+  const ready = templateId !== null && (kind === "meme" ? !!text?.trim() : missingFields(templateId, fields).length === 0);
 
   useEffect(() => {
     if (!ready) return;
@@ -25,7 +26,7 @@ export function useCardPreview(kind: OverlayKind, templateId: string | null, fie
     const timer = setTimeout(async () => {
       setResult({ state: "loading", url: null });
       try {
-        const res = await fetch("/api/editor/overlay", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, templateId, fields }), signal: ctrl.signal });
+        const res = await fetch("/api/editor/overlay", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, templateId, fields, text }), signal: ctrl.signal });
         if (!res.ok) throw new Error(String(res.status));
         made = URL.createObjectURL(await res.blob());
         setResult({ state: "ready", url: made });
@@ -38,7 +39,7 @@ export function useCardPreview(kind: OverlayKind, templateId: string | null, fie
       ctrl.abort();
       if (made) URL.revokeObjectURL(made);
     };
-    // `key` stands for kind, templateId and fields.
+    // `key` stands for kind, templateId, fields and text.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, ready]);
 

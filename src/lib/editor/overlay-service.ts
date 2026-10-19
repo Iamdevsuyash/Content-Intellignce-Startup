@@ -7,7 +7,7 @@ import "server-only";
 import type { TimelineImage } from "@/lib/video";
 import type { Workspace } from "@/lib/types";
 import { contentLanguageOf } from "@/lib/workspace/language";
-import { drawOverlayCard } from "./overlay-draw";
+import { drawMemeCard, drawOverlayCard } from "./overlay-draw";
 import { composeCard, type CardBusiness } from "./templates";
 import type { Overlay } from "./types";
 
@@ -21,8 +21,10 @@ export function businessOf(workspace: Pick<Workspace, "name" | "handle" | "brand
   };
 }
 
-/** The card as a frame-sized transparent PNG, or null when the template is unknown or a blank is empty. */
-export async function drawOverlay(workspace: Pick<Workspace, "name" | "handle" | "brand" | "details">, overlay: Pick<Overlay, "kind" | "templateId" | "fields">): Promise<TimelineImage | null> {
+/** The card as a frame-sized transparent PNG, or null when the template is unknown, a blank is empty or a meme has no caption. */
+export async function drawOverlay(workspace: Pick<Workspace, "name" | "handle" | "brand" | "details">, overlay: Pick<Overlay, "kind" | "templateId" | "fields" | "text">): Promise<TimelineImage | null> {
+  // A meme is its caption: the format id only says where the idea came from.
+  if (overlay.kind === "meme") return overlay.text?.trim() ? drawMemeCard(overlay.text.trim(), workspace.brand) : null;
   const card = composeCard(overlay.templateId, overlay.fields, businessOf(workspace));
   return card ? drawOverlayCard(card, overlay.kind, workspace.brand) : null;
 }

@@ -6,9 +6,9 @@ import { FEATURES } from "@/lib/features";
 
 export const dynamic = "force-dynamic";
 
-const bodySchema = overlaySchema.pick({ kind: true, templateId: true, fields: true });
+const bodySchema = overlaySchema.pick({ kind: true, templateId: true, fields: true, text: true });
 
-/** Draws one hook or follow-up card exactly as the export will, so the editor can preview it. Read-only. */
+/** Draws one hook, meme or follow-up card exactly as the export will, so the editor can preview it. Read-only. */
 export async function POST(req: Request) {
   try {
     if (!FEATURES.videoEditor) throw new ApiError("The video editor is not enabled.", 404);

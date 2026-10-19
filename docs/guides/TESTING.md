@@ -115,6 +115,14 @@ Clips as scenes: which uploads can play and how they rank, the ffmpeg and Shotst
 ### `tests/frame-review.test.ts`
 Vision review of composed frames: one request for all frames, scene stills (overlay over picture), findings becoming quality-check warnings (never failures), no review without a vision model, and whole offline posts and videos with a stubbed vision model.
 
+### `tests/editor-memes.test.ts` (39 tests, offline)
+- Catalogue: unique ids, English and Hindi captions that fit the 120-character limit with a long blank, every industry has at least three formats.
+- Scraping (fake `fetch`): Atom parsing keeps only title, link and rank and drops threads, junk and foreign links; spaced per-community requests; a 429 keeps what was read and stops asking; a dead community is skipped and not retried; the cache serves for 3 h, shares one request between concurrent callers, backs off after a 429, serves the last good result on failure and makes no request when `EDITOR_MEMES_SCRAPE_DISABLED=true`.
+- Safety: political, abusive and tragic titles are dropped before they are kept; whole-word matching (`emi` is not found in `feminist`).
+- Ranking: industry fit beats generic, specific beats broad, a hot post lifts its format with the post as evidence, heat is capped, the owner's words count, the same input gives the same list, captions come in the business's language with the blank filled (business name, then a neutral word, never an invented product).
+- Plan and drawing: `setMeme` places one meme after the hook, replaces rather than adds, survives a cut, stays valid; the caption strip is a white strip in the upper part of a 1080x1920 transparent frame, grows with the text and draws Hindi; a real ffmpeg render shows the strip only during its seconds (skipped without ffmpeg).
+- Live check, not part of `npm test`: `npx tsx scripts/memes-live.ts` reads the real feeds once and prints the suggestions for four kinds of business.
+
 ### `tests/trend-sources.test.ts`, `tests/trend-ingest.test.ts`, `tests/trend-match.test.ts`
 Trend fetcher: a real Google Trends *Trending Now* feed parsed, traffic buckets, GDELT articles turned into industry-tagged news signals (plain-text errors, rate limits and deadlines handled); normalised keys, near-duplicate merging, Indian states from a location, the unsafe-topic prefilter; log-scale traffic, velocity, decay and the seasonal ramp; `runTrendFetch` storing and updating signals with failing sources isolated and the time budget respected; `runTrendMatch` storing relevant, safe trends as the workspace's live trends; the cron routes requiring the `CRON_SECRET` bearer token.
 

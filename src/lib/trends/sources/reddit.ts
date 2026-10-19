@@ -110,7 +110,7 @@ export function parseRedditAtom(xml: string, region: string, topic: string, now 
   return out;
 }
 
-function decodeXml(s: string): string {
+export function decodeXml(s: string): string {
   return s
     .replace(/^<!\[CDATA\[([\s\S]*)\]\]>$/, "$1")
     .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))

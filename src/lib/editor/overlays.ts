@@ -11,8 +11,8 @@ import { planDuration, type EditPlan, type Overlay, type OverlayKind } from "./t
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
 /** The shortest a card stays on screen (the schema's own floor). */
 export const MIN_OVERLAY_SEC = 0.5;
-/** Ids of the two cards the editor manages; one of each kind at most. */
-export const OVERLAY_IDS = { hook: "hook", followup: "followup" } as const;
+/** Ids of the three cards the editor manages; one of each kind at most. */
+export const OVERLAY_IDS = { hook: "hook", meme: "meme", followup: "followup" } as const;
 
 /** The editor's card of this kind, if the plan has one. */
 export function overlayOf(plan: Pick<EditPlan, "overlays">, kind: OverlayKind): Overlay | undefined {
@@ -47,7 +47,7 @@ export function setCard(plan: EditPlan, kind: OverlayKind, choice: CardChoice | 
   if (!tpl || tpl.kind !== kind) return plan;
   const fields = Object.fromEntries(Object.entries(choice.fields).filter(([key, value]) => value.trim() && tpl.fields.some((fd) => fd.key === key)));
   const overlay: Overlay = {
-    id: kind === "hook" ? OVERLAY_IDS.hook : OVERLAY_IDS.followup,
+    id: OVERLAY_IDS[kind],
     kind,
     templateId: tpl.id,
     startSec: 0,
@@ -61,4 +61,34 @@ export function setCard(plan: EditPlan, kind: OverlayKind, choice: CardChoice | 
 /** Longest the editor lets a card stay: 6 s, or the whole video if it is shorter. */
 export function maxCardSec(plan: Pick<EditPlan, "segments">): number {
   return Math.max(MIN_OVERLAY_SEC, Math.min(6, planDuration(plan)));
+}
+
+export interface MemeChoice {
+  /** The catalogue format the caption came from (kept for the owner's reference; the caption is what is drawn). */
+  formatId: string;
+  caption: string;
+  /** Seconds on screen. */
+  durationSec?: number;
+  /** Where it appears on the finished video; after the hook when absent. */
+  startSec?: number;
+}
+
+/** How long a meme stays up unless the owner changes it. */
+export const MEME_DEFAULT_SEC = 3;
+/** The latest the meme may start, so it is fully on screen before the video ends. */
+export function latestMemeStart(plan: Pick<EditPlan, "segments">, durationSec: number): number {
+  return Math.max(0, round3(planDuration(plan) - durationSec));
+}
+
+/** Sets (or, with null, removes) the plan's meme caption. An empty caption removes it. */
+export function setMeme(plan: EditPlan, choice: MemeChoice | null): EditPlan {
+  const others = plan.overlays.filter((o) => o.kind !== "meme");
+  const caption = choice?.caption.replace(/\s+/g, " ").trim();
+  if (!choice || !caption) return { ...plan, overlays: others };
+  const hook = overlayOf(plan, "hook");
+  const durationSec = Math.max(MIN_OVERLAY_SEC, Math.min(choice.durationSec ?? MEME_DEFAULT_SEC, maxCardSec(plan)));
+  // By default the meme comes in just after the hook, so the two never share the upper part of the frame.
+  const startSec = choice.startSec ?? (hook ? hook.startSec + hook.durationSec : 0);
+  const overlay: Overlay = { id: OVERLAY_IDS.meme, kind: "meme", templateId: choice.formatId, startSec: Math.max(0, startSec), durationSec, text: caption.slice(0, 120) };
+  return fitOverlays({ ...plan, overlays: [...others, overlay] });
 }
