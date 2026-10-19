@@ -673,7 +673,7 @@ export const en = {
     description: "Cut and polish your own videos and photos. No editing skills needed.",
     lockedDemo: "Sign in to upload files and make videos. The demo is read-only.",
     lockedViewer: "Viewers cannot upload or make videos. Ask an editor or owner.",
-    steps: { choose: "Choose", context: "About it", edit: "Edit" },
+    steps: { choose: "Choose", context: "About it", edit: "Edit", progress: "Progress" },
     entry: {
       heading: "What would you like to make?",
       aiTitle: "AI-made trending video",
@@ -695,6 +695,8 @@ export const en = {
       uploaded: "{n} uploaded",
       selected: "{n} selected (up to {max})",
       empty: "Nothing here yet. Upload a file to start.",
+      emptyHint: "Tap \"Upload files\" to add some.",
+      emptyOther: "You have {n} in the other tab.",
       tooLong: "Longer than {max} s",
       pickOrder: "Part {n}",
     },
@@ -722,6 +724,7 @@ export const en = {
       done: "Your video is ready",
       download: "Download",
       again: "Edit another",
+      keepEditing: "Keep editing",
       failed: "Could not make the video",
       skipped: "Some cards could not be added. Check that their blanks are filled in.",
     },
@@ -887,7 +890,7 @@ export const en = {
     },
     part: { of: "Part {n} of {total}", photo: "Photo", trim: "Trim or split", starts: "How it starts:" },
     trim: { title: "Trim part {n}", help: "Keep the bit you want, then tap Done to go back to your video.", done: "Done" },
-    nav: { back: "Back", continue: "Continue" },
+    nav: { back: "Back", continue: "Continue", pickFirst: "Pick at least one file to continue." },
   },
   landing: {
     nav: {

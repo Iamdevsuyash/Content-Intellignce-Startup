@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Download, Laugh, Loader2, RotateCcw, Rows3, SunMedium, Type, Wand2 } from "lucide-react";
+import { Check, Download, Laugh, Loader2, Pencil, RotateCcw, Rows3, SunMedium, Type, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { assetFileUrl } from "@/components/assets/asset-thumb";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -105,7 +105,19 @@ export function EditStep({ plan, library, disabled, onPlan: setPlan, onRestart }
 
   if (result) {
     return (
-      <SectionCard title={t("editor.edit.done")} actions={<Button type="button" size="sm" variant="outline" onClick={onRestart}><RotateCcw className="size-4" /> {t("editor.edit.again")}</Button>}>
+      <SectionCard
+        title={t("editor.edit.done")}
+        actions={
+          <div className="flex gap-2">
+            <Button type="button" size="sm" variant="ghost" onClick={() => setResult(null)}>
+              <Pencil className="size-4" /> {t("editor.edit.keepEditing")}
+            </Button>
+            <Button type="button" size="sm" variant="outline" onClick={onRestart}>
+              <RotateCcw className="size-4" /> {t("editor.edit.again")}
+            </Button>
+          </div>
+        }
+      >
         <div className="flex flex-col items-center gap-4">
           <video src={assetFileUrl(result.asset.id)} controls playsInline className="aspect-[9/16] max-h-[70vh] rounded-xl bg-black" />
           <Button asChild>

@@ -280,6 +280,29 @@ need no changes).
 - Music is never a reason to fail a video: if the provider is off or errors, the video is made
   without it and quality check warns. With no voiceover but music, the video has music only.
 
+### AI hero clip for videos
+
+Code lives in `src/lib/ai/video/` (provider-agnostic, like music and speech). One clip animates the opening
+scene's picture; every other scene keeps its picture and camera motion. A clip costs real money, so it is
+never on by a key alone: the server names a provider **and** the request asks for it (`heroClip`, see
+[API](../reference/API.md)).
+
+| Variable | Default | Description |
+|---|---|---|
+| `VIDEO_CLIP_PROVIDER` | off | `veo`, `mock` or `none`. Unset means no clips. `mock` is a local push-in over the picture for offline runs and tests. |
+| `VIDEO_CLIP_API_KEY` | `GEMINI_API_KEY` | Key for Veo through the Gemini API. |
+| `VIDEO_CLIP_MODEL` | `veo-3.0-fast-generate-001` | Veo model. |
+| `VIDEO_CLIP_BASE_URL` | provider default | Proxy or regional endpoint. |
+| `VIDEO_CLIP_USD_PER_SEC` | `0.15` | Price per generated second, for cost tracking only (vendor list price, unverified). |
+
+- Veo makes 4, 6 or 8 second clips; the pipeline asks for the scene's length, capped at 6 s. A clip is made once
+  and kept with the generation, so editing text or re-composing does not pay again.
+- One attempt only: a started clip is billed, so a failed one is not retried. If it fails (or the picture is
+  only the offline placeholder), the scene keeps its picture and the reason is stored on the scene
+  (`heroClipError`).
+- Not verified against a live key. The Veo request and polling follow Google's REST reference and are covered
+  by stubbed-`fetch` tests only.
+
 ### Post composition
 
 | Variable | Default | Description |
