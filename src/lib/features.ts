@@ -41,6 +41,8 @@ export const FEATURES: Record<FeatureKey, boolean> = {
   stock: false,
   /** Paid plans: plan page, plan switch, upgrade prompts (/plan) — built on main, off until billing exists */
   plans: false,
+  /** Bulk WhatsApp marketing campaigns through the Meta Cloud API (/whatsapp) — built on main, off for the MVP; see docs/guides/WHATSAPP_MARKETING.md */
+  whatsappMarketing: false,
 };
 
 export type FeatureKey =
@@ -59,7 +61,8 @@ export type FeatureKey =
   | "customers"
   | "appointments"
   | "stock"
-  | "plans";
+  | "plans"
+  | "whatsappMarketing";
 
 /** Where sign-in, onboarding and the demo entry land. */
 export const HOME_PATH = FEATURES.dashboard ? "/dashboard" : "/generator";

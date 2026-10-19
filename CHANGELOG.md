@@ -6,6 +6,7 @@
 - The Business Co-worker, Customers / Patients and portal, Appointments, Stock & Margins and plans are merged behind flags that are off (`coworker`, `customers`, `appointments`, `stock`, `plans`). Every workspace stays on the `starter` plan until billing exists.
 - Hugging Face Space image provider; local email/password sign-in for development without Supabase (never on in production with Supabase configured).
 - Merged with `main`'s docs layout and split Prisma schema: `CoworkerBrief` and the trend models in `prisma/schema/intelligence.prisma`; customers, assistant, stock and appointments in a new `prisma/schema/operations.prisma`; `Workspace.plan` in `business.prisma`.
+- **WhatsApp marketing campaigns** (flag `whatsappMarketing`, branch `feature/whatsapp-marketing`): connect a WhatsApp Business Account through the Meta Cloud API, sync approved templates, manage contacts with recorded consent and opt-out, build, preview, schedule and send campaigns through a batched, retry-safe queue, and see delivery results from signed Meta webhooks. Multi-tenant, no plan quotas, offline `mock` mode for development. Never run against live Meta; see docs/WHATSAPP_MARKETING.md.
 
 ## 0.5.0 — 2026-10-07
 

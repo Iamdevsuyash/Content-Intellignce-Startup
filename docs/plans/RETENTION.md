@@ -21,7 +21,7 @@ store and tests, and it shares only the workspace, sign-in and UI shell.
 |---|---|---|
 | **0 — Assisted sending** | Patient list (manual or CSV), daily "who to message" list, message written in English or Hindi, one tap opens WhatsApp with the text ready | **Built** |
 | 1 — WhatsApp Business API | Send template messages through a provider (Gupshup, Interakt, WATI, Twilio or Meta Cloud API), opt-in capture, delivery and read status webhooks, cost tracking | **Foundation built** (provider layer, Twilio adapter and mock, send rules, status and STOP webhook, opt-in button); never run against a live account; opt-in capture UI and cost tracking not yet |
-| 2 — Broadcast and FAQ bot | Send generated posts to opted-in patients; a bot for hours, location and booking requests with hand-off to a human | Not started |
+| 2 — Broadcast and FAQ bot | Send generated posts to opted-in patients; a bot for hours, location and booking requests with hand-off to a human | Broadcast: built separately as WhatsApp Campaigns on the Meta Cloud API ([WHATSAPP_MARKETING.md](WHATSAPP_MARKETING.md)); not wired to this patient list. FAQ bot: not started |
 | 3 — Learning | Replies, reads and bookings feed the Content Intelligence Engine | Not started |
 
 Phase 0 needs no Meta approval, no per-message fee and no provider account. Its limit is that the owner taps

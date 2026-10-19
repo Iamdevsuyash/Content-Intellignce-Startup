@@ -35,6 +35,7 @@ and the `/api/cron/insights/sync` schedule in `vercel.json`, which returns `skip
 | Module | Routes | Flag | Plan |
 |---|---|---|---|
 | Patient Follow-ups (assisted WhatsApp reminders and recalls) | `/retention`, `/api/retention/*` | `retention` | [RETENTION](plans/RETENTION.md) |
+| WhatsApp Campaigns (bulk, consent-gated sends through the Meta Cloud API) | `/whatsapp`, `/api/whatsapp/*`, `/api/cron/whatsapp` | `whatsappMarketing` | [WHATSAPP_MARKETING](plans/WHATSAPP_MARKETING.md) |
 | Publishing and learning (publish or schedule posts, read results back into recommendations) | `/api/publish`, `/api/social/connection`, the Publish panel in the generator, the Connections card in Settings, the insights cron | `publishing`, `performance` | [ARCHITECTURE](reference/ARCHITECTURE.md) |
 | Business Co-worker (weekly brief and chat) | `/coworker`, `/api/coworker/*` | `coworker` | — |
 | Customers (customer list, tips, the public customer page and its assistant) | `/customers`, `/c/[token]`, `/api/customers/*`, `/api/portal/*`, `/api/assistant/settings` | `customers` | — |

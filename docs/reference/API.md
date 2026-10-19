@@ -260,6 +260,28 @@ Routes for plan-gated features return **402** with an upgrade message when the p
 | `POST` | `/api/appointments/[id]` | — | Marks reminded; returns `{ text, whatsapp }` link. Needs consent + phone |
 | `DELETE` | `/api/appointments/[id]` | — | |
 
+### WhatsApp campaigns (flag `whatsappMarketing`; returns 404 when off)
+
+All routes are scoped to the signed-in workspace; reads work in demo mode, writes need a member or owner (`401` demo, `403` viewer). Another workspace's ids answer `404`.
+Responses are `{data}` or `{error}` like the rest of the API. Tokens are never returned.
+
+- `GET /api/whatsapp/overview`: setup state (`provider`, `webhookReady`, `tokenKeyConfigured`), pricing, account, templates, contacts, campaigns with `stats` and `actualCost`.
+- `POST /api/whatsapp/account` `{wabaId, phoneNumberId, accessToken}` → `201 {account, templates, warnings}`. Meta confirms the token first (`422` rejected, `502` unreachable, `409` number already connected elsewhere, `503` not configured or no `WHATSAPP_TOKEN_KEY`). `DELETE` disconnects and deletes the token.
+- `POST /api/whatsapp/account/signup` `{code, wabaId, phoneNumberId}`: finishes Embedded Signup server-side (needs `META_APP_ID` and `META_APP_SECRET`).
+- `POST /api/whatsapp/templates/sync`: reloads templates and approval status from Meta. An expired token marks the account `invalid`.
+- `GET|POST /api/whatsapp/contacts` `{name, phone, source?, tags?, metadata?, consentStatus?, consentSource?, consentAt?}`: consent defaults to `unknown`; `opted_in` needs `consentSource`. `409` duplicate number, `400` invalid.
+- `PATCH|DELETE /api/whatsapp/contacts/{id}`: only fields sent change; changing `consentStatus` is audited (`opted_out` stops all messages; `opted_in` needs a source and lifts an opt-out).
+- `POST /api/whatsapp/contacts/import` `{csv, dryRun?}` → `{ready, optedIn, duplicatesInFile, created, updated, keptOptedOut, errors:[{line, message}]}`. Consent only from the file's consent column; opt-outs are never cleared; at most 5,000 rows.
+- `GET|POST /api/whatsapp/campaigns` (list / create a draft `{title, templateId, variables, mediaUrl?, audience?}`). Nothing is sent by creating a draft.
+- `GET|PATCH|DELETE /api/whatsapp/campaigns/{id}`: detail with `stats`, `estimatedCost`, `actualCost`; edit or delete **drafts** only (`409` otherwise).
+- `GET /api/whatsapp/campaigns/{id}/preview`: rendered message, `recipientCount`, `skipped` reasons, `estimatedCost`, and `blockers` (why it cannot be launched). Sends nothing.
+- `POST /api/whatsapp/campaigns/{id}/launch` `{mode:"now"}` or `{mode:"schedule", at}`: queues recipients and returns at once (`409` if not a draft or already launched, `422` if blocked, `503` provider off). Messages are sent by the worker, not this request.
+- `POST /api/whatsapp/campaigns/{id}/cancel` and `POST …/resume`: cancel skips unsent recipients; resume continues a paused campaign.
+- `GET /api/whatsapp/campaigns/{id}/recipients?status=&limit=&offset=`: per-recipient status, Meta error code and reason, `outcomeUnknown`, timestamps (the raw provider response is not returned).
+- `POST /api/whatsapp/process`: sends this workspace's next batch (at most 25). Safe alongside the cron. `POST …/campaigns/{id}/simulate` `{status: "delivered"|"read"}` exists only with `WHATSAPP_MARKETING_PROVIDER=mock`.
+- `GET|POST /api/whatsapp/webhook`: called by Meta, no session. `GET` answers the subscribe handshake when `hub.verify_token` matches. `POST` verifies `X-Hub-Signature-256` (HMAC-SHA256 of the raw body with `META_APP_SECRET`) before reading anything: `403` and no change on failure; statuses move forward only, pricing is recorded, a whole-message STOP opts the sender out in the workspace owning the receiving number; `404` when off, `400` for non-JSON, `500` on a store error so Meta retries.
+- `GET /api/cron/whatsapp`: the worker (requires `Authorization: Bearer $CRON_SECRET`).
+
 ## Other routes
 
 | Route | Behaviour |
