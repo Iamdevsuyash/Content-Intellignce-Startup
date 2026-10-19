@@ -126,7 +126,7 @@ export function GeneratorForm({ values, onChange, onSubmit, loading, history, ac
                   type="button"
                   onClick={() => set("tone", t)}
                   className={cn(
-                    "rounded-md border px-2.5 py-1 text-xs font-medium transition-colors",
+                    "rounded-xl border px-2.5 py-1 text-xs font-medium transition-colors",
                     values.tone === t ? "border-primary/50 bg-primary/15 text-primary" : "border-border bg-surface text-muted-foreground hover:text-foreground",
                   )}
                 >
@@ -171,7 +171,7 @@ export function GeneratorForm({ values, onChange, onSubmit, loading, history, ac
                   type="button"
                   onClick={() => onSelectHistory(g.id)}
                   className={cn(
-                    "flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-xs transition-colors hover:bg-accent",
+                    "flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs transition-colors hover:bg-accent",
                     g.id === activeId && "bg-accent",
                   )}
                 >

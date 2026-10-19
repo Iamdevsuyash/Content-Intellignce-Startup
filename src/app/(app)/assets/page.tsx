@@ -26,11 +26,9 @@ export default async function AssetsPage() {
   const assets = await repo.listAssets(workspace.id);
 
   return (
-    <>
+    <div className="mx-auto max-w-5xl">
       <PageHeader title={t("nav.assets")} description={t("assets.description")} />
-      <div className="mx-auto max-w-5xl">
-        <AssetLibrary initialAssets={assets} lockedReason={lockedReason} />
-      </div>
-    </>
+      <AssetLibrary initialAssets={assets} lockedReason={lockedReason} />
+    </div>
   );
 }

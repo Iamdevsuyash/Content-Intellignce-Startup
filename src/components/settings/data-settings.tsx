@@ -32,8 +32,8 @@ export function DataSettings({ workspaceName, location, counts, source }: Props)
   return (
     <SectionCard title="Data" description="Where your analytics come from and what is stored locally.">
       <div className="space-y-4">
-        <div className="flex items-start gap-3 rounded-lg border border-border bg-surface p-4">
-          <span className="rounded-md bg-primary/10 p-2 text-primary">
+        <div className="flex items-start gap-3 rounded-2xl border border-border bg-surface p-4">
+          <span className="rounded-xl bg-primary/10 p-2 text-primary">
             <Database className="size-4" />
           </span>
           <div className="min-w-0 text-sm">
