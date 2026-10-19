@@ -75,7 +75,9 @@ async function world(ws = A): Promise<World> {
     Promise.resolve(null),
   ]);
   void image;
-  const clock = { t: Date.parse("2026-10-19T10:00:00Z") };
+  // The fake clock starts just after the real time: the in-memory store stamps rows with the real clock, so a fixed date in the
+  // past made queued messages look "not due yet" once that date had gone by.
+  const clock = { t: Date.now() + 5_000 };
   const now = () => new Date(clock.t);
   return {
     store,
