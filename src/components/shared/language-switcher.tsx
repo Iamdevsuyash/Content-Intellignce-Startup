@@ -18,9 +18,9 @@ export function LanguageSwitcher({ className }: { className?: string }) {
       disabled={pending}
       onClick={() => startTransition(() => setLocaleAction(other))}
       aria-label={t("language.switcher")}
-      className={cn("inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60", className)}
+      className={cn("inline-flex items-center gap-2 rounded-full border border-border px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60", className)}
     >
-      <Languages className="size-3.5" />
+      <Languages className="size-4" />
       {t("language.switchTo")}
     </button>
   );

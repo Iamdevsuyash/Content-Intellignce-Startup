@@ -2,20 +2,22 @@
  * Turns a validated `EditPlan` into the renderer-neutral `VideoTimeline`.
  *
  * The converter does not open files or draw anything: the caller supplies, for each source, its storage
- * key and a still (a video's poster frame, or the photo itself), plus a function that draws each overlay
- * template. That keeps this seam testable offline and leaves template art to the template libraries.
+ * key and a still (a video's poster frame, the photo itself, or a meme card already drawn as a full frame),
+ * plus a function that draws each overlay template. That keeps this seam testable offline and leaves template
+ * art to the template libraries.
  *
  * Every join keeps its own kind and length (`TimelineScene.transitionIn`; no transition means a cut), so
  * the rendered length equals `planDuration`. The lighting sliders become `VideoTimeline.look`.
  */
 import { VIDEO_FPS, VIDEO_SIZE } from "@/lib/pipeline/schemas";
 import type { TimelineImage, TimelineLayer, TimelineLook, TimelineScene, VideoTimeline } from "@/lib/video/types";
+import { partSpans, visibleStretches } from "./preview";
 import { planDuration, type EditPlan, type Overlay } from "./types";
 
 export interface PlanSourceMedia {
-  /** Storage key of the uploaded file (what `RenderContext.clipSource` resolves for videos). */
+  /** Storage key of the uploaded file (what `RenderContext.clipSource` resolves for videos); empty for a meme. */
   storagePath: string;
-  /** A video's poster frame (the stand-in when the renderer cannot open the clip), or the photo itself. */
+  /** A video's poster frame (the stand-in when the renderer cannot open the clip), the photo itself, or the drawn meme. */
   still: TimelineImage;
 }
 
@@ -42,18 +44,23 @@ export function planToTimeline({ plan, media, renderOverlay }: PlanToTimelineInp
       transitionIn: i > 0 && seg.transitionIn ? { kind: seg.transitionIn.kind, durationSec: seg.transitionIn.durationSec } : null,
       background: file.still,
       clip: isVideo ? { storagePath: file.storagePath, durationSec: source.durationSec, trimStartSec: seg.startSec } : null,
-      // A photo drifts slowly so a still does not feel frozen; video moves on its own.
-      motion: isVideo ? "none" : "zoom-in",
+      // A photo drifts slowly so a still does not feel frozen; video moves on its own, and a meme holds still to be read.
+      motion: source.kind === "photo" ? "zoom-in" : "none",
       overlay: null,
       overlayInSec: 0,
       overlayFadeSec: 0,
     };
   });
 
+  // A card keeps off the meme parts: a meme sits alone on screen, so the card is cut around each one.
+  const spans = partSpans(plan);
   const layers: TimelineLayer[] = [];
   for (const o of plan.overlays) {
     const image = renderOverlay(o);
-    if (image) layers.push({ id: o.id, overlay: image, startSec: o.startSec, durationSec: o.durationSec, fadeSec: 0 });
+    if (!image) continue;
+    visibleStretches(o.startSec, o.startSec + o.durationSec, spans).forEach(([from, to], k) => {
+      layers.push({ id: k ? `${o.id}-${k + 1}` : o.id, overlay: image, startSec: from, durationSec: Math.round((to - from) * 1000) / 1000, fadeSec: 0 });
+    });
   }
 
   const look: TimelineLook | null = Object.values(plan.look).some((v) => v !== 0) ? { ...plan.look } : null;

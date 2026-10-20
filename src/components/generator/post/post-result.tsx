@@ -155,8 +155,8 @@ function Media({ generation: g }: { generation: ContentGeneration }) {
 function VersionPills({ versions, activeId, onSelect }: { versions: ContentGeneration[]; activeId: string; onSelect: (id: string) => void }) {
   const t = useT();
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
-      <span className="mr-1 text-xs text-muted-foreground">{t("post.result.versions")}</span>
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="mr-1 text-sm text-muted-foreground">{t("post.result.versions")}</span>
       {versions.map((v) => (
         <button
           key={v.id}
@@ -164,7 +164,7 @@ function VersionPills({ versions, activeId, onSelect }: { versions: ContentGener
           onClick={() => onSelect(v.id)}
           aria-pressed={v.id === activeId}
           className={cn(
-            "inline-flex h-7 min-w-7 items-center justify-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors",
+            "inline-flex h-9 min-w-9 items-center justify-center gap-1 rounded-full border px-3 text-sm font-medium transition-colors",
             v.id === activeId ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:text-foreground",
           )}
         >
@@ -297,7 +297,7 @@ function ReadyPanel({
             </div>
           </div>
           {issues.length > 0 && (
-            <ul className="space-y-1.5 rounded-lg bg-warning/10 px-3 py-2.5 text-sm">
+            <ul className="space-y-1.5 rounded-2xl bg-warning/10 px-3 py-2.5 text-sm">
               {issues.map((c) => (
                 <li key={c.id} className="flex gap-2">
                   <span className="mt-2 size-1.5 shrink-0 rounded-full bg-warning" />
@@ -324,7 +324,7 @@ function ReadyPanel({
       )}
 
       {note && (
-        <p className="rounded-lg bg-muted px-3 py-2.5 text-sm leading-relaxed text-muted-foreground">
+        <p className="rounded-2xl bg-muted px-3 py-2.5 text-sm leading-relaxed text-muted-foreground">
           {note.text}{" "}
           {note.suggestPhotos && (
             <Link href="/assets" className="font-medium text-primary hover:underline">
@@ -420,7 +420,7 @@ function ChangePanel({ generation: g, script, onRegenerate }: { generation: Cont
                 }}
                 aria-pressed={open === c.kind}
                 className={cn(
-                  "flex items-center gap-2 rounded-lg border px-3 py-2.5 text-left text-sm font-medium transition-colors",
+                  "flex items-center gap-2 rounded-2xl border px-3 py-2.5 text-left text-sm font-medium transition-colors",
                   open === c.kind ? "border-primary/50 bg-primary/5 text-primary" : "border-border hover:border-foreground/20 hover:bg-muted/40",
                 )}
               >
@@ -536,7 +536,7 @@ function Field({ id, label, value, onChange, target, max }: { id: string; label:
         <Label htmlFor={id} className="text-xs">
           {label}
         </Label>
-        <span className={cn("tabular text-[11px]", n > target ? "text-warning" : "text-muted-foreground")}>{n > target ? t("post.edit.shorter", { n, target }) : `${n}/${target}`}</span>
+        <span className={cn("tabular text-xs", n > target ? "text-warning" : "text-muted-foreground")}>{n > target ? t("post.edit.shorter", { n, target }) : `${n}/${target}`}</span>
       </div>
       <Input id={id} value={value} onChange={(e) => onChange(e.target.value)} maxLength={max} />
     </div>
@@ -594,13 +594,13 @@ function DetailsPanel({ generation: g }: { generation: ContentGeneration }) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="flex items-center gap-1 rounded-md text-[13px] font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="flex items-center gap-1 rounded-xl text-[13px] font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} />
         {t(isVideo(g) ? "post.details.howVideo" : "post.details.howPost")}
       </button>
       {open && (
-        <div className="mt-3 space-y-4 rounded-xl border border-border px-4 py-4 text-sm">
+        <div className="mt-3 space-y-4 rounded-2xl border border-border px-4 py-4 text-sm">
           {choices.length > 0 && (
             <section className="space-y-1">
               <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t(choices.length > 1 ? "post.details.pictures" : "post.details.picture")}</h4>

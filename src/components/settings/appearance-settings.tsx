@@ -36,10 +36,10 @@ export function AppearanceSettings() {
   };
 
   return (
-    <SectionCard title="Appearance" description="Sitare is designed dark-first; a light theme is available.">
+    <SectionCard title="Appearance" description="NexoraLabsAI is designed dark-first; a light theme is available.">
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <span className="rounded-md bg-surface p-2 text-muted-foreground">{dark ? <Moon className="size-4" /> : <Sun className="size-4" />}</span>
+          <span className="rounded-xl bg-surface p-2 text-muted-foreground">{dark ? <Moon className="size-4" /> : <Sun className="size-4" />}</span>
           <div>
             <Label htmlFor="theme-switch" className="text-sm">
               Dark mode

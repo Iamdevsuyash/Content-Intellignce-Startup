@@ -24,7 +24,7 @@ export async function Industries() {
         <div className="grid items-start gap-10 lg:grid-cols-[1fr_1.4fr]">
           <Reveal>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{t("landing.industries.eyebrow")}</p>
-            <h2 className="mt-3 text-balance text-3xl font-semibold tracking-tight sm:text-4xl">{t("landing.industries.title")}</h2>
+            <h2 className="mt-3 text-balance font-heading text-3xl font-bold tracking-tight sm:text-4xl">{t("landing.industries.title")}</h2>
             <p className="mt-4 text-pretty text-muted-foreground">{t("landing.industries.body")}</p>
           </Reveal>
 
@@ -33,7 +33,7 @@ export async function Industries() {
               const Icon = i.icon;
               return (
                 <StaggerItem key={i.id}>
-                  <div className="flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 text-sm font-medium transition-colors hover:border-primary/40">
+                  <div className="flex items-center gap-3 rounded-full border border-border bg-card px-4 py-3 text-sm font-medium transition-colors hover:border-primary/40">
                     <Icon className="size-4 shrink-0 text-primary" />
                     <span className="truncate">{t(`landing.industries.${i.id}` as MessageKey)}</span>
                   </div>

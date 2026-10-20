@@ -37,7 +37,7 @@ export function ContactStep({ defaults, progress }: { defaults: ContactDefaults;
             <Label htmlFor="whatsapp" className="text-sm font-semibold">{t("onboarding.contact.whatsapp")}</Label>
             <Input id="whatsapp" name="whatsapp" value={sameAsPhone ? phone : whatsapp} onChange={(e) => setWhatsapp(e.target.value)} readOnly={sameAsPhone} inputMode="tel" maxLength={20} className="h-11 text-base" />
             <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
-              <input type="checkbox" checked={sameAsPhone} onChange={(e) => setSameAsPhone(e.target.checked)} className="size-4 accent-[var(--primary)]" />
+              <input type="checkbox" checked={sameAsPhone} onChange={(e) => setSameAsPhone(e.target.checked)} className="size-5 accent-[var(--primary)]" />
               {t("onboarding.contact.sameAsPhone")}
             </label>
           </div>

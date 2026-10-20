@@ -1,26 +1,35 @@
 /** The editor's starting plan and the small edits the first editing screen makes to it. */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { DEFAULT_PHOTO_SEC, defaultPlan, lengthOf, movePart, pruneUnusedSources, removePart, setPhotoLength } from "../src/lib/editor/default-plan";
+import { DEFAULT_JOIN, DEFAULT_PHOTO_SEC, defaultPlan, lengthOf, movePart, pruneUnusedSources, removePart, setPhotoLength } from "../src/lib/editor/default-plan";
 import { EDITOR_MAX_SEC, PHOTO_MAX_SEC, editPlanSchema } from "../src/lib/editor/types";
 
 const video = (id: string, durationSec: number) => ({ assetId: id, kind: "video" as const, durationSec });
 const photo = (id: string) => ({ assetId: id, kind: "photo" as const });
 
 describe("defaultPlan", () => {
-  it("lays the files end to end, whole, with a photo for the default time", () => {
+  it("lays the files end to end, whole, with a photo for the default time, each change of file a short fade", () => {
     const plan = defaultPlan([video("a", 12.5), photo("b"), video("c", 4)], { description: "Opening day", tags: ["Shop"] });
     assert.deepEqual(plan.segments.map((s) => [s.sourceId, s.startSec, s.endSec]), [["s0", 0, 12.5], ["s1", 0, DEFAULT_PHOTO_SEC], ["s2", 0, 4]]);
-    assert.equal(lengthOf(plan), 19.5);
+    assert.deepEqual(plan.segments.map((s) => s.transitionIn), [undefined, DEFAULT_JOIN, DEFAULT_JOIN]);
+    assert.equal(lengthOf(plan), 12.5 + 3 + 4 - 2 * DEFAULT_JOIN.durationSec);
     assert.deepEqual(plan.context, { description: "Opening day", tags: ["shop"] });
     assert.ok(editPlanSchema.safeParse(plan).success);
   });
 
-  it("shortens the last part and drops the rest when the files run past the limit", () => {
+  it("shortens the last part and drops the rest when the files run past the limit, counting the fade", () => {
     const plan = defaultPlan([video("a", 40), video("b", 40), photo("c")]);
     assert.equal(lengthOf(plan), EDITOR_MAX_SEC);
-    assert.deepEqual(plan.segments.map((s) => s.endSec), [40, 20]);
+    assert.deepEqual(plan.segments.map((s) => s.endSec), [40, 20.4], "the fade overlaps 0.4 s, so the second part keeps 0.4 s more");
     assert.equal(plan.sources.length, 2);
+    assert.ok(editPlanSchema.safeParse(plan).success);
+  });
+
+  it("gives a part too short for the full fade a shorter one, and a single file none", () => {
+    const short = defaultPlan([video("a", 0.6), video("b", 5)]);
+    assert.deepEqual(short.segments[1].transitionIn, { kind: "fade", durationSec: 0.3 }, "half the shorter part");
+    assert.ok(editPlanSchema.safeParse(short).success);
+    assert.equal(defaultPlan([video("a", 5)]).segments[0].transitionIn, undefined);
   });
 
   it("caps a source longer than the limit and starts empty context", () => {

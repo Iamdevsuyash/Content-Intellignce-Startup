@@ -7,7 +7,7 @@
  */
 import { runAITask, type AITaskResult } from "@/lib/ai/client";
 import { SYSTEM_PERSONA, summarizeBusiness } from "@/lib/ai/context";
-import type { Asset, GenerationInput, Workspace } from "@/lib/types";
+import type { Asset, GenerationInput, TrendBrief, Workspace } from "@/lib/types";
 import {
   IMAGE_POST_SIZE,
   POST_TEMPLATES,
@@ -21,6 +21,7 @@ import {
   type TextRole,
 } from "../schemas";
 import { capitalize, cityOf, industryPhrase, trendPromptLines } from "../text";
+import { steerTemplate, trendBadge, trendLayoutLines, trendStyle } from "../trend-style";
 import { isSceneClip } from "./asset-selection";
 import type { StageOptions } from "./options";
 
@@ -55,6 +56,7 @@ export async function runStoryboardStage(args: StoryboardStageInput, opts: Stage
           `TOPIC: ${input.topic}`,
           input.notes ? `EXTRA DIRECTION FROM THE BUSINESS: ${input.notes}` : "",
           ...trendPromptLines(input.trend, { visual: true }),
+          ...trendLayoutLines(input.trend),
           `COPY: headline "${script.headline}"; supporting line "${script.supportingLine}"; CTA "${script.cta}".`,
           "",
           "LAYOUT TEMPLATES:",
@@ -84,7 +86,7 @@ export async function runStoryboardStage(args: StoryboardStageInput, opts: Stage
     mock: () => mockStoryboardDraft(workspace, input, script, assets),
   });
 
-  return { data: buildStoryboard(result.data, script, workspace), meta: result.meta };
+  return { data: buildStoryboard(result.data, script, workspace, input.trend), meta: result.meta };
 }
 
 /* ---------------------------------- draft → storyboard ---------------------------------- */
@@ -94,19 +96,25 @@ export async function runStoryboardStage(args: StoryboardStageInput, opts: Stage
  * and CTA, drop an empty supporting line, respect logo availability, and build the final image
  * prompt with the brand palette and composition rules.
  */
-export function buildStoryboard(draft: StoryboardDraft, script: PostScript, workspace: Workspace): Storyboard {
+export function buildStoryboard(draft: StoryboardDraft, script: PostScript, workspace: Workspace, trend?: TrendBrief): Storyboard {
   const hasLogo = Boolean(workspace.brand.logoAssetId);
 
-  const scenes: Scene[] = draft.scenes.map((s, i) => ({
-    id: `scene-${i + 1}`,
-    durationSec: null,
-    template: s.template,
-    visual: { ...s.visual, backgroundPrompt: buildBackgroundPrompt(s, workspace) },
-    textPosition: s.textPosition,
-    colorScheme: s.colorScheme,
-    logoPlacement: hasLogo ? s.logoPlacement : "none",
-    textZones: textZonesFor(s.textRoles, script),
-  }));
+  const badge = trendBadge(trend);
+  const scenes: Scene[] = draft.scenes.map((s, i) => {
+    // A layout that is wrong for the trend (a loud poster on a solemn day) is corrected here, not trusted to the model.
+    const template = steerTemplate(s.template, trend);
+    return {
+      id: `scene-${i + 1}`,
+      durationSec: null,
+      template,
+      visual: { ...s.visual, backgroundPrompt: buildBackgroundPrompt({ ...s, template }, workspace, trend) },
+      textPosition: s.textPosition,
+      colorScheme: s.colorScheme,
+      logoPlacement: hasLogo ? s.logoPlacement : "none",
+      textZones: textZonesFor(s.textRoles, script),
+      ...(badge ? { trendBadge: badge } : {}),
+    };
+  });
 
   return storyboardSchema.parse({ format: "image_post", ...IMAGE_POST_SIZE, scenes, rationale: draft.rationale });
 }
@@ -136,7 +144,7 @@ function textZonesFor(requested: TextRole[], script: PostScript): Scene["textZon
  * negations ("never show…") that diffusion models tend to draw; the LLM already applied them.
  * Quote marks are dropped: image models render quoted phrases as (misspelt) lettering.
  */
-export function buildBackgroundPrompt(scene: Pick<Scene, "template" | "textPosition"> & { visual: Pick<Scene["visual"], "imagePrompt"> }, workspace: Workspace): string {
+export function buildBackgroundPrompt(scene: Pick<Scene, "template" | "textPosition"> & { visual: Pick<Scene["visual"], "imagePrompt"> }, workspace: Workspace, trend?: TrendBrief): string {
   const colors = workspace.brand.colors;
   const video = scene.template === "reel" || scene.template === "reel-card";
   // Layouts that put text over the picture (on a gradient or a card) need that area calm and clear of the subject.
@@ -151,6 +159,7 @@ export function buildBackgroundPrompt(scene: Pick<Scene, "template" | "textPosit
   return [
     scene.visual.imagePrompt.replace(/["“”«»]/g, "").replace(/[.\s]+$/, "") + ".",
     `${shape} composition. ${space}`,
+    trend ? `Mood and setting for the occasion: ${trendStyle(trend).visualCue}.` : "",
     colors.length ? `Colour accents that harmonise with ${colors.slice(0, 3).join(", ")}.` : "",
     "Photorealistic, natural light, high detail, professional photography.",
     "No text, letters, words, numbers, signs, logos or watermarks anywhere in the image.",
@@ -193,7 +202,9 @@ export function mockStoryboardDraft(workspace: Workspace, input: GenerationInput
 
   // Products read best framed; people and places full-bleed; generated backgrounds get a solid
   // text panel so readability never depends on what the image model draws.
-  const template = lead ? (lead.type === "product" ? "framed" : "full-bleed") : "split";
+  const own = lead ? (lead.type === "product" ? "framed" : "full-bleed") : "split";
+  // With no business photo to fit, the trend's layout is the better start.
+  const template = input.trend && !lead ? trendStyle(input.trend).templates[0] : own;
   const preferredAssetTypes: StoryboardDraft["scenes"][number]["visual"]["preferredAssetTypes"] = productLed
     ? ["product", "photo", "team"]
     : ["photo", "team", "product"];
@@ -206,7 +217,7 @@ export function mockStoryboardDraft(workspace: Workspace, input: GenerationInput
           description: `${capitalize(input.topic.trim())} — shown at ${workspace.name}, a ${industry} business in ${city}.`,
           preferredAssetTypes,
           // The topic is a theme, not words to show: quoted or caption-like phrases get drawn as lettering.
-          imagePrompt: `Candid photo at a ${industry} business in ${workspace.location}, on the theme of ${input.topic.trim().replace(/["“”«»?!.]/g, "").toLowerCase()}: a friendly, real-looking local setting with one clear subject, soft window light, shallow depth of field, modern and clean`,
+          imagePrompt: `Candid photo at a ${industry} business in ${workspace.location}, on the theme of ${input.topic.trim().replace(/["“”«»?!.]/g, "").toLowerCase()}${input.trend ? `, ${trendStyle(input.trend).visualCue}` : ""}: a friendly, real-looking local setting with one clear subject, soft window light, shallow depth of field, modern and clean`,
         },
         textPosition: "bottom",
         colorScheme: workspace.brand.colors.length ? "brand" : "dark",

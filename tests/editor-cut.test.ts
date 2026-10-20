@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { FRAME_SEC, formatTime, joinRoom, setJoin, setRange, splitPart, stepFrames, thumbCount, thumbTimes, videoSourceOf } from "../src/lib/editor/cut";
-import { defaultPlan } from "../src/lib/editor/default-plan";
+import { defaultPlan, noJoin } from "../src/lib/editor/default-plan";
 import { EDITOR_MAX_SEC, editPlanSchema, planDuration, type EditPlan } from "../src/lib/editor/types";
 
 const one = () => defaultPlan([{ assetId: "a", kind: "video", durationSec: 20 }]);
@@ -50,7 +50,7 @@ describe("setRange", () => {
     const long = defaultPlan([{ assetId: "a", kind: "video", durationSec: 40 }, { assetId: "b", kind: "video", durationSec: 40 }]);
     assert.equal(planDuration(long), EDITOR_MAX_SEC, "the second video is shortened to fit");
     assert.equal(setRange(long, "p1", 0, 30), long, "extending past the limit is refused");
-    assert.equal(planDuration(setRange(long, "p1", 0, 10)), 50, "shortening is fine");
+    assert.equal(planDuration(setRange(long, "p1", 0, 10)), 49.6, "shortening is fine (the fade still overlaps)");
   });
 });
 
@@ -125,7 +125,11 @@ describe("filmstrip and time helpers", () => {
 });
 
 describe("transitions between parts", () => {
-  const three = () => defaultPlan([{ assetId: "a", kind: "video", durationSec: 6 }, { assetId: "b", kind: "photo" }, { assetId: "c", kind: "video", durationSec: 8 }]);
+  /** A clip, a photo and a clip, joined with plain cuts so each test sets the join it checks. */
+  const three = (): EditPlan => {
+    const p = defaultPlan([{ assetId: "a", kind: "video", durationSec: 6 }, { assetId: "b", kind: "photo" }, { assetId: "c", kind: "video", durationSec: 8 }]);
+    return { ...p, segments: p.segments.map(noJoin) };
+  };
 
   it("sets a transition with a length that fits, and the video gets shorter by the overlap", () => {
     const p = setJoin(three(), "p1", "slide", 0.6);

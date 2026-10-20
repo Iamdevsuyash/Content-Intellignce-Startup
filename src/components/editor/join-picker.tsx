@@ -9,7 +9,8 @@ import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
 
-const KIND: Record<TransitionKind, { icon: LucideIcon; label: MessageKey }> = {
+/** Icon and name of each transition, shared with the style row (`join-style.tsx`). */
+export const JOIN_KIND: Record<TransitionKind, { icon: LucideIcon; label: MessageKey }> = {
   cut: { icon: Scissors, label: "editor.join.cut" },
   fade: { icon: Blend, label: "editor.join.fade" },
   slide: { icon: MoveRight, label: "editor.join.slide" },
@@ -36,7 +37,7 @@ export function JoinPicker({ plan, segmentId, part, disabled, plain, onPlan }: J
   const kind: TransitionKind = join?.kind ?? "cut";
   const length = join && join.kind !== "cut" ? join.durationSec : DEFAULT_TRANSITION_SEC;
   const room = joinRoom(plan, segmentId);
-  const { icon: Icon, label } = KIND[kind];
+  const { icon: Icon, label } = JOIN_KIND[kind];
   const name = kind === "cut" ? t(label) : `${t(label)} · ${length} s`;
 
   return (
@@ -60,7 +61,7 @@ export function JoinPicker({ plan, segmentId, part, disabled, plain, onPlan }: J
           <div className="text-sm font-medium">{t("editor.join.title", { n: part })}</div>
           <div className="grid grid-cols-3 gap-2" role="group" aria-label={t("editor.join.title", { n: part })}>
             {TRANSITION_KINDS.map((k) => {
-              const { icon: KIcon, label: kLabel } = KIND[k];
+              const { icon: KIcon, label: kLabel } = JOIN_KIND[k];
               return (
                 <button
                   key={k}

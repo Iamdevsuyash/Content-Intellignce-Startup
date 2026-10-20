@@ -1,19 +1,20 @@
 import type { Metadata } from "next";
 import { FinalCta, ProofStrip } from "@/components/landing/cta";
+import { Compare } from "@/components/landing/compare";
 import { Features } from "@/components/landing/features";
 import { Footer } from "@/components/landing/footer";
 import { Hero } from "@/components/landing/hero";
 import { HowItWorks } from "@/components/landing/how-it-works";
 import { Industries } from "@/components/landing/industries";
 import { LandingNav } from "@/components/landing/nav";
-import { DashboardPreview } from "@/components/landing/preview";
+import { BRAND_NAME } from "@/lib/brand";
 import { I18nProvider } from "@/lib/i18n/client";
 import { getLocale } from "@/lib/i18n/server";
 
 export const metadata: Metadata = {
-  title: "Sitare — Content Intelligence | Know What Content Will Work Before You Post",
+  title: `${BRAND_NAME} — AI content for local businesses | Social media agency ki fees bandh`,
   description:
-    "AI-powered social media analytics, trend intelligence, performance prediction and content strategy for clinics, doctors, businesses and personal brands. Try the demo — no login required.",
+    "Daily branded posts, reel scripts and Hindi-English captions for clinics, salons, gyms and local businesses — made by AI from your logo, photos and services. Try the demo, no login required.",
 };
 
 export default async function LandingPage() {
@@ -26,8 +27,8 @@ export default async function LandingPage() {
           <Hero />
           <ProofStrip />
           <Features />
+          <Compare />
           <HowItWorks />
-          <DashboardPreview />
           <Industries />
           <FinalCta />
         </main>

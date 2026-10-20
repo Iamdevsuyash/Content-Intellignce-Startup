@@ -35,7 +35,7 @@ export function PlatformIcon({ platform, className }: { platform: Platform; clas
 export function PlatformBadge({ platform, className, showLabel = true }: { platform: Platform; className?: string; showLabel?: boolean }) {
   const meta = PLATFORM_META[platform];
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-sm border border-border bg-surface px-1.5 py-0.5 text-[11.5px] font-medium", className)}>
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-medium", className)}>
       <span style={{ color: meta.color }}>
         <PlatformIcon platform={platform} className="size-3.5" />
       </span>
@@ -47,7 +47,7 @@ export function PlatformBadge({ platform, className, showLabel = true }: { platf
 /** `label` overrides the English name, for screens that translate it. */
 export function FormatBadge({ format, className, label }: { format: ContentFormat; className?: string; label?: string }) {
   return (
-    <Badge variant="secondary" className={cn("rounded-sm font-medium", className)}>
+    <Badge variant="secondary" className={cn("font-medium", className)}>
       {label ?? FORMAT_META[format].label}
     </Badge>
   );
@@ -66,7 +66,7 @@ const CATEGORY_COLORS: Record<ContentCategory, string> = {
 };
 
 export function CategoryBadge({ category, className, label }: { category: ContentCategory; className?: string; label?: string }) {
-  return <span className={cn("inline-flex rounded-sm px-1.5 py-0.5 text-[11px] font-medium", CATEGORY_COLORS[category], className)}>{label ?? CATEGORY_META[category].label}</span>;
+  return <span className={cn("inline-flex rounded-full px-2.5 py-1 text-xs font-medium", CATEGORY_COLORS[category], className)}>{label ?? CATEGORY_META[category].label}</span>;
 }
 
 const TREND_COLORS: Record<TrendLabel, string> = {
@@ -77,13 +77,13 @@ const TREND_COLORS: Record<TrendLabel, string> = {
 };
 
 export function TrendLabelBadge({ label, className, text }: { label: TrendLabel; className?: string; text?: string }) {
-  return <span className={cn("inline-flex items-center rounded-sm border px-1.5 py-0.5 text-[11px] font-semibold", TREND_COLORS[label], className)}>{text ?? label}</span>;
+  return <span className={cn("inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-semibold", TREND_COLORS[label], className)}>{text ?? label}</span>;
 }
 
 export function StatusBadge({ status, className }: { status: CalendarStatus; className?: string }) {
   const meta = STATUS_META[status];
   return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-sm border border-border bg-surface px-1.5 py-0.5 text-[11px] font-medium", className)}>
+    <span className={cn("inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-xs font-medium", className)}>
       <span className="size-1.5 rounded-full" style={{ background: meta.color }} />
       {meta.label}
     </span>
@@ -92,5 +92,5 @@ export function StatusBadge({ status, className }: { status: CalendarStatus; cla
 
 export function ScorePill({ score, className }: { score: number; className?: string }) {
   const tone = score >= 80 ? "bg-success/15 text-success" : score >= 65 ? "bg-chart-1/15 text-chart-1" : score >= 50 ? "bg-warning/15 text-warning" : "bg-destructive/15 text-destructive";
-  return <span className={cn("inline-flex min-w-9 items-center justify-center rounded-sm px-1.5 py-0.5 text-[11.5px] font-semibold tabular", tone, className)}>{Math.round(score)}</span>;
+  return <span className={cn("inline-flex min-w-10 items-center justify-center rounded-full px-2.5 py-1 text-xs font-semibold tabular", tone, className)}>{Math.round(score)}</span>;
 }

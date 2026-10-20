@@ -3,8 +3,9 @@
  *
  * The maths follows the ffmpeg renderer (`src/lib/video/ffmpeg.ts`): a part lasts exactly the range the owner
  * kept, a non-cut join overlaps the end of the part before it by its length (an `xfade` starting that much
- * before the chain's end), a photo zooms from 1 to `1 + PHOTO_ZOOM` over its time on screen, and overlays switch
- * on for their stretch with no fade. The preview only approximates how a transition looks, never when it happens.
+ * before the chain's end), a photo zooms from 1 to `1 + PHOTO_ZOOM` over its time on screen, a meme part is a
+ * still card, and the cards switch on for their stretch with no fade, except while a meme part is on screen.
+ * The preview only approximates how a transition looks, never when it happens.
  */
 import type { EditPlan, Overlay, TransitionKind } from "./types";
 
@@ -17,11 +18,11 @@ export interface PartSpan {
   /** 0-based position in the video. */
   index: number;
   sourceId: string;
-  kind: "video" | "photo";
+  kind: "video" | "photo" | "meme";
   /** Where the part starts and ends on the finished video, seconds. */
   startSec: number;
   endSec: number;
-  /** Where the part starts in its own video (0 for a photo). */
+  /** Where the part starts in its own video (0 for a photo or a meme). */
   fromSec: number;
   /** How long the part overlaps the one before it (0 for a cut or the first part). */
   inSec: number;
@@ -103,9 +104,37 @@ export function partIndexAt(spans: PartSpan[], t: number): number {
   return frameAt(spans, t)?.main.span.index ?? -1;
 }
 
-/** The overlays on screen at `t`, in drawing order (later ones on top, as in the render). */
-export function overlaysAt(overlays: Overlay[], t: number): Overlay[] {
-  return overlays.filter((o) => t >= o.startSec && t <= o.startSec + o.durationSec);
+/** The stretches of the finished video where a meme part is on screen, from where its transition in begins. */
+export function memeStretches(spans: PartSpan[]): [number, number][] {
+  return spans.filter((s) => s.kind === "meme").map((s) => [s.startSec, s.endSec]);
+}
+
+/** Shortest piece of a card worth showing around a meme; a sliver would only flash. */
+const MIN_STRETCH_SEC = 0.2;
+
+/**
+ * Where a card from `from` to `to` actually shows: everywhere except while a meme part is on screen, since a meme
+ * sits alone on screen. Pieces shorter than `MIN_STRETCH_SEC` are left out.
+ */
+export function visibleStretches(from: number, to: number, spans: PartSpan[]): [number, number][] {
+  let pieces: [number, number][] = [[from, to]];
+  for (const [ms, me] of memeStretches(spans)) {
+    pieces = pieces.flatMap(([a, b]): [number, number][] => {
+      if (me <= a || ms >= b) return [[a, b]];
+      // The meme takes the middle out of this piece; what is left either side stays.
+      const around: [number, number][] = [
+        [a, Math.min(b, ms)],
+        [Math.max(a, me), b],
+      ];
+      return around.filter(([x, y]) => y > x);
+    });
+  }
+  return pieces.filter(([a, b]) => b - a >= MIN_STRETCH_SEC).map(([a, b]) => [round3(a), round3(b)]);
+}
+
+/** The cards on screen at `t`, in drawing order (later ones on top, as in the render); none while a meme part shows. */
+export function overlaysAt(overlays: Overlay[], t: number, spans: PartSpan[] = []): Overlay[] {
+  return overlays.filter((o) => visibleStretches(o.startSec, o.startSec + o.durationSec, spans).some(([a, b]) => t >= a && t <= b));
 }
 
 /** A moment worth showing for an overlay: just inside its start, so the card is on screen. */

@@ -38,7 +38,7 @@ export function PostPreview({
   const tags = hashtags?.length ? hashtags.map((h) => `#${h}`).join(" ") : "";
 
   return (
-    <div className={cn("mx-auto w-full overflow-hidden rounded-2xl border border-border bg-card shadow-sm", aspect === "9/16" ? "max-w-[340px]" : "max-w-[420px]", className)}>
+    <div className={cn("mx-auto w-full overflow-hidden rounded-3xl border border-border bg-card shadow-md", aspect === "9/16" ? "max-w-[340px]" : "max-w-[420px]", className)}>
       <div className="flex items-center gap-2.5 px-3 py-2.5">
         {business.logoAssetId ? (
           <AssetThumb asset={{ id: business.logoAssetId, type: "logo", description: business.name }} className="size-8 rounded-full bg-white ring-1 ring-border [&_img]:p-1" />

@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { addMeme } from "../src/lib/editor/overlays";
+import { insertMeme } from "../src/lib/editor/meme-parts";
 import { composeMeme } from "../src/lib/editor/meme-templates";
 import { MEME_FORMATS, type MemeLanguage } from "../src/lib/editor/memes/catalogue";
 import { editPlanSchema } from "../src/lib/editor/types";
@@ -348,7 +348,7 @@ describe("suggestions on the editor's meme card", () => {
     for (const m of MEME_FORMATS) {
       for (const language of ["en", "hi"] as const) {
         for (const caption of fillCaptions(m, language, "x".repeat(MEME_ITEM_MAX), "Sharma Sweets")) {
-          const added = addMeme(plan(), { templateId: "caption-bar", fields: { caption }, startSec: 1 });
+          const added = insertMeme(plan(), { templateId: "caption-bar", fields: { caption } }, { kind: "split", segmentId: "s1", atSec: 4 });
           assert.ok(added.ok, `${m.id} ${language}: ${caption}`);
           assert.ok(editPlanSchema.safeParse(added.plan).success, `${m.id} ${language} keeps the plan valid`);
           assert.deepEqual(composeMeme("caption-bar", { caption }, { ...business, language })?.layout, "caption-bar");
@@ -364,16 +364,16 @@ describe("suggestions on the editor's meme card", () => {
 
   it("an empty caption does not make a meme", () => {
     assert.equal(composeMeme("caption-bar", { caption: "  " }, { ...business, language: "en" }), null);
-    assert.deepEqual(addMeme(plan(), { templateId: "caption-bar", fields: { caption: "" } }), { ok: false, reason: "blanks" });
+    assert.deepEqual(insertMeme(plan(), { templateId: "caption-bar", fields: { caption: "" } }, { kind: "gap", index: 1 }), { ok: false, reason: "blanks" });
   });
 
   it("two suggestions fit; a third is refused like any other meme", () => {
     let p = plan();
-    for (const start of [1, 5]) {
-      const r = addMeme(p, { templateId: "caption-bar", fields: { caption: "Chai ready" }, startSec: start });
+    for (const index of [1, 0]) {
+      const r = insertMeme(p, { templateId: "caption-bar", fields: { caption: "Chai ready" } }, { kind: "gap", index });
       assert.ok(r.ok);
       p = r.plan;
     }
-    assert.deepEqual(addMeme(p, { templateId: "caption-bar", fields: { caption: "Chai ready" }, startSec: 9 }), { ok: false, reason: "full" });
+    assert.deepEqual(insertMeme(p, { templateId: "caption-bar", fields: { caption: "Chai ready" } }, { kind: "gap", index: 1 }), { ok: false, reason: "full" });
   });
 });

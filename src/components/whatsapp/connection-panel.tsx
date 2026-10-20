@@ -77,7 +77,7 @@ export function ConnectionPanel({ overview, timeZone, readOnly, reload }: BoardC
     <div className="space-y-6">
       <SectionCard
         title="WhatsApp Business account"
-        description="Sitare sends through Meta's official WhatsApp Business Platform. Your messages go from your own number and Meta bills you directly for them."
+        description="NexoraLabsAI sends through Meta's official WhatsApp Business Platform. Your messages go from your own number and Meta bills you directly for them."
         actions={account && <Badge variant={account.status === "connected" ? "default" : "destructive"}>{account.status === "connected" ? "Connected" : "Needs reconnecting"}</Badge>}
       >
         {account && account.status === "connected" && (
@@ -148,7 +148,7 @@ export function ConnectionPanel({ overview, timeZone, readOnly, reload }: BoardC
       {account && (
         <SectionCard
           title="Delivery updates"
-          description="WhatsApp reports delivered, read and failed messages to a webhook. Without it Sitare can only say a message was submitted."
+          description="WhatsApp reports delivered, read and failed messages to a webhook. Without it NexoraLabsAI can only say a message was submitted."
           actions={<Badge variant={setup.webhookReady ? "default" : "outline"}>{setup.webhookReady ? "Configured" : "Not configured"}</Badge>}
         >
           <div className="space-y-2 text-xs text-muted-foreground">
@@ -162,7 +162,7 @@ export function ConnectionPanel({ overview, timeZone, readOnly, reload }: BoardC
 
       <SectionCard
         title="Message templates"
-        description="WhatsApp only lets a business start a conversation with a template Meta has approved. Templates are created and approved in WhatsApp Manager; Sitare reads and uses them."
+        description="WhatsApp only lets a business start a conversation with a template Meta has approved. Templates are created and approved in WhatsApp Manager; NexoraLabsAI reads and uses them."
         actions={
           account?.status === "connected" && !readOnly && (
             <Button variant="outline" size="sm" onClick={sync} disabled={busy !== null}>

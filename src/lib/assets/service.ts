@@ -12,6 +12,18 @@ import { MAX_VIDEO_UPLOAD_BYTES, VIDEO_EXTENSIONS, validateVideoMeta, type Clien
  * cannot be created the file is removed again so storage never holds unreferenced uploads.
  */
 export async function uploadImageAsset(workspaceId: string, bytes: Uint8Array, metadata: AssetMetadata): Promise<Asset> {
+  return storeImageAsset(workspaceId, bytes, metadata, "upload", null);
+}
+
+/**
+ * Stores a picture the owner took from elsewhere (a famous meme frame the editor found) as a `stock` asset with its
+ * credit line, so it is never mistaken for their own upload. Same checks and cleanup as `uploadImageAsset`.
+ */
+export async function saveCreditedImageAsset(workspaceId: string, bytes: Uint8Array, metadata: AssetMetadata & { attribution: string }): Promise<Asset> {
+  return storeImageAsset(workspaceId, bytes, metadata, "stock", metadata.attribution.slice(0, 300));
+}
+
+async function storeImageAsset(workspaceId: string, bytes: Uint8Array, metadata: AssetMetadata, source: Asset["source"], attribution: string | null): Promise<Asset> {
   const info = validateImageUpload(bytes);
   const storagePath = `${workspaceId}/${randomUUID()}.${FILE_EXTENSIONS[info.mimeType]}`;
   const storage = await getStorage();
@@ -21,7 +33,7 @@ export async function uploadImageAsset(workspaceId: string, bytes: Uint8Array, m
     const repo = await getRepository();
     return await repo.createAsset(workspaceId, {
       type: metadata.type,
-      source: "upload",
+      source,
       storagePath,
       mimeType: info.mimeType,
       width: info.width,
@@ -29,7 +41,7 @@ export async function uploadImageAsset(workspaceId: string, bytes: Uint8Array, m
       bytes: bytes.length,
       description: metadata.description,
       tags: metadata.tags,
-      attribution: null,
+      attribution,
     });
   } catch (err) {
     await storage.delete(storagePath).catch(() => undefined);

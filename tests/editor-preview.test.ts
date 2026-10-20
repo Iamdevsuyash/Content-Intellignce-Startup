@@ -1,7 +1,7 @@
 /** The live preview's clock: where parts and overlays sit on the finished video, as the renderer places them. */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { defaultPlan } from "../src/lib/editor/default-plan";
+import { defaultPlan, noJoin } from "../src/lib/editor/default-plan";
 import { setCard } from "../src/lib/editor/overlays";
 import { PHOTO_ZOOM, frameAt, overlaysAt, partIndexAt, partSpans, showTimeOf } from "../src/lib/editor/preview";
 import { planDuration, type EditPlan } from "../src/lib/editor/types";
@@ -14,7 +14,7 @@ const plan = (): EditPlan => {
     { assetId: "b", kind: "photo" },
     { assetId: "c", kind: "video", durationSec: 4 },
   ]);
-  const segments = p.segments.map((s, i) => (i === 0 ? { ...s, startSec: 2, endSec: 8 } : i === 1 ? { ...s, transitionIn: { kind: "fade" as const, durationSec: 0.5 } } : s));
+  const segments = p.segments.map((s, i) => (i === 0 ? { ...s, startSec: 2, endSec: 8 } : i === 1 ? { ...s, transitionIn: { kind: "fade" as const, durationSec: 0.5 } } : noJoin(s)));
   return { ...p, segments };
 };
 

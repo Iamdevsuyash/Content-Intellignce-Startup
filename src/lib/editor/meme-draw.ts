@@ -1,9 +1,10 @@
 /**
  * Draws a meme card (see `meme-templates.ts`) as an image post: text on a brand gradient, two panels, a caption
- * over a picture, or a caption bar above one. Colours and fonts are the brand's; text is typeset by sharp/Pango
- * like the hook and follow-up cards (`overlay-draw.ts`), so Hindi is shaped correctly. The owner's pictures come
- * in as bytes already read server-side; this file touches no storage. A card on a flat colour is a PNG, one over
- * a picture a JPEG (a photographic PNG is several MB, over what a serverless response can carry). Server-only.
+ * over a picture, or a caption bar above one; and the same card as a part of a video (`drawMemeScene`). Colours
+ * and fonts are the brand's; text is typeset by sharp/Pango like the hook and follow-up cards (`overlay-draw.ts`),
+ * so Hindi is shaped correctly. The owner's pictures come in as bytes already read server-side; this file touches
+ * no storage. A card on a flat colour is a PNG, one over a picture a JPEG (a photographic PNG is several MB, over
+ * what a serverless response can carry). Server-only.
  */
 import "server-only";
 import sharp, { type OverlayOptions, type Sharp } from "sharp";
@@ -157,20 +158,32 @@ export async function drawMeme(card: MemeCard, brand: Brand, opts: MemeDrawOptio
   return { bytes: new Uint8Array(await canvas.jpeg({ quality: 90 }).toBuffer()), mimeType: "image/jpeg", width: W, height: H };
 }
 
-/** The card on a video frame: the portrait post drawn by `drawMeme`, scaled to fit between the platform's buttons and set on a transparent frame with rounded corners. */
+/** Where the card sits on the video frame: the portrait post scaled to fit between the platform's buttons, with rounded corners. */
 const FRAME_CARD = { width: 920, top: 300, radius: 36 } as const;
+/** How the rest of the frame is filled: the card itself blown up, blurred past reading and dimmed, so it reads as one picture. */
+const BACKDROP = { blur: 90, dim: 0.55 } as const;
 
-export async function drawMemeOverlay(card: MemeCard, brand: Brand, images: Uint8Array[]): Promise<TimelineImage> {
+/**
+ * The meme as a part of the video: a full 1080x1920 frame, the portrait post drawn by `drawMeme` in the middle and
+ * a blurred, darker copy of it behind. Opaque, so it is a scene of its own between the clips, never laid over
+ * them. A JPEG: a photographic PNG this size is several MB.
+ */
+export async function drawMemeScene(card: MemeCard, brand: Brand, images: Uint8Array[]): Promise<TimelineImage> {
   const { width: W, height: H } = VIDEO_SIZE;
   const { canvas, width, height } = await memeCanvas(card, brand, { size: "portrait", images, background: "gradient" });
+  const flat = await canvas.png().toBuffer();
   const w = FRAME_CARD.width;
   const h = Math.round((height * w) / width);
   const mask = svg(w, h, `<rect width="${w}" height="${h}" rx="${FRAME_CARD.radius}" fill="#fff"/>`);
   // Sharp resizes before it composites, so the finished card is encoded first and then scaled.
-  const rounded = await sharp(await sharp(await canvas.png().toBuffer()).resize(w, h).toBuffer()).ensureAlpha().composite([{ input: mask, blend: "dest-in" }]).png().toBuffer();
-  const png = await sharp({ create: { width: W, height: H, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
-    .composite([{ input: rounded, left: Math.round((W - w) / 2), top: FRAME_CARD.top }])
-    .png()
+  const rounded = await sharp(await sharp(flat).resize(w, h).toBuffer()).ensureAlpha().composite([{ input: mask, blend: "dest-in" }]).png().toBuffer();
+  const backdrop = await sharp(flat).resize(W, H, { fit: "cover" }).blur(BACKDROP.blur).toBuffer();
+  const jpeg = await sharp(backdrop)
+    .composite([
+      { input: svg(W, H, `<rect width="${W}" height="${H}" fill="#000" fill-opacity="${BACKDROP.dim}"/>`), left: 0, top: 0 },
+      { input: rounded, left: Math.round((W - w) / 2), top: FRAME_CARD.top },
+    ])
+    .jpeg({ quality: 88 })
     .toBuffer();
-  return { bytes: new Uint8Array(png), mimeType: "image/png", width: W, height: H };
+  return { bytes: new Uint8Array(jpeg), mimeType: "image/jpeg", width: W, height: H };
 }

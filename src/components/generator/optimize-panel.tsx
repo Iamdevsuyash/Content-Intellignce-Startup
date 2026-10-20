@@ -92,7 +92,7 @@ export function OptimizePanel({ defaultPlatform }: { defaultPlatform: Platform }
       </Card>
 
       {!result ? (
-        <EmptyState icon={Wand2} title="Optimised version appears here" description="Sitare rewrites the hook, structures the body and adds a goal-specific CTA — and shows the before/after score." className="min-h-[360px]" />
+        <EmptyState icon={Wand2} title="Optimised version appears here" description="NexoraLabsAI rewrites the hook, structures the body and adds a goal-specific CTA — and shows the before/after score." className="min-h-[360px]" />
       ) : (
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
           <Card className="gap-3 p-5">
@@ -123,7 +123,7 @@ export function OptimizePanel({ defaultPlatform }: { defaultPlatform: Platform }
               <SectionCard title="Alternative hooks">
                 <ul className="space-y-1.5">
                   {result.data.hookOptions.map((h) => (
-                    <li key={h} className="flex items-start justify-between gap-2 rounded-md bg-surface px-3 py-2 text-xs">
+                    <li key={h} className="flex items-start justify-between gap-2 rounded-xl bg-surface px-3 py-2 text-xs">
                       <span>{h}</span>
                       <CopyButton text={h} label="" className="h-6 px-1.5" />
                     </li>

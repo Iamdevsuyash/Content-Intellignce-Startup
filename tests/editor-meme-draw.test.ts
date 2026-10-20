@@ -183,13 +183,13 @@ describe("POST /api/editor/meme rules", () => {
     assert.equal(blank.status, 422);
   });
 
-  it("draws the card as it sits in the video (a transparent frame) for a read-only member, for the live preview", async () => {
+  it("draws the meme as it sits in the video (a full frame of its own) for a read-only member, for the live preview", async () => {
     const { ws } = await setup();
     const res = await call({ ...body, action: "frame" }, { resolve: reader(ws.id) });
     assert.equal(res.status, 200);
-    assert.equal(res.headers.get("content-type"), "image/png");
+    assert.equal(res.headers.get("content-type"), "image/jpeg");
     const meta = await sharp(Buffer.from(await res.arrayBuffer())).metadata();
-    assert.deepEqual([meta.width, meta.height, meta.hasAlpha], [1080, 1920, true]);
+    assert.deepEqual([meta.width, meta.height, meta.hasAlpha], [1080, 1920, false]);
     assert.equal((await call({ ...body, action: "frame", fields: {} }, { resolve: reader(ws.id) })).status, 422);
   });
 

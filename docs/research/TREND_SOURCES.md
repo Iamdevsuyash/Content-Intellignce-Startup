@@ -115,6 +115,17 @@ $25/month for 1,000), **DataForSEO** (~$0.0027 per task, up to 5 keywords per ta
 - **Geo:** no source confirmed city-level trends for India. Best available: country (Google
   Trends RSS, GDELT) and state (Calendarific).
 
+## Hashtag scrapers (`src/lib/hashtags`)
+
+Separate from the trend signals above: they feed the hashtags on a post, not the ideas. Both are keyless HTML
+scrapes of undocumented pages (tolerant parsers, never throw, cached six hours, checked 2026-10-20):
+
+- **best-hashtags.com** `/hashtag/<keyword>/`: the tags used with an industry keyword, in panels from most
+  popular (`top`, `popular`) to niche (`medium`, `easy`, `exact`). The tier is the competition signal.
+- **trends24.in** `/india/`: what is trending on X in the country right now (newest hourly card, `#tags` only).
+  It has no real per-city data (city pages return the country list).
+- instagram.com is not scrapable (login wall, and blocked on the dev network); mastodon.social was unreachable.
+
 ## Sources
 
 - https://trends.google.com/trending?geo=IN · https://trends.google.com/trending/rss?geo=IN
