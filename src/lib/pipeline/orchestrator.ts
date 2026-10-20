@@ -40,6 +40,7 @@ import { runAssetSelectionStage } from "./stages/asset-selection";
 import { runCompositionStage } from "./stages/composition";
 import { runImageGenerationStage } from "./stages/image-generation";
 import { runQualityCheckStage } from "./stages/quality-check";
+import { planPostHashtags } from "@/lib/hashtags";
 import { runScriptStage } from "./stages/script";
 import { applyScriptToStoryboard, runStoryboardStage } from "./stages/storyboard";
 import { runVideoCompositionStage } from "./stages/video-composition";
@@ -229,9 +230,13 @@ function hasVisuals(stages: Stages) {
   return Boolean(stages.storyboard?.output) && isDone(stages.asset_selection) && isDone(stages.image_generation);
 }
 
-/** Script stage for a format. */
+/** Script stage for a format, with the hashtags replaced by the scored selection (the model's are only candidates). */
 function scriptStage(format: GenerationFormat): (...args: Parameters<typeof runScriptStage>) => Promise<{ data: PostScript; meta: Parameters<typeof aiMeta>[0] }> {
-  return format === "video" ? runVideoScriptStage : runScriptStage;
+  const run = format === "video" ? runVideoScriptStage : runScriptStage;
+  return async (ctx, input, opts) => {
+    const r = await run(ctx, input, opts);
+    return { ...r, data: { ...r.data, hashtags: await planPostHashtags({ ctx, input, script: r.data, offline: r.meta.mock }) } };
+  };
 }
 
 /** Put new words into an existing storyboard, keeping its layout and pictures (no LLM call). */
