@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ImagePlus, Laugh, Loader2, Minus, Plus, Timer, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, ImagePlus, Laugh, Loader2, Minus, Play, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AssetThumb } from "@/components/assets/asset-thumb";
 import { Button } from "@/components/ui/button";
@@ -9,10 +9,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ACCEPTED_IMAGE_TYPES } from "@/lib/assets/upload";
 import { formatTime } from "@/lib/editor/cut";
+import { insertMeme, memeGaps, memePartsOf, moveMemePart, removeMemePart, setMemeLength, spotAt, updateMemePart, type MemePart, type MemeSpec, type MemeSpot } from "@/lib/editor/meme-parts";
 import { matchMemes, memeById, missingMemeFields, starterFields, type MemeTemplate } from "@/lib/editor/meme-templates";
-import { MIN_OVERLAY_SEC, addMeme, memesOf, moveMeme, removeMeme, resizeMeme, updateMeme, type MemeEdit } from "@/lib/editor/overlays";
-import { showTimeOf } from "@/lib/editor/preview";
-import { FIELD_MAX_CHARS, MAX_MEMES, type EditPlan, type Overlay } from "@/lib/editor/types";
+import { partSpans } from "@/lib/editor/preview";
+import { FIELD_MAX_CHARS, MAX_MEMES, MEME_PART_SEC, type EditPlan } from "@/lib/editor/types";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/client";
 import type { Asset } from "@/lib/types";
@@ -29,7 +29,7 @@ interface MemesPanelProps {
   /** Demo mode or a viewer: memes in the video work, uploading, captions and saving a post do not. */
   locked: boolean;
   clock: PlaybackClock;
-  /** The meme being edited (picked here or on the timeline). */
+  /** The meme being edited: its part's id (picked here or on the timeline). */
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   onPlan: (plan: EditPlan) => void;
@@ -37,79 +37,112 @@ interface MemesPanelProps {
   onShow: (sec: number) => void;
 }
 
-const ADD_ERROR = { unknown: "editor.memes.noRoom", blanks: "editor.memes.noRoom", full: "editor.memes.videoFull", "no-room": "editor.memes.noRoom" } as const;
+const ADD_ERROR = { unknown: "editor.memes.cannotAdd", blanks: "editor.memes.cannotAdd", full: "editor.memes.videoFull", "too-long": "editor.memes.tooLong" } as const;
 /** How much Shorter and Longer change a meme. */
 const STEP_SEC = 0.5;
+/** "now" = where the player is; otherwise the gap with this many parts before it. */
+type Where = "now" | number;
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 /**
- * Memes in the video, made for owners who do not edit video: one tap puts a ready meme (a suggested card with
- * ready-made words) where the player is, and from then on every change (words, card, photo, time) shows in the
- * player at once. The same meme can also be saved as an image post.
+ * Memes in the video, made for owners who do not edit video. A meme is a part of its own: the owner picks where it
+ * goes (between two parts, or where the player is, which cuts that clip in two) and one tap puts a ready meme there
+ * (a suggested card with ready-made words). Nothing they filmed is covered; the parts after it just move later. Every
+ * change (words, card, photo, length, place) shows in the player at once. The same meme can also be saved as an image post.
  */
 export function MemesPanel({ plan, library, locked, clock, selectedId, onSelect, onPlan, onShow }: MemesPanelProps) {
   const t = useT();
-  const memes = memesOf(plan);
-  const meme = memes.find((m) => m.id === selectedId) ?? memes.at(-1) ?? null;
+  const memes = memePartsOf(plan);
+  const meme = memes.find((m) => m.segment.id === selectedId) ?? memes.at(-1) ?? null;
   const cards = matchMemes(plan.context);
   const words = (key: MessageKey) => t(key);
+  const gaps = memeGaps(plan);
+  /** Famous pictures saved from the suggestions, offered in the meme editor like the owner's own. */
+  const [found, setFound] = useState<Asset[]>([]);
+  const [picked, setPicked] = useState<Where>(() => (gaps.length ? gaps[0].index : "now"));
+  // A gap that went away (a part was removed) falls back to the player's spot.
+  const where: Where = picked !== "now" && !gaps.some((g) => g.index === picked) ? "now" : picked;
 
-  const add = () => {
-    // The best-matching card not used yet, with its ready words, where the owner is in the video.
-    const used = new Set(memes.map((m) => m.templateId));
-    const tpl = cards.find((c) => !used.has(c.id)) ?? cards[0];
-    const added = addMeme(plan, { templateId: tpl.id, fields: starterFields(tpl.id, words), startSec: clock.getState().time });
+  const insert = (spec: MemeSpec) => {
+    const spot: MemeSpot | null = where === "now" ? spotAt(plan, clock.getState().time) : { kind: "gap", index: where };
+    if (!spot) return;
+    const added = insertMeme(plan, spec, spot);
     if (!added.ok) return void toast.error(t(ADD_ERROR[added.reason], { max: MAX_MEMES }));
     onPlan(added.plan);
-    onSelect(added.overlay.id);
-    onShow(showTimeOf(added.overlay));
+    onSelect(added.segmentId);
+    showMeme(added.plan, added.segmentId, onShow);
+  };
+  const add = () => {
+    // The best-matching card not used yet, with its ready words.
+    const used = new Set(memes.map((m) => m.source.templateId));
+    const tpl = cards.find((c) => !used.has(c.id)) ?? cards[0];
+    insert({ templateId: tpl.id, fields: starterFields(tpl.id, words) });
   };
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        {memes.map((m, i) => (
-          <Chip key={m.id} active={m.id === meme?.id} onClick={() => (onSelect(m.id), onShow(showTimeOf(m)))}>
-            <Laugh className="size-3.5" /> {t("editor.memes.chip", { n: i + 1, from: formatTime(m.startSec) })}
-          </Chip>
-        ))}
-        {memes.length < MAX_MEMES && (
-          <Button type="button" size="sm" variant={memes.length ? "outline" : "default"} onClick={add}>
-            <Plus className="size-4" /> <AtNow clock={clock} message={memes.length ? "editor.memes.addAnother" : "editor.memes.addHere"} />
-          </Button>
-        )}
-      </div>
-      {!meme && <p className="text-sm text-muted-foreground">{t("editor.memes.addHelp")}</p>}
-      <TrendingMemes plan={plan} clock={clock} onPlan={onPlan} onSelect={onSelect} onShow={onShow} />
-      {meme && (
-        <MemeEditor
-          key={meme.id}
-          plan={plan}
-          meme={meme}
-          cards={cards}
-          library={library}
-          locked={locked}
-          clock={clock}
-          words={words}
-          onPlan={onPlan}
-          onShow={onShow}
-          onRemoved={() => onSelect(null)}
-        />
+      {memes.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {memes.map((m, i) => (
+            <Chip key={m.segment.id} active={m.segment.id === meme?.segment.id} onClick={() => (onSelect(m.segment.id), showMeme(plan, m.segment.id, onShow))}>
+              <Laugh className="size-3.5" /> {t("editor.memes.chip", { n: i + 1, part: m.index + 1 })}
+            </Chip>
+          ))}
+        </div>
       )}
+
+      {memes.length < MAX_MEMES ? (
+        <section className="space-y-2 rounded-xl border border-dashed p-3" aria-label={t("editor.memes.where")}>
+          <div>
+            <h3 className="text-sm font-semibold">{t("editor.memes.where")}</h3>
+            <p className="text-[13px] text-muted-foreground">{t("editor.memes.whereHelp")}</p>
+          </div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label={t("editor.memes.where")}>
+            {gaps.map((g) => (
+              <Chip key={g.index} active={where === g.index} onClick={() => (setPicked(g.index), onShow(g.sec))}>
+                {t("editor.memes.between", { a: g.index, b: g.index + 1 })}
+              </Chip>
+            ))}
+            <Chip active={where === "now"} onClick={() => setPicked("now")}>
+              <SpotNow plan={plan} clock={clock} />
+            </Chip>
+          </div>
+          <Button type="button" size="sm" onClick={add}>
+            <Plus className="size-4" /> {t(memes.length ? "editor.memes.addAnother" : "editor.memes.add")}
+          </Button>
+        </section>
+      ) : (
+        <p className="text-[13px] text-muted-foreground">{t("editor.memes.videoFull", { max: MAX_MEMES })}</p>
+      )}
+
+      {memes.length < MAX_MEMES && <TrendingMemes plan={plan} locked={locked} onAdd={insert} onPicture={(asset) => setFound((list) => [asset, ...list.filter((a) => a.id !== asset.id)])} />}
+      {meme && <MemeEditor key={meme.segment.id} plan={plan} meme={meme} cards={cards} library={[...found, ...library.filter((a) => !found.some((f) => f.id === a.id))]} locked={locked} clock={clock} words={words} onPlan={onPlan} onShow={onShow} onRemoved={() => onSelect(null)} />}
     </div>
   );
 }
 
-/** A label with the player's current time in it ("Add a meme at 0:04.5"); only this redraws while the video plays. */
-function AtNow({ clock, message }: { clock: PlaybackClock; message: MessageKey }) {
+/** Shows a meme in the player, just inside it so the card is on screen. */
+function showMeme(plan: EditPlan, segmentId: string, onShow: (sec: number) => void) {
+  const span = partSpans(plan).find((s) => s.id === segmentId);
+  if (span) onShow(span.startSec + span.inSec + Math.min(0.5, (span.endSec - span.startSec - span.inSec) / 2));
+}
+
+/** What adding at the player's spot does ("At 0:04.5: cuts part 2 in two"); only this redraws while the video plays. */
+function SpotNow({ plan, clock }: { plan: EditPlan; clock: PlaybackClock }) {
   const t = useT();
   const { time } = usePlayback(clock);
-  return <>{t(message, { time: formatTime(time) })}</>;
+  const spot = spotAt(plan, time);
+  const at = formatTime(time);
+  if (!spot) return <>{t("editor.memes.atNow", { time: at })}</>;
+  if (spot.kind === "split") return <>{t("editor.memes.atSplit", { time: at, n: plan.segments.findIndex((s) => s.id === spot.segmentId) + 1 })}</>;
+  if (spot.index === 0) return <>{t("editor.memes.atStart", { time: at })}</>;
+  if (spot.index === plan.segments.length) return <>{t("editor.memes.atEnd", { time: at })}</>;
+  return <>{t("editor.memes.atGap", { time: at, a: spot.index, b: spot.index + 1 })}</>;
 }
 
 interface MemeEditorProps {
   plan: EditPlan;
-  meme: Overlay;
+  meme: MemePart;
   cards: MemeTemplate[];
   library: Asset[];
   locked: boolean;
@@ -126,33 +159,32 @@ function MemeEditor({ plan, meme, cards, library, locked, clock, words, onPlan, 
   const [uploaded, setUploaded] = useState<Asset[]>([]);
   const [uploading, setUploading] = useState(false);
   const [postOpen, setPostOpen] = useState(false);
-  const tpl = memeById(meme.templateId) ?? cards[0];
-  const fields = meme.fields ?? {};
-  const images = meme.images ?? [];
+  const id = meme.segment.id;
+  const tpl = memeById(meme.source.templateId) ?? cards[0];
+  const fields = meme.source.fields ?? {};
+  const images = meme.source.images ?? [];
   const room = Math.max(1, tpl.images);
   const missing = missingMemeFields(tpl.id, fields);
   const thumbs = useMemeThumbs(cards.map((c) => ({ templateId: c.id, fields: starterFields(c.id, words) })));
   const pictures = [...uploaded, ...library.filter((a) => a.mimeType.startsWith("image/") && !uploaded.some((u) => u.id === a.id))];
-  const end = meme.startSec + meme.durationSec;
+  const length = meme.segment.endSec - meme.segment.startSec;
 
-  const edit = (change: MemeEdit) => onPlan(updateMeme(plan, meme.id, change));
-  // Keep the player on this meme while its look changes, so every change is seen at once. (Not on focus of the
-  // time buttons: "Start at" reads where the player is.)
-  const show = (m: Pick<Overlay, "startSec" | "durationSec"> = meme) => onShow(showTimeOf(m));
-  const retime = (next: EditPlan) => {
+  const edit = (change: Partial<MemeSpec>) => onPlan(updateMemePart(plan, id, change));
+  // Keep the player on this meme while its look changes, so every change is seen at once.
+  const show = (next: EditPlan = plan) => showMeme(next, id, onShow);
+  const change = (next: EditPlan) => {
     if (next === plan) return;
     onPlan(next);
-    const moved = next.overlays.find((o) => o.id === meme.id);
-    if (moved) show(moved);
+    show(next);
   };
 
-  const pickCard = (id: string) => {
-    if (id === tpl.id) return;
-    const next = memeById(id)!;
+  const pickCard = (cardId: string) => {
+    if (cardId === tpl.id) return;
+    const next = memeById(cardId)!;
     // The owner's own first line comes along to the new card; the rest starts with ready-made words.
     const first = fields[tpl.fields[0].key];
     const typed = first && first !== words(tpl.fields[0].starter) ? { [next.fields[0].key]: first } : {};
-    edit({ templateId: id, fields: starterFields(id, words, typed) });
+    edit({ templateId: cardId, fields: starterFields(cardId, words, typed) });
     show();
   };
 
@@ -160,7 +192,7 @@ function MemeEditor({ plan, meme, cards, library, locked, clock, words, onPlan, 
     edit({ images: next });
     show();
   };
-  const togglePicture = (id: string) => setPictures(images.includes(id) ? images.filter((x) => x !== id) : [...images, id].slice(-room));
+  const togglePicture = (assetId: string) => setPictures(images.includes(assetId) ? images.filter((x) => x !== assetId) : [...images, assetId].slice(-room));
 
   const upload = async (file: File | undefined) => {
     if (!file) return;
@@ -182,21 +214,27 @@ function MemeEditor({ plan, meme, cards, library, locked, clock, words, onPlan, 
     }
   };
 
-  const shorter = resizeMeme(plan, meme.id, "end", end - STEP_SEC);
-  const longer = resizeMeme(plan, meme.id, "end", end + STEP_SEC);
+  const shorter = setMemeLength(plan, id, length - STEP_SEC);
+  const longer = setMemeLength(plan, id, length + STEP_SEC);
+  const earlier = moveMemePart(plan, id, -1);
+  const later = moveMemePart(plan, id, 1);
+  const play = () => {
+    const span = partSpans(plan).find((s) => s.id === id);
+    if (span) clock.playRange(span.startSec, span.endSec);
+  };
 
   return (
     <div className="space-y-5 rounded-xl border p-3 sm:p-4">
       <Part title={t("editor.memes.words")}>
         <div className="grid gap-3 md:max-w-md">
           {tpl.fields.map((field) => {
-            const id = `meme-${meme.id}-${field.key}`;
+            const inputId = `meme-${id}-${field.key}`;
             return (
               <div key={field.key} className="grid gap-1.5">
-                <Label htmlFor={id} className="text-[13px] font-normal text-muted-foreground">
+                <Label htmlFor={inputId} className="text-[13px] font-normal text-muted-foreground">
                   {t(field.label)}
                 </Label>
-                <Input id={id} value={fields[field.key] ?? ""} maxLength={FIELD_MAX_CHARS} placeholder={t(field.placeholder)} onFocus={() => show()} onChange={(e) => edit({ fields: { ...fields, [field.key]: e.target.value } })} />
+                <Input id={inputId} value={fields[field.key] ?? ""} maxLength={FIELD_MAX_CHARS} placeholder={t(field.placeholder)} onFocus={() => show()} onChange={(e) => edit({ fields: { ...fields, [field.key]: e.target.value } })} />
               </div>
             );
           })}
@@ -242,24 +280,30 @@ function MemeEditor({ plan, meme, cards, library, locked, clock, words, onPlan, 
         <p className="text-[13px] text-muted-foreground">{t("editor.memes.rights")}</p>
       </Part>
 
-      <Part title={t("editor.memes.when")}>
-        <p className="text-sm">{t("editor.memes.shows", { from: formatTime(meme.startSec), to: formatTime(end), sec: round1(meme.durationSec) })}</p>
+      <Part title={t("editor.memes.placeTitle")}>
+        <p className="text-sm">{t("editor.memes.placed", { n: meme.index + 1, total: plan.segments.length, sec: round1(length) })}</p>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" variant="outline" onClick={() => retime(moveMeme(plan, meme.id, clock.getState().time))}>
-            <Timer className="size-4" /> <AtNow clock={clock} message="editor.memes.moveHere" />
+          <Button type="button" size="sm" variant="outline" onClick={play}>
+            <Play className="size-4" /> {t("editor.memes.play")}
           </Button>
-          <Button type="button" size="sm" variant="outline" disabled={shorter === plan || meme.durationSec <= MIN_OVERLAY_SEC} onClick={() => retime(shorter)}>
+          <Button type="button" size="sm" variant="outline" disabled={shorter === plan || length <= MEME_PART_SEC.min} onClick={() => change(shorter)}>
             <Minus className="size-4" /> {t("editor.memes.shorter")}
           </Button>
-          <Button type="button" size="sm" variant="outline" disabled={longer === plan} onClick={() => retime(longer)}>
+          <Button type="button" size="sm" variant="outline" disabled={longer === plan} onClick={() => change(longer)}>
             <Plus className="size-4" /> {t("editor.memes.longer")}
           </Button>
+          <Button type="button" size="sm" variant="outline" disabled={earlier === plan} onClick={() => change(earlier)}>
+            <ArrowLeft className="size-4 rtl:rotate-180" /> {t("editor.edit.moveUp")}
+          </Button>
+          <Button type="button" size="sm" variant="outline" disabled={later === plan} onClick={() => change(later)}>
+            <ArrowRight className="size-4 rtl:rotate-180" /> {t("editor.edit.moveDown")}
+          </Button>
         </div>
-        <p className="text-[13px] text-muted-foreground">{t("editor.memes.dragHint")}</p>
+        <p className="text-[13px] text-muted-foreground">{t("editor.memes.placeHint")}</p>
       </Part>
 
       <div className="border-t pt-3">
-        <Button type="button" size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => (onPlan(removeMeme(plan, meme.id)), onRemoved())}>
+        <Button type="button" size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => (onPlan(removeMemePart(plan, id)), onRemoved())}>
           <Trash2 className="size-4" /> {t("editor.memes.removeFromVideo")}
         </Button>
       </div>

@@ -10,10 +10,10 @@ import { readAssetBytes, saveGeneratedAsset } from "@/lib/assets/service";
 import { getRepository } from "@/lib/data";
 import type { Asset, Workspace } from "@/lib/types";
 import type { TimelineImage } from "@/lib/video";
-import { drawMeme, drawMemeOverlay } from "./meme-draw";
+import { drawMeme, drawMemeScene } from "./meme-draw";
 import { composeMeme, memeById, type MemeRequest, type SavedMemePost } from "./meme-templates";
 import { businessOf } from "./overlay-service";
-import type { Overlay } from "./types";
+import type { MemeSource } from "./types";
 
 /** An error with a message safe to show the user and the HTTP status it deserves. */
 export class MemeError extends Error {
@@ -66,14 +66,14 @@ export async function drawMemePost(workspace: WorkspaceLike, input: MemeRequest)
   return { image: await drawMeme(card, workspace.brand, { size: input.size, images: bytes, background: input.background }), sources: assets };
 }
 
-/** The meme as a frame-sized transparent PNG for the video, or null when it is unknown or a blank is empty. A picture that is gone or not an image stops the render with a message. */
-export async function drawMemeFrame(workspace: WorkspaceLike, overlay: Pick<Overlay, "templateId" | "fields" | "images">): Promise<TimelineImage | null> {
-  const template = memeById(overlay.templateId);
+/** The meme as a part of the video (a full, opaque frame), or null when it is unknown or a blank is empty. A picture that is gone or not an image stops the render with a message. */
+export async function drawMemeFrame(workspace: WorkspaceLike, meme: Pick<MemeSource, "templateId" | "fields" | "images">): Promise<TimelineImage | null> {
+  const template = memeById(meme.templateId);
   if (!template) return null;
-  const card = composeMeme(template.id, overlay.fields, businessOf(workspace));
+  const card = composeMeme(template.id, meme.fields, businessOf(workspace));
   if (!card) return null;
-  const { bytes } = await readImages(workspace.id, (overlay.images ?? []).slice(0, Math.max(1, template.images)));
-  return drawMemeOverlay(card, workspace.brand, bytes);
+  const { bytes } = await readImages(workspace.id, (meme.images ?? []).slice(0, Math.max(1, template.images)));
+  return drawMemeScene(card, workspace.brand, bytes);
 }
 
 /** Draws the meme and saves it as a `generated` image asset. */

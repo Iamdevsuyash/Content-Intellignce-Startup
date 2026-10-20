@@ -291,13 +291,14 @@ debounced 400 ms and drawn on the server like the cards). Decisions made while b
   write access (the caption spends AI quota); the preview stays read-only.
 - **Caption storage.** The asset description is capped at 500 characters, so it holds the typed words (120 at most) and
   the caption cut to fit; the full caption is in the response and shown to the owner with a Copy button.
-- **Video overlay.** `drawMemeOverlay` draws the same portrait card as the post, scales it to 920 px wide, rounds its
+- **Video overlay** (replaced on 2026-10-20: a meme is now a part of its own, drawn by `drawMemeScene`; see
+  [Memes between the clips](#memes-between-the-clips-and-simple-joins)). `drawMemeOverlay` drew the same portrait card as the post, scales it to 920 px wide, rounds its
   corners and sets it on a transparent 1080×1920 frame at y 300–1450, clear of the platform's buttons (the hook sits at
   300 too). It always uses the brand gradient (no solid/background choice in the video). `overlay.images` holds the
   owner's pictures; `drawMemeFrame` reads them server-side and refuses a picture from another workspace or a
   non-image, and `renderEditPlan` turns that into a 404/422 message. Memes are no longer in `skippedOverlays` unless a
   blank is empty.
-- **Plan rules** (schema and `fitOverlaysReport`): at most 2 memes; a meme may not overlap the hook, the closing
+- **Plan rules** (replaced on 2026-10-20 with the overlay memes; schema and `fitOverlaysReport`): at most 2 memes; a meme may not overlap the hook, the closing
   card or another meme. After a cut a meme keeps its place if it can, otherwise moves to the nearest free gap, then
   shortens into the biggest gap, then is dropped; the editor shows "A meme no longer fits after your cut and was
   removed." `addMeme` does the same when the owner's spot is taken (so the start shown in the list can differ from the
@@ -326,12 +327,13 @@ and to see what comes first and second. The goal stays a simple post, not a full
   copied to a canvas and shown underneath, since one video element cannot be at two times. The lighting filter is on
   the footage layer only; the cards and memes sit above it.
 - **Cards in the player** (`use-overlay-images.ts`): every hook, closing card and meme in the plan is drawn by the
-  server with the render's own code, frame-sized and transparent (`POST /api/editor/overlay` for cards,
-  `POST /api/editor/meme` with `action: "frame"` for memes, both read-only so they work in demo mode), so the player
-  shows exactly what the MP4 will have. Keyed by what the card looks like, so moving or lengthening one draws nothing.
-- **Timeline** (`story-timeline.tsx`): the cards row (Hook, Meme, Closing card, coloured by kind) and the parts row
-  (thumbnails, number, length) to scale, with a band where a transition joins two parts (their blocks meet halfway
-  through it), and the playhead. A press seeks, a drag scrubs (captured only after 4 px, so a tap still reaches the
+  server with the render's own code (`POST /api/editor/overlay` for cards, frame-sized and transparent;
+  `POST /api/editor/meme` with `action: "frame"` for memes, a full frame of their own; both read-only so they work in
+  demo mode), so the player shows exactly what the MP4 will have. Keyed by what the card looks like, so moving or
+  lengthening one draws nothing.
+- **Timeline** (`story-timeline.tsx`): the cards row (Hook, Closing card) and the parts row (thumbnails, number,
+  length; a meme is a part with its picture) to scale, with a band and the transition's icon where two parts join
+  (their blocks meet halfway through it), and the playhead. A press seeks, a drag scrubs (captured only after 4 px, so a tap still reaches the
   part or card), arrow keys on the time row move 0.5 s (Shift 2 s), Home and End jump.
 - **Panels**: `part-panel.tsx` replaces the parts list; the Light and Hook & card tabs lost their own small previews
   (the player shows both); the Memes tab was rebuilt (below).
@@ -349,9 +351,9 @@ Rebuilt on 2026-10-18 after the owner said making a meme and putting it in the v
 little control. The first version was form-first: pick a card, type, set two abstract sliders, press Add, and only
 then see it in the video. Now the meme lives in the video from the first tap and is edited in place:
 
-- **Add**: *Add a meme at {time}* (the player's time, live on the button) adds the best-matching card not used yet
-  (`matchMemes`) with ready-made words (`starterFields`, `editor.memes.d.*`), at the playhead or the nearest free spot
-  (`addMeme`). It is complete at once, so it shows in the player straight away. The starter words are neutral ("you
+- **Add**: *Add a meme* adds the best-matching card not used yet (`matchMemes`) with ready-made words (`starterFields`,
+  `editor.memes.d.*`) where the owner chose (see "Memes between the clips" below; this first version laid it over the
+  footage at the playhead). It is complete at once, so it shows in the player straight away. The starter words are neutral ("you
   finally found a place that gets it right", "Our regulars / the usual, please") so they fit any small business; the
   owner types over them. Changing the card style carries the owner's own first line over to the new card.
 - **Edit in place** (`memes-panel.tsx`): Words, Card style, Your photo, When it shows, Remove. Each change goes into the
@@ -360,11 +362,8 @@ then see it in the video. Now the meme lives in the video from the first tap and
 - **Card style** shows each card drawn small with its ready words in the brand's colours (`use-meme-thumbs.ts`,
   `POST /api/editor/meme` `preview` with `thumb: true`, 270 px wide, at most 4 drawn at once, kept for the page's
   life), so the owner picks by look, not by name.
-- **Timing** (`overlays.ts`, pure, tested in `tests/editor-memes-edit.test.ts`): `moveMeme` (keeps the length, nearest
-  free spot when the one asked for is taken), `resizeMeme` (one end, inside the free stretch between the cards around
-  it, 0.5–6 s). On the timeline a meme is dragged by its middle to move it and by an end (grips, 14 px) to stretch it;
-  the player follows the edge being moved, and a press that does not move opens the meme. Buttons do the same without
-  dragging: *Start at {time}*, *Shorter* and *Longer* (0.5 s).
+- **Timing**: replaced on 2026-10-20 by parts of their own (below). The drag-on-the-timeline timing of this version
+  (`moveMeme`, `resizeMeme`) is gone with the overlay memes.
 - **Image post** (`meme-post.tsx`): the same meme as a post (size, background, caption written on request, save), in a
   fold that draws nothing until it is opened.
 - Verified in headless Chromium against a temporary fixture (1280 px and 390 px): Add at 0:05.0 gave a POV card with
@@ -372,13 +371,56 @@ then see it in the video. Now the meme lives in the video from the first tap and
   Shorter, a drag of the middle (+1.1 s) and of the end, *Start at* the playhead, and the image-post fold all worked;
   no horizontal scroll, no console errors.
 
+## Memes between the clips, and simple joins
+
+Built 2026-10-20 on `editor-meme-between-clips` after the owner said the meme took the place of the video frame: it
+was a card laid over the footage, so what they filmed disappeared under it. They wanted to choose a place, have the
+meme fit between two clips without overlapping them, and an edit as simple as WhatsApp's status editor: cut a long
+clip, join two clips with a good transition, and see what each part does.
+
+- **A meme is a part of its own** (`types.ts`, `meme-parts.ts`, pure, tested in `tests/editor-memes-video.test.ts`
+  and `tests/editor-memes-edit.test.ts`). A third kind of source, `{ kind: "meme", templateId, fields, images }`,
+  played by a segment from 0 for 1–6 s (2.5 s at first), at most two per video, each shown once. It is no longer an
+  overlay (`OVERLAY_KINDS` is the hook and the closing card). Adding one moves every part after it later; nothing
+  filmed is cut away or covered.
+- **Where it goes**: the Memes tab offers each gap (*Between 1 and 2*…) and the player's spot (*At 0:04.5: cuts part 2
+  in two*). `spotAt` cuts a video part in two at the playhead when both halves keep at least `SNAP_SEC` (0.4 s) and
+  `MIN_SEGMENT_SEC`; nearer an end, or on a photo or a meme, it uses the nearer gap. So a single clip can still get a
+  meme "between two clips". `insertMeme` refuses an unknown card, an empty blank and a third meme, and shortens a meme
+  that does not fit before the 60 s limit to what is left (refusing below 1 s).
+- **Joins**: a new edit joins each change of file with a 0.4 s fade (`DEFAULT_JOIN`, shorter when a part is too short;
+  the last part is trimmed with the overlap counted, so the limit is still reached exactly). A meme comes in and goes
+  out in the video's own style (`houseJoin`: the kind most changes of shot use, a fade on a tie or with one shot; a
+  clip that was only split is not a style). *Transitions* under the timeline sets every change of shot at once
+  (`setAllJoins`, `join-style.tsx`); a split clip keeps its hard cut. Moving or removing a meme re-joins the parts
+  around it in that style (`moveMemePart`, `removeMemePart`).
+- **The cards keep off the memes**: the hook and the closing card are hidden while a meme part is on screen, in the
+  player (`overlaysAt` with the spans) and in the export (`planToTimeline` cuts the layer around each meme,
+  `visibleStretches`), since a meme sits alone on screen. They are still re-placed at the start and the end
+  (`fitOverlays`).
+- **Drawing** (`drawMemeScene`): the portrait card in the safe area (920 px wide from 300 px down, as before), over a
+  blurred and dimmed copy of itself, as an opaque 1080×1920 JPEG: a scene of its own, not a transparent layer. The
+  render draws each meme first (`render.ts`) and stops with "Part N is a meme without its words" for an empty one; the
+  editor disables *Make my video* until every meme has its words.
+- **Simple editing, part by part**: under the player, *Cut here* cuts the clip on screen at the playhead and *Play part
+  N* plays that part alone, with the transition into it, and stops at its end (`PlaybackClock.playRange`). A line under
+  the player says which part is on screen and, during a transition, which one (*Part 2 of 4 · Meme*, *Fade into part
+  3*). Tapping a meme on the timeline opens it in the Memes tab; the part tools get *Play this part*.
+- Verified in headless Edge (2026-10-20) against a temporary page mounting the real `EditStep` with two H.264 clips
+  served by the test: 25 checks passed, covering the default fade, adding a meme into the gap (three parts, fades
+  both sides, drawn by the server as a JPEG and shown in the player only while it is on screen), the part-by-part line,
+  one tap to Slide, *Cut here* at 3 s (0–3 and 3–6 kept), *Play part 1* stopping at 0:03.0, a second meme at the
+  playhead cutting part 1 in two, the two-meme limit, removing a meme (the clips join again in Slide), *Longer* and
+  *Move later*. A real ffmpeg render (test) plays all of a red clip, then the meme on its own, then all of a green clip,
+  at the 8 s the plan promises. Not checked: signed-in upload and export in a browser (sign-in needs Supabase here).
+
 ## Famous Indian memes (trending suggestions)
 
 An add-on to the meme cards above, on `feature/editor-memes`. In the Memes tab, *Famous Indian memes for your
 business* (folded away until opened) lists up to eight famous Indian meme **formats** ranked for the business, each
-with two ready captions in the business's language. *Add at 0:04.5* puts a caption in the video on the existing
-**Picture with a caption** card (`caption-bar`, no photo; the owner can then change the words, the card style, add
-a photo or move it in the meme editor below, like any other meme). The panel code is `trending-memes.tsx`; the
+with two ready captions in the business's language. *Add to my video* puts a caption in the video, where the owner
+chose above, on the existing **Picture with a caption** card (`caption-bar`, no photo; the owner can then change the
+words, the card style, add a photo or move it in the meme editor below, like any other meme). The panel code is `trending-memes.tsx`; the
 card, the drawing and the limit of two memes are unchanged.
 
 **What is scraped, and what is not.** `src/lib/editor/memes/trending.ts` reads the weekly top feed of four Indian
@@ -408,11 +450,38 @@ carries on, so all four fill in over a few visits. Posts from the last 24 hours 
 is unavailable. With nothing readable (offline, blocked, `EDITOR_MEMES_SCRAPE_DISABLED=true`) the list is ranked by
 business fit alone and the panel says so. Live check: `npx tsx scripts/memes-live.ts`.
 
+**The famous picture** (added 2026-10-20 on `editor-meme-faces`, after the owner said a suggestion with only its
+dialogue did not land: a meme is recognised by its face). Each format with one famous frame has a search in the
+catalogue (`faceQuery`, null for everyday formats like "Monday vs weekend"). When the suggestions open,
+`memes/faces.ts` looks each format up on Bing Images (public results page, no key, `adlt=strict`, one search at a
+time 0.5 s apart, cached a day per format, 10 min back-off after a failure, never throws) and keeps up to four
+pictures whose title names the format (its keywords), passes the brand-safety and meme filters (slurs, also
+starred out), and does not come from a shop, a stock library, a video thumbnail or a Pinterest re-host; meme-template
+sites (humornama, indianmemetemplates, imgflip, scrolldroll, getmemetemplates) rank first. The dialogue is taken from
+the title ("Aurat Ka Chakkar Babu Bhaiya - Meme Template" → "Aurat Ka Chakkar Babu Bhaiya"; lists such as "20 Funniest
+…" give none). The strip under each format shows them (`GET /api/editor/memes/faces`, read-only; previews through
+`GET /api/editor/memes/faces/image`, so the browser only talks to us and the server only fetches pictures the
+search found). Picking one and tapping *Add with this picture* saves it to Brand Assets (`POST
+/api/editor/memes/faces`, write access) as a `stock` photo with a credit line (format origin and source page;
+`saveCreditedImageAsset`) and puts the meme in the video: the format's caption in the bar on top, the famous frame
+(often with its own subtitle) below, the business name at the foot. The full picture comes from its site, else the
+search engine's copy at 1080 px; at most 8 MB, re-encoded as a JPEG. `EDITOR_MEME_FACES_DISABLED=true` turns the
+lookup off (the suggestions then show captions only).
+
+**Rights, read before shipping.** These are stills from films and shows: the producers hold the copyright and the
+faces are real actors, several of whom have court orders in India against commercial use of their likeness. A
+business ad is commercial use. The panel says so under every strip, nothing is used unless the owner picks it, and
+the saved picture keeps its source, but the app does not clear rights. Before turning this on for customers, decide
+with legal whether to keep it, limit it to formats whose rights are cleared, or keep it off in production with the
+switch. Scraping Bing's results page is also against its terms of use and can break without notice; a licensed source
+(or the owner's own picture) is the durable fix.
+
 **Not done.** The Hindi captions and panel text and the 18-format catalogue need a native-speaker pass for fit and
 taste; formats are not learned from performance (Lane D's feedback loop could rank them by what the business's
-posts earned); a format's own picture or sound is not offered (needs licensed or CC0 clips); the suggestions panel
+posts earned); a format's sound is not offered (needs licensed clips); the famous-picture save and render were
+checked in a browser only with the save answered by the test (the demo is read-only), the real save path by tests; the suggestions panel
 was checked in a browser only against the earlier standalone version of the panel, not inside the finished
-editor (uploads need a signed-in account), so its tap-to-add is covered by tests of `addMeme` and the card only.
+editor (uploads need a signed-in account), so its tap-to-add is covered by tests of `insertMeme` and the card only.
 
 ## Review before shipping (flagged)
 

@@ -6,6 +6,7 @@
  * sentence needs. Every threshold below is a PROPOSAL and needs human review before it ships.
  */
 import { overlayOf } from "./overlays";
+import { partSpans } from "./preview";
 import { planDuration, type EditPlan } from "./types";
 
 /** The hook should start at the very first frames; later than this, people have scrolled on. */
@@ -20,7 +21,7 @@ export const SHORT_VIDEO_SEC = 7;
 export const LONG_VIDEO_SEC = 45;
 /** A transition may take at most this share of the shorter part it joins. */
 export const HEAVY_TRANSITION_SHARE = 1 / 3;
-/** Memes may cover at most this share of the video, so the owner's own footage still shows. */
+/** Memes may take at most this share of the video, so the owner's own footage still carries it. */
 export const BUSY_MEMES_SHARE = 1 / 3;
 
 /** Highest priority first. */
@@ -42,20 +43,11 @@ const round3 = (n: number) => Math.round(n * 1000) / 1000;
 /** Strictly greater, ignoring float dust (5.1 - 1.1 is not exactly 4). */
 const over = (value: number, limit: number) => round3(value) > round3(limit);
 
-/** Seconds of the video covered by at least one meme (overlapping memes count once). */
-function memeCoverSec(plan: EditPlan, total: number): number {
-  const spans = plan.overlays
-    .filter((o) => o.kind === "meme")
-    .map((o) => [Math.max(0, o.startSec), Math.min(total, o.startSec + o.durationSec)] as const)
-    .filter(([from, to]) => to > from)
-    .sort((a, b) => a[0] - b[0]);
-  let covered = 0;
-  let reach = 0;
-  for (const [from, to] of spans) {
-    covered += Math.max(0, to - Math.max(from, reach));
-    reach = Math.max(reach, to);
-  }
-  return covered;
+/** Seconds of the video the meme parts take, transitions in included. */
+function memeSec(plan: EditPlan): number {
+  return partSpans(plan)
+    .filter((s) => s.kind === "meme")
+    .reduce((sum, s) => sum + (s.endSec - s.startSec), 0);
 }
 
 /** The tips that apply to this plan, most important first; empty when nothing needs saying. */
@@ -87,8 +79,8 @@ export function tipsFor(plan: EditPlan): Tip[] {
   });
   if (heavy) add("heavyTransition", "hint", { n: heavy.n, sec: round1(heavy.seg.transitionIn?.durationSec ?? 0) });
 
-  const memeSec = memeCoverSec(plan, total);
-  if (total > 0 && over(memeSec, total * BUSY_MEMES_SHARE)) add("busyMemes", "hint", { pct: Math.round((memeSec / total) * 100) });
+  const memes = memeSec(plan);
+  if (total > 0 && over(memes, total * BUSY_MEMES_SHARE)) add("busyMemes", "hint", { pct: Math.round((memes / total) * 100) });
 
   return TIP_IDS.flatMap((id) => found.get(id) ?? []);
 }

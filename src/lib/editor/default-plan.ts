@@ -2,10 +2,12 @@
  * Starting point and housekeeping for the editor's plan, pure so the browser and the tests share it.
  * `defaultPlan` lays the chosen files end to end; `pruneUnusedSources` drops sources no part uses.
  */
-import { EDITOR_MAX_SEC, MIN_SEGMENT_SEC, PHOTO_MAX_SEC, editPlanSchema, planDuration, type EditContext, type EditPlan } from "./types";
+import { DEFAULT_TRANSITION_SEC, EDITOR_MAX_SEC, MIN_SEGMENT_SEC, PHOTO_MAX_SEC, TRANSITION_RANGE, editPlanSchema, planDuration, type EditContext, type EditPlan, type Transition } from "./types";
 
 /** How long a photo stays on screen until the user changes it. */
 export const DEFAULT_PHOTO_SEC = 3;
+/** How two different clips join until the owner picks another style: a short fade, smooth but quick. */
+export const DEFAULT_JOIN: Transition = { kind: "fade", durationSec: DEFAULT_TRANSITION_SEC };
 
 export interface EditorMedia {
   assetId: string;
@@ -15,8 +17,9 @@ export interface EditorMedia {
 }
 
 /**
- * Chosen files in order, each shown whole (a photo for `DEFAULT_PHOTO_SEC`), joined with hard cuts. If
- * they run longer than the editor allows, the last part is shortened and later ones are dropped.
+ * Chosen files in order, each shown whole (a photo for `DEFAULT_PHOTO_SEC`), each change of file joined with
+ * `DEFAULT_JOIN` (shorter when a part is too short for it). If they run longer than the editor allows, the last part
+ * is shortened and later ones are dropped.
  */
 export function defaultPlan(media: EditorMedia[], context: Partial<EditContext> = {}): EditPlan {
   const sources: EditPlan["sources"] = [];
@@ -26,14 +29,23 @@ export function defaultPlan(media: EditorMedia[], context: Partial<EditContext> 
     const left = EDITOR_MAX_SEC - used;
     if (left < MIN_SEGMENT_SEC) return;
     const whole = m.kind === "video" ? Math.min(m.durationSec ?? 0, EDITOR_MAX_SEC) : DEFAULT_PHOTO_SEC;
-    const length = Math.min(whole, left);
+    const prev = segments.at(-1);
+    // The fade overlaps the part before, so the part may run that much longer and still fit.
+    const length = Math.min(whole, left + (prev ? (joinFor(Math.min(whole, left + DEFAULT_JOIN.durationSec), prev)?.durationSec ?? 0) : 0));
     if (length < MIN_SEGMENT_SEC) return;
     const id = `s${i}`;
     sources.push(m.kind === "video" ? { id, assetId: m.assetId, kind: "video", durationSec: Math.min(m.durationSec ?? 0, EDITOR_MAX_SEC) } : { id, assetId: m.assetId, kind: "photo" });
-    segments.push({ id: `p${i}`, sourceId: id, startSec: 0, endSec: round2(length) });
-    used += length;
+    const join = prev ? joinFor(length, prev) : null;
+    segments.push({ id: `p${i}`, sourceId: id, startSec: 0, endSec: round2(length), ...(join ? { transitionIn: join } : {}) });
+    used += length - (join?.durationSec ?? 0);
   });
   return editPlanSchema.parse({ version: 1, sources, segments, context: { description: context.description ?? "", tags: context.tags ?? [] } });
+}
+
+/** The default join into a part of `length` after `prev`: at most half the shorter of the two, as `joinRoom` allows; null when there is no room. */
+function joinFor(length: number, prev: EditPlan["segments"][number]): Transition | null {
+  const room = Math.floor(Math.min(TRANSITION_RANGE.max, Math.min(length, prev.endSec - prev.startSec) / 2) * 100) / 100;
+  return room >= TRANSITION_RANGE.min ? { kind: DEFAULT_JOIN.kind, durationSec: Math.min(DEFAULT_JOIN.durationSec, room) } : null;
 }
 
 /** The plan without sources that no part uses (a removed part must not make the render open its file). */

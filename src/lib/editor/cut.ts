@@ -20,7 +20,7 @@ export function videoSourceOf(plan: EditPlan, segmentId: string): { segment: Seg
 }
 
 /** Shortens any join that is now too long for the parts either side of it (at most half the shorter one). */
-function fitJoins(plan: EditPlan): EditPlan {
+export function fitJoins(plan: EditPlan): EditPlan {
   const segments = plan.segments.map((s, i) => {
     const join = s.transitionIn;
     if (i === 0 || !join || join.kind === "cut") return s;
@@ -52,7 +52,7 @@ export function setRange(plan: EditPlan, segmentId: string, startSec: number, en
 }
 
 /** An id not used by any part, such as `p7`. */
-function freshId(segments: Segment[]): string {
+export function freshId(segments: Segment[]): string {
   const used = new Set(segments.map((s) => s.id));
   for (let n = segments.length + 1; ; n++) if (!used.has(`p${n}`)) return `p${n}`;
 }
@@ -93,6 +93,30 @@ export function setJoin(plan: EditPlan, segmentId: string, kind: TransitionKind,
   if (room < TRANSITION_RANGE.min) return plan;
   const length = round2(clamp(Number.isFinite(durationSec) ? durationSec : DEFAULT_TRANSITION_SEC, TRANSITION_RANGE.min, room));
   return { ...plan, segments: plan.segments.map((s) => (s.id === segmentId ? { ...s, transitionIn: { kind, durationSec: length } } : s)) };
+}
+
+/** Two chunks of one clip with nothing cut out between them: the same moment carrying on, not a change of shot. */
+export function isContinuous(prev: Pick<Segment, "sourceId" | "endSec">, next: Pick<Segment, "sourceId" | "startSec">): boolean {
+  return prev.sourceId === next.sourceId && Math.abs(next.startSec - prev.endSec) < 0.01;
+}
+
+/**
+ * Gives every change of shot the same transition in one tap. A pair too short for a transition gets a cut, the
+ * first part never has one, and a clip that was only split keeps its hard cut (a fade there would look like a glitch).
+ */
+export function setAllJoins(plan: EditPlan, kind: TransitionKind, durationSec: number = DEFAULT_TRANSITION_SEC): EditPlan {
+  return plan.segments.reduce<EditPlan>((p, s, i) => {
+    if (i === 0 || isContinuous(plan.segments[i - 1], s)) return p;
+    const next = setJoin(p, s.id, kind, durationSec);
+    return next === p && kind !== "cut" ? setJoin(p, s.id, "cut") : next;
+  }, plan);
+}
+
+/** The transition every change of shot uses, "mixed" when they differ, or null when there is only one shot. */
+export function joinStyleOf(plan: Pick<EditPlan, "segments">): TransitionKind | "mixed" | null {
+  const kinds = new Set(plan.segments.flatMap((s, i) => (i > 0 && !isContinuous(plan.segments[i - 1], s) ? [s.transitionIn?.kind ?? "cut"] : [])));
+  if (kinds.size === 0) return null;
+  return kinds.size === 1 ? [...kinds][0] : "mixed";
 }
 
 /** Moves a time in the source by whole frames, staying inside the video. */

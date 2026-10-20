@@ -44,8 +44,8 @@ export const FAILURE_BACKOFF_MS = 90_000;
 /** Pinned or recurring threads are not memes. */
 const RECURRING = /megathread|^\W*(weekly|daily|monthly)\b|rules|^\W*(discussion|questions?) thread|mod(erator)? (post|announcement)/i;
 
-/** What meme titles carry that the trend filter does not catch: slurs, rude gestures, political and culture-war slang. */
-const MEME_UNSAFE = /🖕|🇵🇰|\b(fuck\w*|bitch\w*|slut|chut\w*|madarchod|bhenchod|behenchod|gaand\w*|gandu|randi|lund|bsdk|harami|sanghi|bhakt|andhbhakt|libtard|commie|feminis\w*|incel|simp|woke|leftist|rightist|pakistan\w*|khalistan\w*|kashmir\w*|manipur|dalit|brahmin\w*|reservation)\b/i;
+/** What meme titles carry that the trend filter does not catch: slurs (also starred out, "BHO***KE"), rude gestures, political and culture-war slang. */
+const MEME_UNSAFE = /🖕|🇵🇰|\w\*{2,}\w|\b(fuck\w*|bitch\w*|slut|chut\w*|madarchod|bhenchod|behenchod|bhosd\w*|gaand\w*|gandu|randi|lund|bsdk|harami|sanghi|bhakt|andhbhakt|libtard|commie|feminis\w*|incel|simp|woke|leftist|rightist|pakistan\w*|khalistan\w*|kashmir\w*|manipur|dalit|brahmin\w*|reservation)\b/i;
 
 /** True when a meme title is fit to show a small business owner. */
 export function memeTitleSafe(title: string): boolean {

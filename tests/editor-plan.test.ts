@@ -81,7 +81,8 @@ describe("EditPlan validation", () => {
   it("rejects duplicate ids and out-of-range overlays", () => {
     assert.ok(issues(plan({ segments: [{ id: "a", sourceId: "v1", startSec: 0, endSec: 5 }, { id: "a", sourceId: "v1", startSec: 6, endSec: 9 }], overlays: [] })).some((m) => m.includes("unique")));
     assert.ok(issues(plan({ sources: [{ id: "v1", assetId: "a", kind: "video", durationSec: 60 }, { id: "v1", assetId: "b", kind: "video", durationSec: 60 }] })).some((m) => m.includes("Source ids")));
-    assert.ok(issues(plan({ overlays: [{ id: "o", kind: "meme", templateId: "x", startSec: 19, durationSec: 3 }] })).some((m) => m.includes("past the end")));
+    assert.ok(issues(plan({ overlays: [{ id: "o", kind: "hook", templateId: "x", startSec: 19, durationSec: 3 }] })).some((m) => m.includes("past the end")));
+    assert.ok(issues(plan({ overlays: [{ id: "o", kind: "meme", templateId: "pov", startSec: 0, durationSec: 3 }] })).length > 0, "a meme is a part, not an overlay");
     assert.ok(issues(plan({ overlays: [{ id: "o", kind: "banner", templateId: "x", startSec: 0, durationSec: 3 }] })).length > 0);
   });
 

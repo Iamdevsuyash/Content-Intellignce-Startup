@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { defaultPlan } from "../src/lib/editor/default-plan";
+import { insertMeme } from "../src/lib/editor/meme-parts";
 import { setCard } from "../src/lib/editor/overlays";
 import { BUSY_MEMES_SHARE, LATE_HOOK_SEC, LONG_PHOTO_SEC, LONG_SHOT_SEC, LONG_VIDEO_SEC, SHORT_VIDEO_SEC, TIP_IDS, tipsFor, type TipId } from "../src/lib/editor/tips";
 import { editPlanSchema, type EditPlan, type Overlay } from "../src/lib/editor/types";
@@ -94,12 +95,17 @@ describe("tipsFor rules", () => {
     assert.ok(!has(withOverlays(cut, [hookOf(0), closer]), "heavyTransition"));
   });
 
-  it("busy memes: fires past a third of the video, not at a third, and counts overlap once", () => {
-    const plan = withOverlays(defaultPlan([{ assetId: "a", kind: "video", durationSec: 12 }]), []);
-    const memes = (...spans: [number, number][]) => withOverlays(plan, [hookOf(0), { ...closer, startSec: 10 }, ...spans.map(([s, d], i) => overlay({ id: `m${i}`, kind: "meme", startSec: s, durationSec: d }))]);
-    assert.ok(!has(memes([2, 4]), "busyMemes"), "4 of 12 s is exactly a third");
-    assert.deepEqual(tipsFor(memes([2, 3], [4, 3])).find((t) => t.id === "busyMemes")?.values, { pct: 42 });
-    assert.ok(!has(memes([2, 3], [2, 1]), "busyMemes"), "a meme under another adds nothing");
+  it("busy memes: fires past a third of the video, not at a third", () => {
+    // Memes are parts of their own, joined with cuts here so the sums are plain.
+    const clip = (sec: number) => ({ ...defaultPlan([{ assetId: "a", kind: "video", durationSec: sec }]), overlays: [] });
+    const memes = (clipSec: number, ...lengths: number[]) =>
+      lengths.reduce<EditPlan>((p, len) => {
+        const r = insertMeme(p, { templateId: "pov", fields: { situation: "a busy day" } }, { kind: "gap", index: p.segments.length }, len);
+        assert.ok(r.ok);
+        return { ...r.plan, segments: r.plan.segments.map((s) => ({ ...s, transitionIn: undefined })) };
+      }, clip(clipSec));
+    assert.ok(!has(memes(8, 4), "busyMemes"), "4 of 12 s is exactly a third");
+    assert.deepEqual(tipsFor(memes(7, 2.5, 2.5)).find((t) => t.id === "busyMemes")?.values, { pct: 42 });
     assert.equal(BUSY_MEMES_SHARE, 1 / 3);
   });
 });
@@ -125,9 +131,11 @@ describe("tipsFor shape", () => {
     assert.deepEqual(ids(clean([8, 8])), []);
   });
 
-  it("does not crash on a meme that sits partly outside the video", () => {
-    const plan = withOverlays(defaultPlan([{ assetId: "a", kind: "video", durationSec: 10 }]), [hookOf(0), closer, overlay({ id: "m", kind: "meme", startSec: 9, durationSec: 6 })]);
-    assert.doesNotThrow(() => tipsFor(plan));
+  it("does not crash on a video that is all meme", () => {
+    const r = insertMeme(defaultPlan([{ assetId: "a", kind: "video", durationSec: 1 }]), { templateId: "pov", fields: { situation: "x" } }, { kind: "gap", index: 0 }, 6);
+    assert.ok(r.ok);
+    assert.doesNotThrow(() => tipsFor(r.plan));
+    assert.ok(has(r.plan, "busyMemes"));
   });
 });
 
@@ -146,7 +154,10 @@ describe("tip texts", () => {
     const base = defaultPlan([{ assetId: "a", kind: "video", durationSec: 20 }]);
     plans.push(withOverlays(base, [hookOf(3), closer]));
     const photo = defaultPlan([{ assetId: "a", kind: "photo" }, { assetId: "b", kind: "video", durationSec: 3 }]);
-    plans.push(withOverlays({ ...photo, segments: photo.segments.map((s, i) => (i ? { ...s, transitionIn: { kind: "fade" as const, durationSec: 1 } } : { ...s, endSec: 5 })) }, [overlay({ id: "m", kind: "meme", startSec: 0, durationSec: 5 })]));
+    const heavy = { ...photo, segments: photo.segments.map((s, i) => (i ? { ...s, transitionIn: { kind: "fade" as const, durationSec: 1 } } : { ...s, endSec: 5 })) };
+    const busy = insertMeme(heavy, { templateId: "pov", fields: { situation: "x" } }, { kind: "gap", index: 0 }, 6);
+    assert.ok(busy.ok);
+    plans.push(withOverlays(heavy, []), busy.plan);
     for (const tip of plans.flatMap(tipsFor)) {
       for (const text of [en.editor.tips[tip.id], hi.editor.tips[tip.id]]) {
         for (const [, name] of text.matchAll(/\{(\w+)\}/g)) assert.ok(name in tip.values, `${tip.id} needs {${name}}`);

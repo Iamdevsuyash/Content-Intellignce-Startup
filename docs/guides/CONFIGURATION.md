@@ -353,6 +353,7 @@ See `docs/reference/ARCHITECTURE.md` → *Trend ingestion*.
 | `YOUTUBE_API_KEY` | unset | Turns the YouTube `mostPopular` source on (1 quota unit per call). |
 | `TRENDS_GOOGLE_DISABLED`, `TRENDS_GOOGLE_NEWS_DISABLED`, `TRENDS_AUTOCOMPLETE_DISABLED`, `TRENDS_REDDIT_DISABLED`, `TRENDS_YOUTUBE_DISABLED`, `TRENDS_FESTIVALS_DISABLED`, `TRENDS_WEATHER_DISABLED` | unset | Set to `true` to switch a source off. |
 | `EDITOR_MEMES_SCRAPE_DISABLED` | unset | Set to `true` to stop the Video Studio from reading Indian meme communities on Reddit; meme ideas are then ranked by business fit only. |
+| `EDITOR_MEME_FACES_DISABLED` | unset | Set to `true` to stop the Video Studio from looking up famous meme pictures (film and TV stills) on Bing Images; meme ideas then show their captions only. See the rights note in docs/plans/VIDEO_EDITOR.md before turning it on for customers. |
 
 ### Co-worker, customers and demo writes
 
