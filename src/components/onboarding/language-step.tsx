@@ -26,7 +26,7 @@ export function LanguageStep({ locale }: { locale: Locale }) {
             disabled={pending}
             onClick={() => choose(o.code)}
             className={cn(
-              "rounded-xl border p-6 text-left transition-colors hover:border-primary hover:bg-primary/5 disabled:opacity-60",
+              "rounded-3xl border-[1.5px] p-6 text-left transition-colors hover:border-primary hover:bg-primary/5 disabled:opacity-60 sm:p-8",
               o.code === locale ? "border-primary/60 bg-primary/5" : "border-border",
             )}
           >

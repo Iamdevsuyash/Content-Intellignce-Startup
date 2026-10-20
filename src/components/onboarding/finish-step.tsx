@@ -32,9 +32,9 @@ export function FinishStep({ summary }: { summary: FinishSummary }) {
 
   return (
     <OnboardingShell title={t("onboarding.finish.title")} subtitle={t("onboarding.finish.subtitle", { name: summary.name })}>
-      <dl className="divide-y divide-border rounded-xl border border-border">
+      <dl className="divide-y divide-border rounded-2xl border border-border">
         {rows.map(([label, value]) => (
-          <div key={label} className="flex gap-3 px-4 py-3 text-sm">
+          <div key={label} className="flex gap-3 px-5 py-4 text-[15px]">
             <dt className="flex w-28 shrink-0 items-center gap-1.5 text-muted-foreground">
               <CheckCircle2 className="size-4 text-primary" /> {label}
             </dt>
@@ -43,16 +43,16 @@ export function FinishStep({ summary }: { summary: FinishSummary }) {
         ))}
       </dl>
       <div className="space-y-3">
-        <Button asChild className="h-12 w-full gap-2 text-base">
+        <Button asChild className="h-14 w-full gap-2 text-base font-semibold shadow-lg shadow-primary/25">
           <Link href={`${summary.homePath}?topic=${encodeURIComponent(summary.firstTopic)}`}>
             <Sparkles className="size-4" /> {t("onboarding.finish.makeFirst")}
           </Link>
         </Button>
-        <Button asChild variant="ghost" className="h-10 w-full text-muted-foreground">
+        <Button asChild variant="ghost" className="h-11 w-full text-muted-foreground">
           <Link href="/settings">{t("onboarding.finish.editLater")}</Link>
         </Button>
         {summary.firstTopic && (
-          <p className="text-center text-xs text-muted-foreground">
+          <p className="text-center text-[13px] text-muted-foreground">
             {t("onboarding.finish.firstTopic")}: {summary.firstTopic}
           </p>
         )}

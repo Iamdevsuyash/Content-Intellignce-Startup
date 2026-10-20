@@ -149,7 +149,7 @@ export function ConnectionsSettings({ lockedReason }: { lockedReason?: string })
               </Button>
             </div>
           </form>
-          <p className="text-[11px] text-muted-foreground">{isDirect ? "Access is stored encrypted and is never shown again." : "The key is stored encrypted and is never shown again."}</p>
+          <p className="text-xs text-muted-foreground">{isDirect ? "Access is stored encrypted and is never shown again." : "The key is stored encrypted and is never shown again."}</p>
         </div>
       )}
     </SectionCard>

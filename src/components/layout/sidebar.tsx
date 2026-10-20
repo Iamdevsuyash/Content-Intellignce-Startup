@@ -32,23 +32,23 @@ export function Sidebar({ workspace, role, collapsed, onToggle, onNavigate, clas
     <aside
       className={cn(
         "flex h-full flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200",
-        collapsed ? "w-[68px]" : "w-64",
+        collapsed ? "w-[76px]" : "w-[272px]",
         className,
       )}
     >
-      <div className={cn("flex h-16 items-center border-b border-sidebar-border px-4", collapsed && "justify-center px-0")}>
+      <div className={cn("flex h-[76px] items-center px-5", collapsed && "justify-center px-0")}>
         <Link href={HOME_PATH} className="flex min-w-0 items-center gap-2.5" onClick={onNavigate} title={identity.name}>
-          <BusinessMark name={identity.name} initials={identity.initials} logoAssetId={identity.logoAssetId} size={36} />
+          <BusinessMark name={identity.name} initials={identity.initials} logoAssetId={identity.logoAssetId} size={44} />
           {!collapsed && (
             <div className="min-w-0 leading-tight">
               <div className="truncate text-[15px] font-semibold tracking-tight">{identity.name}</div>
-              <div className="truncate text-[11px] text-muted-foreground">{identity.kind}</div>
+              <div className="truncate text-[13px] text-muted-foreground">{identity.kind}</div>
             </div>
           )}
         </Link>
       </div>
 
-      <nav className="flex-1 space-y-0.5 overflow-y-auto px-2 py-3 scrollbar-thin">
+      <nav className="flex-1 space-y-1.5 overflow-y-auto px-3 py-3 scrollbar-thin">
         {navFor(workspace).map((item) => {
           const active = pathname === item.href || pathname.startsWith(item.href + "/");
           const Icon = item.icon;
@@ -58,8 +58,8 @@ export function Sidebar({ workspace, role, collapsed, onToggle, onNavigate, clas
               href={item.locked ? `/plan?feature=${item.plan}` : item.href}
               onClick={onNavigate}
               className={cn(
-                "group relative flex items-center gap-3 rounded-md px-2.5 py-2 text-[13.5px] font-medium text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground",
-                active && "text-sidebar-foreground",
+                "group relative flex min-h-12 items-center gap-3.5 rounded-2xl px-3.5 py-2.5 text-[15px] font-medium text-sidebar-foreground/75 transition-colors hover:bg-sidebar-accent/70 hover:text-sidebar-foreground",
+                active && "font-semibold text-sidebar-accent-foreground",
                 item.locked && "opacity-55",
                 collapsed && "justify-center px-0",
               )}
@@ -67,11 +67,11 @@ export function Sidebar({ workspace, role, collapsed, onToggle, onNavigate, clas
               {active && (
                 <motion.span
                   layoutId="sidebar-active"
-                  className="absolute inset-0 rounded-md bg-sidebar-accent"
+                  className="absolute inset-0 rounded-2xl bg-sidebar-accent"
                   transition={{ type: "spring", stiffness: 500, damping: 40 }}
                 />
               )}
-              <Icon className={cn("relative z-10 size-[18px] shrink-0", active ? "text-primary" : "text-muted-foreground group-hover:text-sidebar-foreground")} />
+              <Icon className={cn("relative z-10 size-[22px] shrink-0", active ? "text-primary" : "text-muted-foreground group-hover:text-sidebar-foreground")} />
               {!collapsed && (
                 <span className="relative z-10 flex flex-1 items-center justify-between">
                   {navLabel(item.key)}
@@ -94,17 +94,17 @@ export function Sidebar({ workspace, role, collapsed, onToggle, onNavigate, clas
         })}
       </nav>
 
-      <div className="border-t border-sidebar-border p-2">
+      <div className="p-3">
         {!collapsed && (
-          <div className="mb-2 space-y-1.5 px-1">
+          <div className="mb-2 space-y-2 rounded-2xl bg-muted/70 p-4">
             {identity.place && (
-              <div className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
-                <MapPin className="size-3 shrink-0" />
+              <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                <MapPin className="size-3.5 shrink-0" />
                 <span className="truncate">{identity.place}</span>
                 {role && <span className="ml-auto rounded bg-primary/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-primary">{role}</span>}
               </div>
             )}
-            <div className="flex items-center gap-1.5 text-[10.5px] text-muted-foreground/80">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Logo className="size-4 rounded" /> {t("workspace.poweredBy")}
             </div>
           </div>
@@ -112,7 +112,7 @@ export function Sidebar({ workspace, role, collapsed, onToggle, onNavigate, clas
         <button
           type="button"
           onClick={onToggle}
-          className="hidden w-full items-center justify-center gap-2 rounded-md px-2 py-2 text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground lg:flex"
+          className="hidden w-full items-center justify-center gap-2 rounded-xl px-2 py-2.5 text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground lg:flex"
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
         >
           {collapsed ? <ChevronsRight className="size-4" /> : <ChevronsLeft className="size-4" />}

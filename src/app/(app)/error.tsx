@@ -12,7 +12,7 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
       description={error.message || "An unexpected error occurred."}
       className="mt-10"
       action={
-        <Button onClick={reset} variant="outline" size="sm">
+        <Button onClick={reset} variant="outline">
           <RotateCcw className="size-4" /> Try again
         </Button>
       }

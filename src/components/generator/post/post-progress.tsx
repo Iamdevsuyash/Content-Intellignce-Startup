@@ -27,7 +27,7 @@ export function PostProgress({ generation }: { generation: ContentGeneration }) 
       </div>
 
       <div className="space-y-2">
-        <Progress value={progressPercent(generation)} aria-label={title} className="h-2" />
+        <Progress value={progressPercent(generation)} aria-label={title} className="h-3" />
         <p className="text-sm font-medium">
           {stageLabels(generation.format, t)[stage].doing}…
           {improving && <span className="font-normal text-muted-foreground">{t("post.progress.improving")}</span>}

@@ -8,9 +8,9 @@ const COLUMNS: { title: MessageKey; links: { label: MessageKey; href: string }[]
     title: "landing.footer.product",
     links: [
       { label: "landing.nav.features", href: "#features" },
+      { label: "landing.nav.compare", href: "#comparison" },
       { label: "landing.nav.how", href: "#how-it-works" },
       { label: "landing.nav.industries", href: "#industries" },
-      { label: "landing.footer.dashboardPreview", href: "#preview" },
     ],
   },
   {
@@ -41,7 +41,7 @@ export async function Footer() {
             <Link href="/" className="flex items-center gap-2.5" aria-label={t("landing.nav.home")}>
               <Logo className="size-8" />
               <div className="leading-tight">
-                <div className="text-[15px] font-semibold tracking-tight">Sitare</div>
+                <div className="font-heading text-lg font-bold tracking-tight">Sitare</div>
                 <div className="text-[10.5px] uppercase tracking-[0.14em] text-muted-foreground">{t("landing.footer.contentIntelligence")}</div>
               </div>
             </Link>
