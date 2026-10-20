@@ -1,7 +1,9 @@
 /**
- * Memes in the video and the caption of an image post: the plan's rules (schema and placement), the frame-sized
- * drawing, a real ffmpeg render that shows a meme appearing and disappearing on time, and the caption action. Runs on
- * the in-memory dataset, a temporary storage folder and the deterministic mock (no key, no network).
+ * Memes in the video as parts of their own, between the clips: the plan's rules, putting one in (into a gap between
+ * two parts, or where the player is, which cuts the clip in two), how it joins its neighbours, the cards stepping
+ * aside while it shows, the full-frame drawing, a real ffmpeg render where the meme comes between two clips and covers
+ * neither, and the caption action. Runs on the in-memory dataset, a temporary storage folder and the deterministic
+ * mock (no key, no network).
  */
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -14,16 +16,21 @@ import sharp from "sharp";
 import type { resolveWorkspaceFromRequest } from "../src/lib/api";
 import { uploadImageAsset } from "../src/lib/assets/service";
 import { getRepository } from "../src/lib/data";
-import { drawMemeOverlay } from "../src/lib/editor/meme-draw";
+import { setAllJoins, splitPart } from "../src/lib/editor/cut";
+import { defaultPlan } from "../src/lib/editor/default-plan";
+import { drawMemeScene } from "../src/lib/editor/meme-draw";
+import { SNAP_SEC, houseJoin, insertMeme, memeGaps, memePartsOf, spotAt, type MemeSpec } from "../src/lib/editor/meme-parts";
 import { handleMemeRequest } from "../src/lib/editor/meme-route";
 import { MemeError, drawMemeFrame } from "../src/lib/editor/meme-service";
 import { composeMeme } from "../src/lib/editor/meme-templates";
-import { MEME_DEFAULT_SEC, MEME_MAX_SEC, addMeme, fitOverlays, fitOverlaysReport, memesOf, removeMeme, setCard } from "../src/lib/editor/overlays";
+import { fitOverlays, setCard } from "../src/lib/editor/overlays";
+import { planToTimeline } from "../src/lib/editor/plan";
+import { overlaysAt, partSpans } from "../src/lib/editor/preview";
 import { EditorRenderError, renderEditPlan } from "../src/lib/editor/render";
-import { MAX_MEMES, editPlanSchema, type EditPlan } from "../src/lib/editor/types";
+import { EDITOR_MAX_SEC, MAX_MEMES, MEME_PART_SEC, editPlanSchema, planDuration, type EditPlan } from "../src/lib/editor/types";
 import { getStorage } from "../src/lib/storage";
 import { DEFAULT_BRAND } from "../src/lib/types";
-import { findFfmpeg } from "../src/lib/video";
+import { findFfmpeg, timelineDuration, type TimelineImage } from "../src/lib/video";
 
 const tmp = mkdtempSync(path.join(tmpdir(), "sitare-editor-memes-video-"));
 process.env.SITARE_FORCE_STATIC = "true";
@@ -39,167 +46,254 @@ const FF = process.env.FFMPEG_PATH?.trim() || "ffmpeg";
 
 const brand = { ...DEFAULT_BRAND, colors: ["#1f6f43", "#f2b134"] };
 const shop = { name: "Sharma Sweets", handle: "sharmasweets", place: "Delhi", language: "en" as const };
+const pov: MemeSpec = { templateId: "pov", fields: { situation: "the last jalebi is gone" } };
 
-const plan = (seconds = 20, over: Record<string, unknown> = {}): EditPlan =>
-  editPlanSchema.parse({ version: 1, sources: [{ id: "v1", assetId: "a1", kind: "video", durationSec: 30 }], segments: [{ id: "s1", sourceId: "v1", startSec: 0, endSec: seconds }], ...over });
-const pov = { templateId: "pov", fields: { situation: "the last jalebi is gone" } };
-const spans = (p: EditPlan) => memesOf(p).map((o) => [o.startSec, o.startSec + o.durationSec]);
+const video = (assetId: string, durationSec: number) => ({ assetId, kind: "video" as const, durationSec });
+/** Two 6 s clips joined with the default fade, as a new edit starts. */
+const two = () => defaultPlan([video("a", 6), video("b", 6)]);
+const valid = (p: EditPlan) => assert.ok(editPlanSchema.safeParse(p).success, JSON.stringify(editPlanSchema.safeParse(p).error?.issues));
+const kinds = (p: EditPlan) => p.segments.map((s) => p.sources.find((src) => src.id === s.sourceId)!.kind);
+const joins = (p: EditPlan) => p.segments.map((s) => s.transitionIn?.kind ?? "cut");
+const ranges = (p: EditPlan) => p.segments.map((s) => [s.sourceId, s.startSec, s.endSec]);
+const added = (r: ReturnType<typeof insertMeme>) => {
+  assert.ok(r.ok, JSON.stringify(r));
+  return r;
+};
 
-describe("meme rules in the plan schema", () => {
-  const withOverlays = (overlays: unknown[]) => editPlanSchema.safeParse({ ...plan(), overlays });
-  const meme = (id: string, startSec: number, durationSec = 2) => ({ id, kind: "meme", templateId: "pov", startSec, durationSec, fields: { situation: "x" } });
+describe("meme parts in the plan schema", () => {
+  const withMeme = (meme: Record<string, unknown>, part: Record<string, unknown> = {}) =>
+    editPlanSchema.safeParse({
+      version: 1,
+      sources: [{ id: "v1", assetId: "a1", kind: "video", durationSec: 30 }, { id: "m1", kind: "meme", templateId: "pov", fields: { situation: "x" }, ...meme }],
+      segments: [{ id: "s1", sourceId: "v1", startSec: 0, endSec: 5 }, { id: "s2", sourceId: "m1", startSec: 0, endSec: 2.5, ...part }, { id: "s3", sourceId: "v1", startSec: 5, endSec: 10 }],
+    });
 
-  it("accepts a meme with up to two of the owner's pictures and refuses a third", () => {
-    assert.ok(withOverlays([{ ...meme("m", 1), images: ["a", "b"] }]).success);
-    assert.equal(withOverlays([{ ...meme("m", 1), images: ["a", "b", "c"] }]).success, false);
+  it("accepts a meme between two clips with up to two of the owner's pictures, and refuses a third", () => {
+    assert.ok(withMeme({ images: ["a", "b"] }).success);
+    assert.equal(withMeme({ images: ["a", "b", "c"] }).success, false);
   });
 
-  it("holds at most two memes, which cannot overlap each other, the hook or the closing card", () => {
-    assert.ok(withOverlays([meme("m1", 1), meme("m2", 5)]).success);
-    assert.equal(withOverlays([meme("m1", 1), meme("m2", 5), meme("m3", 9)]).success, false, "a third meme");
-    assert.equal(withOverlays([meme("m1", 1, 3), meme("m2", 3)]).success, false, "two memes overlapping");
-    const hook = { id: "hook", kind: "hook", templateId: "hook-text", startSec: 0, durationSec: 3, fields: { line: "Hi" } };
-    assert.equal(withOverlays([hook, meme("m1", 2)]).success, false, "a meme over the hook");
-    assert.ok(withOverlays([hook, meme("m1", 3)]).success, "touching is fine");
-    const closing = { id: "followup", kind: "followup", templateId: "followup-follow", startSec: 17, durationSec: 3, fields: {} };
-    assert.equal(withOverlays([closing, meme("m1", 16)]).success, false, "a meme over the closing card");
+  it("refuses a meme part that does not start at 0, or stays under 1 s or over 6 s", () => {
+    assert.equal(withMeme({}, { startSec: 1, endSec: 3 }).success, false);
+    assert.equal(withMeme({}, { endSec: 0.6 }).success, false);
+    assert.equal(withMeme({}, { endSec: 6.5 }).success, false);
+    assert.ok(withMeme({}, { endSec: MEME_PART_SEC.max }).success);
+  });
+
+  it("holds at most two memes, each shown once", () => {
+    const meme = (id: string) => ({ id, kind: "meme", templateId: "pov", fields: { situation: "x" } });
+    const part = (id: string, sourceId: string) => ({ id, sourceId, startSec: 0, endSec: 2 });
+    const parse = (sources: unknown[], segments: unknown[]) => editPlanSchema.safeParse({ version: 1, sources: [{ id: "v", assetId: "a", kind: "video", durationSec: 30 }, ...sources], segments: [{ id: "c", sourceId: "v", startSec: 0, endSec: 4 }, ...segments] });
+    assert.ok(parse([meme("m1"), meme("m2")], [part("a", "m1"), part("b", "m2")]).success);
+    assert.equal(parse([meme("m1"), meme("m2"), meme("m3")], [part("a", "m1"), part("b", "m2"), part("c3", "m3")]).success, false, "a third meme");
+    assert.equal(parse([meme("m1")], [part("a", "m1"), part("b", "m1")]).success, false, "one meme twice");
   });
 });
 
-describe("addMeme, removeMeme and fitOverlays", () => {
-  it("adds a meme where the owner asked, for the default time, with only the template's blanks and pictures", () => {
-    const added = addMeme(plan(), { ...pov, fields: { situation: " the last jalebi ", junk: "x" }, images: ["a", "b", "c"], startSec: 4 });
-    assert.ok(added.ok);
-    assert.deepEqual(
-      { id: added.overlay.id, kind: added.overlay.kind, start: added.overlay.startSec, length: added.overlay.durationSec, fields: added.overlay.fields, images: added.overlay.images },
-      { id: "meme-1", kind: "meme", start: 4, length: MEME_DEFAULT_SEC, fields: { situation: " the last jalebi " }, images: ["a"] },
-    );
-    assert.ok(editPlanSchema.safeParse(added.plan).success);
-    const two = addMeme(plan(), { templateId: "this-vs-that", fields: { this: "a", that: "b" }, images: ["a", "b", "c"] });
-    assert.ok(two.ok);
-    assert.deepEqual(two.overlay.images, ["a", "b"], "a split card takes two pictures");
+describe("insertMeme into a gap", () => {
+  it("puts the meme between the two parts, joined on both sides in the video's fade, and keeps every second of both clips", () => {
+    const before = two();
+    const r = added(insertMeme(before, pov, { kind: "gap", index: 1 }));
+    assert.deepEqual(kinds(r.plan), ["video", "meme", "video"]);
+    assert.deepEqual(joins(r.plan), ["cut", "fade", "fade"]);
+    assert.deepEqual(ranges(r.plan).filter((_, i) => i !== 1), ranges(before), "nothing filmed is cut away or covered");
+    assert.equal(r.plan.segments[1].endSec, MEME_PART_SEC.default);
+    assert.equal(planDuration(r.plan), planDuration(before) + MEME_PART_SEC.default - 0.4, "longer by the meme, less the one extra fade");
+    valid(r.plan);
+  });
+
+  it("keeps only the card's own blanks and as many pictures as it shows", () => {
+    const r = added(insertMeme(two(), { templateId: "pov", fields: { situation: " the last jalebi ", junk: "x" }, images: ["a", "b", "c"] }, { kind: "gap", index: 1 }));
+    const meme = memePartsOf(r.plan)[0].source;
+    assert.deepEqual([meme.templateId, meme.fields, meme.images], ["pov", { situation: " the last jalebi " }, ["a"]]);
+    const split = added(insertMeme(two(), { templateId: "this-vs-that", fields: { this: "a", that: "b" }, images: ["a", "b", "c"] }, { kind: "gap", index: 1 }));
+    assert.deepEqual(memePartsOf(split.plan)[0].source.images, ["a", "b"], "a split card takes two pictures");
+  });
+
+  it("goes in at the very start or the very end too, joined only where it has a neighbour", () => {
+    const first = added(insertMeme(two(), pov, { kind: "gap", index: 0 }));
+    assert.deepEqual([kinds(first.plan), joins(first.plan)], [["meme", "video", "video"], ["cut", "fade", "fade"]]);
+    const last = added(insertMeme(two(), pov, { kind: "gap", index: 2 }));
+    assert.deepEqual([kinds(last.plan), joins(last.plan)], [["video", "video", "meme"], ["cut", "fade", "fade"]]);
+    valid(first.plan);
+    valid(last.plan);
+    assert.deepEqual(kinds(added(insertMeme(two(), pov, { kind: "gap", index: 99 })).plan), ["video", "video", "meme"], "a gap past the end is the end");
+  });
+
+  it("joins in the video's own style: the owner's slide, or hard cuts when that is what they chose", () => {
+    const slid = added(insertMeme(setAllJoins(two(), "slide"), pov, { kind: "gap", index: 1 }));
+    assert.deepEqual(joins(slid.plan), ["cut", "slide", "slide"]);
+    const cut = added(insertMeme(setAllJoins(two(), "cut"), pov, { kind: "gap", index: 1 }));
+    assert.deepEqual(joins(cut.plan), ["cut", "cut", "cut"]);
+    assert.equal(planDuration(cut.plan), 6 + MEME_PART_SEC.default + 6);
+  });
+
+  it("does not take a clip that was only split as the style", () => {
+    const split = splitPart(splitPart(two(), "p0", 2), "p0", 1);
+    assert.deepEqual(joins(split), ["cut", "cut", "cut", "fade"], "two splits, one real change of shot");
+    assert.equal(houseJoin(split).kind, "fade");
+    assert.deepEqual(houseJoin(defaultPlan([video("a", 5)])), { kind: "fade", durationSec: 0.4 }, "one shot: the default");
   });
 
   it("refuses an unknown card, an empty blank and a third meme, and says why", () => {
-    const base = plan();
-    assert.deepEqual(addMeme(base, { templateId: "drake", fields: {} }), { ok: false, reason: "unknown" });
-    assert.deepEqual(addMeme(base, { templateId: "pov", fields: { situation: "  " } }), { ok: false, reason: "blanks" });
-    let p = base;
-    for (let i = 0; i < MAX_MEMES; i++) {
-      const r = addMeme(p, { ...pov, startSec: i * 6 });
-      assert.ok(r.ok);
-      p = r.plan;
-    }
-    assert.deepEqual(addMeme(p, pov), { ok: false, reason: "full" });
-    assert.deepEqual(memesOf(p).map((o) => o.id), ["meme-1", "meme-2"]);
-    assert.equal(memesOf(removeMeme(p, "meme-1")).length, 1);
-    assert.equal(addMeme(removeMeme(p, "meme-1"), pov).ok, true, "removing one makes room");
-    assert.equal(removeMeme(p, "nope"), p);
-  });
-
-  it("clamps the stay to 0.5-6 s and to the video", () => {
-    const long = addMeme(plan(), { ...pov, durationSec: 30 });
-    assert.ok(long.ok && long.overlay.durationSec === MEME_MAX_SEC);
-    const short = addMeme(plan(), { ...pov, durationSec: 0.1 });
-    assert.ok(short.ok && short.overlay.durationSec === 0.5);
-    const tiny = addMeme(plan(1), { ...pov, durationSec: 5 });
-    assert.ok(tiny.ok && tiny.overlay.durationSec === 1 && tiny.overlay.startSec === 0);
-  });
-
-  it("moves a meme to the nearest free spot instead of covering the hook or the closing card", () => {
-    let p = setCard(plan(10), "hook", { templateId: "hook-text", fields: { line: "Hi" } });
-    p = setCard(p, "followup", { templateId: "followup-follow", fields: {} });
-    const added = addMeme(p, { ...pov, startSec: 1, durationSec: 2 });
-    assert.ok(added.ok);
-    assert.equal(added.overlay.startSec, 3, "pushed past the hook (0-3 s)");
-    const late = addMeme(p, { ...pov, startSec: 9, durationSec: 2 });
-    assert.ok(late.ok);
-    assert.equal(late.overlay.startSec + late.overlay.durationSec, 7, "pulled back before the closing card (7-10 s)");
-    assert.ok(editPlanSchema.safeParse(late.plan).success);
-  });
-
-  it("shrinks a meme into a smaller gap and refuses one when no half second is free", () => {
-    let p = setCard(plan(6), "hook", { templateId: "hook-text", fields: { line: "Hi" } });
-    p = setCard(p, "followup", { templateId: "followup-follow", fields: {} });
-    assert.equal(addMeme(p, { ...pov, durationSec: 4 }).ok, false, "0-3 and 3-6 s are both taken");
-    const gap = setCard(plan(7), "hook", { templateId: "hook-text", fields: { line: "Hi" } });
-    const fits = addMeme(setCard(gap, "followup", { templateId: "followup-follow", fields: {} }), { ...pov, durationSec: 4 });
-    assert.ok(fits.ok && fits.overlay.startSec === 3 && fits.overlay.durationSec === 1, "a 1 s gap between the cards");
-    assert.deepEqual(addMeme(p, pov), { ok: false, reason: "no-room" });
-  });
-
-  it("keeps memes inside the video after a cut: earlier first, then shorter, and drops one that cannot fit", () => {
-    const first = addMeme(plan(20), { ...pov, startSec: 4, durationSec: 3 });
-    assert.ok(first.ok);
-    const two = addMeme(first.plan, { ...pov, startSec: 15, durationSec: 3 });
-    assert.ok(two.ok);
-    const cut = { ...two.plan, segments: [{ ...two.plan.segments[0], endSec: 10 }] };
-    assert.equal(editPlanSchema.safeParse(cut).success, false, "stale times run past the end");
-    const fitted = fitOverlays(cut);
-    assert.ok(editPlanSchema.safeParse(fitted).success);
-    assert.deepEqual(spans(fitted), [[4, 7], [7, 10]], "the second moved earlier, the first stayed");
-
-    const tiny = { ...two.plan, segments: [{ ...two.plan.segments[0], endSec: 1 }] };
-    const report = fitOverlaysReport(tiny);
-    assert.equal(memesOf(report.plan).length, 1, "only one half-second-plus gap is left");
-    assert.equal(report.dropped.length, 1);
-    assert.equal(report.dropped[0].id, "meme-2");
-    assert.ok(editPlanSchema.safeParse(report.plan).success);
-  });
-
-  it("returns the same plan when nothing moves", () => {
-    const p = addMeme(plan(), { ...pov, startSec: 5 });
-    assert.ok(p.ok);
-    assert.equal(fitOverlays(p.plan), p.plan);
+    assert.deepEqual(insertMeme(two(), { templateId: "drake", fields: {} }, { kind: "gap", index: 1 }), { ok: false, reason: "unknown" });
+    assert.deepEqual(insertMeme(two(), { templateId: "pov", fields: { situation: "  " } }, { kind: "gap", index: 1 }), { ok: false, reason: "blanks" });
+    let p = two();
+    for (let i = 0; i < MAX_MEMES; i++) p = added(insertMeme(p, pov, { kind: "gap", index: 1 })).plan;
+    assert.deepEqual(insertMeme(p, pov, { kind: "gap", index: 1 }), { ok: false, reason: "full" });
+    assert.deepEqual(insertMeme(two(), pov, { kind: "split", segmentId: "nope", atSec: 2 }), { ok: false, reason: "unknown" });
   });
 });
 
-describe("drawMemeOverlay", () => {
-  it("draws the card as a rounded, transparent 1080x1920 frame that stays clear of the platform's buttons", async () => {
-    const img = await drawMemeOverlay(composeMeme("pov", pov.fields, shop)!, brand, []);
-    assert.equal(img.mimeType, "image/png");
-    assert.deepEqual([img.width, img.height], [1080, 1920]);
-    const { data, info } = await sharp(Buffer.from(img.bytes)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-    const alpha = (x: number, y: number) => data[(y * info.width + x) * 4 + 3];
-    assert.equal(alpha(2, 2), 0, "corners are clear");
-    assert.equal(alpha(540, 100), 0, "clear above the card");
-    assert.equal(alpha(540, 1900), 0, "clear below the card, over the platform's buttons");
-    assert.equal(alpha(540, 875), 255, "the card is opaque");
-    const rows: number[] = [];
-    for (let y = 0; y < info.height; y++) if (alpha(540, y) > 0) rows.push(y);
-    assert.ok(rows[0] >= 288 && rows.at(-1)! <= 1920 - 460, `card at ${rows[0]}-${rows.at(-1)}`);
-    assert.equal(alpha(82, rows[0] + 1), 0, "the card's corner is rounded");
+describe("insertMeme where the player is", () => {
+  it("inside a clip, cuts it in two there and puts the meme between the halves, keeping every second", () => {
+    const p = two();
+    const spot = spotAt(p, 3);
+    assert.deepEqual(spot, { kind: "split", segmentId: "p0", atSec: 3 });
+    const r = added(insertMeme(p, pov, spot!));
+    assert.deepEqual(kinds(r.plan), ["video", "meme", "video", "video"]);
+    assert.deepEqual(ranges(r.plan).filter((_, i) => i !== 1), [["s0", 0, 3], ["s0", 3, 6], ["s1", 0, 6]]);
+    assert.deepEqual(joins(r.plan), ["cut", "fade", "fade", "fade"]);
+    valid(r.plan);
   });
 
-  it("puts the owner's picture on a card when one is given, and draws Hindi", async () => {
+  it("with a single clip, puts the meme between its two halves", () => {
+    const one = defaultPlan([video("a", 12)]);
+    const r = added(insertMeme(one, pov, spotAt(one, 7)!));
+    assert.deepEqual(kinds(r.plan), ["video", "meme", "video"]);
+    assert.deepEqual(ranges(r.plan).filter((_, i) => i !== 1), [["s0", 0, 7], ["s0", 7, 12]]);
+    valid(r.plan);
+  });
+
+  it(`near either end of a clip (within ${SNAP_SEC} s) it goes beside the clip instead of cutting it`, () => {
+    const p = two();
+    const spans = partSpans(p);
+    assert.deepEqual(spotAt(p, 0.1), { kind: "gap", index: 0 });
+    assert.deepEqual(spotAt(p, 5.55), { kind: "gap", index: 1 }, "0.45 s before part 1 ends");
+    assert.deepEqual(spotAt(p, 5.4), { kind: "split", segmentId: "p0", atSec: 5.4 }, "0.6 s before it ends there is room to cut");
+    assert.deepEqual(spotAt(p, spans[1].startSec + 0.1), { kind: "gap", index: 1 }, "while part 2 fades in");
+    assert.deepEqual(spotAt(p, planDuration(p)), { kind: "gap", index: 2 });
+    assert.equal(spotAt({ sources: [], segments: [] }, 0), null, "no parts, no spot");
+  });
+
+  it("never cuts a photo: it goes to the nearer end of it", () => {
+    const p = defaultPlan([video("a", 6), { assetId: "b", kind: "photo" }]);
+    const photo = partSpans(p)[1];
+    assert.deepEqual(spotAt(p, photo.startSec + 1), { kind: "gap", index: 1 });
+    assert.deepEqual(spotAt(p, photo.endSec - 0.5), { kind: "gap", index: 2 });
+  });
+});
+
+describe("insertMeme length", () => {
+  it("stays 2.5 s unless asked, between 1 and 6 s", () => {
+    const len = (sec?: number) => added(insertMeme(two(), pov, { kind: "gap", index: 1 }, sec)).plan.segments[1].endSec;
+    assert.deepEqual([len(), len(30), len(0.2)], [MEME_PART_SEC.default, MEME_PART_SEC.max, MEME_PART_SEC.min]);
+  });
+
+  it("near the limit, shortens the meme to what is left, and refuses when not even a second is", () => {
+    const near = defaultPlan([video("a", 29), video("b", 30)]);
+    assert.equal(planDuration(near), 58.6);
+    const r = added(insertMeme(near, pov, { kind: "gap", index: 1 }));
+    assert.equal(planDuration(r.plan), EDITOR_MAX_SEC);
+    assert.equal(r.plan.segments[1].endSec, 1.8);
+    valid(r.plan);
+    const full = defaultPlan([video("a", 30), video("b", 30)]);
+    assert.deepEqual(insertMeme(full, pov, { kind: "gap", index: 1 }), { ok: false, reason: "too-long" });
+  });
+
+  it("lists the gaps between parts with the moment each comes", () => {
+    assert.deepEqual(memeGaps(two()), [{ index: 1, sec: 5.6 }]);
+    assert.deepEqual(memeGaps(defaultPlan([video("a", 6)])), []);
+  });
+});
+
+describe("cards around a meme", () => {
+  /** A 2 s clip, a 2.5 s meme, an 8 s clip, fades between; with a hook on 0-3 s. */
+  const withHook = (hookSec = 3) => {
+    const r = added(insertMeme(defaultPlan([video("a", 2), video("b", 8)]), pov, { kind: "gap", index: 1 }));
+    return setCard(r.plan, "hook", { templateId: "hook-text", fields: { line: "Fresh today" }, durationSec: hookSec });
+  };
+
+  it("the hook and closing card step aside while a meme is on screen, in the preview and in the export", () => {
+    const p = withHook();
+    const spans = partSpans(p);
+    assert.deepEqual([spans[1].kind, spans[1].startSec, spans[1].endSec], ["meme", 1.6, 4.1]);
+    assert.deepEqual(overlaysAt(p.overlays, 1, spans).map((o) => o.kind), ["hook"]);
+    assert.deepEqual(overlaysAt(p.overlays, 2.5, spans).map((o) => o.kind), [], "the meme sits alone on screen");
+    const timeline = planToTimeline({ plan: p, media: media(p), renderOverlay: () => still });
+    assert.deepEqual(timeline.layers!.map((l) => [l.id, l.startSec, l.durationSec]), [["hook", 0, 1.6]]);
+  });
+
+  it("a card longer than the clip before the meme shows on both sides of it", () => {
+    const p = withHook(6);
+    const timeline = planToTimeline({ plan: p, media: media(p), renderOverlay: () => still });
+    assert.deepEqual(timeline.layers!.map((l) => [l.id, l.startSec, l.durationSec]), [["hook", 0, 1.6], ["hook-2", 4.1, 1.9]]);
+  });
+
+  it("the closing card moves to the new end when a meme makes the video longer", () => {
+    const p = setCard(two(), "followup", { templateId: "followup-follow", fields: {}, durationSec: 3 });
+    const r = added(insertMeme(p, pov, { kind: "gap", index: 1 }));
+    const fitted = fitOverlays(r.plan);
+    const card = fitted.overlays[0];
+    assert.equal(card.startSec + card.durationSec, planDuration(fitted));
+    valid(fitted);
+  });
+});
+
+const still: TimelineImage = { bytes: new Uint8Array([1]), mimeType: "image/jpeg", width: 1080, height: 1920 };
+const media = (p: EditPlan) => Object.fromEntries(p.sources.map((s) => [s.id, { storagePath: s.kind === "meme" ? "" : `x/${s.id}.mp4`, still }]));
+
+describe("planToTimeline with a meme", () => {
+  it("makes the meme a still scene of its own: no clip, no zoom, its own length, and the timeline as long as the plan", () => {
+    const r = added(insertMeme(two(), pov, { kind: "gap", index: 1 }));
+    const timeline = planToTimeline({ plan: r.plan, media: media(r.plan), renderOverlay: () => null });
+    const scene = timeline.scenes[1];
+    assert.deepEqual([scene.clip, scene.motion, scene.durationSec, scene.transitionIn], [null, "none", MEME_PART_SEC.default, { kind: "fade", durationSec: 0.4 }]);
+    assert.ok(timeline.scenes[0].clip && timeline.scenes[2].clip, "the clips still play");
+    assert.equal(timelineDuration(timeline), planDuration(r.plan));
+  });
+});
+
+describe("drawMemeScene", () => {
+  it("draws the meme as a full, opaque 1080x1920 frame: the card in the safe area on a blurred, darker copy of itself", async () => {
     const photo = new Uint8Array(await sharp({ create: { width: 800, height: 600, channels: 3, background: "#0000ff" } }).jpeg().toBuffer());
-    const img = await drawMemeOverlay(composeMeme("top-bottom", { top: "Wait for it" }, shop)!, brand, [photo]);
-    const { data, info } = await sharp(Buffer.from(img.bytes)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-    const at = (x: number, y: number) => [...data.subarray((y * info.width + x) * 4, (y * info.width + x) * 4 + 3)];
-    const [r, , b] = at(540, 1000);
-    assert.ok(b > 150 && r < 100, `blue picture at the middle: ${at(540, 1000)}`);
-    const hindi = await drawMemeOverlay(composeMeme("pov", { situation: "आखिरी जलेबी खत्म" }, { ...shop, language: "hi" })!, brand, []);
-    assert.ok(hindi.bytes.length > 1000);
+    const img = await drawMemeScene(composeMeme("top-bottom", { top: "Wait for it" }, shop)!, brand, [photo]);
+    assert.equal(img.mimeType, "image/jpeg");
+    assert.deepEqual([img.width, img.height], [1080, 1920]);
+    const { data, info } = await sharp(Buffer.from(img.bytes)).raw().toBuffer({ resolveWithObject: true });
+    assert.equal(info.channels, 3, "opaque");
+    const at = (x: number, y: number) => [...data.subarray((y * info.width + x) * 3, (y * info.width + x) * 3 + 3)];
+    const [, , cardBlue] = at(540, 1000);
+    const [, , sideBlue] = at(30, 1000);
+    assert.ok(cardBlue > 150, `the owner's picture shows on the card: ${at(540, 1000)}`);
+    assert.ok(sideBlue < cardBlue * 0.7 && sideBlue > 20, `beside the card, the same picture darker: ${at(30, 1000)}`);
+    assert.ok(Math.max(...at(540, 1850)) < 140, "below the card, over the platform's buttons, it stays dark and quiet");
+  });
+
+  it("draws text-only cards and Hindi too", async () => {
+    const plain = await drawMemeScene(composeMeme("pov", pov.fields, shop)!, brand, []);
+    const hindi = await drawMemeScene(composeMeme("pov", { situation: "आखिरी जलेबी खत्म" }, { ...shop, language: "hi" })!, brand, []);
+    assert.ok(plain.bytes.length > 1000 && hindi.bytes.length > 1000);
   });
 });
 
-async function setup(longClip = false) {
+async function setup() {
   const repo = await getRepository();
   const ws = await repo.createWorkspace(`usr_${Math.random()}`, { name: "Sharma Sweets", industry: "restaurant", location: "Delhi, India", description: "Sweet shop", handle: "@sharmasweets", followers: 1000, platforms: ["instagram"], timezone: "Asia/Kolkata" } as never);
   const storage = await getStorage();
   const jpeg = new Uint8Array(await sharp({ create: { width: 800, height: 600, channels: 3, background: "#0000ff" } }).jpeg().toBuffer());
   const photo = await uploadImageAsset(ws.id, jpeg, { type: "photo", description: "blue picture", tags: [] });
-  let video = null;
-  if (await findFfmpeg()) {
-    const file = path.join(tmp, `red-${Math.random()}.mp4`);
-    execFileSync(FF, ["-v", "error", "-y", "-f", "lavfi", "-i", `color=c=red:s=360x640:r=30:d=${longClip ? 6 : 3}`, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "ultrafast", file]);
-    const storagePath = `${ws.id}/uploads/00000000-0000-0000-0000-000000000002.mp4`;
+  /** A solid-colour clip in the workspace, when ffmpeg is installed. */
+  const clip = async (color: string, seconds: number) => {
+    const file = path.join(tmp, `${color}-${Math.random()}.mp4`);
+    execFileSync(FF, ["-v", "error", "-y", "-f", "lavfi", "-i", `color=c=${color}:s=360x640:r=30:d=${seconds}`, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "ultrafast", file]);
+    const storagePath = `${ws.id}/uploads/${Math.random().toString(16).slice(2)}.mp4`;
     await storage.put(storagePath, new Uint8Array(readFileSync(file)), "video/mp4");
-    const poster = new Uint8Array(await sharp({ create: { width: 360, height: 640, channels: 3, background: "#ff0000" } }).jpeg().toBuffer());
+    const poster = new Uint8Array(await sharp({ create: { width: 360, height: 640, channels: 3, background: color === "red" ? "#ff0000" : "#00ff00" } }).jpeg().toBuffer());
     await storage.put(storagePath.replace(".mp4", "-poster.jpg"), poster, "image/jpeg");
-    video = await repo.createAsset(ws.id, { type: "video", source: "upload", storagePath, mimeType: "video/mp4", width: 360, height: 640, bytes: 1000, durationSec: longClip ? 6 : 3, posterPath: storagePath.replace(".mp4", "-poster.jpg"), description: "clip", tags: [], attribution: null });
-  }
-  return { repo, ws, photo, video, storage };
+    return repo.createAsset(ws.id, { type: "video", source: "upload", storagePath, mimeType: "video/mp4", width: 360, height: 640, bytes: 1000, durationSec: seconds, posterPath: storagePath.replace(".mp4", "-poster.jpg"), description: `${color} clip`, tags: [], attribution: null });
+  };
+  return { repo, ws, photo, storage, clip };
 }
 
 describe("drawMemeFrame", () => {
@@ -211,40 +305,52 @@ describe("drawMemeFrame", () => {
     assert.ok(await drawMemeFrame(a.ws, { ...pov, images: [a.photo.id] }));
     await assert.rejects(drawMemeFrame(a.ws, { ...pov, images: [b.photo.id] }), (e: unknown) => e instanceof MemeError && e.status === 404);
     await assert.rejects(drawMemeFrame(a.ws, { ...pov, images: ["nope"] }), (e: unknown) => e instanceof MemeError && e.status === 404);
-    if (a.video) await assert.rejects(drawMemeFrame(a.ws, { ...pov, images: [a.video.id] }), (e: unknown) => e instanceof MemeError && /Only pictures/.test(e.message));
+    if (await findFfmpeg()) {
+      const clip = await a.clip("red", 1);
+      await assert.rejects(drawMemeFrame(a.ws, { ...pov, images: [clip.id] }), (e: unknown) => e instanceof MemeError && /Only pictures/.test(e.message));
+    }
   });
 });
 
-describe("a meme in a rendered video", () => {
-  it("shows the meme only between its start and end, and uses the owner's picture", async (t) => {
+describe("a meme between two clips in a rendered video", () => {
+  const pixel = (file: string, atSec: number, x: number, y: number) => [...execFileSync(FF, ["-v", "error", "-ss", String(atSec), "-i", file, "-frames:v", "1", "-vf", `format=rgb24,crop=1:1:${x}:${y}`, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]).subarray(0, 3)];
+  const isRed = ([r, g, b]: number[]) => r > 200 && g < 80 && b < 80;
+  // ffmpeg's "green" is #008000.
+  const isGreen = ([r, g, b]: number[]) => g > 100 && r < 60 && b < 60;
+  const isBlue = ([r, , b]: number[]) => b > 150 && r < 100;
+
+  it("plays all of the first clip, then the meme on its own, then all of the second clip", async (t) => {
     if (!(await findFfmpeg())) return t.skip("ffmpeg is not installed");
-    const { ws, photo, video, storage } = await setup(true);
-    const base = editPlanSchema.parse({ version: 1, sources: [{ id: "v", assetId: video!.id, kind: "video", durationSec: 6 }], segments: [{ id: "a", sourceId: "v", startSec: 0, endSec: 6 }] });
-    const added = addMeme(base, { templateId: "top-bottom", fields: { top: "Wait for it" }, images: [photo.id], startSec: 2, durationSec: 2 });
-    assert.ok(added.ok);
+    const { ws, photo, storage, clip } = await setup();
+    const red = await clip("red", 3);
+    const green = await clip("green", 3);
+    const base = setAllJoins(defaultPlan([video(red.id, 3), video(green.id, 3)]), "cut");
+    const r = added(insertMeme(base, { templateId: "top-bottom", fields: { top: "Wait for it" }, images: [photo.id] }, { kind: "gap", index: 1 }, 2));
+    assert.equal(planDuration(r.plan), 8);
 
-    const result = await renderEditPlan(ws.id, added.plan);
-    assert.equal(result.skippedOverlays, 0, "the meme is drawn now, not skipped");
-    const out = path.join(tmp, "meme-render.mp4");
+    const result = await renderEditPlan(ws.id, r.plan);
+    assert.equal(result.durationSec, 8);
+    const out = path.join(tmp, "meme-between.mp4");
     writeFileSync(out, (await storage.get(result.asset.storagePath))!);
-    const pixel = (atSec: number, x: number, y: number) => [...execFileSync(FF, ["-v", "error", "-ss", String(atSec), "-i", out, "-frames:v", "1", "-vf", `format=rgb24,crop=1:1:${x}:${y}`, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]).subarray(0, 3)];
-    const isRed = ([r, g, b]: number[]) => r > 200 && g < 80 && b < 80;
-    const isBlue = ([r, , b]: number[]) => b > 150 && r < 100;
-
-    assert.ok(isRed(pixel(1, 540, 1000)), "red footage before the meme");
-    assert.ok(isBlue(pixel(3, 540, 1000)), `the picture covers the footage at 3 s: ${pixel(3, 540, 1000)}`);
-    assert.ok(isRed(pixel(5, 540, 1000)), "red footage again after it");
-    assert.ok(isRed(pixel(3, 20, 1000)), "the footage still shows beside the card");
+    assert.ok(isRed(pixel(out, 1.5, 540, 1000)), "the first clip");
+    assert.ok(isRed(pixel(out, 2.8, 540, 1000)), "the first clip plays to its end: the meme covers none of it");
+    assert.ok(isBlue(pixel(out, 4, 540, 1000)), `the meme with the owner's picture: ${pixel(out, 4, 540, 1000)}`);
+    assert.ok(!isRed(pixel(out, 4, 20, 1000)) && !isGreen(pixel(out, 4, 20, 1000)), "the meme fills the frame; no footage shows around it");
+    assert.ok(isGreen(pixel(out, 5.3, 540, 1000)), "the second clip from its start");
+    assert.ok(isGreen(pixel(out, 7.5, 540, 1000)), "and to its end");
   });
 
-  it("stops the render with a message when a meme's picture belongs to another workspace", async (t) => {
+  it("refuses a meme without its words, and one whose picture belongs to another workspace", async (t) => {
     if (!(await findFfmpeg())) return t.skip("ffmpeg is not installed");
     const a = await setup();
     const b = await setup();
-    const base = editPlanSchema.parse({ version: 1, sources: [{ id: "v", assetId: a.video!.id, kind: "video", durationSec: 3 }], segments: [{ id: "a", sourceId: "v", startSec: 0, endSec: 3 }] });
-    const added = addMeme(base, { templateId: "top-bottom", fields: { top: "Hi" }, images: [b.photo.id], startSec: 0.5, durationSec: 1 });
-    assert.ok(added.ok);
-    await assert.rejects(renderEditPlan(a.ws.id, added.plan), (e: unknown) => e instanceof EditorRenderError && e.status === 404 && /pictures could not be found/.test(e.message));
+    const red = await a.clip("red", 3);
+    const base = defaultPlan([video(red.id, 3)]);
+    const empty: EditPlan = { ...base, sources: [...base.sources, { id: "m1", kind: "meme", templateId: "pov", fields: {} }], segments: [...base.segments, { id: "mm", sourceId: "m1", startSec: 0, endSec: 2 }] };
+    valid(empty);
+    await assert.rejects(renderEditPlan(a.ws.id, empty), (e: unknown) => e instanceof EditorRenderError && e.status === 422 && /Part 2 is a meme without its words/.test(e.message));
+    const theirs = added(insertMeme(base, { templateId: "top-bottom", fields: { top: "Hi" }, images: [b.photo.id] }, { kind: "gap", index: 1 }, 1));
+    await assert.rejects(renderEditPlan(a.ws.id, theirs.plan), (e: unknown) => e instanceof EditorRenderError && e.status === 404 && /pictures could not be found/.test(e.message));
   });
 });
 

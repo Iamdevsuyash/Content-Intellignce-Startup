@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import { Loader2, Pause, Play } from "lucide-react";
 import { assetFileUrl } from "@/components/assets/asset-thumb";
 import { Button } from "@/components/ui/button";
-import { overlayLookKey } from "@/lib/editor/client";
+import { memeLook, overlayLookKey } from "@/lib/editor/client";
 import { formatTime } from "@/lib/editor/cut";
 import { PHOTO_ZOOM, frameAt, overlaysAt, type PartMoment, type PartSpan, type PreviewFrame } from "@/lib/editor/preview";
 import type { EditPlan } from "@/lib/editor/types";
@@ -26,9 +26,10 @@ interface PreviewPlayerProps {
 const DRIFT_SEC = 0.3;
 
 /**
- * The finished video, played in the browser while editing: every part in order with the lighting, the slow zoom
- * on photos, the transitions (close to how the export draws them) and the cards and memes on top. Silent, like the
- * export. The server still makes the real MP4; this only shows what it will contain and when.
+ * The finished video, played in the browser while editing: every part in order (memes as parts of their own) with
+ * the lighting, the slow zoom on photos, the transitions (close to how the export draws them) and the cards on top.
+ * Under it, which part is on screen and how it joins the next, so the owner can follow the video part by part.
+ * Silent, like the export. The server still makes the real MP4; this only shows what it will contain and when.
  */
 export function PreviewPlayer({ plan, spans, clock, overlayImages, total }: PreviewPlayerProps) {
   const t = useT();
@@ -102,7 +103,7 @@ export function PreviewPlayer({ plan, spans, clock, overlayImages, total }: Prev
     if (mainSource.current === sourceId) clock.hold(true);
   };
 
-  const shownOverlays = overlaysAt(plan.overlays, time).flatMap((o) => {
+  const shownOverlays = overlaysAt(plan.overlays, time, spans).flatMap((o) => {
     const url = overlayImages.get(overlayLookKey(o));
     return url ? [{ id: o.id, url }] : [];
   });
@@ -122,6 +123,18 @@ export function PreviewPlayer({ plan, spans, clock, overlayImages, total }: Prev
           <canvas ref={snapshot} aria-hidden className="absolute inset-0 size-full object-cover" style={sameSourceJoin ? layerStyle(frame!, frame!.leaving!, "leaving") : HIDDEN} />
           {sources.map((s) => {
             const style = sourceStyle(frame, s.id, Boolean(sameSourceJoin));
+            if (s.kind === "meme") {
+              const url = overlayImages.get(overlayLookKey(memeLook(s)));
+              // The meme is drawn by the server; until it arrives its part shows a quiet stand-in.
+              return url ? (
+                // eslint-disable-next-line @next/next/no-img-element -- a blob drawn by the server
+                <img key={s.id} src={url} alt="" draggable={false} className="absolute inset-0 size-full object-cover" style={style} />
+              ) : (
+                <span key={s.id} aria-hidden className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-zinc-800 to-zinc-950 text-sm text-white/70" style={style}>
+                  {t("editor.memes.previewLoading")}
+                </span>
+              );
+            }
             return s.kind === "video" ? (
               <video
                 key={s.id}
@@ -167,7 +180,23 @@ export function PreviewPlayer({ plan, spans, clock, overlayImages, total }: Prev
           {formatTime(time)} / {formatTime(total)}
         </span>
       </div>
+      {frame && <NowShowing frame={frame} parts={spans.length} />}
     </div>
+  );
+}
+
+const KIND_KEY = { video: "editor.player.kindVideo", photo: "editor.player.kindPhoto", meme: "editor.player.kindMeme" } as const;
+const JOIN_KEY = { cut: "editor.join.cut", fade: "editor.join.fade", slide: "editor.join.slide", wipe: "editor.join.wipe", zoom: "editor.join.zoom", whip: "editor.join.whip" } as const;
+
+/** Which part is on screen ("Part 2 of 4 · Meme"), and while a transition runs, which one ("Fade into part 3"). */
+function NowShowing({ frame, parts }: { frame: PreviewFrame; parts: number }) {
+  const t = useT();
+  const { span } = frame.main;
+  return (
+    <p className="text-center text-[13px] text-muted-foreground">
+      <span className="font-medium text-foreground">{t("editor.player.nowPart", { n: span.index + 1, total: parts, kind: t(KIND_KEY[span.kind]) })}</span>
+      {frame.transition && <> · {t("editor.player.joining", { kind: t(JOIN_KEY[frame.transition.kind]), n: span.index + 1 })}</>}
+    </p>
   );
 }
 

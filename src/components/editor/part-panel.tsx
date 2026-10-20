@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Scissors, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Play, Scissors, Trash2 } from "lucide-react";
 import { AssetThumb } from "@/components/assets/asset-thumb";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
@@ -19,18 +19,20 @@ interface PartPanelProps {
   onPlan: (plan: EditPlan) => void;
   /** Opens the trim screen for this video part. */
   onTrim: () => void;
+  /** Plays just this part in the player. */
+  onPlay: () => void;
 }
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
-/** What can be done to the part picked on the timeline: trim it or set its time, change how it starts, move or remove it. */
-export function PartPanel({ plan, library, segmentId, busy, onPlan, onTrim }: PartPanelProps) {
+/** What can be done to the video or photo part picked on the timeline: play it alone, trim it or set its time, change how it starts, move or remove it. (A meme part opens in the Memes tab.) */
+export function PartPanel({ plan, library, segmentId, busy, onPlan, onTrim, onPlay }: PartPanelProps) {
   const t = useT();
   const index = plan.segments.findIndex((s) => s.id === segmentId);
   const seg = plan.segments[index];
   if (!seg) return null;
   const source = plan.sources.find((s) => s.id === seg.sourceId);
-  const asset = library.find((a) => a.id === source?.assetId);
+  const asset = source && source.kind !== "meme" ? library.find((a) => a.id === source.assetId) : undefined;
   const length = seg.endSec - seg.startSec;
   const isVideo = source?.kind === "video";
 
@@ -46,11 +48,18 @@ export function PartPanel({ plan, library, segmentId, busy, onPlan, onTrim }: Pa
         </div>
       </div>
 
-      {isVideo ? (
-        <Button type="button" disabled={busy} onClick={onTrim}>
-          <Scissors className="size-4" /> {t("editor.part.trim")}
+      <div className="flex flex-wrap gap-2">
+        {isVideo && (
+          <Button type="button" disabled={busy} onClick={onTrim}>
+            <Scissors className="size-4" /> {t("editor.part.trim")}
+          </Button>
+        )}
+        <Button type="button" variant="outline" disabled={busy} onClick={onPlay}>
+          <Play className="size-4" /> {t("editor.part.play")}
         </Button>
-      ) : (
+      </div>
+
+      {!isVideo && (
         <div className="space-y-2 md:max-w-sm">
           <div className="text-sm">{t("editor.edit.photoLength", { sec: round1(length) })}</div>
           <Slider min={MIN_SEGMENT_SEC} max={PHOTO_MAX_SEC} step={0.5} value={[length]} disabled={busy} aria-label={t("editor.edit.photoLength", { sec: round1(length) })} onValueChange={([v]) => onPlan(setPhotoLength(plan, seg.id, v))} />

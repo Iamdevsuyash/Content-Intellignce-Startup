@@ -1,7 +1,7 @@
 /**
  * Renders an `EditPlan` for a workspace: checks every source belongs to it and is long enough, prepares a
- * still for each, converts the plan to a timeline and renders it with ffmpeg. Server-only. No AI and no
- * API key: the plan is the user's own manual edit.
+ * still for each (drawing each meme as a full frame of its own), converts the plan to a timeline and renders it
+ * with ffmpeg. Server-only. No AI and no API key: the plan is the user's own manual edit.
  */
 import "server-only";
 import { randomUUID } from "node:crypto";
@@ -52,8 +52,23 @@ export async function renderEditPlan(workspaceId: string, plan: EditPlan): Promi
   }
 
   const repo = await getRepository();
+  // Memes and cards are drawn in the brand's colours and with the business name.
+  const drawsCards = plan.overlays.length > 0 || plan.sources.some((s) => s.kind === "meme");
+  const workspace = drawsCards ? await repo.getWorkspace(workspaceId) : null;
+  if (drawsCards && !workspace) throw new EditorRenderError("This workspace could not be found.", 404);
+
   const media: Record<string, PlanSourceMedia> = {};
   for (const source of plan.sources) {
+    if (source.kind === "meme") {
+      const n = plan.segments.findIndex((seg) => seg.sourceId === source.id) + 1;
+      const still = await drawMemeFrame(workspace!, source).catch((err: unknown) => {
+        if (err instanceof MemeError) throw new EditorRenderError(err.message, err.status);
+        throw err;
+      });
+      if (!still) throw new EditorRenderError(`Part ${n} is a meme without its words. Fill them in or remove the meme.`);
+      media[source.id] = { storagePath: "", still };
+      continue;
+    }
     const asset = await repo.getAsset(workspaceId, source.assetId);
     if (!asset) throw new EditorRenderError("One of the files in this edit could not be found.", 404);
     if (source.kind === "video") {
@@ -69,18 +84,9 @@ export async function renderEditPlan(workspaceId: string, plan: EditPlan): Promi
 
   // Cards are drawn before the (synchronous) plan conversion; an unknown template or empty blank is skipped.
   const cards = new Map<string, TimelineImage>();
-  if (plan.overlays.length) {
-    const workspace = await repo.getWorkspace(workspaceId);
-    if (!workspace) throw new EditorRenderError("This workspace could not be found.", 404);
-    for (const o of plan.overlays) {
-      try {
-        const image = o.kind === "meme" ? await drawMemeFrame(workspace, o) : await drawOverlay(workspace, o);
-        if (image) cards.set(o.id, image);
-      } catch (err) {
-        if (err instanceof MemeError) throw new EditorRenderError(err.message, err.status);
-        throw err;
-      }
-    }
+  for (const o of plan.overlays) {
+    const image = await drawOverlay(workspace!, o);
+    if (image) cards.set(o.id, image);
   }
   const timeline = planToTimeline({ plan, media, renderOverlay: (o) => cards.get(o.id) ?? null });
   const stamp = `${Date.now()}-${randomUUID().slice(0, 8)}`;

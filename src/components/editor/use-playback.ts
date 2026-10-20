@@ -22,6 +22,8 @@ export class PlaybackClock {
   private state: PlaybackState = { time: 0, playing: false, waiting: false };
   private duration = 0;
   private heldSince: number | null = null;
+  /** Where `playRange` stops; null plays to the end. */
+  private stopAt: number | null = null;
   private frame = 0;
   private last = 0;
   private readonly listeners = new Set<() => void>();
@@ -45,7 +47,16 @@ export class PlaybackClock {
     this.frame = requestAnimationFrame(this.tick);
   }
 
+  /** Plays one stretch (a single part) and stops at its end, where it stays so the owner sees how the part ends. */
+  playRange(from: number, to: number) {
+    this.pause();
+    this.seek(from);
+    this.play();
+    this.stopAt = Math.min(this.duration, to);
+  }
+
   pause() {
+    this.stopAt = null;
     if (!this.state.playing) return;
     cancelAnimationFrame(this.frame);
     this.heldSince = null;
@@ -58,6 +69,7 @@ export class PlaybackClock {
   }
 
   seek(sec: number) {
+    this.stopAt = null;
     this.set({ time: Math.max(0, Math.min(this.duration, sec)) });
   }
 
@@ -80,9 +92,11 @@ export class PlaybackClock {
     const held = this.heldSince !== null && now - this.heldSince < MAX_HOLD_MS;
     if (!held) {
       const time = this.state.time + dt;
-      if (time >= this.duration) {
+      const end = this.stopAt ?? this.duration;
+      if (time >= end) {
         this.heldSince = null;
-        this.set({ time: this.duration, playing: false, waiting: false });
+        this.stopAt = null;
+        this.set({ time: end, playing: false, waiting: false });
         return;
       }
       this.set({ time });

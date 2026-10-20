@@ -1,20 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { overlayLookKey, requestOverlayFrame } from "@/lib/editor/client";
-import type { Overlay } from "@/lib/editor/types";
+import { overlayLookKey, requestOverlayFrame, type CardLook } from "@/lib/editor/client";
 
 const WAIT_MS = 350;
 
 /**
- * Every card and meme in the plan as the export lays it over the video (frame-sized, transparent), drawn by the
- * server with the render's own code. Keyed by what the card looks like, so moving or lengthening it draws nothing
- * new. Waits for the owner to stop typing; a card that cannot be drawn is simply left out of the preview.
+ * Every card and meme in the plan as the export draws it (a card frame-sized and transparent, a meme a full frame of
+ * its own), drawn by the server with the render's own code. Keyed by what it looks like, so moving or lengthening it
+ * draws nothing new. Waits for the owner to stop typing; one that cannot be drawn is simply left out of the preview.
  */
-export function useOverlayImages(overlays: Overlay[]): Map<string, string> {
+export function useOverlayImages(looks: CardLook[]): Map<string, string> {
   const [urls, setUrls] = useState<Map<string, string>>(new Map());
   const cache = useRef(new Map<string, string>());
-  const wanted = [...new Set(overlays.map(overlayLookKey))];
+  const wanted = [...new Set(looks.map(overlayLookKey))];
   const key = JSON.stringify(wanted);
 
   useEffect(() => {
@@ -31,7 +30,7 @@ export function useOverlayImages(overlays: Overlay[]): Map<string, string> {
         wanted
           .filter((k) => !cache.current.has(k))
           .map(async (k) => {
-            const [kind, templateId, fields, images] = JSON.parse(k) as [Overlay["kind"], string, Record<string, string>, string[]];
+            const [kind, templateId, fields, images] = JSON.parse(k) as [CardLook["kind"], string, Record<string, string>, string[]];
             try {
               const blob = await requestOverlayFrame({ kind, templateId, fields, images }, ctrl.signal);
               if (!ctrl.signal.aborted) cache.current.set(k, URL.createObjectURL(blob));
@@ -46,7 +45,7 @@ export function useOverlayImages(overlays: Overlay[]): Map<string, string> {
       clearTimeout(timer);
       ctrl.abort();
     };
-    // `key` stands for the overlays' looks.
+    // `key` stands for the looks.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
 

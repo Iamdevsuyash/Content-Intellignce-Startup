@@ -2,42 +2,36 @@
 
 import { useEffect, useState } from "react";
 import { ExternalLink, Flame, Plus } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { formatTime } from "@/lib/editor/cut";
+import type { MemeSpec } from "@/lib/editor/meme-parts";
 import { fetchMemeSuggestions } from "@/lib/editor/memes/client";
 import type { MemeReason } from "@/lib/editor/memes/recommend";
 import type { MemeSuggestions } from "@/lib/editor/memes/service";
-import { addMeme } from "@/lib/editor/overlays";
-import { showTimeOf } from "@/lib/editor/preview";
 import { MEME_ITEM_MAX } from "@/lib/editor/memes/recommend";
-import { MAX_MEMES, type EditPlan } from "@/lib/editor/types";
+import type { EditPlan } from "@/lib/editor/types";
 import { useT } from "@/lib/i18n/client";
 import { cn } from "@/lib/utils";
-import { usePlayback, type PlaybackClock } from "./use-playback";
 
 /** The card that carries a famous-format caption: a caption bar on the brand's gradient, no photo (`meme-templates.ts`). The owner can switch card style afterwards. */
 const CAPTION_CARD = "caption-bar";
-const ADD_ERROR = { unknown: "editor.memes.noRoom", blanks: "editor.memes.noRoom", full: "editor.memes.videoFull", "no-room": "editor.memes.noRoom" } as const;
 
 type Load = { state: "loading" } | { state: "error" } | { state: "ready"; data: MemeSuggestions };
 
 interface TrendingMemesProps {
   plan: EditPlan;
-  clock: PlaybackClock;
-  onPlan: (plan: EditPlan) => void;
-  onSelect: (id: string | null) => void;
-  onShow: (sec: number) => void;
+  /** Puts the meme into the video where the owner chose (`MemesPanel`). */
+  onAdd: (meme: MemeSpec) => void;
 }
 
 /**
  * Famous Indian meme formats that suit this business and are hot on Indian meme pages this week, each with
- * captions ready to use. One tap puts the caption in the video, on the same card the owner can then edit
- * (words, style, photo, time) in the editor below. The caption is ours; nothing is copied from a post.
+ * captions ready to use. One tap puts the caption in the video, as a meme part where the owner chose, on the same
+ * card they can then edit (words, style, photo, length) in the editor below. The caption is ours; nothing is
+ * copied from a post.
  */
-export function TrendingMemes({ plan, clock, onPlan, onSelect, onShow }: TrendingMemesProps) {
+export function TrendingMemes({ plan, onAdd }: TrendingMemesProps) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [item, setItem] = useState("");
@@ -59,14 +53,6 @@ export function TrendingMemes({ plan, clock, onPlan, onSelect, onShow }: Trendin
       ctrl.abort();
     };
   }, [open, description, tagKey, item]);
-
-  const add = (caption: string) => {
-    const added = addMeme(plan, { templateId: CAPTION_CARD, fields: { caption }, startSec: clock.getState().time });
-    if (!added.ok) return void toast.error(t(ADD_ERROR[added.reason], { max: MAX_MEMES }));
-    onPlan(added.plan);
-    onSelect(added.overlay.id);
-    onShow(showTimeOf(added.overlay));
-  };
 
   return (
     <details className="rounded-lg border px-3 py-2 text-sm" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
@@ -105,7 +91,7 @@ export function TrendingMemes({ plan, clock, onPlan, onSelect, onShow }: Trendin
                   </div>
                   <div className="mt-2 flex flex-col gap-1.5">
                     {rec.captions.map((text) => (
-                      <AddCaption key={text} text={text} clock={clock} onAdd={() => add(text)} />
+                      <AddCaption key={text} text={text} onAdd={() => onAdd({ templateId: CAPTION_CARD, fields: { caption: text } })} />
                     ))}
                   </div>
                   {rec.sightings.length > 0 && (
@@ -148,15 +134,14 @@ export function TrendingMemes({ plan, clock, onPlan, onSelect, onShow }: Trendin
   );
 }
 
-/** One caption with a button that adds it at the player's current time; only this redraws while the video plays. */
-function AddCaption({ text, clock, onAdd }: { text: string; clock: PlaybackClock; onAdd: () => void }) {
+/** One caption with a button that puts it into the video, where the owner chose above. */
+function AddCaption({ text, onAdd }: { text: string; onAdd: () => void }) {
   const t = useT();
-  const { time } = usePlayback(clock);
   return (
     <div className="flex items-center gap-2 rounded-lg border px-3 py-2">
       <span className="min-w-0 flex-1 text-sm">{text}</span>
       <Button type="button" size="sm" variant="outline" className="shrink-0" onClick={onAdd}>
-        <Plus className="size-4" /> {t("editor.memes.trend.add", { time: formatTime(time) })}
+        <Plus className="size-4" /> {t("editor.memes.trend.add")}
       </Button>
     </div>
   );

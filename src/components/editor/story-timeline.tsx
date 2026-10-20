@@ -1,12 +1,12 @@
 "use client";
 
 import { useRef } from "react";
+import { Blend, Laugh, MoveRight, PanelLeftOpen, Wind, ZoomIn, type LucideIcon } from "lucide-react";
 import { AssetThumb } from "@/components/assets/asset-thumb";
+import { memeLook, overlayLookKey } from "@/lib/editor/client";
 import { formatTime } from "@/lib/editor/cut";
-import { memeById } from "@/lib/editor/meme-templates";
-import { moveMeme, resizeMeme } from "@/lib/editor/overlays";
 import type { PartSpan } from "@/lib/editor/preview";
-import type { EditPlan, Overlay, OverlayKind } from "@/lib/editor/types";
+import type { EditPlan, Overlay, OverlayKind, TransitionKind } from "@/lib/editor/types";
 import type { MessageKey } from "@/lib/i18n";
 import { useT } from "@/lib/i18n/client";
 import type { Asset } from "@/lib/types";
@@ -20,41 +20,35 @@ interface StoryTimelineProps {
   total: number;
   clock: PlaybackClock;
   selectedId: string | null;
-  /** The meme being edited, outlined on the timeline. */
-  selectedMemeId?: string | null;
-  /** Memes are moved and stretched right on the timeline. */
-  onPlan: (plan: EditPlan) => void;
+  /** The meme parts as the export draws them, by `overlayLookKey`. */
+  overlayImages: Map<string, string>;
   onSelectPart: (segmentId: string) => void;
-  /** Opens the card or meme; `seek` false keeps the player where a drag left it. */
-  onSelectOverlay: (overlay: Overlay, seek?: boolean) => void;
+  onSelectOverlay: (overlay: Overlay) => void;
 }
 
-const KIND_LABEL: Record<OverlayKind, MessageKey> = { hook: "editor.timeline.hook", meme: "editor.timeline.meme", followup: "editor.timeline.followup" };
+const KIND_LABEL: Record<OverlayKind, MessageKey> = { hook: "editor.timeline.hook", followup: "editor.timeline.followup" };
 const KIND_STYLE: Record<OverlayKind, string> = {
   hook: "border-primary/60 bg-primary/15 text-primary",
-  meme: "border-chart-5/70 bg-chart-5/20 text-foreground",
   followup: "border-chart-4/70 bg-chart-4/20 text-foreground",
 };
+const JOIN_ICON: Record<Exclude<TransitionKind, "cut">, LucideIcon> = { fade: Blend, slide: MoveRight, wipe: PanelLeftOpen, zoom: ZoomIn, whip: Wind };
 /** A press that moves further than this is a drag along the timeline, not a tap on a part. */
 const DRAG_PX = 4;
-/** How close to either end of a meme a press grabs that end (to stretch it) rather than the whole meme. */
-const EDGE_PX = 14;
 
-type MemeDrag = { id: string; mode: "move" | "start" | "end"; x: number; start: number; end: number; moved: boolean };
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 /**
- * The finished video laid out in time: the words and memes on top where they show, every part below in order
- * and to scale, and the playhead. Tap a part to work on it, tap a card to change it, drag anywhere to look through.
+ * The finished video laid out in time: the hook and closing card on top where they show, every part below in order
+ * and to scale (a meme is a part of its own, with its picture), a mark where a transition joins two parts, and the
+ * playhead. Tap a part to work on it, tap a card to change it, drag anywhere to look through.
  */
-export function StoryTimeline({ plan, library, spans, total, clock, selectedId, selectedMemeId, onPlan, onSelectPart, onSelectOverlay }: StoryTimelineProps) {
+export function StoryTimeline({ plan, library, spans, total, clock, selectedId, overlayImages, onSelectPart, onSelectOverlay }: StoryTimelineProps) {
   const t = useT();
   const { time } = usePlayback(clock);
   const trackRef = useRef<HTMLDivElement>(null);
   const press = useRef<{ x: number; dragging: boolean } | null>(null);
   const dragged = useRef(false);
   const sourceById = new Map(plan.sources.map((s) => [s.id, s]));
-  const assetOf = (sourceId: string) => library.find((a) => a.id === sourceById.get(sourceId)?.assetId);
   const pct = (sec: number) => `${total > 0 ? (sec / total) * 100 : 0}%`;
   const overlays = [...plan.overlays].sort((a, b) => a.startSec - b.startSec);
 
@@ -81,36 +75,6 @@ export function StoryTimeline({ plan, library, spans, total, clock, selectedId, 
   const onPointerUp = () => {
     press.current = null;
   };
-  // A meme is dragged by its middle to move it and by an end to make it longer or shorter; the player follows the
-  // edge being moved. A press that does not move is a tap and opens the meme.
-  const memeDrag = useRef<MemeDrag | null>(null);
-  const onMemeDown = (o: Overlay) => (e: React.PointerEvent<HTMLButtonElement>) => {
-    e.stopPropagation();
-    const r = e.currentTarget.getBoundingClientRect();
-    const edge = Math.min(EDGE_PX, r.width / 3);
-    const mode = e.clientX - r.left < edge ? "start" : r.right - e.clientX < edge ? "end" : "move";
-    memeDrag.current = { id: o.id, mode, x: e.clientX, start: o.startSec, end: o.startSec + o.durationSec, moved: false };
-    e.currentTarget.setPointerCapture(e.pointerId);
-    clock.pause();
-  };
-  const onMemeMove = (e: React.PointerEvent) => {
-    const d = memeDrag.current;
-    if (!d || !trackRef.current) return;
-    const px = e.clientX - d.x;
-    if (!d.moved && Math.abs(px) <= DRAG_PX) return;
-    d.moved = dragged.current = true;
-    const by = (px / trackRef.current.getBoundingClientRect().width) * total;
-    const next = d.mode === "move" ? moveMeme(plan, d.id, d.start + by) : resizeMeme(plan, d.id, d.mode, (d.mode === "start" ? d.start : d.end) + by);
-    if (next !== plan) onPlan(next);
-    const m = next.overlays.find((x) => x.id === d.id);
-    if (m) clock.seek(d.mode === "end" ? m.startSec + m.durationSec - 0.05 : m.startSec + 0.05);
-  };
-  const onMemeUp = () => {
-    const d = memeDrag.current;
-    memeDrag.current = null;
-    const m = d?.moved ? plan.overlays.find((x) => x.id === d.id) : undefined;
-    if (m) onSelectOverlay(m, false);
-  };
 
   const onKey = (e: React.KeyboardEvent) => {
     const step = e.shiftKey ? 2 : 0.5;
@@ -135,42 +99,28 @@ export function StoryTimeline({ plan, library, spans, total, clock, selectedId, 
       >
         {overlays.length > 0 && (
           <div className="relative mb-1 h-8" role="group" aria-label={t("editor.timeline.onScreen")}>
-            {overlays.map((o) => {
-              const meme = o.kind === "meme";
-              return (
-                <button
-                  key={o.id}
-                  type="button"
-                  onClick={() => onSelectOverlay(o)}
-                  onPointerDown={meme ? onMemeDown(o) : undefined}
-                  onPointerMove={meme ? onMemeMove : undefined}
-                  onPointerUp={meme ? onMemeUp : undefined}
-                  onPointerCancel={meme ? onMemeUp : undefined}
-                  aria-label={t(meme ? "editor.timeline.memeAt" : "editor.timeline.overlayAt", { label: overlayName(o, t), from: round1(o.startSec), to: round1(o.startSec + o.durationSec) })}
-                  className={cn(
-                    "@container absolute inset-y-0 overflow-hidden rounded-md border text-start text-[13px] font-medium leading-[30px] transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    KIND_STYLE[o.kind],
-                    meme ? "cursor-grab touch-none px-3 active:cursor-grabbing" : "px-1.5",
-                    meme && o.id === selectedMemeId && "ring-2 ring-chart-5 ring-offset-1 ring-offset-background",
-                  )}
-                  style={{ left: pct(o.startSec), width: pct(o.durationSec) }}
-                >
-                  <span className="hidden truncate @min-[2.5rem]:block">{t(KIND_LABEL[o.kind])}</span>
-                  {/* Grips at both ends: drag one to make the meme longer or shorter. */}
-                  {meme && (
-                    <>
-                      <span aria-hidden className="absolute inset-y-1 start-0.5 w-1 cursor-ew-resize rounded-full bg-chart-5/80" />
-                      <span aria-hidden className="absolute inset-y-1 end-0.5 w-1 cursor-ew-resize rounded-full bg-chart-5/80" />
-                    </>
-                  )}
-                </button>
-              );
-            })}
+            {overlays.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                onClick={() => onSelectOverlay(o)}
+                aria-label={t("editor.timeline.overlayAt", { label: t(KIND_LABEL[o.kind]), from: round1(o.startSec), to: round1(o.startSec + o.durationSec) })}
+                className={cn(
+                  "@container absolute inset-y-0 overflow-hidden rounded-md border px-1.5 text-start text-[13px] font-medium leading-[30px] transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  KIND_STYLE[o.kind],
+                )}
+                style={{ left: pct(o.startSec), width: pct(o.durationSec) }}
+              >
+                <span className="hidden truncate @min-[2.5rem]:block">{t(KIND_LABEL[o.kind])}</span>
+              </button>
+            ))}
           </div>
         )}
         <ol className="relative h-16" aria-label={t("editor.timeline.parts")}>
           {spans.map((span, i) => {
-            const asset = assetOf(span.sourceId);
+            const source = sourceById.get(span.sourceId);
+            const asset = source && source.kind !== "meme" ? library.find((a) => a.id === source.assetId) : undefined;
+            const memeUrl = source?.kind === "meme" ? overlayImages.get(overlayLookKey(memeLook(source))) : undefined;
             const length = span.endSec - span.startSec;
             const active = span.id === selectedId;
             // Two parts overlap during a transition; their blocks meet halfway through it, so they tile.
@@ -182,23 +132,41 @@ export function StoryTimeline({ plan, library, spans, total, clock, selectedId, 
                   type="button"
                   onClick={() => onSelectPart(span.id)}
                   aria-pressed={active}
-                  aria-label={t("editor.timeline.part", { n: span.index + 1, sec: round1(length) })}
+                  aria-label={t(span.kind === "meme" ? "editor.timeline.memePart" : "editor.timeline.part", { n: span.index + 1, sec: round1(length) })}
                   className={cn(
-                    "@container relative block size-full overflow-hidden rounded-md border-2 bg-muted transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    active ? "border-primary" : "border-background",
+                    "@container relative block size-full overflow-hidden rounded-md border-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    span.kind === "meme" ? "bg-chart-5/25" : "bg-muted",
+                    active ? "border-primary" : span.kind === "meme" ? "border-chart-5/70" : "border-background",
                   )}
                 >
                   {asset && <AssetThumb asset={asset} className="pointer-events-none absolute inset-0 size-full" />}
-                  <span className="absolute start-1 top-1 rounded bg-black/65 px-1.5 text-[13px] font-semibold leading-5 text-white">{span.index + 1}</span>
+                  {memeUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element -- a blob drawn by the server
+                    <img src={memeUrl} alt="" className="pointer-events-none absolute inset-0 size-full object-cover" />
+                  )}
+                  <span className="absolute start-1 top-1 flex items-center gap-1 rounded bg-black/65 px-1.5 text-[13px] font-semibold leading-5 text-white">
+                    {span.kind === "meme" && <Laugh aria-hidden className="size-3" />}
+                    {span.index + 1}
+                  </span>
                   <span className="absolute bottom-1 start-1 hidden rounded bg-black/65 px-1 text-[11px] leading-4 text-white @min-[4rem]:block">{round1(length)} s</span>
                 </button>
               </li>
             );
           })}
-          {/* A transition overlaps two parts: shown as a soft band where they meet. */}
-          {spans.filter((s) => s.inSec > 0).map((s) => (
-            <li key={`join-${s.id}`} aria-hidden className="pointer-events-none absolute inset-y-1 z-[3] rounded-sm bg-white/45 mix-blend-overlay" style={{ left: pct(s.startSec), width: pct(s.inSec) }} />
-          ))}
+          {/* A transition overlaps two parts: a soft band where they meet, with its kind marked on it. */}
+          {spans
+            .filter((s) => s.inSec > 0 && s.transition && s.transition !== "cut")
+            .map((s) => {
+              const Icon = JOIN_ICON[s.transition as Exclude<TransitionKind, "cut">];
+              return (
+                <li key={`join-${s.id}`} aria-hidden className="pointer-events-none absolute inset-y-1 z-[3] flex items-center justify-center" style={{ left: pct(s.startSec), width: pct(s.inSec) }}>
+                  <span className="absolute inset-0 rounded-sm bg-white/45 mix-blend-overlay" />
+                  <span className="relative flex size-5 shrink-0 items-center justify-center rounded-full bg-background text-primary shadow">
+                    <Icon className="size-3" />
+                  </span>
+                </li>
+              );
+            })}
         </ol>
         <div aria-hidden className="pointer-events-none absolute -inset-y-1 z-10 w-0.5 -translate-x-1/2 rounded bg-foreground shadow" style={{ left: pct(time) }}>
           <span className="absolute -top-1 left-1/2 size-2.5 -translate-x-1/2 rounded-full bg-foreground" />
@@ -220,10 +188,4 @@ export function StoryTimeline({ plan, library, spans, total, clock, selectedId, 
       </div>
     </div>
   );
-}
-
-function overlayName(o: Overlay, t: ReturnType<typeof useT>): string {
-  if (o.kind !== "meme") return t(KIND_LABEL[o.kind]);
-  const tpl = memeById(o.templateId);
-  return tpl ? `${t(KIND_LABEL.meme)}: ${t(tpl.label)}` : t(KIND_LABEL.meme);
 }
