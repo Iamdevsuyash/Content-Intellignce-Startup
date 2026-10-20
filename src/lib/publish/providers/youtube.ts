@@ -75,7 +75,7 @@ interface TokenAnswer extends GoogleError {
 export async function exchangeYouTubeCode(app: GoogleAppConfig, redirectUri: string, code: string): Promise<YouTubeCredentials> {
   const res = await http<TokenAnswer>("youtube", "YouTube sign-in", TOKEN_URL, { method: "POST", headers: FORM_HEADERS, body: formBody({ code, client_id: app.clientId, client_secret: app.clientSecret, redirect_uri: redirectUri, grant_type: "authorization_code" }) });
   if (!res.ok || !res.body.access_token) throw googleFailure("YouTube sign-in", res.status, res.body, false);
-  if (!res.body.refresh_token) throw fail("Google did not return a refresh token. Remove Sitare under your Google account's third-party access, then connect again.");
+  if (!res.body.refresh_token) throw fail("Google did not return a refresh token. Remove NexoraLabsAI under your Google account's third-party access, then connect again.");
   const accessToken = res.body.access_token;
 
   const channel = await http<{ items?: { id?: string; snippet?: { title?: string } }[] } & GoogleError>("youtube", "YouTube channel", `${DATA_API}/channels?${new URLSearchParams({ part: "snippet", mine: "true" })}`, { headers: { authorization: `Bearer ${accessToken}` } });

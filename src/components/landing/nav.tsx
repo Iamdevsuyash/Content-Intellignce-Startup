@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LanguageSwitcher } from "@/components/shared/language-switcher";
+import { AnimatedBrandName } from "@/components/shared/animated-brand-name";
 import { Logo } from "@/components/shared/logo";
 import { useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n";
@@ -34,7 +35,7 @@ export function LandingNav() {
       <div className="mx-auto flex h-[72px] max-w-6xl items-center justify-between px-4 sm:px-6">
         <Link href="/" className="flex items-center gap-2.5" aria-label={t("landing.nav.home")}>
           <Logo className="size-8" />
-          <span className="font-heading text-lg font-bold tracking-tight">Sitare</span>
+          <AnimatedBrandName className="font-heading text-lg font-bold tracking-tight" />
         </Link>
 
         <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">

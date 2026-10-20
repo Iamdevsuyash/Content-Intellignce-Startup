@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { ArrowRight, MessageCircle, Play, Sparkles } from "lucide-react";
+import { AnimatedBrandName } from "@/components/shared/animated-brand-name";
+import { Logo } from "@/components/shared/logo";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n/client";
 import type { MessageKey } from "@/lib/i18n";
@@ -74,6 +76,10 @@ export function Hero() {
 
       <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-[1.1fr_0.9fr]">
         <div className="flex flex-col items-start gap-6">
+          <div className="flex items-center gap-3">
+            <Logo className="size-11 rounded-xl sm:size-12" />
+            <AnimatedBrandName className="font-heading text-3xl font-extrabold tracking-tight sm:text-4xl" delay={0.15} />
+          </div>
           <motion.span
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}

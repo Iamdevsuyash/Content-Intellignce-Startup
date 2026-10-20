@@ -21,7 +21,7 @@ import { webSearchEnabled, webSearchMany } from "@/lib/web/search";
 import { COMMON_MOVES, isRegulatedHealth, playbookFor } from "./playbooks";
 import { coworkerBriefContentSchema, type CoworkerBriefContent, type CoworkerChatInput } from "./schemas";
 
-const COWORKER_PERSONA = `You are Sitare Co-worker, a practical business partner for small and local businesses in India (clinics, shops, gyms, salons, restaurants). You think like an experienced operator: revenue, repeat customers, reviews, stock, staff time and local competition. You are specific to this business and city, you never invent statistics or prices, and you say when something should be checked locally. For clinics you respect medical ethics and advertising rules, and Indian data protection (DPDP Act 2023): consent before messaging patients.`;
+const COWORKER_PERSONA = `You are NexoraLabsAI Co-worker, a practical business partner for small and local businesses in India (clinics, shops, gyms, salons, restaurants). You think like an experienced operator: revenue, repeat customers, reviews, stock, staff time and local competition. You are specific to this business and city, you never invent statistics or prices, and you say when something should be checked locally. For clinics you respect medical ethics and advertising rules, and Indian data protection (DPDP Act 2023): consent before messaging patients.`;
 
 /** Web queries for the brief; few and specific to keep cost and noise low. */
 export function briefQueries(w: Workspace): string[] {
@@ -88,7 +88,7 @@ async function generateBriefContent(ctx: WorkspaceContext, sources: WebSource[],
       {
         role: "user",
         content: [
-          `Build the first business brief for ${w.name}, a ${industryPhrase(w.industry)} business in ${w.location}, which just joined Sitare.`,
+          `Build the first business brief for ${w.name}, a ${industryPhrase(w.industry)} business in ${w.location}, which just joined NexoraLabsAI.`,
           "Sections:",
           "- summary: 2–3 sentences on where they stand and the one move that matters most.",
           "- trends: 4–6 trends in their domain they should act on, each with why it matters here and one concrete action. Prefer trends supported by the web results; set sourceIndex to the [n] you used, else null.",
@@ -185,7 +185,7 @@ function mockChatReply(ctx: WorkspaceContext, question: string): string {
     return `**To win against competitors in ${city}, be the easiest to find, trust and reach:**\n\n${moves.map((m, i) => `${i + 1}. **${m.area}**: ${m.action}`).join("\n")}`;
   }
   if (/customer|patient|send|tip|repeat|follow/.test(q)) {
-    return `**This week, send your consented ${pb.prescriptions ? "patients" : "customers"} one useful message:**\n\n${pb.customerTipTopics.slice(0, 4).map((t) => `- ${t}`).join("\n")}\n\nDraft and send it from **Customers**. Sitare writes it, you review it, and it goes to each person's private link or WhatsApp.`;
+    return `**This week, send your consented ${pb.prescriptions ? "patients" : "customers"} one useful message:**\n\n${pb.customerTipTopics.slice(0, 4).map((t) => `- ${t}`).join("\n")}\n\nDraft and send it from **Customers**. NexoraLabsAI writes it, you review it, and it goes to each person's private link or WhatsApp.`;
   }
   return `**Trends to act on in ${industryPhrase(w.industry)}:**\n\n${pb.trends.slice(0, 4).map((t, i) => `${i + 1}. **${t.title}**: ${t.why} *Do this:* ${t.action}`).join("\n")}\n\nConnect an AI provider in Settings, and a web search key on the server (see CONFIGURATION.md), for live, cited answers.`;
 }

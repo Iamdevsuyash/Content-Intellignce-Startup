@@ -156,7 +156,7 @@ export function AIProviderSettings({ lockedReason }: { lockedReason?: string }) 
 
   return (
     <div id="ai" className="scroll-mt-20">
-      <SectionCard title="AI provider" description="Sitare is provider-agnostic. Plug in Claude, Gemini or OpenAI — swap models or rotate keys any time without redeploying.">
+      <SectionCard title="AI provider" description="NexoraLabsAI is provider-agnostic. Plug in Claude, Gemini or OpenAI — swap models or rotate keys any time without redeploying.">
         <div className="space-y-5">
           <div className="rounded-2xl border border-border bg-surface p-4">
             <div className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
@@ -185,7 +185,7 @@ export function AIProviderSettings({ lockedReason }: { lockedReason?: string }) 
             <p className="text-xs text-muted-foreground">
               {keys?.secrets.length && !keys.browserKeysAllowed
                 ? "This workspace has its own key, so a key entered here is ignored for that provider. Model and provider choices still apply."
-                : "Optional. Kept only in this browser and sent with each request to your Sitare server. Prefer a workspace key above for anything real."}
+                : "Optional. Kept only in this browser and sent with each request to your NexoraLabsAI server. Prefer a workspace key above for anything real."}
             </p>
           </div>
 
@@ -255,7 +255,7 @@ export function AIProviderSettings({ lockedReason }: { lockedReason?: string }) 
 
           <p className="flex items-start gap-2 text-xs text-muted-foreground">
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0" />
-            Workspace keys are encrypted on the server and never sent to the browser. A key entered in the browser section stays in this browser and travels as a request header to your own Sitare server; it is never stored server-side. Deployments can also set keys as environment variables (see .env.example).
+            Workspace keys are encrypted on the server and never sent to the browser. A key entered in the browser section stays in this browser and travels as a request header to your own NexoraLabsAI server; it is never stored server-side. Deployments can also set keys as environment variables (see .env.example).
           </p>
         </div>
       </SectionCard>

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Mukta, Plus_Jakarta_Sans, Poppins } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { BRAND_NAME } from "@/lib/brand";
 import "./globals.css";
 
 const jakarta = Plus_Jakarta_Sans({ variable: "--font-jakarta", subsets: ["latin"], weight: ["400", "500", "600", "700", "800"] });
@@ -10,9 +11,9 @@ const mukta = Mukta({ variable: "--font-mukta", subsets: ["latin", "devanagari"]
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "Sitare — Content Intelligence", template: "%s · Sitare" },
+  title: { default: `${BRAND_NAME} — Content Intelligence`, template: `%s · ${BRAND_NAME}` },
   description: "Know what content will work before you post. AI-powered social media analytics, trend intelligence and performance prediction for clinics, businesses and personal brands.",
-  applicationName: "Sitare",
+  applicationName: BRAND_NAME,
   keywords: ["content intelligence", "social media analytics", "AI content strategy", "trend discovery", "performance prediction"],
 };
 
