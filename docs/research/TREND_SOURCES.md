@@ -126,6 +126,23 @@ scrapes of undocumented pages (tolerant parsers, never throw, cached six hours, 
   It has no real per-city data (city pages return the country list).
 - instagram.com is not scrapable (login wall, and blocked on the dev network); mastodon.social was unreachable.
 
+### How the hashtags on a post are chosen
+
+Instagram allows 5 per post. `selectHashtags` (`src/lib/hashtags/select.ts`) fills them as: (1) the business's
+own tag (`#smiledentalcare`), (2) the best local tag (`#lucknowdental`), (3-5) the best scored of the rest.
+Candidates are the scrapes above, the LLM's own tags, words from the post and offer, and the Content Idea's tags.
+
+`score = 0.40 relevance + 0.30 reach + 0.15 trending momentum + 0.15 local (+0.05 if two sources agree)`
+
+- **relevance:** how much the tag is about this post (its words, the offer, the industry). Below 0.3 a tag is
+  dropped however it trends, so a phone-sale hashtag never lands on a dentist's post. The Content Idea's own tags skip the gate.
+- **reach:** niche tiers (`easy`, `exact`, `medium`) beat giants (`top`, `popular`); for tags of unknown size, longer
+  compounds beat short generic words. At most one giant is allowed.
+- Near-duplicates (`#dentist`/`#dentistry`) are skipped, filler words (`#offer`, `#free`) are never tags, and on a
+  solemn occasion trending tags are not used.
+- Scraping is skipped for mock/offline runs and when `HASHTAGS_SCRAPE_DISABLED=true`; it has an 8 s budget, then the
+  post goes out with the tags it already has. Other platforms keep the script's own hashtags.
+
 ## Sources
 
 - https://trends.google.com/trending?geo=IN · https://trends.google.com/trending/rss?geo=IN

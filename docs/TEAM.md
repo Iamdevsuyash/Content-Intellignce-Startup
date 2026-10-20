@@ -36,6 +36,7 @@ export (a small PR) instead of reaching into internals.
 | Trend/idea → generation input | The idea and topic fields in `lib/types.ts`; the generator takes a topic, it never imports from `lib/trends` |
 | Generation pipeline | `lib/pipeline/index.ts` (`runGeneration`, `createRegeneration`) and `/api/generations` |
 | AI provider abstraction | `runAITask` / `runAIText` in `lib/ai/client.ts`; **nothing calls a provider SDK directly**, and the browser never calls a provider |
+| Post hashtags | `planPostHashtags` in `lib/hashtags/index.ts` (called by the pipeline's script stage; Instagram gets 5: business tag, a local tag, 3 scored) |
 | Publishing | `publishPost`, `fetchPostInsights` in `lib/publish/index.ts` |
 | Performance feedback | `lib/analytics` aggregates and the insights cron; recommendations read results, analytics never writes recommendations |
 

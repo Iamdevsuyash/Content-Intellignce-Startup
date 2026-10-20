@@ -2,11 +2,12 @@
  * Where a scraped hashtag came from and how contested it is.
  * "top" and "popular" tags are huge (millions of posts, a small business drowns in them); "medium", "easy"
  * and "exact" are niche, where a local business can actually be seen; "trending" is what people in the
- * country are tagging right now.
+ * country are tagging right now; "unknown" is a tag we derived ourselves and know nothing about.
  */
-export type HashtagTier = "top" | "popular" | "medium" | "easy" | "exact" | "trending";
+export type HashtagTier = "top" | "popular" | "medium" | "easy" | "exact" | "trending" | "unknown";
 
-export type HashtagSourceId = "best_hashtags" | "trends24";
+/** The first two are scraped; "post" is derived from the post and business, "model" is what the LLM wrote, "trend_brief" is the Content Idea's own tags. */
+export type HashtagSourceId = "best_hashtags" | "trends24" | "post" | "model" | "trend_brief";
 
 export interface HashtagCandidate {
   /** Lower-case, no "#", no spaces. Unicode letters are kept (Hindi tags). */
