@@ -826,6 +826,16 @@ export const en = {
       shorter: "Shorter",
       longer: "Longer",
       alsoPost: "Also make it an image post",
+      faces: {
+        title: "The famous picture",
+        loading: "Finding the famous picture…",
+        help: "Tap a picture to put it in your meme, under your caption. Tap it again for your brand colours instead.",
+        locked: "Sign in to put a famous picture in your video.",
+        rights: "These are stills from films and shows: their makers own them and the people in them are real. Using one in an ad can need their permission.",
+        addWith: "Add with this picture",
+        saving: "Saving the picture…",
+        failed: "Could not use this picture",
+      },
       trend: {
         title: "Famous Indian memes for your business",
         help: "Formats people already know, picked for your kind of business and what is popular on Indian meme pages this week. Tap one to add it to your video with ready words you can change.",
@@ -842,7 +852,7 @@ export const en = {
         whyTrending: "Trending now",
         topTitle: "Top on Indian meme pages this week",
         topNote: "For inspiration only. Open a post to see the original; we never reuse its picture or words.",
-        note: "Only our own words go on your video. Check that a joke suits your customers before you post.",
+        note: "The captions are ours; a famous picture goes on your video only when you pick it. Check that a joke suits your customers before you post.",
       },
       tpl: {
         pov: { label: "POV", hint: "Start with POV: and describe a moment." },

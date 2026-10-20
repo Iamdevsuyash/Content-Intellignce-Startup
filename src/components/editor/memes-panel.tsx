@@ -57,6 +57,8 @@ export function MemesPanel({ plan, library, locked, clock, selectedId, onSelect,
   const cards = matchMemes(plan.context);
   const words = (key: MessageKey) => t(key);
   const gaps = memeGaps(plan);
+  /** Famous pictures saved from the suggestions, offered in the meme editor like the owner's own. */
+  const [found, setFound] = useState<Asset[]>([]);
   const [picked, setPicked] = useState<Where>(() => (gaps.length ? gaps[0].index : "now"));
   // A gap that went away (a part was removed) falls back to the player's spot.
   const where: Where = picked !== "now" && !gaps.some((g) => g.index === picked) ? "now" : picked;
@@ -113,8 +115,8 @@ export function MemesPanel({ plan, library, locked, clock, selectedId, onSelect,
         <p className="text-[13px] text-muted-foreground">{t("editor.memes.videoFull", { max: MAX_MEMES })}</p>
       )}
 
-      {memes.length < MAX_MEMES && <TrendingMemes plan={plan} onAdd={insert} />}
-      {meme && <MemeEditor key={meme.segment.id} plan={plan} meme={meme} cards={cards} library={library} locked={locked} clock={clock} words={words} onPlan={onPlan} onShow={onShow} onRemoved={() => onSelect(null)} />}
+      {memes.length < MAX_MEMES && <TrendingMemes plan={plan} locked={locked} onAdd={insert} onPicture={(asset) => setFound((list) => [asset, ...list.filter((a) => a.id !== asset.id)])} />}
+      {meme && <MemeEditor key={meme.segment.id} plan={plan} meme={meme} cards={cards} library={[...found, ...library.filter((a) => !found.some((f) => f.id === a.id))]} locked={locked} clock={clock} words={words} onPlan={onPlan} onShow={onShow} onRemoved={() => onSelect(null)} />}
     </div>
   );
 }

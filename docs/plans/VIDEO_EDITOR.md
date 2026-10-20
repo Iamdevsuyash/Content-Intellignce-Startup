@@ -450,9 +450,36 @@ carries on, so all four fill in over a few visits. Posts from the last 24 hours 
 is unavailable. With nothing readable (offline, blocked, `EDITOR_MEMES_SCRAPE_DISABLED=true`) the list is ranked by
 business fit alone and the panel says so. Live check: `npx tsx scripts/memes-live.ts`.
 
+**The famous picture** (added 2026-10-20 on `editor-meme-faces`, after the owner said a suggestion with only its
+dialogue did not land: a meme is recognised by its face). Each format with one famous frame has a search in the
+catalogue (`faceQuery`, null for everyday formats like "Monday vs weekend"). When the suggestions open,
+`memes/faces.ts` looks each format up on Bing Images (public results page, no key, `adlt=strict`, one search at a
+time 0.5 s apart, cached a day per format, 10 min back-off after a failure, never throws) and keeps up to four
+pictures whose title names the format (its keywords), passes the brand-safety and meme filters (slurs, also
+starred out), and does not come from a shop, a stock library, a video thumbnail or a Pinterest re-host; meme-template
+sites (humornama, indianmemetemplates, imgflip, scrolldroll, getmemetemplates) rank first. The dialogue is taken from
+the title ("Aurat Ka Chakkar Babu Bhaiya - Meme Template" → "Aurat Ka Chakkar Babu Bhaiya"; lists such as "20 Funniest
+…" give none). The strip under each format shows them (`GET /api/editor/memes/faces`, read-only; previews through
+`GET /api/editor/memes/faces/image`, so the browser only talks to us and the server only fetches pictures the
+search found). Picking one and tapping *Add with this picture* saves it to Brand Assets (`POST
+/api/editor/memes/faces`, write access) as a `stock` photo with a credit line (format origin and source page;
+`saveCreditedImageAsset`) and puts the meme in the video: the format's caption in the bar on top, the famous frame
+(often with its own subtitle) below, the business name at the foot. The full picture comes from its site, else the
+search engine's copy at 1080 px; at most 8 MB, re-encoded as a JPEG. `EDITOR_MEME_FACES_DISABLED=true` turns the
+lookup off (the suggestions then show captions only).
+
+**Rights, read before shipping.** These are stills from films and shows: the producers hold the copyright and the
+faces are real actors, several of whom have court orders in India against commercial use of their likeness. A
+business ad is commercial use. The panel says so under every strip, nothing is used unless the owner picks it, and
+the saved picture keeps its source, but the app does not clear rights. Before turning this on for customers, decide
+with legal whether to keep it, limit it to formats whose rights are cleared, or keep it off in production with the
+switch. Scraping Bing's results page is also against its terms of use and can break without notice; a licensed source
+(or the owner's own picture) is the durable fix.
+
 **Not done.** The Hindi captions and panel text and the 18-format catalogue need a native-speaker pass for fit and
 taste; formats are not learned from performance (Lane D's feedback loop could rank them by what the business's
-posts earned); a format's own picture or sound is not offered (needs licensed or CC0 clips); the suggestions panel
+posts earned); a format's sound is not offered (needs licensed clips); the famous-picture save and render were
+checked in a browser only with the save answered by the test (the demo is read-only), the real save path by tests; the suggestions panel
 was checked in a browser only against the earlier standalone version of the panel, not inside the finished
 editor (uploads need a signed-in account), so its tap-to-add is covered by tests of `insertMeme` and the card only.
 
