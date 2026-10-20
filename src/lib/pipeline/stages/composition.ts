@@ -38,6 +38,7 @@ export async function runCompositionStage({ workspace, generationId, script, sto
     image: imageBytes,
     logo: logoBytes,
     footer: buildFooter(workspace),
+    trendBadge: scene.trendBadge ?? null,
   });
 
   // A vision model checks the finished design for text over faces, bad crops and hard-to-read text.

@@ -15,7 +15,7 @@ export async function loadTrendBrief(workspaceId: string, trendId: string, now =
   return toTrendBrief(trend, solemn);
 }
 
-export function toTrendBrief(trend: Pick<Trend, "id" | "name" | "description" | "relatedHashtags">, solemn: ReadonlySet<string>): TrendBrief {
+export function toTrendBrief(trend: Pick<Trend, "id" | "name" | "description" | "relatedHashtags"> & Partial<Pick<Trend, "type">>, solemn: ReadonlySet<string>): TrendBrief {
   const text = `${trend.name} ${trend.description}`.toLowerCase();
   return {
     id: trend.id,
@@ -23,5 +23,6 @@ export function toTrendBrief(trend: Pick<Trend, "id" | "name" | "description" | 
     angle: trend.description,
     hashtags: trend.relatedHashtags.slice(0, 5),
     solemn: [...solemn].some((n) => text.includes(n)),
+    ...(trend.type ? { kind: trend.type } : {}),
   };
 }

@@ -230,6 +230,8 @@ export const sceneSchema = z.object({
   colorScheme: z.enum(["dark", "light", "brand"]),
   logoPlacement: z.enum(["top-left", "top-right", "bottom-left", "bottom-right", "none"]),
   textZones: z.array(textZoneSchema).min(1),
+  /** Image posts started from a trend: the header strip that names it (see `trend-style.ts`). */
+  trendBadge: z.object({ kicker: z.string(), name: z.string() }).nullable().optional(),
 });
 export type Scene = z.infer<typeof sceneSchema>;
 
@@ -363,6 +365,8 @@ export const compositionReportSchema = z.object({
   scrimOpacity: z.number().nullable(),
   text: z.array(z.object({ role: z.string(), fontSize: z.number(), lines: z.number() })),
   logoPlaced: z.boolean(),
+  /** The trend strip was drawn across the top; absent on posts made before it existed. */
+  trendHeader: z.boolean().default(false),
   /** What the facts strip under the post carried; absent on posts made before it existed. */
   footer: z.object({ doctor: z.boolean(), contact: z.boolean(), aiMark: z.boolean(), registration: z.boolean().default(false), heightPx: z.number() }).default({ doctor: false, contact: false, aiMark: false, registration: false, heightPx: 0 }),
   /** Text roles typeset by the shaping engine instead of Satori (Hindi and other Indic scripts). */
