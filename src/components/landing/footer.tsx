@@ -41,7 +41,7 @@ export async function Footer() {
             <Link href="/" className="flex items-center gap-2.5" aria-label={t("landing.nav.home")}>
               <Logo className="size-8" />
               <div className="leading-tight">
-                <div className="font-heading text-lg font-bold tracking-tight">Sitare</div>
+                <div className="font-heading text-lg font-bold tracking-tight">NexoraLabsAI</div>
                 <div className="text-[10.5px] uppercase tracking-[0.14em] text-muted-foreground">{t("landing.footer.contentIntelligence")}</div>
               </div>
             </Link>

@@ -7,11 +7,12 @@ import { Hero } from "@/components/landing/hero";
 import { HowItWorks } from "@/components/landing/how-it-works";
 import { Industries } from "@/components/landing/industries";
 import { LandingNav } from "@/components/landing/nav";
+import { BRAND_NAME } from "@/lib/brand";
 import { I18nProvider } from "@/lib/i18n/client";
 import { getLocale } from "@/lib/i18n/server";
 
 export const metadata: Metadata = {
-  title: "Sitare — AI content for local businesses | Social media agency ki fees bandh",
+  title: `${BRAND_NAME} — AI content for local businesses | Social media agency ki fees bandh`,
   description:
     "Daily branded posts, reel scripts and Hindi-English captions for clinics, salons, gyms and local businesses — made by AI from your logo, photos and services. Try the demo, no login required.",
 };

@@ -27,7 +27,7 @@ export function LoginForm({ googleEnabled, error }: { googleEnabled: boolean; /*
         <div className="flex flex-col items-center text-center">
           <Link href="/" className="mb-4 flex items-center gap-2">
             <Logo className="size-10" />
-            <span className="text-xl font-bold tracking-tight">Sitare</span>
+            <span className="text-xl font-bold tracking-tight">NexoraLabsAI</span>
           </Link>
           <h1 className="text-2xl font-bold tracking-tight">{t("login.welcome")}</h1>
           <p className="text-sm text-muted-foreground">{t("login.tagline")}</p>

@@ -27,7 +27,7 @@ export function OnboardingShell({ title, subtitle, progress, canGoBack, children
       <CardHeader className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm font-semibold">
-            <Logo className="size-7" /> Sitare
+            <Logo className="size-7" /> NexoraLabsAI
           </div>
           <LanguageSwitcher />
         </div>

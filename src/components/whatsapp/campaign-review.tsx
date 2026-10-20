@@ -113,7 +113,7 @@ function ReviewBody({ campaignId, title, timeZone, onClose, onLaunched, onEdit }
               <div className="rounded-md border border-border p-3">
                 <dt className="text-xs text-muted-foreground">Estimated WhatsApp charges</dt>
                 <dd className="text-2xl font-semibold tabular-nums">{preview.estimatedCost === null ? "—" : formatMoney(preview.estimatedCost, preview.currency)}</dd>
-                <dd className="text-[11px] text-muted-foreground">{preview.estimatedCost === null ? "Pricing is not configured, so no estimate is shown." : "Estimate. Meta bills you directly, separately from your Sitare plan."}</dd>
+                <dd className="text-[11px] text-muted-foreground">{preview.estimatedCost === null ? "Pricing is not configured, so no estimate is shown." : "Estimate. Meta bills you directly, separately from your NexoraLabsAI plan."}</dd>
               </div>
             </dl>
 

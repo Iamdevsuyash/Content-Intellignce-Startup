@@ -31,7 +31,7 @@ describe("Catalogs", () => {
   });
 
   it("has no empty strings, and Hindi strings are really Hindi (apart from names kept in English)", () => {
-    const keepEnglish = new Set(["common.english", "language.switchTo", "onboarding.language.hindiHint", "onboarding.language.english", "onboarding.contact.phonePlaceholder", "ideas.badgeAi"]);
+    const keepEnglish = new Set(["common.english", "language.switchTo", "onboarding.language.hindiHint", "onboarding.language.english", "onboarding.contact.phonePlaceholder", "ideas.badgeAi", "landing.compare.sitareTitle"]);
     for (const [key, text] of Object.entries(H)) {
       assert.ok(text.trim().length > 0, `${key} is empty`);
       assert.ok(E[key].trim().length > 0, `${key} is empty in English`);

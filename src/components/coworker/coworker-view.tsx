@@ -115,7 +115,7 @@ export function CoworkerView({ businessName, welcome, suggestions }: { businessN
           <Card className="border-primary/30 bg-primary/5 flex-row items-start gap-3 p-4">
             <Sparkles className="text-primary mt-0.5 size-5 shrink-0" />
             <div className="text-sm">
-              <p className="font-medium">Welcome to Sitare, {businessName}!</p>
+              <p className="font-medium">Welcome to NexoraLabsAI, {businessName}!</p>
               <p className="text-muted-foreground">Your co-worker started researching your business the moment you registered. Add your brand details in Settings and it gets sharper.</p>
             </div>
           </Card>
