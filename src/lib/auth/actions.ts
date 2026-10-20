@@ -58,6 +58,12 @@ export async function signUpAction(prevState: unknown, formData: FormData): Prom
     return { error: "Password must be at least 6 characters long" };
   }
 
+  // Someone already signed in must sign out before creating another account.
+  const current = await getCurrentUser();
+  if (current) {
+    return { error: `You're already signed in as ${current.email}. Sign out first to create a new account.` };
+  }
+
   if (localAuthEnabled()) {
     let userId: string;
     try {
@@ -79,11 +85,18 @@ export async function signUpAction(prevState: unknown, formData: FormData): Prom
       data: {
         full_name: fullName,
       },
+      // Without this the confirmation link lands on the project's default Site URL (often localhost).
+      emailRedirectTo: `${await siteOrigin()}/auth/callback?next=/onboarding`,
     },
   });
 
   if (error) {
     return { error: error.message };
+  }
+
+  // Supabase hides duplicate emails: it returns a user with no identities and sends no mail.
+  if (data.user && data.user.identities?.length === 0) {
+    return { error: "An account with this email already exists. Please sign in instead." };
   }
 
   // If email confirmation is required and session is null
