@@ -3,6 +3,7 @@
 ## Unreleased — `feature/vercel-ffmpeg`
 
 - **Short videos on Vercel Hobby at no cost:** `ffmpeg-static` ships with the video routes and `findFfmpeg()` falls back to it when `FFMPEG_PATH` and `PATH` have no ffmpeg. New free-tier guard rails, all off unless set: `VIDEO_DAILY_LIMIT`, `VIDEO_DAILY_LIMIT_PER_WORKSPACE` (429 with a plain message; image posts keep working), `VIDEO_VOICEOVER_DAILY_LIMIT` (only the first N videos of the UTC day are narrated, the quality check explains a silent one) and `GENERATION_BUDGET_MS` (a retry that cannot finish before the function limit is skipped; ffmpeg stops 30 s earlier). New repository method `countGenerations`. See docs/guides/CONFIGURATION.md.
+- **Faster videos on hosts with a time limit:** `VIDEO_SCENE_CONCURRENCY` and `VIDEO_IMAGE_ATTEMPTS` (both off unless set, videos only) draw all scenes at once and skip picture redraws.
 - **Old videos are cleaned up:** `VIDEO_KEEP_LAST=5` makes each workspace keep only its newest 5 generated videos; older ones are deleted (file and row) when a new video is saved. Off unless set; uploads and published videos are never deleted. Logic in `src/lib/assets/video-retention.ts`.
 
 ## Unreleased — `trend-image-templates`

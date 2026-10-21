@@ -41,6 +41,22 @@ export const MAX_IMAGE_ATTEMPTS = 3;
  */
 export const SCENE_CONCURRENCY = 4;
 
+/**
+ * Speed-ups for a video on a host with a hard time limit (Vercel Hobby: 300 s). Both apply to videos
+ * only (more than one scene) and are off unless set, so image posts and other installs are unchanged:
+ * - `VIDEO_SCENE_CONCURRENCY`: scenes drawn at once (6 draws a whole video in one wave instead of two).
+ * - `VIDEO_IMAGE_ATTEMPTS`: pictures drawn per scene before the best is kept (1 = never redraw; each
+ *   redraw costs ~35 s plus a review).
+ */
+export function sceneSettings(sceneCount: number, env: Record<string, string | undefined> = process.env) {
+  const whole = (v: string | undefined) => (v && /^\d+$/.test(v.trim()) && Number(v) > 0 ? Number(v) : null);
+  const video = sceneCount > 1;
+  return {
+    concurrency: (video && whole(env.VIDEO_SCENE_CONCURRENCY)) || SCENE_CONCURRENCY,
+    attempts: Math.min(MAX_IMAGE_ATTEMPTS, (video && whole(env.VIDEO_IMAGE_ATTEMPTS)) || MAX_IMAGE_ATTEMPTS),
+  };
+}
+
 export interface ImageGenerationStageInput {
   workspace: Workspace;
   input: GenerationInput;
@@ -56,7 +72,8 @@ export function generationFolder(workspaceId: string, generationId: string) {
 }
 
 export async function runImageGenerationStage({ workspace, input, generationId, storyboard, selection, overrides }: ImageGenerationStageInput): Promise<ImageGenerationOutput> {
-  const scenes = await mapWithConcurrency(storyboard.scenes, SCENE_CONCURRENCY, async (scene): Promise<SceneImage> => {
+  const settings = sceneSettings(storyboard.scenes.length);
+  const scenes = await mapWithConcurrency(storyboard.scenes, settings.concurrency, async (scene): Promise<SceneImage> => {
     const choice = selection.scenes.find((c) => c.sceneId === scene.id);
     if (choice?.source === "asset" && choice.assetId) {
       return { sceneId: scene.id, source: "asset", assetId: choice.assetId, storagePath: null, mimeType: null, width: null, height: null, provider: null, model: null, mock: false, costUsd: 0, attempts: 1 };
@@ -68,7 +85,7 @@ export async function runImageGenerationStage({ workspace, input, generationId, 
     let costUsd = 0;
     let attempts = 0;
 
-    while (attempts < MAX_IMAGE_ATTEMPTS) {
+    while (attempts < settings.attempts) {
       attempts++;
       const image = await generateImage({ prompt, width: slot.width, height: slot.height, palette: workspace.brand.colors, task: "pipeline.image_generation" });
       costUsd += image.costUsd ?? 0;
