@@ -33,7 +33,8 @@ const available = new Map<string, Promise<boolean>>();
  */
 export async function findFfmpeg(): Promise<string | null> {
   const candidates = [process.env.FFMPEG_PATH?.trim() || "ffmpeg"];
-  if (!process.env.FFMPEG_PATH?.trim()) candidates.push("bundled");
+  // `FFMPEG_NO_BUNDLED=1` (the test script) keeps the bundled build out, so a machine without a real ffmpeg skips the render tests as before.
+  if (!process.env.FFMPEG_PATH?.trim() && process.env.FFMPEG_NO_BUNDLED !== "1") candidates.push("bundled");
   for (const candidate of candidates) {
     const bin = candidate === "bundled" ? await bundledFfmpeg() : candidate;
     if (bin && (await runs(bin))) return bin;
