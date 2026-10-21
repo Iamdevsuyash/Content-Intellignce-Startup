@@ -14,7 +14,7 @@
  *   retry that cannot finish in what is left is skipped and the video is delivered with its report.
  */
 import { getRepository } from "@/lib/data";
-import type { ContentGeneration } from "@/lib/types";
+import type { ContentGeneration, GenerationStage } from "@/lib/types";
 
 export interface VideoLimits {
   dailyTotal: number | null;
@@ -87,6 +87,38 @@ export function generationBudgetMs(env: Record<string, string | undefined> = pro
   const value = Number(env.GENERATION_BUDGET_MS);
   return Number.isFinite(value) && value >= 30_000 ? value : DEFAULT_GENERATION_BUDGET_MS;
 }
+
+/**
+ * Stage-by-stage handoff (`GENERATION_HANDOFF=1`): on a host that kills a request after a fixed time
+ * (Vercel: 300 s) a video cannot run start to finish in one go. When the time left in this run is less
+ * than what the next stage needs, the run saves its progress and pauses; the next poll of the job
+ * continues it with a fresh budget. Off unless set, so Docker and VM installs run a job in one piece.
+ */
+export function handoffEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return /^(1|true|on)$/i.test(env.GENERATION_HANDOFF?.trim() ?? "");
+}
+
+/**
+ * What each stage of a video needs at most (typical: a few seconds, pictures ~70 s, composition ~60 s):
+ * pause before a stage when less than this is left. A run always does at least one stage, so every
+ * continuation makes progress.
+ */
+const STAGE_NEEDS_MS: Record<GenerationStage, number> = {
+  script: 45_000,
+  storyboard: 45_000,
+  asset_selection: 15_000,
+  image_generation: 120_000,
+  composition: 120_000,
+  quality_check: 60_000,
+};
+
+/** True when the run should pause before `stage` and let a fresh invocation do it. */
+export function shouldHandOff(stage: GenerationStage, deadline: number, now = Date.now()): boolean {
+  return deadline - now < STAGE_NEEDS_MS[stage];
+}
+
+/** A quality retry is dropped once the job has been going this long overall, whatever the slices. */
+export const MAX_JOB_AGE_MS = 12 * 60_000;
 
 /** True when a retry from the failed check still fits before `deadline`. */
 export function hasTimeForRetry(deadline: number, format: ContentGeneration["format"], now = Date.now()): boolean {

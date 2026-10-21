@@ -305,6 +305,13 @@ export class StaticRepository implements Repository {
     }).length;
   }
 
+  async claimGenerationHandoff(workspaceId: string, generationId: string): Promise<boolean> {
+    const existing = await this.getGeneration(workspaceId, generationId);
+    if (!existing || existing.status !== "queued" || !existing.currentStage) return false;
+    await this.updateGeneration(workspaceId, generationId, { status: "running" });
+    return true;
+  }
+
   async updateGeneration(workspaceId: string, generationId: string, data: GenerationUpdate): Promise<ContentGeneration | null> {
     const existing = await this.getGeneration(workspaceId, generationId);
     if (!existing) return null;

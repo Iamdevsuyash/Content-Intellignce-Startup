@@ -513,6 +513,14 @@ export class PrismaRepository implements Repository {
     });
   }
 
+  async claimGenerationHandoff(workspaceId: string, generationId: string): Promise<boolean> {
+    const { count } = await this.prisma.contentGeneration.updateMany({
+      where: { id: generationId, workspaceId, status: "queued", currentStage: { not: null } },
+      data: { status: "running" },
+    });
+    return count === 1;
+  }
+
   async updateGeneration(workspaceId: string, generationId: string, data: GenerationUpdate): Promise<ContentGeneration | null> {
     const { stages, completedAt, ...rest } = data;
     const { count } = await this.prisma.contentGeneration.updateMany({

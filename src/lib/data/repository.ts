@@ -98,6 +98,11 @@ export interface Repository {
   /** How many generations were created in the window (`since` inclusive, `before` exclusive), across all workspaces unless one is named. Used for the daily free-tier limits. */
   countGenerations(filter: { format?: ContentGeneration["format"]; workspaceId?: string; since: Date; before?: Date }): Promise<number>;
   updateGeneration(workspaceId: string, generationId: string, data: GenerationUpdate): Promise<ContentGeneration | null>;
+  /**
+   * A generation that paused between stages (status `queued` with a `currentStage`) is taken over by
+   * exactly one caller: true for the one that moved it to `running`, false for everyone else.
+   */
+  claimGenerationHandoff(workspaceId: string, generationId: string): Promise<boolean>;
 
   // Business co-worker briefs (newest first)
   createBrief(workspaceId: string): Promise<CoworkerBrief>;
