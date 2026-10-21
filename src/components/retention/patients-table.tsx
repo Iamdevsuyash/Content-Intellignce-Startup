@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BellOff, BellRing, Pencil, Plus, Search, Trash2, Upload, Users } from "lucide-react";
+import { BellOff, BellRing, MessageCircle, Pencil, Plus, Search, Trash2, Upload, Users } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Badge } from "@/components/ui/badge";
@@ -11,9 +11,9 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useLocale, useT } from "@/lib/i18n/client";
 import type { Locale, TFunction } from "@/lib/i18n";
-import { formatWhen } from "@/lib/retention/messages";
-import { formatPhone } from "@/lib/retention/phone";
-import type { RetentionContact } from "@/lib/retention/types";
+import { buildMessage, formatWhen } from "@/lib/retention/messages";
+import { formatPhone, whatsappUrl } from "@/lib/retention/phone";
+import type { OutreachKind, RetentionContact } from "@/lib/retention/types";
 import { retentionApi } from "./api";
 import type { BoardSettings } from "./retention-board";
 
@@ -45,6 +45,21 @@ export function PatientsTable({ contacts, settings, onChanged, onEdit, onAdd, on
     if (!q) return contacts;
     return contacts.filter((c) => c.name.toLowerCase().includes(q) || c.phone.includes(q.replace(/\D/g, "") || "\u0000") || c.treatment.toLowerCase().includes(q));
   }, [contacts, query]);
+
+  /** Opens WhatsApp with a ready message for anyone on the list, due or not. Free: the owner sends it. */
+  const message = async (c: RetentionContact) => {
+    const kind: OutreachKind = c.appointmentAt && new Date(c.appointmentAt) > new Date() ? "appointment" : c.followUpOn ? "followup" : "recall";
+    const text = buildMessage(kind, c, c.language, settings.clinic, settings.timeZone);
+    window.open(whatsappUrl(c.phone, text), "_blank", "noopener,noreferrer");
+    if (settings.readOnly) return;
+    try {
+      await retentionApi("POST", "/outreach", { contactId: c.id, kind, language: c.language, message: text });
+      toast.success(t("retention.sentToast", { name: c.name }));
+      await onChanged();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t("retention.couldNotRecord"));
+    }
+  };
 
   const toggleOptOut = async (c: RetentionContact) => {
     try {
@@ -107,7 +122,7 @@ export function PatientsTable({ contacts, settings, onChanged, onEdit, onAdd, on
                 <TableHead>{t("retention.colWhatsapp")}</TableHead>
                 <TableHead className="hidden md:table-cell">{t("retention.colTreatment")}</TableHead>
                 <TableHead>{t("retention.colNext")}</TableHead>
-                {!settings.readOnly && <TableHead className="text-right">{t("retention.colActions")}</TableHead>}
+                <TableHead className="text-right">{t("retention.colActions")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -123,8 +138,14 @@ export function PatientsTable({ contacts, settings, onChanged, onEdit, onAdd, on
                   <TableCell className="whitespace-nowrap text-xs">{formatPhone(c.phone)}</TableCell>
                   <TableCell className="hidden text-xs md:table-cell">{c.treatment || "—"}</TableCell>
                   <TableCell className="text-xs">{nextUp(c, settings.timeZone, locale, t)}</TableCell>
-                  {!settings.readOnly && (
-                    <TableCell className="whitespace-nowrap text-right">
+                  <TableCell className="whitespace-nowrap text-right">
+                    {!c.optedOutAt && (
+                      <Button variant="ghost" size="icon-sm" onClick={() => message(c)} aria-label={t("retention.messageLabel", { name: c.name })} title={t("retention.messageNow")}>
+                        <MessageCircle />
+                      </Button>
+                    )}
+                    {!settings.readOnly && (
+                      <>
                       <Button variant="ghost" size="icon-sm" onClick={() => onEdit(c)} aria-label={t("retention.editLabel", { name: c.name })}>
                         <Pencil />
                       </Button>
@@ -134,8 +155,9 @@ export function PatientsTable({ contacts, settings, onChanged, onEdit, onAdd, on
                       <Button variant="ghost" size="icon-sm" onClick={() => setDeleting(c)} aria-label={t("retention.deleteLabel", { name: c.name })}>
                         <Trash2 />
                       </Button>
-                    </TableCell>
-                  )}
+                      </>
+                    )}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

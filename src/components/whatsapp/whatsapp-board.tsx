@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { FlaskConical, Lock, Settings2 } from "lucide-react";
+import Link from "next/link";
+import { FlaskConical, HeartHandshake, Lock, Settings2 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useT } from "@/lib/i18n/client";
 import type { WaOverview } from "@/lib/whatsapp/overview";
 import { waApi } from "./api";
 import { CampaignsPanel } from "./campaigns-panel";
@@ -26,6 +28,7 @@ interface WhatsappBoardProps {
 }
 
 export function WhatsappBoard({ initial, timeZone, lockedReason }: WhatsappBoardProps) {
+  const t = useT();
   const [overview, setOverview] = useState(initial);
   const readOnly = Boolean(lockedReason);
 
@@ -62,6 +65,17 @@ export function WhatsappBoard({ initial, timeZone, lockedReason }: WhatsappBoard
           </AlertDescription>
         </Alert>
       )}
+
+      <div className="flex gap-2 rounded-lg border border-border bg-surface/60 p-3 text-xs text-muted-foreground">
+        <HeartHandshake className="mt-0.5 size-4 shrink-0 text-primary" />
+        <p>
+          <b>{t("retention.vsCampaignsTitle")}</b> {t("retention.vsCampaignsBody")}{" "}
+          <Link href="/retention" className="font-medium text-primary underline underline-offset-2">
+            {t("nav.retention")}
+          </Link>
+          .
+        </p>
+      </div>
 
       <Tabs defaultValue={connected ? "campaigns" : "connection"}>
         <TabsList>

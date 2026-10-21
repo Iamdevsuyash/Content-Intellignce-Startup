@@ -34,6 +34,8 @@ Sign-up and sign-in use Supabase Auth (email + password). Signing in, onboarding
 
 The sign-in page also offers an emailed one-tap link (Supabase magic link; it needs the project's email sending set up and `<site>/auth/callback` in the redirect URLs). Phone OTP is not offered: SMS costs money and India requires DLT registration.
 
+Email/password sign-up sends a confirmation link that returns to `<site>/auth/callback`. In the Supabase project, set **Authentication → URL Configuration → Site URL** to the production origin and add `<site>/auth/callback` (and `<site>/auth/callback?next=/onboarding`, or `<site>/**`) to the redirect URLs; otherwise the link points at the default Site URL (often `localhost`) and verification fails. The callback accepts both the PKCE `code` flow and the `token_hash` flow, so the default or a custom email template works.
+
 The interface language (English or Hindi) is a cookie (`sitare-locale`) set from the first onboarding screen or the language switcher; without it the browser's `Accept-Language` decides.
 
 ### Asset storage
@@ -129,7 +131,7 @@ brand tone. The voice list is `src/lib/ai/speech/voices.ts`; the choice is store
 
 ### WhatsApp Business API for patient follow-ups (flag `retention`, opt-in)
 
-Patient Follow-ups works without any of this: the owner taps "Open in WhatsApp". When a provider is
+Customer Follow-ups works without any of this: the owner taps "Open in WhatsApp". When a provider is
 configured, a clearly labelled **Send via API** button appears next to it. See docs/plans/RETENTION.md for the rules
 it enforces. One adapter exists (Twilio WhatsApp) plus a `mock`; others (Meta Cloud API, Gupshup, WATI) can be added
 behind `WhatsAppProvider` in `src/lib/retention/providers`.

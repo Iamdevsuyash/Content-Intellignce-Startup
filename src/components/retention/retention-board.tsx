@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { Info, Lock, Plus, Upload } from "lucide-react";
+import Link from "next/link";
+import { Info, Lock, Megaphone, Plus, Upload } from "lucide-react";
 import { SectionCard } from "@/components/shared/section-card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -61,6 +62,17 @@ export function RetentionBoard({ initialContacts, initialDue, clinic, timeZone, 
         <Info className="mt-0.5 size-4 shrink-0 text-primary" />
         <p>
           {t("retention.rulesLead")} <b>{t("retention.optOut")}</b> {t("retention.rulesTail")}
+        </p>
+      </div>
+
+      <div className="flex gap-2 rounded-lg border border-border bg-surface/60 p-3 text-xs text-muted-foreground">
+        <Megaphone className="mt-0.5 size-4 shrink-0 text-primary" />
+        <p>
+          <b>{t("retention.vsTitle")}.</b> {t("retention.vsBody")}{" "}
+          <Link href="/whatsapp" className="font-medium text-primary underline underline-offset-2">
+            {t("retention.vsLink")}
+          </Link>
+          .
         </p>
       </div>
 
