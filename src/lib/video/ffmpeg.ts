@@ -42,6 +42,18 @@ export async function findFfmpeg(): Promise<string | null> {
   return null;
 }
 
+/**
+ * Whether videos can be rendered, for pages deciding to offer them. Unlike `findFfmpeg` it does not run
+ * the bundled build: on Vercel that binary is only shipped with the render routes, not with the pages,
+ * so running it there would always fail and hide the video option. The render route itself still
+ * fails with a clear message if the binary turns out to be missing.
+ */
+export async function ffmpegAvailable(): Promise<boolean> {
+  if (await findFfmpeg()) return true;
+  if (process.env.FFMPEG_PATH?.trim() || process.env.FFMPEG_NO_BUNDLED === "1") return false;
+  return Boolean(await bundledFfmpeg());
+}
+
 function runs(bin: string): Promise<boolean> {
   if (!available.has(bin)) {
     available.set(

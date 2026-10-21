@@ -7,7 +7,7 @@
  */
 import "server-only";
 import { getStorage } from "@/lib/storage";
-import { ffmpegRenderer, findFfmpeg } from "./ffmpeg";
+import { ffmpegAvailable, ffmpegRenderer } from "./ffmpeg";
 import { createShotstackRenderer, type ShotstackEnv } from "./shotstack";
 import { VideoRenderError, type RenderContext, type RenderedVideo, type TimelineMedia, type VideoRenderer, type VideoRendererName, type VideoTimeline } from "./types";
 
@@ -35,11 +35,11 @@ export async function describeVideoRenderer(): Promise<VideoRendererStatus> {
     return hasShotstack ? { available: true, renderer: "shotstack", reason: `Shotstack (${shotstackEnv()})` } : unavailable("VIDEO_RENDERER=shotstack needs SHOTSTACK_API_KEY.");
   }
   if (choice === "ffmpeg") {
-    return (await findFfmpeg()) ? { available: true, renderer: "ffmpeg", reason: "ffmpeg" } : unavailable("ffmpeg was not found; install it or set FFMPEG_PATH.");
+    return (await ffmpegAvailable()) ? { available: true, renderer: "ffmpeg", reason: "ffmpeg" } : unavailable("ffmpeg was not found; install it or set FFMPEG_PATH.");
   }
   if (choice !== "auto") return unavailable(`Unknown VIDEO_RENDERER "${choice}" (expected ffmpeg or shotstack).`);
 
-  if (await findFfmpeg()) return { available: true, renderer: "ffmpeg", reason: "ffmpeg" };
+  if (await ffmpegAvailable()) return { available: true, renderer: "ffmpeg", reason: "ffmpeg" };
   if (hasShotstack) return { available: true, renderer: "shotstack", reason: `Shotstack (${shotstackEnv()})` };
   return unavailable("Videos need a renderer on the server: install ffmpeg (or set FFMPEG_PATH), or set SHOTSTACK_API_KEY.");
 }
