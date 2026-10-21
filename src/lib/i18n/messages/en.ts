@@ -317,6 +317,8 @@ export const en = {
   },
   retention: {
     description: "Who to message today — appointment reminders, follow-ups and check-in nudges — with the message written for you. You send it from your own WhatsApp.",
+    messageLabel: "Message {name} on WhatsApp",
+    messageNow: "Message on WhatsApp",
     vsTitle: "One person at a time, not a broadcast",
     vsBody: "Follow-ups are personal messages to people you already serve, triggered by a date: an appointment, a due follow-up, or a long gap since their last visit. To send an offer or an update to many people at once, use",
     vsLink: "WhatsApp Campaigns",
