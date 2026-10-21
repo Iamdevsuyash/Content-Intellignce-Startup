@@ -93,7 +93,10 @@ renderer behind `src/lib/video/`. See [VIDEO_PIPELINE.md](../plans/VIDEO_PIPELIN
 
 | Variable | Default | Description |
 |---|---|---|
-| `VIDEO_RENDERER` | auto | `ffmpeg` or `shotstack`. If unset (or `auto`), ffmpeg is used when it runs, otherwise Shotstack when `SHOTSTACK_API_KEY` is set. With neither, the *Short video* option is disabled. |
+| `VIDEO_RENDERER` | auto | `ffmpeg`, `remote` or `shotstack`. If unset (or `auto`), the render worker is used when `RENDER_WORKER_URL` and `RENDER_WORKER_TOKEN` are set, otherwise ffmpeg when it runs, otherwise Shotstack when `SHOTSTACK_API_KEY` is set. With none of them, the *Short video* option is disabled. |
+| `RENDER_WORKER_URL` | unset | URL of the render worker on Cloud Run (see [CLOUD_RUN_RENDER.md](CLOUD_RUN_RENDER.md)). Needs Supabase storage. |
+| `RENDER_WORKER_TOKEN` | unset | Secret the worker was deployed with; sent as a bearer token. Both worker variables are needed. |
+| `VIDEO_RENDER_FALLBACK` | on | When the worker fails, render with local ffmpeg instead if there is one; `off` fails the render. |
 | `FFPROBE_PATH` | next to `FFMPEG_PATH`, else `ffprobe` on `PATH` | ffprobe binary, used to read uploaded video clips (length, size, rotation) and to take poster frames. Without it the browser's own measurements are used. |
 | `FFMPEG_PATH` | `ffmpeg` on `PATH`, else the bundled `ffmpeg-static` | Path to the ffmpeg binary (any build with libx264, the zoompan, xfade and overlay filters; ffmpeg 6+). When it is unset and no `ffmpeg` runs, the static build that ships in `node_modules/ffmpeg-static` is used, which is how videos render on Vercel. |
 | `VIDEO_DAILY_LIMIT` | no limit | Videos that can be started per UTC day, all workspaces together (new videos and new versions both count). Over it, the request gets a 429 with a plain message and image posts keep working. Sized to the free image allowance: a video uses about 6 pictures, Cloudflare's free tier gives about 60 a day. |

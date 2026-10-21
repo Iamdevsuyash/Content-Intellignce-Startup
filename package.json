@@ -15,6 +15,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "db:studio": "prisma studio",
+    "dev:render-worker": "node --conditions=react-server --import tsx worker/render/server.ts",
     "test": "FFMPEG_NO_BUNDLED=1 tsx --conditions=react-server --test tests/*.test.ts",
     "check": "npm run typecheck && npm run lint && npm run test",
     "postinstall": "prisma generate",

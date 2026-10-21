@@ -47,7 +47,8 @@ async function stillOf(bytes: Uint8Array | null, scale: number): Promise<Timelin
 
 export async function renderEditPlan(workspaceId: string, plan: EditPlan): Promise<EditRenderResult> {
   const status = await describeVideoRenderer();
-  if (status.renderer !== "ffmpeg") {
+  // The render worker runs the same ffmpeg renderer, so it does everything the editor needs.
+  if (status.renderer !== "ffmpeg" && status.renderer !== "remote") {
     throw new EditorRenderError("The video editor needs ffmpeg on the server. Install it or set FFMPEG_PATH.", 503);
   }
 
