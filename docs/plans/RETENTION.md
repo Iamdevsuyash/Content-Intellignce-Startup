@@ -1,4 +1,4 @@
-# Retention — assisted WhatsApp follow-ups — plan
+# Customer Follow-ups (retention) — assisted WhatsApp follow-ups — plan
 
 | | |
 |---|---|
@@ -133,7 +133,7 @@ in-process store (the demo workspace always uses it, seeded with made-up patient
 ## Touch points outside the module
 
 - `src/lib/features.ts`: the `retention` flag.
-- `src/lib/navigation.ts`, `src/lib/nav-keys.ts` and the `nav` block of both i18n catalogs: the "Patient Follow-ups" sidebar entry, hidden when the flag is off.
+- `src/lib/navigation.ts`, `src/lib/nav-keys.ts` and the `nav` block of both i18n catalogs: the "Customer Follow-ups" sidebar entry, hidden when the flag is off.
 - `prisma/schema/distribution.prisma`: `RetentionContact` and `RetentionOutreach`, plus one back-relation line on `Workspace` (in `business.prisma`).
   Migration `20261013090000_add_retention` creates both tables with row-level security on and no policy (only
   the server reads patient data). Migration `20261014090000_add_retention_whatsapp_api` adds the API send columns

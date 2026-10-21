@@ -3,7 +3,7 @@
 The MVP goal (see CLAUDE.md) is **Business Profile + Business Assets + Content Topic → a publishable,
 branded image or short video**. The MVP is seven modules: the four below, the Video Studio, which
 covers the video half of that goal when the owner brings their own footage, and the two WhatsApp modules
-(Patient Follow-ups and WhatsApp Campaigns), which bring customers back once the content is out. Anything else is **off**,
+(Customer Follow-ups and WhatsApp Campaigns), which bring customers back once the content is out. Anything else is **off**,
 either as flagged code on `main` or on a `feature/*` branch.
 
 ## The MVP (on `main`, flag on or not flagged)
@@ -15,7 +15,7 @@ either as flagged code on `main` or on a `feature/*` branch.
 | Content Ideas | `/ideas`, `/api/ai/trends`, trend fetcher `/api/cron/trends/*` |
 | AI Generator (home after sign-in) | `/generator`, `/api/ai/generate`, `/api/ai/optimize` |
 | Video Studio (manual editor for the owner's own footage) | `/editor`, `/api/editor/*` (flag `videoEditor`, [plan](plans/VIDEO_EDITOR.md)) |
-| Patient Follow-ups (assisted WhatsApp reminders and recalls) | `/retention`, `/api/retention/*` (flag `retention`, [plan](plans/RETENTION.md)) |
+| Customer Follow-ups (assisted WhatsApp reminders and recalls) | `/retention`, `/api/retention/*` (flag `retention`, [plan](plans/RETENTION.md)) |
 | WhatsApp Campaigns (bulk, consent-gated sends through the Meta Cloud API) | `/whatsapp`, `/api/whatsapp/*`, `/api/cron/whatsapp` (flag `whatsappMarketing`, [plan](plans/WHATSAPP_MARKETING.md)) |
 
 Plus the landing page, login/auth, demo mode and `/api/ai/config`.
@@ -25,7 +25,7 @@ polish is still open (the rule-based tips strip, meme image posts with a caption
 are built, [plan](plans/VIDEO_EDITOR.md)), and it counts as MVP work. The
 flag stays as a kill switch, so an unfinished part can be hidden without a revert.
 
-Patient Follow-ups and WhatsApp Campaigns are also in the MVP and their flags are **on** (`retention: true`,
+Customer Follow-ups and WhatsApp Campaigns are also in the MVP and their flags are **on** (`retention: true`,
 `whatsappMarketing: true`). Both are kill switches in the same way. Campaigns have only run against the offline
 `mock` mode, never live Meta, and Follow-ups have not run live through Twilio, so verification with a real
 WhatsApp Business Account is still open ([plans](plans/README.md)).

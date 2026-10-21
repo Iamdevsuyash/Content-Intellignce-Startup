@@ -127,7 +127,7 @@ brand tone. The voice list is `src/lib/ai/speech/voices.ts`; the choice is store
 
 ### WhatsApp Business API for patient follow-ups (flag `retention`, opt-in)
 
-Patient Follow-ups works without any of this: the owner taps "Open in WhatsApp". When a provider is
+Customer Follow-ups works without any of this: the owner taps "Open in WhatsApp". When a provider is
 configured, a clearly labelled **Send via API** button appears next to it. See docs/plans/RETENTION.md for the rules
 it enforces. One adapter exists (Twilio WhatsApp) plus a `mock`; others (Meta Cloud API, Gupshup, WATI) can be added
 behind `WhatsAppProvider` in `src/lib/retention/providers`.
