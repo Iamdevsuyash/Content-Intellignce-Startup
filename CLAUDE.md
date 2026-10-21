@@ -260,6 +260,6 @@ A publishable, branded image or 15–30 second social-media video.
 
 The output quality is more important than the number of features.
 
-MVP scope: `main` ships Business Profile, Brand Assets, Content Ideas, the AI Generator, the Video Studio, Patient Follow-ups and WhatsApp Campaigns.
+MVP scope: `main` ships Business Profile, Brand Assets, Content Ideas, the AI Generator, the Video Studio, Customer Follow-ups and WhatsApp Campaigns.
 Other modules are off: built on `main` behind flags, or on `feature/*` branches, see `src/lib/features.ts`;
 see docs/MVP_SCOPE.md before adding features to `main`.

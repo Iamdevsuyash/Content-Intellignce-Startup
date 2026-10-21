@@ -37,7 +37,7 @@ How a post or video is made: **script → storyboard → asset selection → ima
 **Next**
 - Prove publishing live: run the Ayrshare adapter against a real account and try the Publish panel in a browser; direct Instagram/YouTube adapters; calibrate the predictor from outcomes.
 
-**MVP WhatsApp modules** — Patient Follow-ups and WhatsApp Campaigns are part of the MVP (flags `retention` and `whatsappMarketing`, both on in `src/lib/features.ts`).
+**MVP WhatsApp modules** — Customer Follow-ups and WhatsApp Campaigns are part of the MVP (flags `retention` and `whatsappMarketing`, both on in `src/lib/features.ts`).
 
 **Optional modules** — publishing and the performance sync are built on `main` but off for the MVP (flags `publishing`, `performance`). Overview dashboard, Analytics, Predict Performance, Competitors, Content Calendar and AI Strategist are kept off `main`: each lives on its own `feature/*` branch behind a flag and merges back cleanly; see [docs/MVP_SCOPE.md](docs/MVP_SCOPE.md).
 

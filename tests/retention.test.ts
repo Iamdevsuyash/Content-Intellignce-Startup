@@ -180,7 +180,7 @@ describe("messages", () => {
     const follow = buildMessage("followup", contact({ followUpOn: "2026-10-14" }), "en", "SmileCare", TZ);
     assert.match(follow, /follow-up is due \(.*14.*\)/i);
     const recall = buildMessage("recall", contact({ treatment: "braces" }), "en", "SmileCare", TZ);
-    assert.match(recall, /check-up for braces/);
+    assert.match(recall, /visit again for braces/);
   });
 
   it("writes Hindi in Devanagari", () => {

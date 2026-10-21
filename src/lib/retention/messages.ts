@@ -23,7 +23,7 @@ const EN: Record<OutreachKind, Template> = {
   followup: (v) =>
     `Hello ${v.name}, this is ${v.clinic}. Your follow-up${v.treatment ? ` for ${v.treatment}` : ""} is due${v.when ? ` (${v.when})` : ""}. Please reply with a time that suits you and we will book it. Thank you.`,
   recall: (v) =>
-    `Hello ${v.name}, it has been a while since your last visit to ${v.clinic}. If you would like a check-up${v.treatment ? ` for ${v.treatment}` : ""}, reply with a convenient time and we will arrange it. Take care.`,
+    `Hello ${v.name}, it has been a while since your last visit to ${v.clinic}. If you would like to visit again${v.treatment ? ` for ${v.treatment}` : ""}, reply with a convenient time and we will arrange it. Thank you.`,
 };
 
 const HI: Record<OutreachKind, Template> = {
@@ -32,7 +32,7 @@ const HI: Record<OutreachKind, Template> = {
   followup: (v) =>
     `नमस्ते ${v.name} जी, ${v.clinic} से संदेश। आपका${v.treatment ? ` ${v.treatment} का` : ""} फॉलो-अप ${v.when ? `(${v.when}) ` : ""}का समय हो गया है। कृपया अपनी सुविधा का समय बताएं, हम बुक कर देंगे। धन्यवाद।`,
   recall: (v) =>
-    `नमस्ते ${v.name} जी, ${v.clinic} में आपको आए काफ़ी समय हो गया है। अगर आप${v.treatment ? ` ${v.treatment} के लिए` : ""} चेक-अप कराना चाहें, तो अपनी सुविधा का समय बताएं, हम व्यवस्था कर देंगे। अपना ध्यान रखिए।`,
+    `नमस्ते ${v.name} जी, ${v.clinic} में आपको आए काफ़ी समय हो गया है। अगर आप${v.treatment ? ` ${v.treatment} के लिए` : ""} दोबारा आना चाहें, तो अपनी सुविधा का समय बताएं, हम व्यवस्था कर देंगे। धन्यवाद।`,
 };
 
 const LOCALE: Record<RetentionLanguage, string> = { en: "en-IN", hi: "hi-IN" };
