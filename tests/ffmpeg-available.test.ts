@@ -1,7 +1,7 @@
 /** Pages offer video from `ffmpegAvailable`, which must not need to run the bundled binary (Vercel ships it only with the render routes). */
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { ffmpegAvailable } from "../src/lib/video/ffmpeg";
+import { ffmpegAvailable, inspectFfmpeg } from "../src/lib/video/ffmpeg";
 
 const saved = { path: process.env.FFMPEG_PATH, no: process.env.FFMPEG_NO_BUNDLED, search: process.env.PATH };
 afterEach(() => {
@@ -32,4 +32,16 @@ describe("ffmpegAvailable", () => {
     assert.equal(await ffmpegAvailable(), true);
   });
 
+});
+
+describe("inspectFfmpeg", () => {
+  it("reports what the lookup found, without secrets", async () => {
+    delete process.env.FFMPEG_PATH;
+    process.env.FFMPEG_NO_BUNDLED = "1";
+    const info = await inspectFfmpeg();
+    assert.equal(info.bundledDisabledByEnv, true);
+    assert.equal(info.configuredBinary, "ffmpeg");
+    assert.equal(typeof info.bundledFileExists, "boolean");
+    assert.match(info.platform, /\//);
+  });
 });

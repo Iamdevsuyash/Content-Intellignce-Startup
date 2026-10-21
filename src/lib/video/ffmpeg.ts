@@ -7,6 +7,7 @@
  */
 import "server-only";
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { availableParallelism, tmpdir } from "node:os";
 import path from "node:path";
@@ -68,12 +69,31 @@ function runs(bin: string): Promise<boolean> {
 }
 
 async function bundledFfmpeg(): Promise<string | null> {
+  return (await loadBundled()).path;
+}
+
+async function loadBundled(): Promise<{ path: string | null; error: string | null }> {
   try {
     const mod = (await import("ffmpeg-static")) as { default?: string | null };
-    return mod.default ?? null;
-  } catch {
-    return null;
+    return { path: mod.default ?? null, error: null };
+  } catch (err) {
+    return { path: null, error: err instanceof Error ? err.message : String(err) };
   }
+}
+
+/** Everything that decides whether videos can be made here, for the status route and the logs. No secrets. */
+export async function inspectFfmpeg() {
+  const bundled = await loadBundled();
+  const configured = process.env.FFMPEG_PATH?.trim() || "ffmpeg";
+  return {
+    configuredBinary: configured,
+    configuredBinaryRuns: await runs(configured),
+    bundledDisabledByEnv: process.env.FFMPEG_NO_BUNDLED === "1",
+    bundledPath: bundled.path,
+    bundledFileExists: bundled.path ? existsSync(bundled.path) : false,
+    bundledImportError: bundled.error,
+    platform: `${process.platform}/${process.arch}`,
+  };
 }
 
 export const ffmpegRenderer: VideoRenderer = {

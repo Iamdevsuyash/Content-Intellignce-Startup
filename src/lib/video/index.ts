@@ -7,12 +7,12 @@
  */
 import "server-only";
 import { getStorage } from "@/lib/storage";
-import { ffmpegAvailable, ffmpegRenderer } from "./ffmpeg";
+import { ffmpegAvailable, ffmpegRenderer, inspectFfmpeg } from "./ffmpeg";
 import { createShotstackRenderer, type ShotstackEnv } from "./shotstack";
 import { VideoRenderError, type RenderContext, type RenderedVideo, type TimelineMedia, type VideoRenderer, type VideoRendererName, type VideoTimeline } from "./types";
 
 export * from "./types";
-export { buildFfmpegArgs, findFfmpeg, lookFilter, MOTION_ZOOM } from "./ffmpeg";
+export { buildFfmpegArgs, findFfmpeg, inspectFfmpeg, lookFilter, MOTION_ZOOM } from "./ffmpeg";
 export { buildShotstackEdit, createShotstackRenderer } from "./shotstack";
 export { buildWebVtt, type CaptionLine } from "./captions";
 
@@ -26,10 +26,18 @@ export interface VideoRendererStatus {
   reason: string;
 }
 
+let warnedUnavailable = false;
+
 export async function describeVideoRenderer(): Promise<VideoRendererStatus> {
   const choice = (process.env.VIDEO_RENDERER ?? "").trim().toLowerCase() || "auto";
   const hasShotstack = Boolean(process.env.SHOTSTACK_API_KEY?.trim());
-  const unavailable = (reason: string): VideoRendererStatus => ({ available: false, renderer: null, reason });
+  const unavailable = (reason: string): VideoRendererStatus => {
+    if (!warnedUnavailable) {
+      warnedUnavailable = true;
+      console.warn(`[sitare/video] videos are off on this server: ${reason} (details: /api/video/status)`);
+    }
+    return { available: false, renderer: null, reason };
+  };
 
   if (choice === "shotstack") {
     return hasShotstack ? { available: true, renderer: "shotstack", reason: `Shotstack (${shotstackEnv()})` } : unavailable("VIDEO_RENDERER=shotstack needs SHOTSTACK_API_KEY.");

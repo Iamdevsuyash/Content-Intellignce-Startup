@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
     "/api/generations": ["./node_modules/ffmpeg-static/ffmpeg"],
     "/api/generations/[id]/regenerate": ["./node_modules/ffmpeg-static/ffmpeg"],
     "/api/editor/render": ["./node_modules/ffmpeg-static/ffmpeg"],
+    // So its report of whether the bundled binary is there matches the render routes.
+    "/api/video/status": ["./node_modules/ffmpeg-static/ffmpeg"],
   },
 };
 
