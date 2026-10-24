@@ -141,12 +141,12 @@ describe("Business identity", () => {
     const en = workspaceIdentity(ws, "en");
     assert.equal(en.kind, "Skin & Hair clinic");
     assert.equal(en.owner, "Dr. Meera Rao");
-    assert.equal(en.nav.assets, "Clinic photos");
-    assert.equal(en.nav.settings, "Clinic profile");
+    assert.equal(en.nav.assets, "Business photos");
+    assert.equal(en.nav.settings, "Settings");
     const hi = workspaceIdentity(ws, "hi");
     assert.equal(hi.kind, "स्किन और हेयर क्लिनिक");
     assert.equal(hi.owner, "डॉ. Meera Rao");
-    assert.equal(hi.nav.settings, "क्लिनिक प्रोफ़ाइल");
+    assert.equal(hi.nav.settings, "सेटिंग्स");
   });
 
   it("does not call the owner of a non-clinic 'Dr.'", () => {

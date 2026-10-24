@@ -50,7 +50,7 @@ export interface VerticalPack {
   defaultTheme: "light" | "dark";
   /** Brand colour used until the business has chosen its own. */
   defaultColor: string | null;
-  /** Navigation labels in this business's own words ("Clinic photos" rather than "Brand Assets"). */
+  /** Navigation labels in this business's own words ("Business photos" rather than "Brand Assets"). */
   vocabulary: Partial<Record<NavKey, Localized>>;
   /** True when the owner is addressed as "Dr." (clinics). */
   honorific: boolean;

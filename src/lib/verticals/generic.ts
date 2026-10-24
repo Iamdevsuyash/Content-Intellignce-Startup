@@ -44,8 +44,8 @@ export function genericPack(industry: Industry): VerticalPack {
     vocabulary: industry.startsWith("healthcare")
       ? {
           ideas: { en: "What to post", hi: "क्या पोस्ट करें" },
-          assets: { en: "Clinic photos", hi: "क्लिनिक की फ़ोटो" },
-          settings: { en: "Clinic profile", hi: "क्लिनिक प्रोफ़ाइल" },
+          assets: { en: "Business photos", hi: "बिज़नेस की फ़ोटो" },
+          settings: { en: "Settings", hi: "सेटिंग्स" },
           customers: { en: "Patients", hi: "मरीज़" },
           stock: { en: "Pharmacy Stock", hi: "दवा का स्टॉक" },
         }
