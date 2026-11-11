@@ -43,6 +43,8 @@ export const FEATURES: Record<FeatureKey, boolean> = {
   plans: false,
   /** Bulk WhatsApp marketing campaigns through the Meta Cloud API (/whatsapp) — part of the MVP, kept as a kill switch; see docs/guides/WHATSAPP_MARKETING.md */
   whatsappMarketing: true,
+  /** Content Ideas in English and Hinglish: the trend matcher also writes Roman-script Hindi and /ideas gets a language switch — built on main, off until reviewed; see docs/plans/TRENDS.md */
+  hinglishIdeas: false,
 };
 
 export type FeatureKey =
@@ -62,7 +64,8 @@ export type FeatureKey =
   | "appointments"
   | "stock"
   | "plans"
-  | "whatsappMarketing";
+  | "whatsappMarketing"
+  | "hinglishIdeas";
 
 /** Where sign-in, onboarding and the demo entry land. */
 export const HOME_PATH = FEATURES.dashboard ? "/dashboard" : "/generator";

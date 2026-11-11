@@ -7,6 +7,7 @@ import { getRepository } from "@/lib/data";
 import { requireWorkspace } from "@/lib/auth/session";
 import { topicSuggestions } from "@/components/generator/post/model";
 import { compliantIdeas } from "@/lib/compliance";
+import { FEATURES } from "@/lib/features";
 import { mergeEvents, upcomingCelebrations } from "@/lib/trends/events";
 import { placeOf, regionsForWorkspace } from "@/lib/trends/regions";
 import { getT } from "@/lib/i18n/server";
@@ -38,8 +39,11 @@ export default async function IdeasPage() {
 
   const ideas: IdeaCard[] = [...trends]
     .sort((a, b) => b.opportunityScore - a.opportunityScore)
-    .flatMap((t) =>
-      compliantIdeas(t.contentIdeas, ruleset).map((title, i) => {
+    .flatMap((t) => {
+      // Hinglish ideas pair with the English ones by position, so look each up before filtering.
+      const hinglish = FEATURES.hinglishIdeas ? t.hinglish : undefined;
+      const hinglishOf = new Map(t.contentIdeas.map((idea, i) => [idea, hinglish?.contentIdeas[i]]));
+      return compliantIdeas(t.contentIdeas, ruleset).map((title, i) => {
         const format: ContentFormat = t.type === "format" ? "reel" : i === 1 ? "carousel" : t.platforms.includes("youtube") && i === 2 ? "video" : "reel";
         const category = t.type === "seasonal" ? "educational" : inferCategory(title);
         const platform = t.platforms[0] ?? "instagram";
@@ -57,8 +61,10 @@ export default async function IdeasPage() {
         return {
           id: `${t.id}_${i}`,
           title,
+          titleHinglish: hinglishOf.get(title),
           trendId: t.id,
           trendName: t.name,
+          trendNameHinglish: hinglish?.name,
           trendLabel: t.label,
           learned: learnedFromPosts(category, signals),
           format,
@@ -76,8 +82,8 @@ export default async function IdeasPage() {
           source: "trend" as const,
           live: t.origin === "live",
         };
-      }),
-    )
+      });
+    })
     .filter((idea) => !hidden.has(idea.category))
     .sort((a, b) => b.score - a.score);
 

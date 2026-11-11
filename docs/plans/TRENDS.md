@@ -28,6 +28,7 @@ workspace's live `Trend` rows).
 | 7 | Trend → post: the idea's trend (name, angle, hashtags, solemn flag) reaches the script, caption and image prompts; a removable "Based on" chip in Create Post | **Built** on `feature/trend-to-post` |
 | 8 | Content Ideas stable for real businesses: live trends only (no seeded demo trends), starter topics before the first match, AI recommendations on request | **Built** on `feature/trend-to-post` |
 | 9 | Clinic rules for every clinic type; ideas the ruleset flags are dropped before they are stored or shown | **Built** on `feature/trend-to-post` |
+| 10 | Ideas in English and Hinglish (flag `hinglishIdeas`, off): the matcher also writes each kept trend's name, angle and ideas in Roman-script Hindi in the same call, stored in `Trend.hinglish`; Content Ideas gets an English / Hinglish switch and sends the chosen wording to Create Post | **Built** on `trend-ideas-hinglish`, offline model only; needs the lead's approval (it brings Hinglish in for ideas, which [ONBOARDING](ONBOARDING.md) deferred) and a run on a real model |
 
 Verified so far: `npm run check` (720 tests); the 17 migrations applied to an empty Postgres give an empty
 diff against the Prisma schema; one live fetch and match against the real public sources with the in-memory

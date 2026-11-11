@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { GET as fetchCron } from "../src/app/api/cron/trends/fetch/route";
 import { getRepository, DEMO_WORKSPACE_ID } from "../src/lib/data";
-import { runTrendMatch, selectCandidates } from "../src/lib/trends/match";
+import { hinglishFor, runTrendMatch, selectCandidates } from "../src/lib/trends/match";
 import { normaliseKey } from "../src/lib/trends/normalise";
 import type { TrendSignalInput } from "../src/lib/types";
 
@@ -69,6 +69,34 @@ describe("runTrendMatch", () => {
 
     await runTrendMatch({ now, workspaceIds: [DEMO_WORKSPACE_ID] });
     assert.equal((await repo.listTrends(DEMO_WORKSPACE_ID)).filter((t) => t.origin === "live").length, 2, "a new run replaces, not appends");
+    assert.ok(live.every((t) => t.hinglish === undefined), "no Hinglish while the flag is off");
+  });
+
+  it("also stores the ideas in Hinglish when asked", async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now });
+    const repo = await getRepository();
+    await runTrendMatch({ now, workspaceIds: [DEMO_WORKSPACE_ID], hinglish: true });
+    const live = (await repo.listTrends(DEMO_WORKSPACE_ID)).filter((t) => t.origin === "live");
+    assert.equal(live.length, 2);
+    for (const trend of live) {
+      assert.ok(trend.hinglish, "each live trend has a Hinglish wording");
+      assert.equal(trend.hinglish.contentIdeas.length, trend.contentIdeas.length, "one Hinglish idea per English idea");
+      assert.doesNotMatch([trend.hinglish.name, trend.hinglish.description, ...trend.hinglish.contentIdeas].join(" "), /\p{Script=Devanagari}/u);
+    }
+  });
+});
+
+describe("hinglishFor", () => {
+  const m = { contentIdeas: ["Free whitening offer", "Brushing tips", "Diwali sweets and teeth"], hinglish: { name: "Diwali", angle: "Diwali aa rahi hai", contentIdeas: ["Free whitening offer", "Brushing ke tips", "Diwali ki mithai aur daant"] } };
+
+  it("keeps the Hinglish ideas in step with the English ideas that were kept", () => {
+    assert.deepEqual(hinglishFor(m, ["Brushing tips", "Diwali sweets and teeth"], "none"), { name: "Diwali", description: "Diwali aa rahi hai", contentIdeas: ["Brushing ke tips", "Diwali ki mithai aur daant"] });
+  });
+
+  it("falls back to English only when the Hinglish is missing, short or in Devanagari", () => {
+    assert.equal(hinglishFor({ contentIdeas: m.contentIdeas }, m.contentIdeas, "none"), undefined);
+    assert.equal(hinglishFor({ ...m, hinglish: { ...m.hinglish, contentIdeas: ["Brushing ke tips"] } }, m.contentIdeas, "none"), undefined);
+    assert.equal(hinglishFor({ ...m, hinglish: { ...m.hinglish, angle: "दिवाली आ रही है" } }, m.contentIdeas, "none"), undefined);
   });
 });
 

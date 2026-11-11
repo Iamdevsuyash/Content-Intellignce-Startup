@@ -19,6 +19,8 @@ model Trend {
   platforms         String[]
   peakWindow        String?
   contentIdeas      String[]
+  // {name, description, contentIdeas} in Hinglish (Roman-script Hindi); null when not written (flag hinglishIdeas)
+  hinglish          Json?
   relatedHashtags   String[]
   // "seed" (demo/seeded) or "live" (matched from a TrendSignal by the trend fetcher)
   origin            String     @default("seed")
