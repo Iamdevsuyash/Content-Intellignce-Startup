@@ -6,6 +6,7 @@ import { trendMatchSchema, type TrendMatch } from "../schemas";
 import { tokens } from "@/lib/trends/normalise";
 import { isObviouslyUnsafe } from "@/lib/trends/safety";
 import { workspaceVocabulary } from "@/lib/trends/topics";
+import { trendTextInstruction, wantsHinglish } from "@/lib/workspace/language";
 import type { Platform } from "@/lib/types";
 
 /** A trend signal as shown to the model; `id` is a short prompt-local id. */
@@ -53,7 +54,7 @@ ${candidates.map((c) => `- ${c.id}: ${c.title} (${c.kind}; ${c.detail})${c.headl
 
 BUSINESS:
 ${summarizeContext(ctx)}
-Services: ${ctx.workspace.brand.services.join(", ") || "n/a"}. Audience: ${ctx.workspace.brand.targetAudience || "n/a"}. Location: ${ctx.workspace.location}.${ideaRules(ctx)}`,
+Services: ${ctx.workspace.brand.services.join(", ") || "n/a"}. Audience: ${ctx.workspace.brand.targetAudience || "n/a"}. Location: ${ctx.workspace.location}.${ideaRules(ctx)}${trendTextInstruction(ctx.workspace.brand.language, ctx.workspace.details.customerLanguages)}`,
       },
     ],
     mock: () => ({ matches: candidates.map((c) => mockMatch(c, ctx)) }),
@@ -68,6 +69,7 @@ function mockMatch(c: TrendCandidate, ctx: WorkspaceContext): TrendMatch["matche
   const safe = !isObviouslyUnsafe(c.title, ...c.headlines);
   const brand = ctx.workspace.name;
   const city = ctx.workspace.location.split(",")[0];
+  const hinglish = wantsHinglish(ctx.workspace.brand.language, ctx.workspace.details.customerLanguages);
   const platforms: Platform[] = ctx.workspace.platforms.length ? ctx.workspace.platforms.slice(0, 2) : ["instagram"];
   return {
     id: c.id,
@@ -75,10 +77,18 @@ function mockMatch(c: TrendCandidate, ctx: WorkspaceContext): TrendMatch["matche
     safe,
     safetyReason: safe ? undefined : "Matches the sensitive-topic keyword list.",
     name: c.title.split(/\s+/).slice(0, 6).join(" "),
-    angle: c.kind === "seasonal" ? `${c.title} is coming up — a timely moment for ${brand} to connect with ${city}.` : `People are searching for "${c.title}" right now; ${brand} can add its expert take.`,
+    angle: hinglish
+      ? c.kind === "seasonal"
+        ? `${c.title} aane wala hai — ${brand} ke liye ${city} ke logon se judne ka sahi mauka.`
+        : `Log abhi "${c.title}" search kar rahe hain; ${brand} apni expert salah de sakta hai.`
+      : c.kind === "seasonal"
+        ? `${c.title} is coming up — a timely moment for ${brand} to connect with ${city}.`
+        : `People are searching for "${c.title}" right now; ${brand} can add its expert take.`,
     contentIdeas:
       relevance >= 50 && safe
-        ? [`${c.title}: what ${brand} wants you to know`, `${c.title} — 3 quick tips from our team`, `How ${city} is getting ready for ${c.title}`]
+        ? hinglish
+          ? [`${c.title}: ${brand} aapko kya batana chahta hai`, `${c.title} — hamari team ke 3 aasaan tips`, `${city} mein log ${c.title} ke liye kaise taiyaar ho rahe hain`]
+          : [`${c.title}: what ${brand} wants you to know`, `${c.title} — 3 quick tips from our team`, `How ${city} is getting ready for ${c.title}`]
         : [],
     hashtags: [tokens(c.title).join("").slice(0, 30), tokens(city).join("")].filter(Boolean),
     platforms,

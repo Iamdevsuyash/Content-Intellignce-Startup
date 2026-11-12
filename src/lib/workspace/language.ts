@@ -47,3 +47,24 @@ export function devanagariShare(text: string): number {
   const deva = text.match(/\p{Script=Devanagari}/gu) ?? [];
   return deva.length / letters.length;
 }
+
+/**
+ * Whether trend names, angles and post ideas should read as Hinglish (Hindi in Roman script, mixed
+ * with the English words people really say). True when the business names Hinglish as its language,
+ * or its customers speak Hindi while its posts are written in English. Hindi (Devanagari) businesses
+ * keep their current behaviour: ideas flow into posts, and this only changes the Roman-script wording.
+ */
+export function wantsHinglish(brandLanguage: string, customerLanguages: readonly string[] = []): boolean {
+  const name = brandLanguage.trim().toLowerCase();
+  if (name === "hinglish") return true;
+  return contentLanguageOf(brandLanguage) === "en" && customerLanguages.includes("hi");
+}
+
+/** The prompt line that asks for trend text in Hinglish; empty when the business does not want it. */
+export function trendTextInstruction(brandLanguage: string, customerLanguages: readonly string[] = []): string {
+  if (!wantsHinglish(brandLanguage, customerLanguages)) return "";
+  return [
+    "\n\nTREND TEXT LANGUAGE: write name, angle and every contentIdeas entry in Hinglish: everyday spoken Hindi in Roman script (for example \"Garmi mein skin ka khayal kaise rakhein\"),",
+    "mixing in English words people actually say (skin, clinic, offer, tips). Never use Devanagari there. Keep names of people, brands and places as given. hashtags and id stay as they are.",
+  ].join(" ");
+}
