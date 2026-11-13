@@ -1,7 +1,7 @@
 /** Partner usage report: weekly buckets, the 2-of-3-weeks rule, internal accounts, anonymising, CSV safety, admin access. */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { isUsageAdmin, usageAdminEmails } from "../src/lib/usage/admins";
+import { isUsageAdmin, usageAdminEmails, usageTeamEmails } from "../src/lib/usage/admins";
 import { parseUsageQuery, shapeUsage } from "../src/lib/usage/query";
 import { USAGE_CSV_HEADER, anonymize, buildUsageReport, csvCell, usageCsv, type UsageRow } from "../src/lib/usage/report";
 
@@ -120,5 +120,10 @@ describe("usage admin access", () => {
     assert.equal(isUsageAdmin({ email: "partner@clinic.in" }, admins), false);
     assert.equal(isUsageAdmin(null, admins), false);
     assert.equal(isUsageAdmin({ email: "dev@sitare.org" }, []), false);
+  });
+
+  it("flags team workspaces from USAGE_TEAM_EMAILS only, not from the admin list", () => {
+    assert.deepEqual(usageTeamEmails({ USAGE_ADMIN_EMAILS: "dev@sitare.org" }), []);
+    assert.deepEqual(usageTeamEmails({ USAGE_TEAM_EMAILS: " Test@X.in , " }), ["test@x.in"]);
   });
 });
