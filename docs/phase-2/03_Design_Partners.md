@@ -90,23 +90,31 @@ The usage page has been checked only against a throwaway local database with mad
 
 ## Usage evidence note (submit this page with the exports)
 
-Written plainly so a reviewer is not surprised. Counts are rows our database holds, read-only, on 12 Nov 2026 (refresh
-from `/usage?noemail=1` and re-date this note on the day you submit). Active here means the business created something.
+Written plainly so a reviewer is not surprised. The numbers are from the `/usage` CSV export taken on 13 Nov 2026 (our own
+database, read-only); the per-partner files in each partner folder are that export with only that partner's row, values
+unchanged. Active means the business created something in the product.
 
-**Umang Derma (Partner A).** The clinic's workspace was created on 12 Oct 2026. It holds 12 posts, 5 new versions, 3 uploaded
-photos, 2 follow-up contacts and 8 follow-ups opened; its last recorded activity was 26 Oct 2026. **The account is team-operated:**
-a member of our team created the posts and ran the account on the clinic's behalf, with the clinic's permission. The clinic
-shared no login or data, and its own staff did not create this content. The owner reviews what we make and has not used the
-product herself. This is evidence that the product produces usable work for a clinic, not that the clinic's staff use it.
+**Umang Derma (Partner A).** Workspace created 12 Oct 2026; 1 member. Actions by week: 7 (22 to 28 days ago, roughly 16 to 22 Oct),
+14 (15 to 21 days ago, roughly 23 to 29 Oct), 0 (8 to 14 days ago), 1 (last 7 days, on 13 Nov). Lifetime: 13 posts and videos made,
+8 finished, 5 edits and new versions, 3 photos uploaded, 2 customers added, 8 follow-ups opened. The report marks it as meeting
+the 2-of-3-weeks rule because two of the last three weeks have activity, but the activity is thin: one week of real volume
+(roughly 23 to 29 Oct) and a single action on 13 Nov. **The account is team-operated:** a member of our team created the posts
+and ran the account on the clinic's behalf, with the clinic's permission. The clinic shared no login or data, and its own staff
+did not create this content. The owner reviews what we make and has not used the product herself. This is evidence that the
+product produces usable work for a clinic, not that the clinic's staff use it.
 
-**Eye1Opticians (Partner B).** Our database showed no Eye1 workspace on 12 Nov; a workspace named Eye1OpticiansPLUS was created on 13 Nov 2026.
-The owner has been shown the product, has not yet used it consistently over time, and agreed to continue next month at
-₹999 a month. Usage by week is `[FILL: from /usage on the day you submit]`; if it is zero, say so.
+**Eye1Opticians (Partner B).** The workspace (eye1OpticiansPLUS) was created on 13 Nov 2026; 1 member. All of its activity is from
+the latest week: 4 actions, which are 2 posts made (1 finished) and 2 edits or new versions, last active 13 Nov. The report
+marks it as not meeting the rule: there is one week of history, not two of three. Who made those 4 actions, the owner or the
+team, is `[FILL: say which]`. The owner told us in the offline visit around 26 Oct that they would continue and pay; they have now
+said they will use the product next month and pay ₹999 a month (stated by the team; nothing has been paid and next month has not
+started). That is an intention to use, not usage, and we do not count it as active use.
 
-**One Optics (Partner C).** No workspace and no usage `[FILL: update if this changes]`.
+**One Optics (Partner C).** No workspace appears in the 13 Nov export, so there is no usage.
 
-**What this does not show.** Three independent partners each active in 2 of the last 3 weeks. If `/usage` does not show that
-on the day you submit, state which requirement is not met and why, and do not count accounts that have not been used.
+**What this does not show.** Three independent partners each active in 2 of the last 3 weeks. As of 13 Nov, one partner passes the
+count (with the caveats above), one has a single week of history, and the third has none. Do not count accounts that have not been
+used, and do not describe Eye1 as an established user.
 
 **Where the evidence is.** The `/usage` CSV and screenshots (names kept, emails hidden with `?noemail=1`), the Supabase Users
 screenshot for creation dates (email and display name blurred), and the partner confirmations. The pricing conversations

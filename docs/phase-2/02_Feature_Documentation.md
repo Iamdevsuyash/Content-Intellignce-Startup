@@ -4,7 +4,7 @@ Status values (from the brief): **Live** works end to end with no manual steps. 
 **Manual** means the team does it by hand behind the scenes. **Planned** is not built yet.
 
 > Statuses below come from `docs/reference/LIMITATIONS.md` and `docs/MVP_SCOPE.md`. Before submitting, confirm each
-> against the **deployed** build. "Used by" is from our own database counts (12 Nov 2026) and the team's account of the visits; "Not tracked" means the app does not record it, so the team should confirm with the partner. Every feature shown in the
+> against the **deployed** build. "Used by" is from our own database counts (13 Nov 2026 export) and the team's account of the visits; "Not tracked" means the app does not record it, so the team should confirm with the partner. Every feature shown in the
 > demo must appear in this table.
 
 ## 1. Summary
@@ -14,22 +14,22 @@ enter their business and brand once, upload real photos, and Sitare suggests wha
 seasonal trends), writes the copy, and produces a finished branded image post or a 15 to 30 second video with
 their logo, colours and contact details. It then helps them bring customers back with assisted WhatsApp
 follow-ups. A business would pay because it replaces a freelancer or an unused social account, and a missed
-follow-up is a lost patient. The evidence so far: Umang Derma's workspace holds 12 posts and 8 follow-ups opened (read-only count on 12 Nov 2026; the account is run by the team on the clinic's behalf, see `03_Design_Partners.md`), and Eye1Opticians agreed to pay ₹999 a month. Refresh the counts from `/usage` on the day you submit.
+follow-up is a lost patient. The evidence so far: Umang Derma's workspace holds 13 posts and 8 follow-ups opened (read-only count from the 13 Nov 2026 export; the account is run by the team on the clinic's behalf, see `03_Design_Partners.md`), and Eye1Opticians agreed to pay ₹999 a month. Refresh the counts from `/usage` on the day you submit.
 
 ## 2. Feature table
 
 | Feature | What it does for the user | Used by | Status | Requested by |
 |---|---|---|---|---|
 | Business profile and onboarding (English, Hindi) | Five-step setup of business, services, contact, doctors and colours; the AI uses it in everything it writes | Umang Derma (set up by the team on its behalf); Eye1Opticians (workspace created 13 Nov 2026) | Live (Hindi text unreviewed by a native speaker) | No request logged |
-| Brand assets | Upload logo and photos; the generator prefers the business's real photos over generated ones | Umang Derma: 3 photos uploaded (12 Nov count) | Live | No request logged |
+| Brand assets | Upload logo and photos; the generator prefers the business's real photos over generated ones | Umang Derma: 3 photos uploaded (13 Nov export) | Live | No request logged |
 | Content Ideas with live local trends | Ranked ideas matched to the business and its city from Google Trends, news and the festival calendar; one tap to make a post | Not tracked (ideas are not counted in `/usage`) | Live (daily refresh) | Eye One Optician (23 Oct): trends in Hinglish, not English; shipped 12 Nov 2026 (PR #28) |
-| Create Post (image) | Topic to branded 1080x1350 post: script, picture choice or generation, composition, quality check | Umang Derma: 12 posts (12 Nov count; team-run) | Live (daily free-tier AI quota applies) | Umang Derma (20 Oct): a side-by-side preview while a post is generated, because the wait loses attention; in progress |
-| Versions and regeneration | Change the words, pick another photo, or redraw, without losing the earlier version | Umang Derma: 5 new versions (12 Nov count) | Live | No request logged |
-| Quality check | Checks copy, spelling, readability, call to action and pictures; sends failures back to the stage at fault | Runs automatically on every post, so on Umang Derma's 12 | Live | No request logged |
+| Create Post (image) | Topic to branded 1080x1350 post: script, picture choice or generation, composition, quality check | Umang Derma: 13 posts (13 Nov export; team-run) | Live (daily free-tier AI quota applies) | Umang Derma (20 Oct): a side-by-side preview while a post is generated, because the wait loses attention; in progress |
+| Versions and regeneration | Change the words, pick another photo, or redraw, without losing the earlier version | Umang Derma: 5 new versions (13 Nov export) | Live | No request logged |
+| Quality check | Checks copy, spelling, readability, call to action and pictures; sends failures back to the stage at fault | Runs automatically on every post, so on Umang Derma's 13 | Live | No request logged |
 | Clinic advertising-rule warnings | Flags risky wording (NMC 2026 notice) and adds a doctor facts strip | Applies automatically to clinic workspaces such as Umang Derma; not tracked whether the owner read them | Partial (a warning heuristic, misses wording, not legal advice) | No request logged |
 | Create Post (short video) | 15 to 30 s vertical video with motion, text, subtitles, closing brand card, voiceover | Not tracked (videos are not counted in `/usage`; confirm with the team) | Partial (renders through Shotstack; Vercel timing not verified; narration limited per day; watermarked if `SHOTSTACK_ENV` is `stage`) | No request logged |
 | Video Studio | Cut and trim the owner's own footage, add hook and follow-up cards, export MP4 | Not tracked (confirm with the team) | Partial (preview is silent and approximates transitions) | Umang Derma (20 Oct) wants to record her own face from our script, which is the own-footage path; partly covered |
-| Customer Follow-ups (assisted) | Daily list of who to message (reminder, follow-up, check-in), message in English or Hindi, opens WhatsApp prefilled | Umang Derma: 2 contacts, 8 follow-ups opened (12 Nov count; the owner opening the WhatsApp link, not confirmed delivery) | Partial (the owner taps send; the API path has never run live) | No request logged |
+| Customer Follow-ups (assisted) | Daily list of who to message (reminder, follow-up, check-in), message in English or Hindi, opens WhatsApp prefilled | Umang Derma: 2 contacts, 8 follow-ups opened (13 Nov export; the owner opening the WhatsApp link, not confirmed delivery) | Partial (the owner taps send; the API path has never run live) | No request logged |
 | WhatsApp Campaigns | Bulk, consent-gated sends through the Meta Cloud API | None | Partial (only run against an offline mock; never live Meta) | No request logged |
 | Publish to Instagram or YouTube | Post or schedule from the app | None | Planned (built behind a flag, never run against a real account) | Umang Derma (20 Oct): a fully automated system that posts to her social accounts and manages Meta Business Suite; not built beyond a flagged, unproven publisher |
 | Billing and plans | Pay for a plan in the app | None | Planned (no payment integration) | No request logged (Eye1Opticians agreed to pay ₹999 a month, collected by hand) |
