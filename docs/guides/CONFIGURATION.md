@@ -471,8 +471,9 @@ server's database connection, so it is off by default.
 
 | Variable | Default | Description |
 |---|---|---|
-| `USAGE_ADMIN_EMAILS` | unset | Comma-separated emails (case-insensitive) of signed-in users who may open the report. Unset or empty = nobody; everyone else, signed in or not, gets 404. Workspaces owned by these emails and the demo workspace are hidden unless `?all=1`. Sign up with each listed email first so nobody else can register it. |
+| `USAGE_ADMIN_EMAILS` | unset | Comma-separated emails (case-insensitive) of signed-in users who may open the report. Unset or empty = nobody; everyone else, signed in or not, gets 404. Sign up with each listed email first so nobody else can register it. |
+| `USAGE_TEAM_EMAILS` | unset | Comma-separated owner emails (case-insensitive) whose workspaces are flagged "demo or team" and hidden unless `?all=1`. The demo workspace is always flagged. Unset = only the demo workspace. Not tied to `USAGE_ADMIN_EMAILS`, so an admin can own a real partner's workspace. |
 
 Query options: `?asof=YYYY-MM-DD` (as of the end of that day, India time), `?anon=1` (names, emails and city replaced by "Partner A, B, ..." for
-screenshots), `?all=1` (include demo and team accounts). "Active" means the business created something; sign-ins and page views are
+screenshots), `?noemail=1` (keep names, cities and figures, hide only the owner emails; ignored with `anon=1`), `?all=1` (include demo and team accounts). "Active" means the business created something; sign-ins and page views are
 not recorded in the app database (Supabase Auth keeps `last_sign_in_at`, see `docs/phase-2/03_Design_Partners.md`).

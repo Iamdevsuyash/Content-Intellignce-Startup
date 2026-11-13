@@ -2,7 +2,7 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import { DEMO_WORKSPACE_ID } from "@/lib/data";
 import { getPrismaClient } from "@/lib/data/prisma-client";
-import { usageAdminEmails } from "./admins";
+import { usageTeamEmails } from "./admins";
 import { buildUsageReport, type UsageRow, type WorkspaceUsage } from "./report";
 
 const WEEK_SECONDS = 7 * 24 * 3600;
@@ -83,6 +83,6 @@ export async function loadUsageReport(asOf: Date = new Date()): Promise<Workspac
     rows,
     activeUsers,
     demoWorkspaceId: DEMO_WORKSPACE_ID,
-    teamEmails: usageAdminEmails(),
+    teamEmails: usageTeamEmails(),
   });
 }
