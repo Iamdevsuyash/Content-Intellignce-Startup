@@ -1,7 +1,7 @@
 # Pricing attempt
 
 **Status: conversations held in person with the owners of Eye1Opticians and Umang Derma (reported by the team on 13 Nov 2026).
-The visits were offline: no dates were written down, no recording, no notes, and no exact quotes were kept. Where a
+The visits were offline: no exact dates were written down (both conversations were around 26 Oct 2026), no recording, no notes, and no exact quotes were kept. Where a
 section would normally quote the partner, it gives a paraphrase and says so. Both owners can be called to confirm. Anything
 the team did not say is still `[FILL]`; nothing is invented.** A pricing attempt counts only if the team names a **specific recurring rupee price** to a person who can approve spending and asks
 them to pay it. "Would you pay?" does not count. One-time fees do not count. Aim to try with all three partners.
@@ -40,7 +40,7 @@ to a price and a start date, collected by hand (UPI or invoice). Say this honest
 
 ### Eye1Opticians (Jay Tiwari, owner per the partner table)
 
-1. **Who and when:** spoke with the owner, who controls the budget. Date `[FILL: approximate date or week; none was recorded]`, in person, duration and team members present `[FILL]`.
+1. **Who and when:** spoke with the owner, who controls the budget. Date: around 26 Oct 2026 (approximate, from the team's memory; not written down at the time), in person, duration and team members present `[FILL]`.
 2. **Context:** the team showed the owner how to use the platform and what else it does. Since then they have not been able to use it consistently over time. Hours saved and posts per week: `[FILL: numbers, or "not measured"]`.
 3. **The ask:** **₹999 per month**, recurring. Billing model `[FILL: monthly; collected how: UPI or invoice]`, inclusions `[FILL: monthly cap on posts and videos]`, how the number was derived `[FILL: from the repo's Starter list price of ₹999, or from their numbers]`.
 4. **Their response:** agreed to pay ₹999 a month and to keep using the app to generate their content. Exact words were not kept (paraphrase).
@@ -51,7 +51,7 @@ to a price and a start date, collected by hand (UPI or invoice). Say this honest
 
 ### Umang Derma (Shipra Agrawal, owner per the partner table)
 
-1. **Who and when:** spoke with the owner, who controls the budget. Date `[FILL: approximate date or week; none was recorded]`, in person, duration and team members present `[FILL]`.
+1. **Who and when:** spoke with the owner, who controls the budget. Date: around 26 Oct 2026 (approximate, from the team's memory; not written down at the time), in person, duration and team members present `[FILL]`.
 2. **Context:** they already pay another agency about ₹8,000 a month to manage their social media, Google reviews, Meta ads and campaigns. Sitare does not cover reviews, ads or campaign management today.
 3. **The ask:** the team asked for **₹999 per month**, recurring. Billing model and inclusions `[FILL]`.
 4. **Their response:** declined to pay for now. Exact words were not kept (paraphrase): they already spend about ₹8,000 a month on an agency that covers more than the product.
