@@ -303,5 +303,5 @@ Responses are `{data}` or `{error}` like the rest of the API. Tokens are never r
 ## Partner usage report (admin only; `USAGE_ADMIN_EMAILS`)
 
 ### `GET /api/usage/export`
-CSV of per-workspace usage, one row per business (same columns as the `/usage` page). Query: `asof=YYYY-MM-DD`, `anon=1`, `all=1`.
+CSV of per-workspace usage, one row per business (same columns as the `/usage` page). Query: `asof=YYYY-MM-DD`, `anon=1`, `noemail=1`, `all=1`.
 Returns `404` unless the signed-in user's email is in `USAGE_ADMIN_EMAILS`, and `503` when no database is configured. Read-only.

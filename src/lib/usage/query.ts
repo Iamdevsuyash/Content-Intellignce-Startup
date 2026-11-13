@@ -7,13 +7,15 @@ export interface UsageQuery {
   asOfText: string;
   /** Replace names and emails with "Partner A, B, ..." for screenshots. */
   anon: boolean;
+  /** Keep names, cities and all figures but drop the owner emails (for screenshots). */
+  noEmail: boolean;
   /** Include the demo workspace and team-owned test workspaces. */
   all: boolean;
 }
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 
-/** Reads `?asof=YYYY-MM-DD&anon=1&all=1`. A bad or future date falls back to now. */
+/** Reads `?asof=YYYY-MM-DD&anon=1&noemail=1&all=1`. A bad or future date falls back to now. */
 export function parseUsageQuery(params: Record<string, string | string[] | undefined>, now: Date = new Date()): UsageQuery {
   const text = first(params.asof).trim();
   let asOf = now;
@@ -21,11 +23,12 @@ export function parseUsageQuery(params: Record<string, string | string[] | undef
     const end = new Date(`${text}T23:59:59+05:30`);
     if (!Number.isNaN(end.getTime()) && end.getTime() < now.getTime()) asOf = end;
   }
-  return { asOf, asOfText: asOf === now ? "" : text, anon: first(params.anon) === "1", all: first(params.all) === "1" };
+  return { asOf, asOfText: asOf === now ? "" : text, anon: first(params.anon) === "1", noEmail: first(params.noemail) === "1", all: first(params.all) === "1" };
 }
 
-/** Partners only unless `all`, then anonymised when asked. */
-export function shapeUsage(report: WorkspaceUsage[], q: Pick<UsageQuery, "anon" | "all">): WorkspaceUsage[] {
+/** Partners only unless `all`, then anonymised (`anon`) or just stripped of owner emails (`noEmail`) when asked. */
+export function shapeUsage(report: WorkspaceUsage[], q: Pick<UsageQuery, "anon" | "all"> & { noEmail?: boolean }): WorkspaceUsage[] {
   const shown = q.all ? report : report.filter((w) => !w.internal);
-  return q.anon ? anonymize(shown) : shown;
+  if (q.anon) return anonymize(shown);
+  return q.noEmail ? shown.map((w) => ({ ...w, ownerEmail: null })) : shown;
 }

@@ -69,6 +69,16 @@ describe("buildUsageReport", () => {
     assert.deepEqual(shapeUsage(report, { anon: false, all: false }).map((w) => w.id), ["p"]);
     assert.equal(shapeUsage(report, { anon: false, all: true }).length, 3);
   });
+
+  it("noEmail drops only the owner email and keeps names and figures; anon still wins", () => {
+    const report = buildUsageReport({ asOf, workspaces: [ws("p", "Umang Derma", "owner@x.in")], rows: [row("p", "post", 0, 2)], activeUsers: {} });
+    const [shown] = shapeUsage(report, { anon: false, all: false, noEmail: true });
+    assert.equal(shown.name, "Umang Derma");
+    assert.equal(shown.ownerEmail, null);
+    assert.deepEqual(shown.weeks, report[0].weeks);
+    assert.equal(shapeUsage(report, { anon: false, all: false })[0].ownerEmail, "owner@x.in");
+    assert.equal(shapeUsage(report, { anon: true, all: false, noEmail: true })[0].name, "Partner A");
+  });
 });
 
 describe("anonymize and CSV", () => {

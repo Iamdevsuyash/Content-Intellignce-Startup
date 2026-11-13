@@ -6,7 +6,7 @@ import { usageCsv } from "@/lib/usage/report";
 
 export const dynamic = "force-dynamic";
 
-/** CSV of the partner usage report (same filters as /usage: ?asof=YYYY-MM-DD&anon=1&all=1). Admin only; 404 for everyone else. */
+/** CSV of the partner usage report (same filters as /usage: ?asof=YYYY-MM-DD&anon=1&noemail=1&all=1). Admin only; 404 for everyone else. */
 export async function GET(req: Request) {
   if (!(await getUsageAdmin())) return NextResponse.json({ error: "Not found" }, { status: 404 });
   const q = parseUsageQuery(Object.fromEntries(new URL(req.url).searchParams));

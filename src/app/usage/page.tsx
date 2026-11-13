@@ -20,6 +20,7 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
   const qs = new URLSearchParams();
   if (q.asOfText) qs.set("asof", q.asOfText);
   if (q.anon) qs.set("anon", "1");
+  if (q.noEmail) qs.set("noemail", "1");
   if (q.all) qs.set("all", "1");
   const link = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(qs);
@@ -46,6 +47,11 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
         <a className="rounded-md border px-3 py-1.5 hover:bg-muted" href={link({ anon: q.anon ? null : "1" })}>
           {q.anon ? "Show names" : "Hide names and emails (for screenshots)"}
         </a>
+        {q.anon ? null : (
+          <a className="rounded-md border px-3 py-1.5 hover:bg-muted" href={link({ noemail: q.noEmail ? null : "1" })}>
+            {q.noEmail ? "Show emails" : "Hide emails only"}
+          </a>
+        )}
         <a className="rounded-md border px-3 py-1.5 hover:bg-muted" href={link({ all: q.all ? null : "1" })}>
           {q.all ? "Partners only" : "Include demo and team accounts"}
         </a>
@@ -54,6 +60,7 @@ export default async function UsagePage({ searchParams }: { searchParams: Promis
         </a>
         <form className="ml-auto flex items-center gap-2" method="get">
           {q.anon ? <input type="hidden" name="anon" value="1" /> : null}
+          {q.noEmail ? <input type="hidden" name="noemail" value="1" /> : null}
           {q.all ? <input type="hidden" name="all" value="1" /> : null}
           <label htmlFor="asof" className="text-muted-foreground">
             As of end of day
