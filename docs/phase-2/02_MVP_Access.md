@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Live link | https://nexoralabs.vercel.app/ (answered HTTP 200 on 13 Nov 2026; the team guide's address returned DEPLOYMENT_NOT_FOUND; `[FILL: confirm this is the production domain]`) |
+| Live link | https://nexoralabs-nexoralabsai.vercel.app/ (confirmed by the team on 13 Nov 2026; the address in the team guide, content-intelligncne-startup.vercel.app, returns DEPLOYMENT_NOT_FOUND, so do not use it) |
 | Test login | `[FILL: email]` / `[FILL: password]`. A dedicated reviewer account, never a partner's login. Must work in a fresh incognito window. |
 | Repository | https://github.com/Iamdevsuyash/Content-Intellignce-Startup.git, read access for the faculty mentor `[FILL: confirm]` |
 | Kept running until | 31 March 2027 (product, test login, and the provider keys and quotas behind them) |
