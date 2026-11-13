@@ -27,7 +27,7 @@ follow-up is a lost patient. `[FILL: one number from a partner, e.g. posts per w
 | Versions and regeneration | Change the words, pick another photo, or redraw, without losing the earlier version | `[FILL]` | Live | `[FILL]` |
 | Quality check | Checks copy, spelling, readability, call to action and pictures; sends failures back to the stage at fault | `[FILL]` | Live | `[FILL]` |
 | Clinic advertising-rule warnings | Flags risky wording (NMC 2026 notice) and adds a doctor facts strip | `[FILL]` | Partial (a warning heuristic, misses wording, not legal advice) | `[FILL]` |
-| Create Post (short video) | 15 to 30 s vertical video with motion, text, subtitles, closing brand card, voiceover | `[FILL]` | Not working on the `main` deployment until PR #22 (ffmpeg and render worker) merges; then Partial (Vercel timing not verified; narration limited per day) | `[FILL]` |
+| Create Post (short video) | 15 to 30 s vertical video with motion, text, subtitles, closing brand card, voiceover | `[FILL]` | Partial (renders via Shotstack or a host ffmpeg; Vercel timing not verified; narration limited per day; `[FILL: confirm on the live site]`) | `[FILL]` |
 | Video Studio | Cut and trim the owner's own footage, add hook and follow-up cards, export MP4 | `[FILL]` | Partial (preview is silent and approximates transitions) | `[FILL]` |
 | Customer Follow-ups (assisted) | Daily list of who to message (reminder, follow-up, check-in), message in English or Hindi, opens WhatsApp prefilled | `[FILL]` | Partial (the owner taps send; the API path has never run live) | `[FILL]` |
 | WhatsApp Campaigns | Bulk, consent-gated sends through the Meta Cloud API | None | Partial (only run against an offline mock; never live Meta) | `[FILL]` |
@@ -37,7 +37,7 @@ follow-up is a lost patient. `[FILL: one number from a partner, e.g. posts per w
 ## 3. Architecture
 
 - **Stack:** Next.js 16 (App Router), TypeScript, Tailwind and shadcn/ui, Prisma on PostgreSQL, Zod validation.
-- **Hosting:** Vercel (`[FILL: plan]`); Vercel Cron for the trend fetcher; video rendering by ffmpeg: **as of 13 Nov 2026 `main` has no ffmpeg at all** (the bundled `ffmpeg-static` build and the Cloud Run render worker are on PR #22, not merged), so the deployed site cannot render a video until that merges and, if the worker is used, `RENDER_WORKER_URL` and `RENDER_WORKER_TOKEN` are set on Vercel. Check `/api/video/status` on the live site before the demo.
+- **Hosting:** Vercel (`[FILL: plan]`); Vercel Cron for the trend fetcher; video rendering: `main` has no bundled ffmpeg (the `ffmpeg-static` build and the Cloud Run worker are on PR #22, not merged), so on Vercel it renders through Shotstack when `SHOTSTACK_API_KEY` is set (`SHOTSTACK_ENV=stage` is a watermarked sandbox, `v1` is billed) or an ffmpeg found on the host. `[FILL: which one the live site uses; sign in and open /api/video/status]`.
 - **Database and storage:** Supabase PostgreSQL with row-level security per workspace; Supabase Storage for private brand assets and renders.
 - **Auth:** Supabase email and password; workspaces with Owner, Member and Viewer roles.
 - **AI:** the browser never calls a provider. Browser, then the Sitare API, then the generation orchestrator, then a provider-agnostic layer (LLM: Claude, OpenAI, Gemini; pictures: Cloudflare FLUX or Gemini; speech: Gemini TTS) with key rotation and a model chain.

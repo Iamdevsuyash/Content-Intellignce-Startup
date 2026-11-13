@@ -49,7 +49,7 @@ Note on slides: the brief says "no slides" for the product demo. A diagram (B3) 
 - Frontend and backend: Next.js (App Router) and TypeScript; the browser never calls an AI provider. It calls our API routes.
 - Flow: Browser, our API, the generation orchestrator (stages: script, storyboard, picture choice, image generation, composition, quality check), then the AI abstraction layer, then a provider.
 - Database and storage: PostgreSQL on Supabase with row-level security per workspace; brand assets in private Supabase Storage. Auth is Supabase email and password.
-- Hosting: `[FILL: Vercel (Hobby/Pro)]`, a Vercel cron for local trends, video rendering with ffmpeg: `main` has none as of 13 Nov (PR #22 adds the bundled build and the Cloud Run worker); do not show **Make video** until `/api/video/status` on the live site says a renderer is available.
+- Hosting: `[FILL: Vercel (Hobby/Pro)]`, a Vercel cron for local trends, video rendering through Shotstack or a host ffmpeg `[FILL: which; check /api/video/status while signed in]`; PR #22 (bundled ffmpeg, Cloud Run worker) is not merged.
 - Outside services: `[FILL: confirm the live ones]` Gemini and Cloudflare FLUX for text and pictures, Gemini TTS for voiceover, Google Trends RSS, GDELT and Calendarific for trends.
 - Where AI is used: idea matching to the business, script and storyboard, picture generation, quality review (copy and vision), and the voiceover. Provider-agnostic: Claude, OpenAI and Gemini are swappable.
 
