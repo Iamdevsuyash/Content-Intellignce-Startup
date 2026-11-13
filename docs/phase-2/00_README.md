@@ -12,7 +12,7 @@ Source brief: `Phase 2 Deliverables_ MVP and Design Partners.md` in the repo roo
 |---|---|
 | Product | NexoraLabsAI (internal name Sitare): AI content creation and follow-ups for small and local businesses; first segment skin clinics and optical shops in Lucknow |
 | Team | Debangsu (A1, B1), Suyash (A2, B2), Chiranjeet (A3), Ompal (B3, B4). `[FILL: one line each on role]` |
-| Live link | https://nexoralabs-nexoralabsai.vercel.app/ (confirmed by the team on 13 Nov 2026; the address in the team guide, content-intelligncne-startup.vercel.app, returns DEPLOYMENT_NOT_FOUND, so do not use it) |
+| Live link | https://content-intellignce-startup.vercel.app/ (opens for anyone without a Vercel login: checked 13 Nov 2026; do not use `nexoralabs-nexoralabsai.vercel.app`, which redirects visitors to a Vercel sign-in, nor the team guide's spelling `content-intelligncne-startup`, which does not exist) |
 | Repo | https://github.com/Iamdevsuyash/Content-Intellignce-Startup.git (faculty mentor needs read access: `[FILL: confirm done]`) |
 | Source for the video plan | `NexoraLabsAI_Demo_Video_Team_Guide.pdf` (repo root, 10 Nov 2026) |
 
