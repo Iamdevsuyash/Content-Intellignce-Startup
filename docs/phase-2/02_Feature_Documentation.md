@@ -27,7 +27,7 @@ follow-up is a lost patient. The evidence so far: Umang Derma's workspace holds 
 | Versions and regeneration | Change the words, pick another photo, or redraw, without losing the earlier version | Umang Derma: 5 new versions (12 Nov count) | Live | No request logged |
 | Quality check | Checks copy, spelling, readability, call to action and pictures; sends failures back to the stage at fault | Runs automatically on every post, so on Umang Derma's 12 | Live | No request logged |
 | Clinic advertising-rule warnings | Flags risky wording (NMC 2026 notice) and adds a doctor facts strip | Applies automatically to clinic workspaces such as Umang Derma; not tracked whether the owner read them | Partial (a warning heuristic, misses wording, not legal advice) | No request logged |
-| Create Post (short video) | 15 to 30 s vertical video with motion, text, subtitles, closing brand card, voiceover | Not tracked (videos are not counted in `/usage`; confirm with the team) | Partial (renders via Shotstack or a host ffmpeg; Vercel timing not verified; narration limited per day; `[FILL: confirm on the live site]`) | No request logged |
+| Create Post (short video) | 15 to 30 s vertical video with motion, text, subtitles, closing brand card, voiceover | Not tracked (videos are not counted in `/usage`; confirm with the team) | Partial (renders through Shotstack; Vercel timing not verified; narration limited per day; watermarked if `SHOTSTACK_ENV` is `stage`) | No request logged |
 | Video Studio | Cut and trim the owner's own footage, add hook and follow-up cards, export MP4 | Not tracked (confirm with the team) | Partial (preview is silent and approximates transitions) | Umang Derma (20 Oct) wants to record her own face from our script, which is the own-footage path; partly covered |
 | Customer Follow-ups (assisted) | Daily list of who to message (reminder, follow-up, check-in), message in English or Hindi, opens WhatsApp prefilled | Umang Derma: 2 contacts, 8 follow-ups opened (12 Nov count; the owner opening the WhatsApp link, not confirmed delivery) | Partial (the owner taps send; the API path has never run live) | No request logged |
 | WhatsApp Campaigns | Bulk, consent-gated sends through the Meta Cloud API | None | Partial (only run against an offline mock; never live Meta) | No request logged |
@@ -37,11 +37,11 @@ follow-up is a lost patient. The evidence so far: Umang Derma's workspace holds 
 ## 3. Architecture
 
 - **Stack:** Next.js 16 (App Router), TypeScript, Tailwind and shadcn/ui, Prisma on PostgreSQL, Zod validation.
-- **Hosting:** Vercel (`[FILL: plan]`); Vercel Cron for the trend fetcher; video rendering: `main` has no bundled ffmpeg (the `ffmpeg-static` build and the Cloud Run worker are on PR #22, not merged), so on Vercel it renders through Shotstack when `SHOTSTACK_API_KEY` is set (`SHOTSTACK_ENV=stage` is a watermarked sandbox, `v1` is billed) or an ffmpeg found on the host. `[FILL: which one the live site uses; sign in and open /api/video/status]`.
+- **Hosting:** Vercel Hobby plan (team, 13 Nov 2026); Vercel Cron for the trend fetcher. **Video rendering: Shotstack.** The Vercel Production environment has `SHOTSTACK_API_KEY` and `SHOTSTACK_ENV` set and no `VIDEO_RENDERER` or render-worker variable, and `main` has no bundled ffmpeg (that and the Cloud Run worker are on PR #22, not merged), so the automatic choice is Shotstack. Whether `SHOTSTACK_ENV` is `stage` (free, watermarked) or `v1` (billed) is hidden as a secret: `[FILL: sign in and open /api/video/status; the reason reads "Shotstack (stage)" or "Shotstack (v1)"]`.
 - **Database and storage:** Supabase PostgreSQL with row-level security per workspace; Supabase Storage for private brand assets and renders.
 - **Auth:** Supabase email and password; workspaces with Owner, Member and Viewer roles.
 - **AI:** the browser never calls a provider. Browser, then the Sitare API, then the generation orchestrator, then a provider-agnostic layer (LLM: Claude, OpenAI, Gemini; pictures: Cloudflare FLUX or Gemini; speech: Gemini TTS) with key rotation and a model chain.
-- **Outside services:** Google Trends RSS, GDELT, Calendarific (trends); Gemini or Claude for scripts, ideas and quality review, Cloudflare FLUX for images, Gemini text-to-speech for voiceover, a vision model for picture checks (per the team guide; `[FILL: confirm which keys are set in Vercel]`); wa.me links for follow-ups.
+- **Outside services:** Google Trends RSS and GDELT (no key), Calendarific (`CALENDARIFIC_API_KEY` set), Cloudflare (`CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` set, for FLUX pictures), Gemini (`GEMINI_API_KEY` set; also text-to-speech), a general model key (`AI_API_KEY`, `AI_PROVIDER`, `AI_MODEL` set; the provider and model values are hidden in the Vercel screen: `[FILL: provider and model]`), Shotstack (video); wa.me links for follow-ups. Key names confirmed from the Vercel environment screen on 13 Nov 2026.
 - Diagram: see the request-flow diagram in `docs/reference/ARCHITECTURE.md`.
 
 ## 4. Known limitations
@@ -49,7 +49,7 @@ follow-up is a lost patient. The evidence so far: Umang Derma's workspace holds 
 From `docs/reference/LIMITATIONS.md` (keep this list honest and short for the reviewer):
 
 - Free-tier AI quotas cap daily posts, videos and narration; steady use needs a paid key.
-- Videos take about 1 to 3 minutes and need a server renderer; bundled ffmpeg on Vercel Hobby has not been timed on a real deployment.
+- Videos take about 1 to 3 minutes and need a server renderer; videos render on Shotstack from Vercel Hobby, whose function time limit has not been timed against a full render on the live site.
 - No job queue: a stalled generation is marked failed after 10 minutes.
 - WhatsApp Campaigns and API-sent Follow-ups have not run against a live WhatsApp Business account.
 - Publishing and performance read-back are built but off and unproven live.
