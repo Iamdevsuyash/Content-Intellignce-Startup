@@ -37,7 +37,7 @@ follow-up is a lost patient. The evidence so far: Umang Derma's workspace holds 
 ## 3. Architecture
 
 - **Stack:** Next.js 16 (App Router), TypeScript, Tailwind and shadcn/ui, Prisma on PostgreSQL, Zod validation.
-- **Hosting:** Vercel Hobby plan (team, 13 Nov 2026); Vercel Cron for the trend fetcher. **Video rendering: Shotstack.** The Vercel Production environment has `SHOTSTACK_API_KEY` and `SHOTSTACK_ENV` set and no `VIDEO_RENDERER` or render-worker variable, and `main` has no bundled ffmpeg (that and the Cloud Run worker are on PR #22, not merged), so the automatic choice is Shotstack. Whether `SHOTSTACK_ENV` is `stage` (free, watermarked) or `v1` (billed) is hidden as a secret: `[FILL: check in the Shotstack dashboard whether renders appear under the sandbox or the production environment, or look for a watermark on a finished video]`.
+- **Hosting:** Vercel Hobby plan (team, 13 Nov 2026); Vercel Cron for the trend fetcher. **Video rendering: Shotstack.** The Vercel Production environment has `SHOTSTACK_API_KEY` and `SHOTSTACK_ENV` set and no `VIDEO_RENDERER` or render-worker variable, and `main` has no bundled ffmpeg (that and the Cloud Run worker are on PR #22, not merged), so the automatic choice is Shotstack. Whether `SHOTSTACK_ENV` is `stage` (free, watermarked) or `v1` (billed) is hidden as a secret: The team has seen the Shotstack watermark on some videos (13 Nov 2026), which is what the sandbox (`stage`) mode does, so treat video output as watermarked until the key is switched to production mode..
 - **Database and storage:** Supabase PostgreSQL with row-level security per workspace; Supabase Storage for private brand assets and renders.
 - **Auth:** Supabase email and password; workspaces with Owner, Member and Viewer roles.
 - **AI:** the browser never calls a provider. Browser, then the Sitare API, then the generation orchestrator, then a provider-agnostic layer (LLM: Claude, OpenAI, Gemini; pictures: Cloudflare FLUX or Gemini; speech: Gemini TTS) with key rotation and a model chain.
@@ -49,6 +49,7 @@ follow-up is a lost patient. The evidence so far: Umang Derma's workspace holds 
 From `docs/reference/LIMITATIONS.md` (keep this list honest and short for the reviewer):
 
 - Free-tier AI quotas cap daily posts, videos and narration; steady use needs a paid key.
+- Videos can carry a Shotstack watermark (sandbox mode, seen on some videos); removing it means a production key, billed per rendered minute.
 - Videos take about 1 to 3 minutes and need a server renderer; videos render on Shotstack from Vercel Hobby, whose function time limit has not been timed against a full render on the live site.
 - No job queue: a stalled generation is marked failed after 10 minutes.
 - WhatsApp Campaigns and API-sent Follow-ups have not run against a live WhatsApp Business account.

@@ -1,8 +1,8 @@
 # Feedback log: how to keep it, and a capture form
 
 The graded artefact is a **Google Sheet** with the columns below, newest entry first. Import
-[04_Feedback_Log.csv](04_Feedback_Log.csv) (File, Import, Replace spreadsheet). It is intentionally empty:
-every row must be a real partner statement. Needs 2+ entries per partner, evidence on every Shipped row.
+[04_Feedback_Log.csv](04_Feedback_Log.csv) (File, Import, Replace spreadsheet). It already holds the
+five rows the team could document (Umang Derma three, Eye One Optician two); every row must be a real partner statement. Needs 2+ entries per partner, evidence on every Shipped row.
 
 | Column | Rule |
 |---|---|
