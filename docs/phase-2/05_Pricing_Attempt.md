@@ -40,9 +40,9 @@ to a price and a start date, collected by hand (UPI or invoice). Say this honest
 
 ### Eye1Opticians (Jay Tiwari, owner per the partner table)
 
-1. **Who and when:** spoke with the owner, who controls the budget. Date: around 26 Oct 2026 (approximate, from the team's memory; not written down at the time), in person, duration and team members present `[FILL]`.
+1. **Who and when:** spoke with the owner, who controls the budget. Date: around 26 Oct 2026 (approximate, from the team's memory; not written down at the time), in person, duration `[FILL]`; all four team members were present.
 2. **Context:** the team showed the owner how to use the platform and what else it does. Since then they have not been able to use it consistently over time. Hours saved and posts per week: `[FILL: numbers, or "not measured"]`.
-3. **The ask:** **₹999 per month**, recurring. Billing model `[FILL: monthly; collected how: UPI or invoice]`, inclusions `[FILL: monthly cap on posts and videos]`, how the number was derived `[FILL: from the repo's Starter list price of ₹999, or from their numbers]`.
+3. **The ask:** **₹999 per month**, recurring. Billing is not set up yet (nothing has been invoiced or paid) `[FILL: how and from what date it will be collected: UPI or invoice]`; inclusions `[FILL: monthly cap on posts and videos]`, how the number was derived `[FILL: from the repo's Starter list price of ₹999, or from their numbers]`.
 4. **Their response:** agreed to pay ₹999 a month and to keep using the app to generate their content. Exact words were not kept (paraphrase).
 5. **Objections:** none reported by the team. They could not use it consistently so far, and agreed to continue into next month. `[FILL: the reason they could not use it consistently, if known]`
 6. **Outcome and next step:** they agreed to continue into next month and said they will pay for next month. No money has been collected yet `[FILL: confirm]`. Start or payment date `[FILL]`. There is no payment integration in the product, so this is an agreement collected by hand.
@@ -51,9 +51,9 @@ to a price and a start date, collected by hand (UPI or invoice). Say this honest
 
 ### Umang Derma (Shipra Agrawal, owner per the partner table)
 
-1. **Who and when:** spoke with the owner, who controls the budget. Date: around 26 Oct 2026 (approximate, from the team's memory; not written down at the time), in person, duration and team members present `[FILL]`.
+1. **Who and when:** spoke with the owner, who controls the budget. Date: around 26 Oct 2026 (approximate, from the team's memory; not written down at the time), in person, duration `[FILL]`; all four team members were present.
 2. **Context:** they already pay another agency about ₹8,000 a month to manage their social media, Google reviews, Meta ads and campaigns. Sitare does not cover reviews, ads or campaign management today.
-3. **The ask:** the team asked for **₹999 per month**, recurring. Billing model and inclusions `[FILL]`.
+3. **The ask:** the team asked for **₹999 per month**, recurring. Billing is not set up; inclusions `[FILL]`.
 4. **Their response:** declined to pay for now. Exact words were not kept (paraphrase): they already spend about ₹8,000 a month on an agency that covers more than the product.
 5. **Objections:** below.
 6. **Outcome and next step:** no payment for now. They agreed to review the content Sitare generates, but will not use the product themselves; they want the team to create the content for them. Next step with a date: `[FILL]`.
@@ -64,6 +64,18 @@ to a price and a start date, collected by hand (UPI or invoice). Say this honest
 |---|---|---|---|
 | Already pays an agency about ₹8,000 a month for social media, Google reviews, Meta ads and campaigns | `[FILL]` | No, not for now | The product covers only part of the agency's scope; they will not pay for a partial replacement, and ₹999 is not the barrier |
 | Does not want to use the product herself; wants the team to create the content | `[FILL]` | Open | Wants a service, not a tool; the team currently creates content for her account on her behalf |
+
+### Follow-up messages (send, then record the date and keep a screenshot as evidence)
+
+Eye1Opticians:
+
+> Hello, thank you for meeting us around 26 October. To confirm what we discussed: Sitare at Rs 999 per month, and you will pay for next month. Please reply "confirmed" if this is correct. Thank you.
+
+Umang Derma:
+
+> Hello, thank you for meeting us around 26 October. To confirm: we offered Sitare at Rs 999 per month; you will not take it for now because the agency covers your social media, Google reviews and ads, but you are happy for us to create content and share it for your review. Please reply to confirm or correct. Thank you.
+
+Sent on: `[FILL: date, and who sent it]`. Reply from each owner: `[FILL: attach screenshot with the number visible]`.
 
 ## Likely objections to prepare for (hypotheses, not findings)
 
