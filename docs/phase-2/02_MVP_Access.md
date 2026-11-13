@@ -30,4 +30,5 @@ They used it for a good while, making posts and videos. Their review: post and v
 generation takes time, but being able to edit or regenerate just one part of a video is a strength. They hope image quality improves with paid
 models instead of the free ones, and would like more formats: reels whose scenes are created with AI, and carousel posts. No bugs were reported in
 the review we received. Whether they finished each of the three tasks alone, and where they hesitated, `[FILL: not recorded]`.
+The reviewer test login above is a different, dedicated account, not the workspace the tester used; the team has also run the three tasks on the reviewer account itself on `[FILL: date]`.
 Expected times and results above are drawn from `docs/guides/USER_GUIDE.md`; confirm them against the deployed build.
