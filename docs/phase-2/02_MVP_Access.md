@@ -1,0 +1,28 @@
+# MVP access
+
+| | |
+|---|---|
+| Live link | https://content-intelligncne-startup.vercel.app/ (spelling as in the team guide; confirm it opens) |
+| Test login | `[FILL: email]` / `[FILL: password]`. A dedicated reviewer account, never a partner's login. Must work in a fresh incognito window. |
+| Repository | https://github.com/Iamdevsuyash/Content-Intellignce-Startup.git, read access for the faculty mentor `[FILL: confirm]` |
+| Kept running until | 31 March 2027 (product, test login, and the provider keys and quotas behind them) |
+
+The test account should look like a real partner's: a completed business profile (name, city, services, tone,
+colours, logo), a few uploaded brand photos, and at least one finished post and video in "Your posts". Build it by
+signing up normally on the deployed product and generating real content, not by writing rows into the database.
+Note: the public **Try Demo** workspace is read-only and cannot generate, so it is not a substitute.
+
+## "Try this": three tasks, under 10 minutes
+
+| # | Task | Expected result |
+|---|---|---|
+| 1 | Sign in, open **Content Ideas**, choose one idea and tap **Make post**. Wait for it to finish. | A branded 1080x1350 image post with the business's logo, colours and contact strip, plus a quality-check result. It appears under "Your posts". |
+| 2 | On that post, change one line of the caption or text and regenerate. | A new version of the post with the edit. The original version is still there; the picture was not redrawn when only the words changed. |
+| 3 | Open **Customer Follow-ups** (`/retention`), add a patient with a name, a WhatsApp number and a follow-up date of today, then open the **Today** tab and tap **Open in WhatsApp**. | The patient is listed under Today as a follow-up; the message opens in WhatsApp (wa.me link) prefilled in English or Hindi and can be edited first. Nothing is sent automatically, and the patient leaves the list for a few days afterwards. |
+
+Optional fourth task if the video renderer is enabled on the deployment: from an idea choose **Make video**.
+Expected: a 15 to 30 s vertical video with subtitles and a closing brand card (about 1 to 3 minutes; the
+voiceover may be unavailable once the day's free quota is used).
+
+`[FILL: have someone outside the team run this and note the date, the person, and anything that confused them.]`
+Expected times and results above are drawn from `docs/guides/USER_GUIDE.md`; confirm them against the deployed build.
