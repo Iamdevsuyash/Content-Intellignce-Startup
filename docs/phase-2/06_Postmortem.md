@@ -30,8 +30,20 @@ Two conversations, two different answers (reported by the team, 13 Nov 2026):
 - **Eye1Opticians agreed to pay ₹999 a month** for next month and to keep using the app to generate their own content, but they had not been able to use it consistently over time. No money has been collected yet `[FILL: confirm]`.
 - **Umang Derma declined ₹999 a month for now.** They already pay another agency about ₹8,000 a month to run their social media, Google reviews, Meta ads and campaigns, which the product does not cover. They will review content the product generates but do not want to operate it; they want the team to create the content for them.
 
-What it teaches: a small shop agrees to pay but has not made it a habit (the risk is consistent use, not price); a clinic with an agency wants a managed service and compares us with the agency's whole scope, not with a posting tool. `[FILL: what surprised you, the objection you were least ready for, how price or pitch changes, (exact partner quotes were not kept, so use paraphrases and say so).]`
+What it teaches: a small shop agrees to pay but has not made it a habit (the risk is consistent use, not price); a clinic with an agency wants a managed service and compares us with the agency's whole scope, not with a posting tool.
+
+How the price and pitch change: ₹999 was not the barrier for either owner (Eye1 accepted it; Umang Derma's agency costs about eight times as much). Scope and habit were. Pitch changes from "a tool that makes your posts" to "content made for you, reviewed by you" for clinics that already outsource, and to a weekly routine with a check-in for shops that do it themselves. Exact quotes were not kept (offline visits), so these are paraphrases. `[FILL: one line on what surprised the team, and the objection you were least ready for.]`
 
 ## 3. Biggest obstacle to conversion from here
 
-Proposed, for the team to confirm: **partners like it but do not depend on it** (Umang Derma will look at what we make but will not operate the product, and keeps its agency). A second candidate is that the buyer wants a service, not a tool. `[FILL: your choice, and what you will do in November and December, with dates: for example, whether to offer a done-for-you plan, how to get Eye1Opticians to use it weekly, and what to build to cover reviews or ads.]`
+**Partners like it but do not depend on it.** Umang Derma will review what we make but will not operate the product and keeps its ₹8,000 agency; Eye1Opticians will pay but has not made it a habit. A paying customer who does not use it will not renew.
+
+Plan (proposed dates; the team confirms before submitting):
+
+| By | What | Measure |
+|---|---|---|
+| 15 Nov | Send the written confirmations to both owners and keep the replies | Two WhatsApp replies on file |
+| 20 Nov | Ask Eye1Opticians what stopped them using it; collect their first ₹999 by UPI or invoice; start a weekly 15-minute check-in | Payment received; reason noted |
+| 30 Nov | Offer Umang Derma a two-week trial: we make three posts a week and she approves them; she is not asked to pay during the trial | Posts approved or rejected, with her reasons |
+| 15 Dec | Review. Eye1: posts made in at least 3 of 4 weeks, second month paid. Umang: decide a done-for-you price or stop | Counts from `/usage`; the price decision written down |
+| 31 Dec | Decide whether to build Google review replies (the cheapest piece of the agency's scope to cover). Ads and campaigns stay out | A yes or no with the reason |

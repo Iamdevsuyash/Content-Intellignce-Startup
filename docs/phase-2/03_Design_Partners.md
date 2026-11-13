@@ -87,3 +87,27 @@ The usage page has been checked only against a throwaway local database with mad
 - [ ] Partner A: `/usage` CSV row and screenshot (names blurred), Supabase "Last sign in" screenshot
 - [ ] Partner B: the same
 - [ ] Partner C: the same
+
+## Usage evidence note (submit this page with the exports)
+
+Written plainly so a reviewer is not surprised. Counts are rows our database holds, read-only, on 12 Nov 2026 (refresh
+from `/usage?noemail=1` and re-date this note on the day you submit). Active here means the business created something.
+
+**Umang Derma (Partner A).** The clinic's workspace was created on 12 Oct 2026. It holds 12 posts, 5 new versions, 3 uploaded
+photos, 2 follow-up contacts and 8 follow-ups opened; its last recorded activity was 26 Oct 2026. **The account is team-operated:**
+a member of our team created the posts and ran the account on the clinic's behalf, with the clinic's permission. The clinic
+shared no login or data, and its own staff did not create this content. The owner reviews what we make and has not used the
+product herself. This is evidence that the product produces usable work for a clinic, not that the clinic's staff use it.
+
+**Eye1Opticians (Partner B).** Our database showed no Eye1 workspace on 12 Nov; a workspace named Eye1OpticiansPLUS was created on 13 Nov 2026.
+The owner has been shown the product, has not yet used it consistently over time, and agreed to continue next month at
+₹999 a month. Usage by week is `[FILL: from /usage on the day you submit]`; if it is zero, say so.
+
+**One Optics (Partner C).** No workspace and no usage `[FILL: update if this changes]`.
+
+**What this does not show.** Three independent partners each active in 2 of the last 3 weeks. If `/usage` does not show that
+on the day you submit, state which requirement is not met and why, and do not count accounts that have not been used.
+
+**Where the evidence is.** The `/usage` CSV and screenshots (names kept, emails hidden with `?noemail=1`), the Supabase Users
+screenshot for creation dates (email and display name blurred), and the partner confirmations. The pricing conversations
+with both owners were offline around 26 Oct 2026 and can be confirmed by phone.
