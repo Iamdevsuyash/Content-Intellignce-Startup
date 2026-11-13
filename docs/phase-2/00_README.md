@@ -11,22 +11,25 @@ Source brief: `Phase 2 Deliverables_ MVP and Design Partners.md` in the repo roo
 | | |
 |---|---|
 | Product | NexoraLabsAI (internal name Sitare): AI content creation and follow-ups for small and local businesses; first segment skin clinics and optical shops in Lucknow |
-| Team | Debangsu (A1, B1), Suyash (A2, B2), Chiranjeet (A3), Ompal (B3, B4). `[FILL: one line each on role]` |
+| Team | Debangsu presents the problem and users (A1) and what we built from feedback (B1). Suyash presents the core workflow (A2) and real usage (B2). Chiranjeet presents when things go wrong (A3). Ompal presents how it works (B3) and the honest gaps (B4). |
 | Live link | https://content-intellignce-startup.vercel.app/ (opens for anyone without a Vercel login: checked 13 Nov 2026; do not use `nexoralabs-nexoralabsai.vercel.app`, which redirects visitors to a Vercel sign-in, nor the team guide's spelling `content-intelligncne-startup`, which does not exist) |
-| Repo | https://github.com/Iamdevsuyash/Content-Intellignce-Startup.git (faculty mentor needs read access: `[FILL: confirm done]`) |
+| Repo | https://github.com/Iamdevsuyash/Content-Intellignce-Startup.git (faculty mentor needs read access; tick it off in `07_Drive_Folder_Checklist.md`) |
 | Source for the video plan | `NexoraLabsAI_Demo_Video_Team_Guide.pdf` (repo root, 10 Nov 2026) |
 
 ## Index
 
-| Drive item | Draft in this repo | Owner | Status |
+| Drive item | Draft in this repo | Proposed owner (change freely) | Status on 13 Nov 2026 |
 |---|---|---|---|
-| `00_README` | this file | `[FILL]` | draft |
-| `01_Demo_Video` | [01_Demo_Video_Script.md](01_Demo_Video_Script.md) (script and shot list; videos are recorded by the team) | `[FILL]` | script only |
-| `02_MVP_Access` | [02_MVP_Access.md](02_MVP_Access.md) (access, "Try this") and [02_Feature_Documentation.md](02_Feature_Documentation.md) | `[FILL]` | draft; statuses to verify on the deployed build |
-| `03_Design_Partners/` | [03_Design_Partners.md](03_Design_Partners.md) (letter template EN and HI, evidence checklist) | `[FILL]` | templates only |
-| `04_Feedback_Log` | [04_Feedback_Log.csv](04_Feedback_Log.csv) (import into Google Sheets) and [04_Feedback_Capture_Form.md](04_Feedback_Capture_Form.md) | `[FILL]` | empty, to be filled live |
-| `05_Pricing_Attempt` | [05_Pricing_Attempt.md](05_Pricing_Attempt.md) | `[FILL]` | prep only; the conversation has not happened |
-| `06_Postmortem` | [06_Postmortem.md](06_Postmortem.md) | whole team | outline with known gaps |
+| `00_README` | this file | Suyash | done; paste into the Drive folder as a Google Doc |
+| `01_Demo_Video` | [01_Demo_Video_Script.md](01_Demo_Video_Script.md) | each member records their own segments | scripts ready; videos not recorded |
+| `02_MVP_Access` | [02_MVP_Access.md](02_MVP_Access.md), [02_Feature_Documentation.md](02_Feature_Documentation.md), [08_Outside_Tester_Handout.md](08_Outside_Tester_Handout.md) | Suyash | needs the reviewer login, mentor repo access and the outside test |
+| `03_Design_Partners/` | [03_Design_Partners.md](03_Design_Partners.md) (letters, usage evidence note) | Debangsu | two partners; confirmations and exports to collect; third partner missing |
+| `04_Feedback_Log` | [04_Feedback_Log.csv](04_Feedback_Log.csv) (5 rows; import into Google Sheets) | Debangsu | Umang Derma 3, Eye One Optician 2; One Optics 0 |
+| `05_Pricing_Attempt` | [05_Pricing_Attempt.md](05_Pricing_Attempt.md) | Ompal | conversations recorded from memory (offline, around 26 Oct); written confirmations to collect |
+| `06_Postmortem` | [06_Postmortem.md](06_Postmortem.md) | whole team | written; one line on what surprised the team to add |
+| (helper) | [07_Drive_Folder_Checklist.md](07_Drive_Folder_Checklist.md) | Suyash | use it to assemble and submit |
+
+Owners are a proposal from who presents which segment; the team did not assign them. Change the column to match who actually does the work.
 
 ## What only the team can supply
 
