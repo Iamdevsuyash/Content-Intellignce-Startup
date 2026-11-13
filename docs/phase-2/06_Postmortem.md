@@ -25,8 +25,13 @@ Requests from the feedback log (partner names to be filled from the log; the dat
 
 ## 2. What did you learn from the pricing conversation?
 
-`[FILL after the meeting: what surprised you, the objection you were least ready for, how the price or pitch will change. Quote the partner.]`
+Two conversations, two different answers (reported by the team, 13 Nov 2026):
+
+- **Eye1Opticians agreed to pay ₹999 a month** and to use the app to generate their own content, after the team showed them how to use it. Payment is not yet collected `[FILL: confirm]`; start date `[FILL]`.
+- **Umang Derma declined to pay for now.** They already pay another agency to run their social media, Google reviews, Meta ads and campaigns, which the product does not cover. They will review content the product generates but do not want to operate it; they want the team to create the content for them.
+
+What it teaches: a small shop with no existing provider buys the tool; a clinic with an agency wants a managed service and compares us with the agency's whole scope, not with a posting tool. `[FILL: what surprised you, the objection you were least ready for, how price or pitch changes, and a quote from each partner.]`
 
 ## 3. Biggest obstacle to conversion from here
 
-`[FILL: pick one (user is not the decision-maker, partners like it but do not depend on it, price expectation far below ours) and state what you will do in November and December, with dates.]`
+Proposed, for the team to confirm: **partners like it but do not depend on it** (Umang Derma will look at what we make but will not operate the product, and keeps its agency). A second candidate is that the buyer wants a service, not a tool. `[FILL: your choice, and what you will do in November and December, with dates: for example, whether to offer a done-for-you plan, how to get Eye1Opticians to use it weekly, and what to build to cover reviews or ads.]`
