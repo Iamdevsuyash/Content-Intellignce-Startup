@@ -24,5 +24,10 @@ Optional fourth task if the video renderer is enabled on the deployment: from an
 Expected: a 15 to 30 s vertical video with subtitles and a closing brand card (about 1 to 3 minutes; the
 voiceover may be unavailable once the day's free quota is used).
 
-`[FILL: have someone outside the team run this and note the date, the person, and anything that confused them.]`
+**Outside test (summary of the tester's review as relayed by the team; not a transcript).** Tested by a friend of the team who is not on it and has no
+role in the product, on the team-owned test workspace "Umang Dental Clinlic", which is a fake business and not a design partner. Date `[FILL]`.
+They used it for a good while, making posts and videos. Their review: post and video generation is good, with appropriate captions and hashtags;
+generation takes time, but being able to edit or regenerate just one part of a video is a strength. They hope image quality improves with paid
+models instead of the free ones, and would like more formats: reels whose scenes are created with AI, and carousel posts. No bugs were reported in
+the review we received. Whether they finished each of the three tasks alone, and where they hesitated, `[FILL: not recorded]`.
 Expected times and results above are drawn from `docs/guides/USER_GUIDE.md`; confirm them against the deployed build.

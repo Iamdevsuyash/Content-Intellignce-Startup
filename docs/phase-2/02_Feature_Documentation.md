@@ -56,4 +56,6 @@ From `docs/reference/LIMITATIONS.md` (keep this list honest and short for the re
 - Publishing and performance read-back are built but off and unproven live.
 - Hindi interface text and Hindi on posts need native-speaker review; part of Settings is English only.
 - No payments, so pricing is list prices only.
-- `[FILL: bugs found by the outside tester]`
+- Picture quality is limited by the free image models in use; an outside tester hopes paid models will improve it.
+- **Formats:** "Make post" produces one image, not a multi-slide carousel (carousel exists as an idea format only), and videos are built from pictures with motion, text and voiceover, not from AI-generated video scenes. An outside tester asked for both.
+- Bugs from the outside test: none reported in the review the team received (a friend, 13 Nov 2026 or earlier; see `02_MVP_Access.md`).

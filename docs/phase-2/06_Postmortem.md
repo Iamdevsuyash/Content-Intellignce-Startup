@@ -21,6 +21,8 @@ Requests from the feedback log (partner names to be filled from the log; the dat
 - 20 Oct, Umang Derma (Shipra Agrawal, owner): a side-by-side preview while a generation runs, because the wait loses their attention. In progress.
 - 23 Oct, Eye One Optician (Jay Tiwari, owner): trends in Hinglish, not English. Shipped 12 Nov 2026 (PR #28).
 
+From an outside tester (a friend of the team, not a design partner, so not in the partner feedback log): reels whose scenes are created with AI, carousel posts, and better pictures than the free image models give. Not built: videos are made from pictures with motion, text and voiceover, "Make post" produces a single image, and pictures use free-tier models. Generation takes time; the tester liked that a single part of a video can be edited or regenerated.
+
 `[FILL: anything else a partner asked for]`
 
 ## 2. What did you learn from the pricing conversation?
