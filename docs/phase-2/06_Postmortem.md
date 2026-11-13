@@ -27,10 +27,10 @@ Requests from the feedback log (partner names to be filled from the log; the dat
 
 Two conversations, two different answers (reported by the team, 13 Nov 2026):
 
-- **Eye1Opticians agreed to pay ₹999 a month** and to use the app to generate their own content, after the team showed them how to use it. Payment is not yet collected `[FILL: confirm]`; start date `[FILL]`.
-- **Umang Derma declined to pay for now.** They already pay another agency to run their social media, Google reviews, Meta ads and campaigns, which the product does not cover. They will review content the product generates but do not want to operate it; they want the team to create the content for them.
+- **Eye1Opticians agreed to pay ₹999 a month** for next month and to keep using the app to generate their own content, but they had not been able to use it consistently over time. No money has been collected yet `[FILL: confirm]`.
+- **Umang Derma declined ₹999 a month for now.** They already pay another agency about ₹8,000 a month to run their social media, Google reviews, Meta ads and campaigns, which the product does not cover. They will review content the product generates but do not want to operate it; they want the team to create the content for them.
 
-What it teaches: a small shop with no existing provider buys the tool; a clinic with an agency wants a managed service and compares us with the agency's whole scope, not with a posting tool. `[FILL: what surprised you, the objection you were least ready for, how price or pitch changes, and a quote from each partner.]`
+What it teaches: a small shop agrees to pay but has not made it a habit (the risk is consistent use, not price); a clinic with an agency wants a managed service and compares us with the agency's whole scope, not with a posting tool. `[FILL: what surprised you, the objection you were least ready for, how price or pitch changes, (exact partner quotes were not kept, so use paraphrases and say so).]`
 
 ## 3. Biggest obstacle to conversion from here
 
