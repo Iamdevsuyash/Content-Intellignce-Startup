@@ -4,7 +4,7 @@
 |---|---|
 | Live link | https://content-intellignce-startup.vercel.app/ (opens for anyone without a Vercel login: checked 13 Nov 2026; do not use `nexoralabs-nexoralabsai.vercel.app`, which redirects visitors to a Vercel sign-in, nor the team guide's spelling `content-intelligncne-startup`, which does not exist) |
 | Test login | Given in the Drive copy of this document (credentials are not stored in the repo). A dedicated reviewer account for our own business, never a partner's login. Must work in a fresh incognito window. |
-| Repository | https://github.com/Iamdevsuyash/Content-Intellignce-Startup.git, read access for the faculty mentor `[FILL: confirm]` |
+| Repository | https://github.com/Iamdevsuyash/Content-Intellignce-Startup.git, read access for the faculty mentor: not given yet, to be done before submission |
 | Kept running until | 31 March 2027 (product, test login, and the provider keys and quotas behind them) |
 
 The test account should look like a real partner's: a completed business profile (name, city, services, tone,

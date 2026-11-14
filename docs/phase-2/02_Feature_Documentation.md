@@ -32,7 +32,7 @@ follow-up is a lost patient. The evidence so far: Umang Derma's workspace holds 
 | Customer Follow-ups (assisted) | Daily list of who to message (reminder, follow-up, check-in), message in English or Hindi, opens WhatsApp prefilled | Umang Derma: 2 contacts, 8 follow-ups opened (13 Nov export; the owner opening the WhatsApp link, not confirmed delivery) | Partial (the owner taps send; the API path has never run live) | No request logged |
 | WhatsApp Campaigns | Bulk, consent-gated sends through the Meta Cloud API | None | Partial (only run against an offline mock; never live Meta) | No request logged |
 | Publish to Instagram or YouTube | Post or schedule from the app | None | Planned (built behind a flag, never run against a real account) | Umang Derma (20 Oct): a fully automated system that posts to her social accounts and manages Meta Business Suite; not built beyond a flagged, unproven publisher |
-| Billing and plans | Pay for a plan in the app | None | Planned (no payment integration) | No request logged (Eye1Opticians agreed to pay ₹999 a month, collected by hand) |
+| Billing and plans | Pay for a plan in the app | None | Planned (no payment integration) | No request logged (Eye1Opticians agreed to pay ₹999 for next month, not yet sure about recurring, collected by hand) |
 
 ## 3. Architecture
 
@@ -41,7 +41,7 @@ follow-up is a lost patient. The evidence so far: Umang Derma's workspace holds 
 - **Database and storage:** Supabase PostgreSQL with row-level security per workspace; Supabase Storage for private brand assets and renders.
 - **Auth:** Supabase email and password; workspaces with Owner, Member and Viewer roles.
 - **AI:** the browser never calls a provider. Browser, then the Sitare API, then the generation orchestrator, then a provider-agnostic layer (LLM: Claude, OpenAI, Gemini; pictures: Cloudflare FLUX or Gemini; speech: Gemini TTS) with key rotation and a model chain.
-- **Outside services:** Google Trends RSS and GDELT (no key), Calendarific (`CALENDARIFIC_API_KEY` set), Cloudflare (`CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` set, for FLUX pictures), Gemini (`GEMINI_API_KEY` set; also text-to-speech), a general model key (`AI_API_KEY`, `AI_PROVIDER`, `AI_MODEL` set; the provider and model values are hidden in the Vercel screen: `[FILL: provider and model]`), Shotstack (video); wa.me links for follow-ups. Key names confirmed from the Vercel environment screen on 13 Nov 2026.
+- **Outside services:** Google Trends RSS and GDELT (no key), Calendarific (`CALENDARIFIC_API_KEY` set), Cloudflare (`CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` set, for FLUX pictures), Gemini (`GEMINI_API_KEY` set; also text-to-speech), the text model, provider Gemini and model `gemini-3.5-flash` (`AI_API_KEY`, `AI_PROVIDER`, `AI_MODEL` set in Vercel), Shotstack (video); wa.me links for follow-ups. Key names confirmed from the Vercel environment screen on 13 Nov 2026.
 - Diagram: see the request-flow diagram in `docs/reference/ARCHITECTURE.md`.
 
 ## 4. Known limitations
