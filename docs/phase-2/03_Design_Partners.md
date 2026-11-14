@@ -16,7 +16,7 @@ a usage export. Needs **3 active partners**. Faculty will phone at least one.
 | Partner | Owner and role | City and type | Start date | People using it | Confirmation form | Usage export done | Feedback entries |
 |---|---|---|---|---|---|---|---|
 | A: Umang Derma | Shipra Agrawal, owner | Lucknow, skin (derma) clinic | Account created 12 Oct 2026 per Supabase Auth (the team guide says "since September"; reconcile before anything is signed or said on video) | 1 account, run by a team member on the clinic's behalf | A written confirmation letter, which the owner will share (not received yet); agreed to be named on video | no | 3 logged (20 Oct twice, around 26 Oct); summaries, not exact quotes |
-| B: Eye One Optician | Jay Tiwari, owner | Lucknow, optical shop | Workspace created 13 Nov 2026 | 1 account; who uses it `[FILL: owner or team]` | `[FILL]`; agreement to be named on video not confirmed | no | 2 logged (23 Oct shipped, around 26 Oct); summaries, not exact quotes |
+| B: Eye One Optician | Jay Tiwari, owner | Lucknow, optical shop | Workspace created 13 Nov 2026 | 1 account; used by the owner and by our team | `[FILL]`; agreement to be named on video not confirmed | no | 2 logged (23 Oct shipped, around 26 Oct); summaries, not exact quotes |
 | C: One Optics | `[FILL]` | Lucknow, optical shop | No workspace as of 13 Nov 2026 | none | `[FILL]`; agreement to be named on video not confirmed | no | 0 |
 
 ## How to word it (keep this accurate)
@@ -106,9 +106,9 @@ product produces usable work for a clinic, not that the clinic's staff use it.
 **Eye1Opticians (Partner B).** The workspace (eye1OpticiansPLUS) was created on 13 Nov 2026; 1 member. All of its activity is from
 the latest week: 4 actions, which are 2 posts made (1 finished) and 2 edits or new versions, last active 13 Nov. The report
 marks it as not meeting the rule: there is one week of history, not two of three. Who made those 4 actions, the owner or the
-team, is `[FILL: say which]`. The owner told us in the offline visit around 26 Oct that they would continue and pay; they have now
-said they will use the product next month and pay ₹999 a month (stated by the team; nothing has been paid and next month has not
-started). That is an intention to use, not usage, and we do not count it as active use.
+team, was both the owner and our team. The owner told us in the offline visit around 26 Oct that they would continue and pay; they have now
+said they will use the product next month and pay ₹999 for that month (stated by the team; nothing has been paid and next month has not
+started). They are not yet sure they will keep paying on a recurring monthly basis. That is an intention to use, not usage, and we do not count it as active use.
 
 **One Optics (Partner C).** No workspace appears in the 13 Nov export, so there is no usage.
 

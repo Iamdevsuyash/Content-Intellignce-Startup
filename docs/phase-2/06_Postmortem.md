@@ -29,12 +29,12 @@ No other partner request is logged.
 
 Two conversations, two different answers (reported by the team, 13 Nov 2026):
 
-- **Eye1Opticians agreed to pay ₹999 a month** for next month and to keep using the app to generate their own content, but they had not been able to use it consistently over time. No money has been collected yet; they said they will pay for next month (December 2026).
+- **Eye1Opticians agreed to pay ₹999** for next month and to keep using the app to generate their own content, but they are not sure they will pay on a recurring monthly basis, and they had not been able to use it consistently over time. No money has been collected yet; they said they will pay for next month (December 2026).
 - **Umang Derma declined ₹999 a month for now.** They already pay another agency about ₹8,000 a month to run their social media, Google reviews, Meta ads and campaigns, which the product does not cover. They will review content the product generates but do not want to operate it; they want the team to create the content for them.
 
 What it teaches: a small shop agrees to pay but has not made it a habit (the risk is consistent use, not price); a clinic with an agency wants a managed service and compares us with the agency's whole scope, not with a posting tool.
 
-How the price and pitch change: ₹999 was not the barrier for either owner (Eye1 accepted it; Umang Derma's agency costs about eight times as much). Scope and habit were. Pitch changes from "a tool that makes your posts" to "content made for you, reviewed by you" for clinics that already outsource, and to a weekly routine with a check-in for shops that do it themselves. Exact quotes were not kept (offline visits), so these are paraphrases. `[FILL: one line on what surprised the team, and the objection you were least ready for.]`
+How the price and pitch change: ₹999 was not the barrier for either owner (Eye1 accepted it for one month; Umang Derma's agency costs about eight times as much). Scope and habit were. Pitch changes from "a tool that makes your posts" to "content made for you, reviewed by you" for clinics that already outsource, and to a weekly routine with a check-in for shops that do it themselves. Exact quotes were not kept (offline visits), so these are paraphrases. What surprised the team: Eye1 was willing to pay ₹999 even though the product runs on free-tier models for pictures and text, but it is unsure about paying every month. The open question for November and December is whether anyone pays on a recurring basis, not whether they accept the price once.
 
 ## 3. Biggest obstacle to conversion from here
 
