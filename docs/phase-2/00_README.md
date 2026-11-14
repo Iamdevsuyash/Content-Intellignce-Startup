@@ -28,6 +28,7 @@ Source brief: `Phase 2 Deliverables_ MVP and Design Partners.md` in the repo roo
 | `05_Pricing_Attempt` | [05_Pricing_Attempt.md](05_Pricing_Attempt.md) | Ompal | conversations recorded from memory (offline, around 26 Oct); written confirmations to collect |
 | `06_Postmortem` | [06_Postmortem.md](06_Postmortem.md) | whole team | written; one line on what surprised the team to add |
 | (helper) | [07_Drive_Folder_Checklist.md](07_Drive_Folder_Checklist.md) | Suyash | use it to assemble and submit |
+| (helper) | [09_Handoff.md](09_Handoff.md) and [submission/](submission/) (trimmed, paste-ready feature doc, pricing document and post-mortem) | whoever submits | start here on 15 Nov |
 
 Owners are a proposal from who presents which segment; the team did not assign them. Change the column to match who actually does the work.
 
