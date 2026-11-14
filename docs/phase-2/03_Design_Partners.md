@@ -119,6 +119,8 @@ started). They are not yet sure they will keep paying on a recurring monthly bas
 count thinly (with the caveats above) but has declined in writing to continue, one has a single week of history, and the third has none. Do not count accounts that have not been
 used, and do not describe Eye1 as an established user.
 
+**Files in this repo (`evidence/`).** `A_Umang_Derma_owner_email_2026-11-14.png`: the owner's email, From her Gmail address, To our address, dated 14 Nov 2026, 7:17 pm. `A_Umang_Derma_usage_2026-11-13.csv` and `B_Eye1Opticians_usage_2026-11-13.csv`: the 13 Nov usage export reduced to each partner's own row, header and values unchanged. The email shows a third party's address; the repo is private, and the same file also goes in her Drive partner folder.
+
 **Where the evidence is.** The `/usage` CSV and screenshots (names kept, emails hidden with `?noemail=1`), the Supabase Users
 screenshot for creation dates (email and display name blurred), and the partner confirmations. The pricing conversations
 with both owners were offline around 26 Oct 2026 and can be confirmed by phone.

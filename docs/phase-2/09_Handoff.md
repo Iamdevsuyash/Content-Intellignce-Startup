@@ -27,8 +27,8 @@ Submission is due **15 Nov 2026, 11:59 PM IST**. Suyash is away on the 15th; thi
 | 4 | Upload both parts, set "anyone with the link", test in an incognito window | whoever uploads |
 | 5 | Give the faculty mentor **Read** access to the repo (GitHub, Settings, Collaborators) | any admin |
 | 6 | Eye1: send the confirmation message (`05_Pricing_Attempt.md` has a draft), screenshot the reply with the number visible; ask the owner to post today | Debangsu |
-| 7 | Save Dr. Agrawal's email of 14 Nov with the sender address visible (screenshot or forward) | Suyash, before leaving |
-| 8 | After Eye1 posts: export `/usage?noemail=1` (Download CSV), cut to the partner rows, update the usage note in `03_Design_Partners.md` | Chiranjeet |
+| 7 | Dr. Agrawal's email (14 Nov 2026, 7:17 pm, from her own Gmail address to the team's address) is saved in this repo as `evidence/A_Umang_Derma_owner_email_2026-11-14.png`. Upload it to her partner folder in Drive | whoever builds the Drive folder |
+| 8 | Usage exports for the two partners as of 13 Nov are in `evidence/` (`A_Umang_Derma_usage_2026-11-13.csv`, `B_Eye1Opticians_usage_2026-11-13.csv`; only each partner's own row, values unchanged; the full export with other users' businesses is deliberately not in the repo). After Eye1 posts, re-export `/usage?noemail=1` (Download CSV), cut to the partner rows, replace the file, and update the usage note in `03_Design_Partners.md` | Chiranjeet |
 | 9 | Supabase Authentication, Users screenshot with email and display name blurred, one per partner | Ompal |
 | 10 | Build the Drive folder with `07_Drive_Folder_Checklist.md`, put the test login in the Drive `02_MVP_Access` only | Debangsu |
 | 11 | Run the three "Try this" tasks on the reviewer account and note the date | Chiranjeet |
