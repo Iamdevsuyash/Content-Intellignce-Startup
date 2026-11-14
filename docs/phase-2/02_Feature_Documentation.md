@@ -14,7 +14,7 @@ enter their business and brand once, upload real photos, and Sitare suggests wha
 seasonal trends), writes the copy, and produces a finished branded image post or a 15 to 30 second video with
 their logo, colours and contact details. It then helps them bring customers back with assisted WhatsApp
 follow-ups. A business would pay because it replaces a freelancer or an unused social account, and a missed
-follow-up is a lost patient. The evidence so far: Umang Derma's workspace holds 13 posts and 8 follow-ups opened (read-only count from the 13 Nov 2026 export; the account is run by the team on the clinic's behalf, see `03_Design_Partners.md`), and Eye1Opticians agreed to pay ₹999 a month. Refresh the counts from `/usage` on the day you submit.
+follow-up is a lost patient. The evidence so far: Umang Derma's workspace holds 13 posts and 8 follow-ups opened (read-only count from the 13 Nov 2026 export; the account is run by the team on the clinic's behalf, see `03_Design_Partners.md`), and Eye1Opticians told us at a visit he would pay ₹999 for next month, and wrote on 14 Nov that he is considering buying it going forward. Refresh the counts from `/usage` on the day you submit.
 
 ## 2. Feature table
 

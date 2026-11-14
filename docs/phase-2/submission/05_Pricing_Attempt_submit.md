@@ -7,11 +7,11 @@ We asked two design partners, in person, for ₹999 per month, recurring. Both v
 1. **Who and when:** the owner, who controls the budget. In person, around 26 Oct 2026; the duration was not recorded.
 2. **Context:** we showed the owner how to use the platform and what else it does. They have not been able to use it consistently since. Hours saved and posts per week were not measured.
 3. **The ask:** ₹999 per month, billed monthly, for the product as it is (branded posts and short videos, local-trend ideas, customer follow-ups). The price matches our Starter list price; it was not derived from the owner's own numbers, which we did not record.
-4. **Their response (paraphrase):** willing to pay ₹999 even on our free-tier models for pictures and text, and agreed to use the app for their content next month. Not sure they will pay on a recurring monthly basis.
+4. **Their response (paraphrase):** willing to pay ₹999 even on our free-tier models for pictures and text, and agreed to use the app for their content next month. Not sure they will pay on a recurring monthly basis. In writing (email, 14 Nov 2026, translated from Hindi): "I used your product and found the experience quite good. I liked the functionality and usefulness of your product. For now I am considering it, and I plan to buy it going forward. I think it could prove quite useful for my business." The email does not state a price or a start date.
 5. **Objections:** none stated. The open issue is that they could not use it consistently.
 6. **Outcome and next step:** agreed to continue and pay for next month (December 2026). Nothing is collected yet. By 20 Nov we collect the first ₹999 and start a weekly 15-minute check-in.
 7. **Learnings:** the price was accepted; consistent use is the risk. We will find out what stopped them and fix that before asking for a second month.
-8. **Evidence:** none in writing yet. The owner can confirm the price and the agreement by phone.
+8. **Evidence:** his email of 14 Nov 2026 (screenshot with the sender address visible; it endorses the product but does not state the price). The owner can confirm the price and the agreement by phone.
 
 ## 2. Umang Derma
 
