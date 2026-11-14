@@ -15,7 +15,7 @@ a usage export. Needs **3 active partners**. Faculty will phone at least one.
 
 | Partner | Owner and role | City and type | Start date | People using it | Confirmation form | Usage export done | Feedback entries |
 |---|---|---|---|---|---|---|---|
-| A: Umang Derma | Shipra Agrawal, owner | Lucknow, skin (derma) clinic | Account created 12 Oct 2026 per Supabase Auth (the team guide says "since September"; reconcile before anything is signed or said on video) | 1 account, run by a team member on the clinic's behalf | A written confirmation letter, which the owner will share (not received yet); agreed to be named on video | no | 3 logged (20 Oct twice, around 26 Oct); summaries, not exact quotes |
+| A: Umang Derma | Shipra Agrawal, owner | Lucknow, skin (derma) clinic | Account created 12 Oct 2026 per Supabase Auth (the team guide says "since September"; reconcile before anything is signed or said on video) | 1 account, run by a team member on the clinic's behalf | Email from the owner, 14 Nov 2026: she liked the product and the price but will not proceed (a written decline, not a letter confirming ongoing use); agreed to be named on video | no | 4 logged (20 Oct twice, around 26 Oct, and her own email on 14 Nov, in her exact words) |
 | B: Eye One Optician | Jay Tiwari, owner | Lucknow, optical shop | Workspace created 13 Nov 2026 | 1 account; used by the owner and by our team | `[FILL]`; agreement to be named on video not confirmed | no | 2 logged (23 Oct shipped, around 26 Oct); summaries, not exact quotes |
 | C: One Optics | `[FILL]` | Lucknow, optical shop | No workspace as of 13 Nov 2026 | none | `[FILL]`; agreement to be named on video not confirmed | no | 0 |
 
@@ -101,7 +101,10 @@ the 2-of-3-weeks rule because two of the last three weeks have activity, but the
 (roughly 23 to 29 Oct) and a single action on 13 Nov. **The account is team-operated:** a member of our team created the posts
 and ran the account on the clinic's behalf, with the clinic's permission. The clinic shared no login or data, and its own staff
 did not create this content. The owner reviews what we make and has not used the product herself. This is evidence that the
-product produces usable work for a clinic, not that the clinic's staff use it.
+product produces usable work for a clinic, not that the clinic's staff use it. **On 14 Nov 2026 the owner emailed that she will not
+proceed**, because she needs one agency to manage all her social media, Google and ads, which we do not provide. She wrote that the
+price and customisations were good and that she liked the reels and images the platform made for her branch. So Umang Derma is not
+a continuing partner: the email is evidence of the feedback and the pricing attempt, and the activity shows what the product produced.
 
 **Eye1Opticians (Partner B).** The workspace (eye1OpticiansPLUS) was created on 13 Nov 2026; 1 member. All of its activity is from
 the latest week: 4 actions, which are 2 posts made (1 finished) and 2 edits or new versions, last active 13 Nov. The report
@@ -112,8 +115,8 @@ started). They are not yet sure they will keep paying on a recurring monthly bas
 
 **One Optics (Partner C).** No workspace appears in the 13 Nov export, so there is no usage.
 
-**What this does not show.** Three independent partners each active in 2 of the last 3 weeks. As of 13 Nov, one partner passes the
-count (with the caveats above), one has a single week of history, and the third has none. Do not count accounts that have not been
+**What this does not show.** Three independent partners each active in 2 of the last 3 weeks. As of 13 Nov, one partner (Umang Derma) passes the
+count thinly (with the caveats above) but has declined in writing to continue, one has a single week of history, and the third has none. Do not count accounts that have not been
 used, and do not describe Eye1 as an established user.
 
 **Where the evidence is.** The `/usage` CSV and screenshots (names kept, emails hidden with `?noemail=1`), the Supabase Users
