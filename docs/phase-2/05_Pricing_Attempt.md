@@ -54,15 +54,15 @@ to a price and a start date, collected by hand (UPI or invoice). Say this honest
 1. **Who and when:** spoke with the owner, who controls the budget. Date: around 26 Oct 2026 (approximate, from the team's memory; not written down at the time), in person, duration `[FILL]`; all four team members were present.
 2. **Context:** they already pay another agency about ₹8,000 a month to manage their social media, Google reviews, Meta ads and campaigns. Sitare does not cover reviews, ads or campaign management today.
 3. **The ask:** the team asked for **₹999 per month**, recurring. Billing is not set up; inclusions `[FILL]`.
-4. **Their response:** declined to pay for now. Exact words were not kept (paraphrase): they already spend about ₹8,000 a month on an agency that covers more than the product.
+4. **Their response:** declined. In her own words (email, 14 Nov 2026, spelling kept): "The price and customisations were good and i really liked the reels and images the platform created based on my branch." and "However because i needed one single agency to manage all my social media google and ads, which you donot provide at the moment, therefore i wont be able to proceed ahead". At the offline visit she also said she already pays another agency about ₹8,000 a month (paraphrase).
 5. **Objections:** below.
-6. **Outcome and next step:** no payment for now. They agreed to review the content Sitare generates, but will not use the product themselves; they want the team to create the content for them. Next step (proposed, to be confirmed by the team): a two-week trial from 30 Nov where the team makes three posts a week for her to approve, and a decision on a done-for-you price by 15 Dec.
+6. **Outcome and next step:** declined in writing on 14 Nov 2026, so no payment and no trial. At the visit she had said she would review content we make but did not want to operate the product herself. Next step: ask her one question, which part of the agency's scope (Google reviews, ads) matters most, to decide what to build next; otherwise treat her as not continuing.
 7. **Learnings:** what they want is a managed service (done for you), not a tool they operate. The real competitor is the existing agency (about eight times our price, with a wider scope: reviews, ads, campaigns), not another posting tool.
-8. **Evidence:** none in writing (visit was offline). The owner can be called to confirm. `[FILL: any follow-up message sent after the visit]`.
+8. **Evidence:** the owner's email of 14 Nov 2026 (screenshot with the sender address visible, in the partner folder). The visit itself was offline and has no recording or notes; the owner can be called to confirm.
 
 | Objection (paraphrased; exact words not kept) | What you said | Resolved? | What it tells you |
 |---|---|---|---|
-| Already pays an agency about ₹8,000 a month for social media, Google reviews, Meta ads and campaigns | Not recorded (offline visit) | No, not for now | The product covers only part of the agency's scope; they will not pay for a partial replacement, and ₹999 is not the barrier |
+| "i needed one single agency to manage all my social media google and ads, which you donot provide at the moment" (email, 14 Nov); at the visit she also said she pays an agency about ₹8,000 a month | Not recorded (offline visit) | No: she will not proceed | The product covers only part of the agency's scope; they will not pay for a partial replacement, and ₹999 is not the barrier |
 | Does not want to use the product herself; wants the team to create the content | Not recorded (offline visit) | Open | Wants a service, not a tool; the team currently creates content for her account on her behalf |
 
 ### Follow-up messages (send, then record the date and keep a screenshot as evidence)
