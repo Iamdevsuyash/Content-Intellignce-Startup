@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Live link | https://content-intellignce-startup.vercel.app/ (opens for anyone without a Vercel login: checked 13 Nov 2026; do not use `nexoralabs-nexoralabsai.vercel.app`, which redirects visitors to a Vercel sign-in, nor the team guide's spelling `content-intelligncne-startup`, which does not exist) |
-| Test login | `[FILL: email]` / `[FILL: password]`. A dedicated reviewer account, never a partner's login. Must work in a fresh incognito window. |
+| Test login | Given in the Drive copy of this document (credentials are not stored in the repo). A dedicated reviewer account for our own business, never a partner's login. Must work in a fresh incognito window. |
 | Repository | https://github.com/Iamdevsuyash/Content-Intellignce-Startup.git, read access for the faculty mentor `[FILL: confirm]` |
 | Kept running until | 31 March 2027 (product, test login, and the provider keys and quotas behind them) |
 
@@ -25,10 +25,10 @@ Expected: a 15 to 30 s vertical video with subtitles and a closing brand card (a
 voiceover may be unavailable once the day's free quota is used).
 
 **Outside test (summary of the tester's review as relayed by the team; not a transcript).** Tested by a friend of the team who is not on it and has no
-role in the product, on the team-owned test workspace "Umang Dental Clinlic", which is a fake business and not a design partner. Date `[FILL]`.
+role in the product, on the team-owned test workspace "Umang Dental Clinlic", which is a fake business and not a design partner. Reported to the team on 13 Nov 2026 (the exact test date was not recorded).
 They used it for a good while, making posts and videos. Their review: post and video generation is good, with appropriate captions and hashtags;
 generation takes time, but being able to edit or regenerate just one part of a video is a strength. They hope image quality improves with paid
 models instead of the free ones, and would like more formats: reels whose scenes are created with AI, and carousel posts. No bugs were reported in
-the review we received. Whether they finished each of the three tasks alone, and where they hesitated, `[FILL: not recorded]`.
+the review we received. Whether they finished each of the three tasks alone, and where they hesitated, was not recorded.
 The reviewer test login above is a different, dedicated account, not the workspace the tester used; the team has also run the three tasks on the reviewer account itself on `[FILL: date]`.
 Expected times and results above are drawn from `docs/guides/USER_GUIDE.md`; confirm them against the deployed build.

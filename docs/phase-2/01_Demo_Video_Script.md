@@ -63,7 +63,8 @@ Note on slides: the brief says "no slides" for the product demo. A diagram (B3) 
 - Hindi interface and Hindi on-screen text are AI-written and not yet reviewed by a native speaker.
 - Clinic advertising-rule check only warns and can miss wording; not legal advice.
 - Requested by Umang Derma and not built: fully automated posting to her accounts, managing her Facebook Meta Business Suite and ad campaigns, and Google reviews. Closest today: the Video Studio edits her own recorded footage, and the generator writes the script.
-- `[FILL: anything done by hand behind the scenes for partners, plus requests not yet built]`
+- Done by hand: our team runs Umang Derma's account and creates its posts on the clinic's behalf; the pricing conversations and the partners' agreements were offline visits, with no payment system, so any payment is collected by hand (UPI or invoice).
+- Requested and not built: Umang Derma's fully automated posting with her own face, Meta Business Suite, campaigns and Google reviews (20 Oct); a side-by-side preview while a post generates (in progress); from an outside tester, reels with AI-created scenes, carousel posts and better pictures from paid models.
 
 ## Optional, strongly encouraged
 

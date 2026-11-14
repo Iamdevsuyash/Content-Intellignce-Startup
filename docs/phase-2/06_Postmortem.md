@@ -23,13 +23,13 @@ Requests from the feedback log (partner names to be filled from the log; the dat
 
 From an outside tester (a friend of the team, not a design partner, so not in the partner feedback log): reels whose scenes are created with AI, carousel posts, and better pictures than the free image models give. Not built: videos are made from pictures with motion, text and voiceover, "Make post" produces a single image, and pictures use free-tier models. Generation takes time; the tester liked that a single part of a video can be edited or regenerated.
 
-`[FILL: anything else a partner asked for]`
+No other partner request is logged.
 
 ## 2. What did you learn from the pricing conversation?
 
 Two conversations, two different answers (reported by the team, 13 Nov 2026):
 
-- **Eye1Opticians agreed to pay ₹999 a month** for next month and to keep using the app to generate their own content, but they had not been able to use it consistently over time. No money has been collected yet `[FILL: confirm]`.
+- **Eye1Opticians agreed to pay ₹999 a month** for next month and to keep using the app to generate their own content, but they had not been able to use it consistently over time. No money has been collected yet; they said they will pay for next month (December 2026).
 - **Umang Derma declined ₹999 a month for now.** They already pay another agency about ₹8,000 a month to run their social media, Google reviews, Meta ads and campaigns, which the product does not cover. They will review content the product generates but do not want to operate it; they want the team to create the content for them.
 
 What it teaches: a small shop agrees to pay but has not made it a habit (the risk is consistent use, not price); a clinic with an agency wants a managed service and compares us with the agency's whole scope, not with a posting tool.
