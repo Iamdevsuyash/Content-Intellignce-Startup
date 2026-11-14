@@ -29,7 +29,7 @@ No other partner request is logged.
 
 Two conversations, two different answers (reported by the team, 13 Nov 2026):
 
-- **Eye1Opticians agreed to pay ₹999** for next month and to keep using the app to generate their own content, but they are not sure they will pay on a recurring monthly basis, and they had not been able to use it consistently over time. No money has been collected yet; they said they will pay for next month (December 2026).
+- **Eye1Opticians agreed to pay ₹999** for next month and to keep using the app to generate their own content, but they are not sure they will pay on a recurring monthly basis, and they had not been able to use it consistently over time. No money has been collected yet; they said they will pay for next month (December 2026). In his email of 14 Nov he wrote that he used the product and liked it, is considering it and plans to buy it going forward; it does not state a price.
 - **Umang Derma declined in writing (email, 14 Nov 2026).** In her words: "The price and customisations were good and i really liked the reels and images the platform created based on my branch." but "However because i needed one single agency to manage all my social media google and ads, which you donot provide at the moment, therefore i wont be able to proceed ahead". She also told us at the visit that she pays another agency about ₹8,000 a month for social media, Google reviews, Meta ads and campaigns. The price and the product were not the problem; the scope was.
 
 What it teaches: a small shop agrees to pay but has not made it a habit (the risk is consistent use, not price); a clinic with an agency wants a managed service and compares us with the agency's whole scope, not with a posting tool.

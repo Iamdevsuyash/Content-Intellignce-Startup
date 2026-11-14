@@ -16,7 +16,7 @@ a usage export. Needs **3 active partners**. Faculty will phone at least one.
 | Partner | Owner and role | City and type | Start date | People using it | Confirmation form | Usage export done | Feedback entries |
 |---|---|---|---|---|---|---|---|
 | A: Umang Derma | Shipra Agrawal, owner | Lucknow, skin (derma) clinic | Account created 12 Oct 2026 per Supabase Auth (the team guide says "since September"; reconcile before anything is signed or said on video) | 1 account, run by a team member on the clinic's behalf | Email from the owner, 14 Nov 2026: she liked the product and the price but will not proceed (a written decline, not a letter confirming ongoing use); agreed to be named on video | no | 4 logged (20 Oct twice, around 26 Oct, and her own email on 14 Nov, in her exact words) |
-| B: Eye One Optician | Jay Tiwari, owner | Lucknow, optical shop | Workspace created 13 Nov 2026 | 1 account; used by the owner and by our team | `[FILL]`; agreement to be named on video not confirmed | no | 2 logged (23 Oct shipped, around 26 Oct); summaries, not exact quotes |
+| B: Eye One Optician | Jay Tiwari, owner | Lucknow, optical shop | Workspace created 13 Nov 2026 | 1 account; used by the owner and by our team | Email from the owner, 14 Nov 2026, in Hindi: he used the product, liked it, is considering it and plans to buy it (a written endorsement, not yet a written commitment to pay); agreement to be named on video not confirmed | no | 3 logged (23 Oct shipped, around 26 Oct, and his own email on 14 Nov) |
 | C: One Optics | `[FILL]` | Lucknow, optical shop | No workspace as of 13 Nov 2026 | none | `[FILL]`; agreement to be named on video not confirmed | no | 0 |
 
 ## How to word it (keep this accurate)
@@ -111,7 +111,7 @@ the latest week: 4 actions, which are 2 posts made (1 finished) and 2 edits or n
 marks it as not meeting the rule: there is one week of history, not two of three. Who made those 4 actions, the owner or the
 team, was both the owner and our team. The owner told us in the offline visit around 26 Oct that they would continue and pay; they have now
 said they will use the product next month and pay ₹999 for that month (stated by the team; nothing has been paid and next month has not
-started). They are not yet sure they will keep paying on a recurring monthly basis. That is an intention to use, not usage, and we do not count it as active use.
+started). They are not yet sure they will keep paying on a recurring monthly basis. That is an intention to use, not usage, and we do not count it as active use. In writing, his email of 14 Nov 2026 (in Hindi) says he used the product and liked it, is considering it and plans to buy it going forward; it does not state a price, a start date or a recurring commitment, so the ₹999 for next month is the team's account of the visit, which he can confirm by phone.
 
 **One Optics (Partner C).** No workspace appears in the 13 Nov export, so there is no usage.
 
@@ -119,7 +119,7 @@ started). They are not yet sure they will keep paying on a recurring monthly bas
 count thinly (with the caveats above) but has declined in writing to continue, one has a single week of history, and the third has none. Do not count accounts that have not been
 used, and do not describe Eye1 as an established user.
 
-**Files in this repo (`evidence/`).** `A_Umang_Derma_owner_email_2026-11-14.png`: the owner's email, From her Gmail address, To our address, dated 14 Nov 2026, 7:17 pm. `A_Umang_Derma_usage_2026-11-13.csv` and `B_Eye1Opticians_usage_2026-11-13.csv`: the 13 Nov usage export reduced to each partner's own row, header and values unchanged. The email shows a third party's address; the repo is private, and the same file also goes in her Drive partner folder.
+**Files in this repo (`evidence/`).** `A_Umang_Derma_owner_email_2026-11-14.png`: the owner's email, From her Gmail address, To our address, dated 14 Nov 2026, 7:17 pm. `B_Eye1Opticians_owner_email_2026-11-14.png`: the Eye1 owner's email in Hindi, From his Gmail address, To our address, dated 14 Nov 2026, 8:45 pm. `A_Umang_Derma_usage_2026-11-13.csv` and `B_Eye1Opticians_usage_2026-11-13.csv`: the 13 Nov usage export reduced to each partner's own row, header and values unchanged. The email shows a third party's address; the repo is private, and the same file also goes in her Drive partner folder.
 
 **Where the evidence is.** The `/usage` CSV and screenshots (names kept, emails hidden with `?noemail=1`), the Supabase Users
 screenshot for creation dates (email and display name blurred), and the partner confirmations. The pricing conversations

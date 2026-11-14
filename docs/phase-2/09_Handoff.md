@@ -26,7 +26,7 @@ Submission is due **15 Nov 2026, 11:59 PM IST**. Suyash is away on the 15th; thi
 | 3 | Record B3 and B4 | Ompal |
 | 4 | Upload both parts, set "anyone with the link", test in an incognito window | whoever uploads |
 | 5 | Give the faculty mentor **Read** access to the repo (GitHub, Settings, Collaborators) | any admin |
-| 6 | Eye1: send the confirmation message (`05_Pricing_Attempt.md` has a draft), screenshot the reply with the number visible; ask the owner to post today | Debangsu |
+| 6 | Eye1: the owner emailed on 14 Nov (saved as `evidence/B_Eye1Opticians_owner_email_2026-11-14.png`). It says he used the product, liked it and plans to buy; it does **not** state ₹999. Send the confirmation message (`05_Pricing_Attempt.md` has a draft) to get the price in writing, and screenshot the reply with the number visible; ask the owner to post today | Debangsu |
 | 7 | Dr. Agrawal's email (14 Nov 2026, 7:17 pm, from her own Gmail address to the team's address) is saved in this repo as `evidence/A_Umang_Derma_owner_email_2026-11-14.png`. Upload it to her partner folder in Drive | whoever builds the Drive folder |
 | 8 | Usage exports for the two partners as of 13 Nov are in `evidence/` (`A_Umang_Derma_usage_2026-11-13.csv`, `B_Eye1Opticians_usage_2026-11-13.csv`; only each partner's own row, values unchanged; the full export with other users' businesses is deliberately not in the repo). After Eye1 posts, re-export `/usage?noemail=1` (Download CSV), cut to the partner rows, replace the file, and update the usage note in `03_Design_Partners.md` | Chiranjeet |
 | 9 | Supabase Authentication, Users screenshot with email and display name blurred, one per partner | Ompal |

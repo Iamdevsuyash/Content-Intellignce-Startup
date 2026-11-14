@@ -11,7 +11,7 @@
 
 We met both owners offline around 26 Oct, all four of us present, and asked ₹999 a month.
 
-- **Eye1Opticians** agreed to pay ₹999 for next month, even though the product runs on free-tier models, but is not sure it will pay every month, and had not used it consistently. Nothing is collected yet.
+- **Eye1Opticians** agreed to pay ₹999 for next month, even though the product runs on free-tier models, but is not sure it will pay every month, and had not used it consistently. Nothing is collected yet. His email of 14 Nov says he liked the product and plans to buy it going forward; it states no price.
 - **Umang Derma** declined in writing on 14 Nov: "The price and customisations were good and i really liked the reels and images the platform created based on my branch... However because i needed one single agency to manage all my social media google and ads, which you donot provide at the moment, therefore i wont be able to proceed ahead". She pays another agency about ₹8,000 a month.
 
 What surprised us: ₹999 was not the barrier for either owner. The risks are scope (a clinic with an agency compares us with everything the agency does) and habit (a shop that pays but does not use it will not renew). The open question is whether anyone pays every month, not whether they accept the price once. Our pitch changes to content made for you and reviewed by you for clinics that outsource, and a weekly check-in for shops that do it themselves. These are paraphrases except Dr. Agrawal's email, because the visits were offline.
