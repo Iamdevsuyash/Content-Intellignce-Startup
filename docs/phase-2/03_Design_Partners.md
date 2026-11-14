@@ -15,9 +15,9 @@ a usage export. Needs **3 active partners**. Faculty will phone at least one.
 
 | Partner | Owner and role | City and type | Start date | People using it | Confirmation form | Usage export done | Feedback entries |
 |---|---|---|---|---|---|---|---|
-| A: Umang Derma | Shipra Agrawal, owner | Lucknow, skin (derma) clinic | Account created 12 Oct 2026 per Supabase Auth (the team guide says "since September"; reconcile before anything is signed or said on video) | `[FILL]` | `[FILL: email / signed letter / WhatsApp screenshot]`; agreed to be named on video | no | 2 logged (20 Oct, both in progress); needs the person named and exact words |
-| B: Eye One Optician | Jay Tiwari, owner | Lucknow, optical shop | `[FILL]` | `[FILL]` | `[FILL]`; agreement to be named on video not confirmed | no | 1 logged (23 Oct, in progress); needs 1 more |
-| C: One Optics | `[FILL]` | Lucknow, optical shop | `[FILL]` | `[FILL]` | `[FILL]`; agreement to be named on video not confirmed | no | 0 |
+| A: Umang Derma | Shipra Agrawal, owner | Lucknow, skin (derma) clinic | Account created 12 Oct 2026 per Supabase Auth (the team guide says "since September"; reconcile before anything is signed or said on video) | 1 account, run by a team member on the clinic's behalf | `[FILL: email / signed letter / WhatsApp screenshot]`; agreed to be named on video | no | 3 logged (20 Oct twice, around 26 Oct); summaries, not exact quotes |
+| B: Eye One Optician | Jay Tiwari, owner | Lucknow, optical shop | Workspace created 13 Nov 2026 | 1 account; who uses it `[FILL: owner or team]` | `[FILL]`; agreement to be named on video not confirmed | no | 2 logged (23 Oct shipped, around 26 Oct); summaries, not exact quotes |
+| C: One Optics | `[FILL]` | Lucknow, optical shop | No workspace as of 13 Nov 2026 | none | `[FILL]`; agreement to be named on video not confirmed | no | 0 |
 
 ## How to word it (keep this accurate)
 

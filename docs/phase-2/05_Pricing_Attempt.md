@@ -17,11 +17,11 @@ them to pay it. "Would you pay?" does not count. One-time fees do not count. Aim
 
 | Question | Their answer |
 |---|---|
-| Who makes their posts today, and what do they pay (freelancer, agency, staff time)? | Umang Derma: pays another agency that manages its social media, Google reviews, Meta ads and campaigns, about ₹8,000 a month (approximate, as told by the owner). Eye1Opticians: `[FILL]` |
-| Hours per week spent on posts or customer follow-ups | `[FILL]` |
-| Posts per week now, and how many with Sitare | `[FILL]` |
-| Follow-ups or recalls missed per month, and the value of one returning patient or customer | `[FILL]` |
-| What they pay for similar tools (Canva Pro, WhatsApp tools, billing apps) | `[FILL]` |
+| Who makes their posts today, and what do they pay (freelancer, agency, staff time)? | Umang Derma: pays another agency that manages its social media, Google reviews, Meta ads and campaigns, about ₹8,000 a month (approximate, as told by the owner). Eye1Opticians: Not recorded (offline visit) |
+| Hours per week spent on posts or customer follow-ups | Not recorded (offline visit) |
+| Posts per week now, and how many with Sitare | Not recorded (offline visit) |
+| Follow-ups or recalls missed per month, and the value of one returning patient or customer | Not recorded (offline visit) |
+| What they pay for similar tools (Canva Pro, WhatsApp tools, billing apps) | Not recorded (offline visit) |
 
 ### Candidate price (decide as a team, then confirm it is what you ask)
 
@@ -29,7 +29,7 @@ The list prices already in the repo are the starting anchor: `src/lib/plans.ts` 
 **₹999/month**, Growth ₹2,499 and Pro ₹4,999 (excl. GST). Those tiers were built around modules that are off in
 the current MVP (`plans` flag off), so they need re-fitting before use. Suggested single offer to test:
 
-> ₹`[FILL]` per month per `[clinic / branch]`, billed monthly, includes: branded posts and short videos
+> ₹999 per month per clinic or shop, billed monthly, includes: branded posts and short videos
 > (`[FILL: monthly cap]`), local-trend Content Ideas, Customer Follow-ups. Cancel any month.
 
 Derive the number as: `[FILL: monthly cost of the problem]` x a fraction the partner would accept, checked against
@@ -41,11 +41,11 @@ to a price and a start date, collected by hand (UPI or invoice). Say this honest
 ### Eye1Opticians (Jay Tiwari, owner per the partner table)
 
 1. **Who and when:** spoke with the owner, who controls the budget. Date: around 26 Oct 2026 (approximate, from the team's memory; not written down at the time), in person, duration `[FILL]`; all four team members were present.
-2. **Context:** the team showed the owner how to use the platform and what else it does. Since then they have not been able to use it consistently over time. Hours saved and posts per week: `[FILL: numbers, or "not measured"]`.
-3. **The ask:** **₹999 per month**, recurring. Billing is not set up yet (nothing has been invoiced or paid) `[FILL: how and from what date it will be collected: UPI or invoice]`; inclusions `[FILL: monthly cap on posts and videos]`, how the number was derived `[FILL: from the repo's Starter list price of ₹999, or from their numbers]`.
+2. **Context:** the team showed the owner how to use the platform and what else it does. Since then they have not been able to use it consistently over time. Hours saved and posts per week: not measured.
+3. **The ask:** **₹999 per month**, recurring. Billing is not set up yet (nothing has been invoiced or paid) billing starts next month (December 2026) and will be collected by hand `[FILL: UPI or invoice]`; inclusions `[FILL: monthly cap on posts and videos]`, how the number was derived `[FILL: from the repo's Starter list price of ₹999, or from their numbers]`.
 4. **Their response:** agreed to pay ₹999 a month and to keep using the app to generate their content. Exact words were not kept (paraphrase).
 5. **Objections:** none reported by the team. They could not use it consistently so far, and agreed to continue into next month. `[FILL: the reason they could not use it consistently, if known]`
-6. **Outcome and next step:** they agreed to continue into next month and said they will pay for next month. No money has been collected yet `[FILL: confirm]`. Start or payment date `[FILL]`. There is no payment integration in the product, so this is an agreement collected by hand.
+6. **Outcome and next step:** they agreed to continue into next month and said they will pay for next month. No money has been collected yet; the owner said they will pay for next month (December 2026). There is no payment integration in the product, so this is an agreement collected by hand.
 7. **Learnings:** the owner will pay but usage has not yet become a habit, so the real risk is not price but consistent use. `[FILL: what stopped them using it]`.
 8. **Evidence:** none in writing (visit was offline). The owner can be called to confirm the price and the agreement. `[FILL: any follow-up message sent after the visit, or send one now to leave a record]`.
 
@@ -56,14 +56,14 @@ to a price and a start date, collected by hand (UPI or invoice). Say this honest
 3. **The ask:** the team asked for **₹999 per month**, recurring. Billing is not set up; inclusions `[FILL]`.
 4. **Their response:** declined to pay for now. Exact words were not kept (paraphrase): they already spend about ₹8,000 a month on an agency that covers more than the product.
 5. **Objections:** below.
-6. **Outcome and next step:** no payment for now. They agreed to review the content Sitare generates, but will not use the product themselves; they want the team to create the content for them. Next step with a date: `[FILL]`.
+6. **Outcome and next step:** no payment for now. They agreed to review the content Sitare generates, but will not use the product themselves; they want the team to create the content for them. Next step (proposed, to be confirmed by the team): a two-week trial from 30 Nov where the team makes three posts a week for her to approve, and a decision on a done-for-you price by 15 Dec.
 7. **Learnings:** what they want is a managed service (done for you), not a tool they operate. The real competitor is the existing agency (about eight times our price, with a wider scope: reviews, ads, campaigns), not another posting tool.
 8. **Evidence:** none in writing (visit was offline). The owner can be called to confirm. `[FILL: any follow-up message sent after the visit]`.
 
 | Objection (paraphrased; exact words not kept) | What you said | Resolved? | What it tells you |
 |---|---|---|---|
-| Already pays an agency about ₹8,000 a month for social media, Google reviews, Meta ads and campaigns | `[FILL]` | No, not for now | The product covers only part of the agency's scope; they will not pay for a partial replacement, and ₹999 is not the barrier |
-| Does not want to use the product herself; wants the team to create the content | `[FILL]` | Open | Wants a service, not a tool; the team currently creates content for her account on her behalf |
+| Already pays an agency about ₹8,000 a month for social media, Google reviews, Meta ads and campaigns | Not recorded (offline visit) | No, not for now | The product covers only part of the agency's scope; they will not pay for a partial replacement, and ₹999 is not the barrier |
+| Does not want to use the product herself; wants the team to create the content | Not recorded (offline visit) | Open | Wants a service, not a tool; the team currently creates content for her account on her behalf |
 
 ### Follow-up messages (send, then record the date and keep a screenshot as evidence)
 
