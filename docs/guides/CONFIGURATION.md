@@ -461,3 +461,19 @@ All are cleared by *Settings → Data → Reset local data*.
 |---|---|
 | `sitare_local_session` | Local development sign-in only (`LOCAL_AUTH`): `userId.expiry.hmac`, httpOnly, 30 days. |
 | `sitare_mode` | Set to `demo` by `/demo`; the shell shows the Demo badge. No authentication is attached to it in the MVP. |
+
+## Partner usage report
+
+`/usage` (and `/api/usage/export` for a CSV) shows, per workspace, the account creation date, members, people who
+made content in the last 28 days, actions per week for the last four weeks, lifetime counts (posts, photos, customers,
+follow-ups, campaigns) and the last active date. It is read-only (SELECTs only) and reads across every workspace through the
+server's database connection, so it is off by default.
+
+| Variable | Default | Description |
+|---|---|---|
+| `USAGE_ADMIN_EMAILS` | unset | Comma-separated emails (case-insensitive) of signed-in users who may open the report. Unset or empty = nobody; everyone else, signed in or not, gets 404. Sign up with each listed email first so nobody else can register it. |
+| `USAGE_TEAM_EMAILS` | unset | Comma-separated owner emails (case-insensitive) whose workspaces are flagged "demo or team" and hidden unless `?all=1`. The demo workspace is always flagged. Unset = only the demo workspace. Not tied to `USAGE_ADMIN_EMAILS`, so an admin can own a real partner's workspace. |
+
+Query options: `?asof=YYYY-MM-DD` (as of the end of that day, India time), `?anon=1` (names, emails and city replaced by "Partner A, B, ..." for
+screenshots), `?noemail=1` (keep names, cities and figures, hide only the owner emails; ignored with `anon=1`), `?all=1` (include demo and team accounts). "Active" means the business created something; sign-ins and page views are
+not recorded in the app database (Supabase Auth keeps `last_sign_in_at`, see `docs/phase-2/03_Design_Partners.md`).

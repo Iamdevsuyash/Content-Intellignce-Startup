@@ -65,6 +65,10 @@ Local release check (2026-10-19, Docker Postgres reset and reseeded, `AI_FALLBAC
   fire"); words that are everyday Hindi or Hinglish ("aap", "fir") and clinic topics ("heart attack") pass.
 - **Clinic rules:** the matching prompt already carries the NMC compliance lines (`ideaRules`), which are
   stricter than the branch's healthcare rules, so no second set.
+- **Hinglish trend text** (a design partner asked, 23 Oct 2026): the matching prompt writes each trend's name, angle and ideas in
+  Hinglish (Hindi in Roman script) when the business's language is "Hinglish", or its posts are English and its customers speak
+  Hindi (`wantsHinglish` in `src/lib/workspace/language.ts`). Hindi (Devanagari) and English-only businesses are unchanged, and the
+  post language is not touched. It applies from the next match run; trends already stored stay as they were until then.
 - **Reddit stays on by default**, as on `main` (`TRENDS_REDDIT_DISABLED=true` switches it off).
 - **Festival dates** in `data/local-events` (2026/27) were checked and are fine.
 

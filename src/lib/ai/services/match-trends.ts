@@ -7,6 +7,7 @@ import { FEATURES } from "@/lib/features";
 import { tokens } from "@/lib/trends/normalise";
 import { isObviouslyUnsafe } from "@/lib/trends/safety";
 import { workspaceVocabulary } from "@/lib/trends/topics";
+import { trendTextInstruction, wantsHinglish } from "@/lib/workspace/language";
 import type { Platform } from "@/lib/types";
 
 /** A trend signal as shown to the model; `id` is a short prompt-local id. */
@@ -56,7 +57,7 @@ ${candidates.map((c) => `- ${c.id}: ${c.title} (${c.kind}; ${c.detail})${c.headl
 
 BUSINESS:
 ${summarizeContext(ctx)}
-Services: ${ctx.workspace.brand.services.join(", ") || "n/a"}. Audience: ${ctx.workspace.brand.targetAudience || "n/a"}. Location: ${ctx.workspace.location}.${ideaRules(ctx)}`,
+Services: ${ctx.workspace.brand.services.join(", ") || "n/a"}. Audience: ${ctx.workspace.brand.targetAudience || "n/a"}. Location: ${ctx.workspace.location}.${ideaRules(ctx)}${trendTextInstruction(ctx.workspace.brand.language, ctx.workspace.details.customerLanguages)}`,
       },
     ],
     mock: () => ({ matches: candidates.map((c) => mockMatch(c, ctx, hinglish)) }),
@@ -68,13 +69,14 @@ const HINGLISH_RULE = `
 - hinglish: {name, angle, contentIdeas} — the same name, angle and contentIdeas (same order, same count) in Hinglish: everyday spoken Hindi written in Roman (Latin) letters, the way local customers type on WhatsApp. Keep the English words people really say (clinic, doctor, tips, offer, appointment). No Devanagari. Keep the names of the business, people, places and festivals unchanged. The fields outside hinglish stay in English.`;
 
 /** Offline heuristic: vocabulary overlap for relevance, the keyword prefilter for safety. */
-function mockMatch(c: TrendCandidate, ctx: WorkspaceContext, hinglish = false): TrendMatch["matches"][number] {
+function mockMatch(c: TrendCandidate, ctx: WorkspaceContext, withHinglishCopy = false): TrendMatch["matches"][number] {
   const vocab = new Set(tokens(workspaceVocabulary(ctx.workspace)).filter((t) => t.length > 3));
   const overlap = tokens([c.title, ...c.headlines].join(" ")).some((t) => vocab.has(t));
   const relevance = overlap ? 75 : c.kind === "seasonal" ? 60 : 15;
   const safe = !isObviouslyUnsafe(c.title, ...c.headlines);
   const brand = ctx.workspace.name;
   const city = ctx.workspace.location.split(",")[0];
+  const hinglish = wantsHinglish(ctx.workspace.brand.language, ctx.workspace.details.customerLanguages);
   const platforms: Platform[] = ctx.workspace.platforms.length ? ctx.workspace.platforms.slice(0, 2) : ["instagram"];
   return {
     id: c.id,
@@ -82,13 +84,21 @@ function mockMatch(c: TrendCandidate, ctx: WorkspaceContext, hinglish = false): 
     safe,
     safetyReason: safe ? undefined : "Matches the sensitive-topic keyword list.",
     name: c.title.split(/\s+/).slice(0, 6).join(" "),
-    angle: c.kind === "seasonal" ? `${c.title} is coming up — a timely moment for ${brand} to connect with ${city}.` : `People are searching for "${c.title}" right now; ${brand} can add its expert take.`,
+    angle: hinglish
+      ? c.kind === "seasonal"
+        ? `${c.title} aane wala hai — ${brand} ke liye ${city} ke logon se judne ka sahi mauka.`
+        : `Log abhi "${c.title}" search kar rahe hain; ${brand} apni expert salah de sakta hai.`
+      : c.kind === "seasonal"
+        ? `${c.title} is coming up — a timely moment for ${brand} to connect with ${city}.`
+        : `People are searching for "${c.title}" right now; ${brand} can add its expert take.`,
     contentIdeas:
       relevance >= 50 && safe
-        ? [`${c.title}: what ${brand} wants you to know`, `${c.title} — 3 quick tips from our team`, `How ${city} is getting ready for ${c.title}`]
+        ? hinglish
+          ? [`${c.title}: ${brand} aapko kya batana chahta hai`, `${c.title} — hamari team ke 3 aasaan tips`, `${city} mein log ${c.title} ke liye kaise taiyaar ho rahe hain`]
+          : [`${c.title}: what ${brand} wants you to know`, `${c.title} — 3 quick tips from our team`, `How ${city} is getting ready for ${c.title}`]
         : [],
     hinglish:
-      hinglish && relevance >= 50 && safe
+      withHinglishCopy && relevance >= 50 && safe
         ? {
             name: c.title.split(/\s+/).slice(0, 6).join(" "),
             angle: c.kind === "seasonal" ? `${c.title} aane wala hai — ${brand} ke liye ${city} ke logon se judne ka sahi mauka.` : `Log abhi "${c.title}" search kar rahe hain; ${brand} apni expert salah de sakta hai.`,
