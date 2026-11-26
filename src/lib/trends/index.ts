@@ -4,5 +4,5 @@
  * Both are started by the cron routes under src/app/api/cron/trends. See docs/reference/ARCHITECTURE.md.
  */
 export { runTrendFetch, type FetchReport } from "./ingest";
-export { runTrendMatch } from "./match";
+export { rematchWorkspaceTrends, runTrendMatch } from "./match";
 export { trendDiagnostics, type TrendDiagnostics } from "./diagnostics";

@@ -15,6 +15,8 @@ import { FEATURES } from "@/lib/features";
 import { requireWorkspace } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Settings" };
+/** Saving the post language or place re-matches trends after the response (see `after()` in the action). */
+export const maxDuration = 120;
 
 export default async function SettingsPage() {
   const ctx = await requireWorkspace();

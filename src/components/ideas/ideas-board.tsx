@@ -29,7 +29,7 @@ const VIDEO_FORMATS = new Set<ContentFormat>(["reel", "video"]);
 export interface IdeaCard {
   id: string;
   title: string;
-  /** The same idea in Hinglish, when the trend matcher wrote one (flag `hinglishIdeas`). */
+  /** The same idea in Hinglish, when the trend matcher wrote one (customers speak Hindi, or flag `hinglishIdeas`). */
   titleHinglish?: string;
   trendId: string;
   trendName: string;
@@ -92,10 +92,13 @@ export function IdeasBoard({
   videoAvailable = false,
   seasonal,
   starters = null,
+  defaultIdeaLanguage = "en",
 }: {
   ideas: IdeaCard[];
   trends: TrendSummary[];
   videoAvailable?: boolean;
+  /** "hinglish" for a business whose customers speak Hindi; the switch can still show English. */
+  defaultIdeaLanguage?: "en" | "hinglish";
   seasonal?: { title: string; topics: string[] };
   /** Topics to start with while the business has no live trends yet. */
   starters?: { place: string; topics: string[] } | null;
@@ -103,7 +106,7 @@ export function IdeasBoard({
   const t = useT();
   const [search, setSearch] = useState("");
   const [format, setFormat] = useState<ContentFormat | "all">("all");
-  const [ideaLanguage, setIdeaLanguage] = useState<"en" | "hinglish">("en");
+  const [ideaLanguage, setIdeaLanguage] = useState<"en" | "hinglish">(defaultIdeaLanguage);
   const [added, setAdded] = useState<Set<string>>(new Set());
   const [discovery, setDiscovery] = useState<TrendDiscovery | null>(null);
   const [meta, setMeta] = useState<AIMeta | null>(null);

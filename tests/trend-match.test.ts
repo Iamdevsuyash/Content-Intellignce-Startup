@@ -7,6 +7,7 @@ import { describe, it } from "node:test";
 import { GET as fetchCron } from "../src/app/api/cron/trends/fetch/route";
 import { getRepository, DEMO_WORKSPACE_ID } from "../src/lib/data";
 import { hinglishFor, runTrendMatch, selectCandidates } from "../src/lib/trends/match";
+import { showsTrendsInHinglish } from "../src/lib/trends/regions";
 import { normaliseKey } from "../src/lib/trends/normalise";
 import type { TrendSignalInput } from "../src/lib/types";
 
@@ -69,7 +70,16 @@ describe("runTrendMatch", () => {
 
     await runTrendMatch({ now, workspaceIds: [DEMO_WORKSPACE_ID] });
     assert.equal((await repo.listTrends(DEMO_WORKSPACE_ID)).filter((t) => t.origin === "live").length, 2, "a new run replaces, not appends");
-    assert.ok(live.every((t) => t.hinglish === undefined), "no Hinglish while the flag is off");
+    const expected = showsTrendsInHinglish((await repo.getWorkspace(DEMO_WORKSPACE_ID))!, await repo.getWorkspaceLocation(DEMO_WORKSPACE_ID));
+    assert.ok(live.every((t) => Boolean(t.hinglish) === expected), "a Hinglish copy exactly when the business's customers speak Hindi");
+  });
+
+  it("writes no Hinglish copy when told not to", async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now });
+    const repo = await getRepository();
+    await runTrendMatch({ now, workspaceIds: [DEMO_WORKSPACE_ID], hinglish: false });
+    const live = (await repo.listTrends(DEMO_WORKSPACE_ID)).filter((t) => t.origin === "live");
+    assert.ok(live.length > 0 && live.every((t) => t.hinglish === undefined));
   });
 
   it("also stores the ideas in Hinglish when asked", async (t) => {

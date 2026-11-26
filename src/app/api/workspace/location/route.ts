@@ -1,9 +1,13 @@
+import { after } from "next/server";
 import { z } from "zod";
 import { ApiError, fail, ok, parseBody, resolveWorkspaceFromRequest } from "@/lib/api";
 import { getRepository } from "@/lib/data";
+import { rematchWorkspaceTrends } from "@/lib/trends";
 import { buildWorkspaceLocation, locationFromFreeText, SERVICE_RADIUS_OPTIONS } from "@/lib/trends/location/workspace-location";
 
 export const dynamic = "force-dynamic";
+/** The trend re-match runs after the response (see `after()`); one model call for this workspace. */
+export const maxDuration = 120;
 
 /** The workspace's service area: the confirmed one, or a draft derived from the free-text location. */
 export async function GET(req: Request) {
@@ -40,10 +44,19 @@ export async function PUT(req: Request) {
     const input = buildWorkspaceLocation({ ...body, confirm: true });
     if (!input) throw new ApiError("Add a PIN code or a city and state.", 400);
     const repo = await getRepository();
+    const before = await repo.getWorkspaceLocation(workspaceId);
     const saved = await repo.saveWorkspaceLocation(workspaceId, input);
     await repo.updateWorkspace(workspaceId, { location: `${saved.cityCanonical}, ${saved.stateName}` });
+    // A new place or customer languages changes which trends fit and whether they show in Hinglish.
+    if (!before || before.stateCode !== saved.stateCode || before.cityCanonical !== saved.cityCanonical || !sameSet(before.customerLanguages, saved.customerLanguages)) {
+      after(() => rematchWorkspaceTrends(workspaceId));
+    }
     return ok({ location: saved, confirmed: true });
   } catch (err) {
     return fail(err);
   }
+}
+
+function sameSet(a: readonly string[], b: readonly string[]) {
+  return a.length === b.length && a.every((x) => b.includes(x));
 }

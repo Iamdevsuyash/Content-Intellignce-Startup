@@ -47,7 +47,7 @@ and the `/api/cron/insights/sync` schedule in `vercel.json`, which returns `skip
 | Customers (customer list, tips, the public customer page and its assistant) | `/customers`, `/c/[token]`, `/api/customers/*`, `/api/portal/*`, `/api/assistant/settings` | `customers` | — |
 | Appointments | `/appointments`, `/api/appointments/*` | `appointments` | — |
 | Stock & Margins | `/stock`, `/api/stock/*` | `stock` | — |
-| Ideas in English and Hinglish (the trend matcher also writes Roman-script Hindi; a language switch on Content Ideas) | `/ideas`, the trend match cron | `hinglishIdeas` | [TRENDS](plans/TRENDS.md) |
+| Hinglish trend ideas for every business (businesses whose customers speak Hindi get them without the flag) | `/ideas`, the trend match cron | `hinglishIdeas` | [TRENDS](plans/TRENDS.md) |
 | Paid plans (plan page, plan switch, the plan line in Settings). Every workspace is on `starter` until billing exists; the plan gates only the modules above | `/plan`, `/api/plan` | `plans` | `src/lib/plans.ts` |
 
 Pages of these modules 404 through `FeatureGate` and their API routes through `requireFeature` while the

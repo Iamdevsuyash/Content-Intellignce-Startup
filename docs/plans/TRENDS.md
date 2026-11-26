@@ -28,7 +28,7 @@ workspace's live `Trend` rows).
 | 7 | Trend → post: the idea's trend (name, angle, hashtags, solemn flag) reaches the script, caption and image prompts; a removable "Based on" chip in Create Post | **Built** on `feature/trend-to-post` |
 | 8 | Content Ideas stable for real businesses: live trends only (no seeded demo trends), starter topics before the first match, AI recommendations on request | **Built** on `feature/trend-to-post` |
 | 9 | Clinic rules for every clinic type; ideas the ruleset flags are dropped before they are stored or shown | **Built** on `feature/trend-to-post` |
-| 10 | Ideas in English and Hinglish (flag `hinglishIdeas`, off): the matcher also writes each kept trend's name, angle and ideas in Roman-script Hindi in the same call, stored in `Trend.hinglish`; Content Ideas gets an English / Hinglish switch and sends the chosen wording to Create Post | **Built** on `trend-ideas-hinglish`, offline model only; needs the lead's approval (it brings Hinglish in for ideas, which [ONBOARDING](ONBOARDING.md) deferred) and a run on a real model |
+| 10 | Ideas in English and Hinglish: for businesses whose customers speak Hindi the matcher also writes each kept trend's name, angle and ideas in Roman-script Hindi in the same call, stored in `Trend.hinglish`; Content Ideas opens in Hinglish for them, has an English / Hinglish switch and sends the chosen wording to Create Post; trends re-match when the language or service area changes (flag `hinglishIdeas` adds the copy for every business) | **Built** on `trend-ideas-hinglish` (replaces #28's whole-text Hinglish), offline model only; needs the lead's approval and a run on a real model |
 
 Verified so far: `npm run check` (720 tests); the 17 migrations applied to an empty Postgres give an empty
 diff against the Prisma schema; one live fetch and match against the real public sources with the in-memory
@@ -65,10 +65,14 @@ Local release check (2026-10-19, Docker Postgres reset and reseeded, `AI_FALLBAC
   fire"); words that are everyday Hindi or Hinglish ("aap", "fir") and clinic topics ("heart attack") pass.
 - **Clinic rules:** the matching prompt already carries the NMC compliance lines (`ideaRules`), which are
   stricter than the branch's healthcare rules, so no second set.
-- **Hinglish trend text** (a design partner asked, 23 Oct 2026): the matching prompt writes each trend's name, angle and ideas in
-  Hinglish (Hindi in Roman script) when the business's language is "Hinglish", or its posts are English and its customers speak
-  Hindi (`wantsHinglish` in `src/lib/workspace/language.ts`). Hindi (Devanagari) and English-only businesses are unchanged, and the
-  post language is not touched. It applies from the next match run; trends already stored stay as they were until then.
+- **Hinglish trend text** (a design partner asked, 23 Oct 2026; first shipped in #28, reworked on `trend-ideas-hinglish`):
+  the trend text stays English and the matcher writes a Hinglish copy (`Trend.hinglish`) for each business whose customers
+  speak Hindi and whose posts are English or Hindi (`showsTrendsInHinglish` in `src/lib/trends/regions.ts`). "Customers speak"
+  is the service area's language list in Settings (pre-filled from the state, editable); without a saved area, the onboarding
+  languages plus the free-text location's state defaults. Content Ideas opens in Hinglish for those businesses, with a switch
+  back to English. Saving the post language, location or industry (profile) or the service area re-matches that business
+  straight away (`rematchWorkspaceTrends`, after the response) instead of waiting for the daily run. The `hinglishIdeas` flag
+  now only adds the copy for every business. The post language is not touched.
 - **Reddit stays on by default**, as on `main` (`TRENDS_REDDIT_DISABLED=true` switches it off).
 - **Festival dates** in `data/local-events` (2026/27) were checked and are fine.
 

@@ -4,10 +4,11 @@ import { loadWorkspaceContext, matchTrends, type TrendCandidate } from "@/lib/ai
 import { getRepository, type Repository } from "@/lib/data";
 import { trendLabel, trendOpportunity } from "@/lib/scoring/trend-metrics";
 import type { LiveTrendInput, Platform, TrendHinglish, TrendSignal, TrendType, Workspace, WorkspaceLocation } from "@/lib/types";
+import { FEATURES } from "@/lib/features";
 import { devanagariShare } from "@/lib/workspace/language";
 import { mergeEvents, solemnNames } from "./events";
 import { keySimilarity, tokens } from "./normalise";
-import { regionsForWorkspace } from "./regions";
+import { regionsForWorkspace, showsTrendsInHinglish } from "./regions";
 import { isObviouslyUnsafe } from "./safety";
 import { daysUntil, scoreSignal, SEASONAL_LEAD_DAYS, type SignalScore } from "./score";
 
@@ -50,7 +51,7 @@ export interface MatchWorkspaceReport {
  * unsafe ones, ask the model for relevance, safety and ideas in one call, and store the keepers
  * as the workspace's live Trend rows (replacing the previous set).
  */
-export async function runTrendMatch(opts: { now?: Date; workspaceIds?: string[]; /** Also write the ideas in Hinglish; defaults to the `hinglishIdeas` flag. */ hinglish?: boolean } = {}): Promise<{ workspaces: MatchWorkspaceReport[] }> {
+export async function runTrendMatch(opts: { now?: Date; workspaceIds?: string[]; /** Force the Hinglish copy on or off; by default each business gets it when its customers speak Hindi (or the `hinglishIdeas` flag is on). */ hinglish?: boolean } = {}): Promise<{ workspaces: MatchWorkspaceReport[] }> {
   const now = opts.now ?? new Date();
   const repo = await getRepository();
   const all = await repo.listAllWorkspaces();
@@ -71,6 +72,19 @@ export async function runTrendMatch(opts: { now?: Date; workspaceIds?: string[];
   return { workspaces: reports };
 }
 
+/**
+ * Re-match one workspace now, so a change that affects its trends (the post language, the service
+ * area or its customer languages) shows on Content Ideas without waiting for the daily run. Never
+ * throws: a failure is logged and the daily run catches up. Call it after the response (`after()`).
+ */
+export async function rematchWorkspaceTrends(workspaceId: string): Promise<void> {
+  try {
+    await runTrendMatch({ workspaceIds: [workspaceId] });
+  } catch (err) {
+    console.error("[sitare/trends] rematch failed", workspaceId, err);
+  }
+}
+
 /** Signals fresh enough to offer, plus every upcoming dated event. */
 export async function loadSignalPool(repo: Repository, now: Date): Promise<TrendSignal[]> {
   const signals = await repo.listTrendSignals({ seenSince: new Date(now.getTime() - LIVE_TREND_TTL_HOURS * HOUR) });
@@ -88,6 +102,8 @@ async function matchWorkspace(workspace: Workspace, pool: TrendSignal[], now: Da
   }
 
   const ctx = await loadWorkspaceContext(workspace.id);
+  // A Hinglish copy for businesses whose customers speak Hindi; for every business with the flag on.
+  hinglish ??= FEATURES.hinglishIdeas || showsTrendsInHinglish(workspace, area);
   const prompt: TrendCandidate[] = candidates.map(({ signal, alsoOn }, i) => ({
     id: `s${i + 1}`,
     title: signal.title,

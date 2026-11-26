@@ -43,7 +43,7 @@ export const FEATURES: Record<FeatureKey, boolean> = {
   plans: false,
   /** Bulk WhatsApp marketing campaigns through the Meta Cloud API (/whatsapp) — part of the MVP, kept as a kill switch; see docs/guides/WHATSAPP_MARKETING.md */
   whatsappMarketing: true,
-  /** Content Ideas in English and Hinglish: the trend matcher also writes Roman-script Hindi and /ideas gets a language switch — built on main, off until reviewed; see docs/plans/TRENDS.md */
+  /** Hinglish copy of trend ideas for EVERY business (businesses whose customers speak Hindi get it regardless); see docs/plans/TRENDS.md */
   hinglishIdeas: false,
 };
 

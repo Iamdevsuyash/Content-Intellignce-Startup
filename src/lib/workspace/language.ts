@@ -49,22 +49,27 @@ export function devanagariShare(text: string): number {
 }
 
 /**
- * Whether trend names, angles and post ideas should read as Hinglish (Hindi in Roman script, mixed
- * with the English words people really say). True when the business names Hinglish as its language,
- * or its customers speak Hindi while its posts are written in English. Hindi (Devanagari) businesses
- * keep their current behaviour: ideas flow into posts, and this only changes the Roman-script wording.
+ * Whether the business's trend ideas should be shown in Hinglish (Hindi in Roman script, mixed with
+ * the English words people really say). True when the business names Hinglish as its language, or
+ * its customers speak Hindi and it posts in English or Hindi. The trend matcher then writes a
+ * Hinglish copy next to the English text, and Content Ideas opens in Hinglish.
  */
 export function wantsHinglish(brandLanguage: string, customerLanguages: readonly string[] = []): boolean {
-  const name = brandLanguage.trim().toLowerCase();
-  if (name === "hinglish") return true;
-  return contentLanguageOf(brandLanguage) === "en" && customerLanguages.includes("hi");
+  if (brandLanguage.trim().toLowerCase() === "hinglish") return true;
+  const posts = contentLanguageOf(brandLanguage);
+  return (posts === "en" || posts === "hi") && customerLanguages.includes("hi");
 }
 
-/** The prompt line that asks for trend text in Hinglish; empty when the business does not want it. */
-export function trendTextInstruction(brandLanguage: string, customerLanguages: readonly string[] = []): string {
-  if (!wantsHinglish(brandLanguage, customerLanguages)) return "";
-  return [
-    "\n\nTREND TEXT LANGUAGE: write name, angle and every contentIdeas entry in Hinglish: everyday spoken Hindi in Roman script (for example \"Garmi mein skin ka khayal kaise rakhein\"),",
-    "mixing in English words people actually say (skin, clinic, offer, tips). Never use Devanagari there. Keep names of people, brands and places as given. hashtags and id stay as they are.",
-  ].join(" ");
+/**
+ * The languages the business's customers speak, for choosing the trend language. The service area's
+ * list wins when one is saved: it starts from the state's languages and the owner can change it in
+ * Settings. Without one, the languages from onboarding plus the defaults for the free-text location.
+ */
+export function customerLanguagesFor(
+  workspace: { details: { customerLanguages: readonly string[] } },
+  area: { customerLanguages: readonly string[] } | null | undefined,
+  placeLanguages: readonly string[] = [],
+): string[] {
+  if (area) return [...area.customerLanguages];
+  return [...new Set([...workspace.details.customerLanguages, ...placeLanguages])];
 }
