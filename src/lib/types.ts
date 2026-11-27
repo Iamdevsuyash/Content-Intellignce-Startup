@@ -458,6 +458,9 @@ export interface DailyMetric {
 export type TrendType = "topic" | "hashtag" | "format" | "industry" | "seasonal";
 export type TrendLabel = "Rising" | "Growing" | "Exploding" | "Early Opportunity";
 
+/** A trend's wording in Hinglish: everyday Hindi in Roman letters, as local customers type it. */
+export type TrendHinglish = { name: string; description: string; contentIdeas: string[] };
+
 export interface Trend {
   id: string;
   name: string;
@@ -474,6 +477,8 @@ export interface Trend {
   platforms: Platform[];
   peakWindow?: string;
   contentIdeas: string[];
+  /** The name, description and ideas in Hinglish (flag `hinglishIdeas`); ideas pair with `contentIdeas` by position. */
+  hinglish?: TrendHinglish;
   relatedHashtags: string[];
   /** "seed" for the demo/seeded dataset, "live" for trends matched from fetched signals. */
   origin?: TrendOrigin;

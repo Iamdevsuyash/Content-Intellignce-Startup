@@ -29,8 +29,11 @@ const VIDEO_FORMATS = new Set<ContentFormat>(["reel", "video"]);
 export interface IdeaCard {
   id: string;
   title: string;
+  /** The same idea in Hinglish, when the trend matcher wrote one (customers speak Hindi, or flag `hinglishIdeas`). */
+  titleHinglish?: string;
   trendId: string;
   trendName: string;
+  trendNameHinglish?: string;
   trendLabel: TrendLabel;
   format: ContentFormat;
   platform: Platform;
@@ -89,10 +92,13 @@ export function IdeasBoard({
   videoAvailable = false,
   seasonal,
   starters = null,
+  defaultIdeaLanguage = "en",
 }: {
   ideas: IdeaCard[];
   trends: TrendSummary[];
   videoAvailable?: boolean;
+  /** "hinglish" for a business whose customers speak Hindi; the switch can still show English. */
+  defaultIdeaLanguage?: "en" | "hinglish";
   seasonal?: { title: string; topics: string[] };
   /** Topics to start with while the business has no live trends yet. */
   starters?: { place: string; topics: string[] } | null;
@@ -100,6 +106,7 @@ export function IdeasBoard({
   const t = useT();
   const [search, setSearch] = useState("");
   const [format, setFormat] = useState<ContentFormat | "all">("all");
+  const [ideaLanguage, setIdeaLanguage] = useState<"en" | "hinglish">(defaultIdeaLanguage);
   const [added, setAdded] = useState<Set<string>>(new Set());
   const [discovery, setDiscovery] = useState<TrendDiscovery | null>(null);
   const [meta, setMeta] = useState<AIMeta | null>(null);
@@ -152,7 +159,10 @@ export function IdeasBoard({
     return true;
   };
 
-  const filteredIdeas = ideas.filter(matches);
+  // In Hinglish the card, the search and the topic sent to the generator all use the Hinglish wording.
+  const hasHinglish = ideas.some((i) => i.titleHinglish);
+  const shownIdeas = ideaLanguage === "hinglish" ? ideas.map((i) => (i.titleHinglish ? { ...i, title: i.titleHinglish, trendName: i.trendNameHinglish ?? i.trendName } : i)) : ideas;
+  const filteredIdeas = shownIdeas.filter(matches);
   const filteredAI = aiIdeas.filter(matches);
   const grouped = useMemo(() => {
     const map = new Map<string, IdeaCard[]>();
@@ -231,6 +241,17 @@ export function IdeasBoard({
                 </Chip>
               ))}
             </div>
+            {hasHinglish && (
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t("ideas.ideaLanguage")}>
+                <span className="text-xs text-muted-foreground">{t("ideas.ideaLanguage")}</span>
+                <Chip active={ideaLanguage === "en"} onClick={() => setIdeaLanguage("en")}>
+                  {t("ideas.ideaLanguageEnglish")}
+                </Chip>
+                <Chip active={ideaLanguage === "hinglish"} onClick={() => setIdeaLanguage("hinglish")}>
+                  {t("ideas.ideaLanguageHinglish")}
+                </Chip>
+              </div>
+            )}
           </div>
           <section className="space-y-3">
             <div className="flex items-center gap-2">

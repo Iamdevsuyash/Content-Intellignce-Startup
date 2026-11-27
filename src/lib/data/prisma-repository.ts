@@ -79,6 +79,7 @@ import type {
   Trend,
   TrendLabel,
   TrendNewsItem,
+  TrendHinglish,
   TrendOrigin,
   TrendSignal,
   TrendSignalInput,
@@ -166,6 +167,7 @@ export class PrismaRepository implements Repository {
       platforms: r.platforms as Platform[],
       peakWindow: r.peakWindow ?? undefined,
       contentIdeas: r.contentIdeas,
+      hinglish: toTrendHinglish(r.hinglish),
       relatedHashtags: r.relatedHashtags,
       origin: r.origin as TrendOrigin,
       signalId: r.signalId ?? undefined,
@@ -795,6 +797,7 @@ export class PrismaRepository implements Repository {
           platforms: t.platforms,
           peakWindow: t.peakWindow ?? null,
           contentIdeas: t.contentIdeas,
+          ...(t.hinglish ? { hinglish: t.hinglish } : {}),
           relatedHashtags: t.relatedHashtags,
         })),
       }),
@@ -993,6 +996,14 @@ export class PrismaRepository implements Repository {
     });
     return toPost(row);
   }
+}
+
+/** The stored Hinglish wording of a trend, or undefined when the column is empty or not the expected shape. */
+function toTrendHinglish(value: unknown): TrendHinglish | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const { name, description, contentIdeas } = value as Record<string, unknown>;
+  if (typeof name !== "string" || typeof description !== "string" || !Array.isArray(contentIdeas) || !contentIdeas.every((i) => typeof i === "string")) return undefined;
+  return { name, description, contentIdeas };
 }
 
 function toWorkspace(w: WorkspaceRow): Workspace {

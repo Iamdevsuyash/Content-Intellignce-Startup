@@ -3,10 +3,12 @@ import { compliantIdeas } from "@/lib/compliance";
 import { loadWorkspaceContext, matchTrends, type TrendCandidate } from "@/lib/ai";
 import { getRepository, type Repository } from "@/lib/data";
 import { trendLabel, trendOpportunity } from "@/lib/scoring/trend-metrics";
-import type { LiveTrendInput, Platform, TrendSignal, TrendType, Workspace, WorkspaceLocation } from "@/lib/types";
+import type { LiveTrendInput, Platform, TrendHinglish, TrendSignal, TrendType, Workspace, WorkspaceLocation } from "@/lib/types";
+import { FEATURES } from "@/lib/features";
+import { devanagariShare } from "@/lib/workspace/language";
 import { mergeEvents, solemnNames } from "./events";
 import { keySimilarity, tokens } from "./normalise";
-import { regionsForWorkspace } from "./regions";
+import { regionsForWorkspace, showsTrendsInHinglish } from "./regions";
 import { isObviouslyUnsafe } from "./safety";
 import { daysUntil, scoreSignal, SEASONAL_LEAD_DAYS, type SignalScore } from "./score";
 
@@ -49,7 +51,7 @@ export interface MatchWorkspaceReport {
  * unsafe ones, ask the model for relevance, safety and ideas in one call, and store the keepers
  * as the workspace's live Trend rows (replacing the previous set).
  */
-export async function runTrendMatch(opts: { now?: Date; workspaceIds?: string[] } = {}): Promise<{ workspaces: MatchWorkspaceReport[] }> {
+export async function runTrendMatch(opts: { now?: Date; workspaceIds?: string[]; /** Force the Hinglish copy on or off; by default each business gets it when its customers speak Hindi (or the `hinglishIdeas` flag is on). */ hinglish?: boolean } = {}): Promise<{ workspaces: MatchWorkspaceReport[] }> {
   const now = opts.now ?? new Date();
   const repo = await getRepository();
   const all = await repo.listAllWorkspaces();
@@ -61,13 +63,26 @@ export async function runTrendMatch(opts: { now?: Date; workspaceIds?: string[] 
   const reports: MatchWorkspaceReport[] = [];
   for (const workspace of workspaces) {
     try {
-      reports.push(await matchWorkspace(workspace, pool, now, areas.get(workspace.id) ?? null, solemn));
+      reports.push(await matchWorkspace(workspace, pool, now, areas.get(workspace.id) ?? null, solemn, opts.hinglish));
     } catch (err) {
       reports.push({ workspaceId: workspace.id, candidates: 0, kept: 0, mock: false, error: err instanceof Error ? err.message : String(err) });
     }
   }
   console.info("[sitare/trends] match", JSON.stringify(reports));
   return { workspaces: reports };
+}
+
+/**
+ * Re-match one workspace now, so a change that affects its trends (the post language, the service
+ * area or its customer languages) shows on Content Ideas without waiting for the daily run. Never
+ * throws: a failure is logged and the daily run catches up. Call it after the response (`after()`).
+ */
+export async function rematchWorkspaceTrends(workspaceId: string): Promise<void> {
+  try {
+    await runTrendMatch({ workspaceIds: [workspaceId] });
+  } catch (err) {
+    console.error("[sitare/trends] rematch failed", workspaceId, err);
+  }
 }
 
 /** Signals fresh enough to offer, plus every upcoming dated event. */
@@ -78,7 +93,7 @@ export async function loadSignalPool(repo: Repository, now: Date): Promise<Trend
   return [...signals.filter((s) => !(EVENT_SOURCES as readonly string[]).includes(s.source)), ...upcoming];
 }
 
-async function matchWorkspace(workspace: Workspace, pool: TrendSignal[], now: Date, area: WorkspaceLocation | null, solemn: ReadonlySet<string>): Promise<MatchWorkspaceReport> {
+async function matchWorkspace(workspace: Workspace, pool: TrendSignal[], now: Date, area: WorkspaceLocation | null, solemn: ReadonlySet<string>, hinglish?: boolean): Promise<MatchWorkspaceReport> {
   const repo = await getRepository();
   const candidates = selectCandidates(workspace, pool, now, area);
   if (!candidates.length) {
@@ -87,6 +102,8 @@ async function matchWorkspace(workspace: Workspace, pool: TrendSignal[], now: Da
   }
 
   const ctx = await loadWorkspaceContext(workspace.id);
+  // A Hinglish copy for businesses whose customers speak Hindi; for every business with the flag on.
+  hinglish ??= FEATURES.hinglishIdeas || showsTrendsInHinglish(workspace, area);
   const prompt: TrendCandidate[] = candidates.map(({ signal, alsoOn }, i) => ({
     id: `s${i + 1}`,
     title: signal.title,
@@ -94,19 +111,41 @@ async function matchWorkspace(workspace: Workspace, pool: TrendSignal[], now: Da
     detail: candidateDetail(signal, solemn) + (alsoOn.length ? `; also on ${alsoOn.join(", ")}` : ""),
     headlines: signal.newsItems.map((n) => n.title),
   }));
-  const { data, meta } = await matchTrends(ctx, prompt);
+  const { data, meta } = await matchTrends(ctx, prompt, undefined, { hinglish });
 
+  const ruleset = workspace.details.compliance.ruleset;
   const trends: LiveTrendInput[] = [];
   for (const m of data.matches) {
     const c = candidates[Number(m.id.replace(/^s/, "")) - 1];
-    const contentIdeas = compliantIdeas(m.contentIdeas, workspace.details.compliance.ruleset);
+    const contentIdeas = compliantIdeas(m.contentIdeas, ruleset).slice(0, 3);
     if (!c || !m.safe || m.relevance < MIN_RELEVANCE || !contentIdeas.length) continue;
-    trends.push(toLiveTrend(workspace, c, { ...m, contentIdeas }, now));
+    const trend = toLiveTrend(workspace, c, { ...m, contentIdeas }, now);
+    const inHinglish = hinglishFor(m, contentIdeas, ruleset);
+    trends.push(inHinglish ? { ...trend, hinglish: inHinglish } : trend);
   }
   trends.sort((a, b) => b.opportunityScore - a.opportunityScore);
   const kept = trends.slice(0, MAX_LIVE_TRENDS);
   await repo.replaceLiveTrends(workspace.id, kept);
   return { workspaceId: workspace.id, candidates: candidates.length, kept: kept.length, mock: meta.mock };
+}
+
+/**
+ * The Hinglish wording of a match, with its ideas in the same order as the English ones that were
+ * kept. All or nothing: if the model left an idea out, wrote Devanagari, or an idea breaks the
+ * advertising rules, the trend is shown in English only.
+ */
+export function hinglishFor(
+  m: { contentIdeas: string[]; hinglish?: { name: string; angle: string; contentIdeas: string[] } },
+  keptIdeas: string[],
+  ruleset: Workspace["details"]["compliance"]["ruleset"],
+): TrendHinglish | undefined {
+  const h = m.hinglish;
+  if (!h || !h.name.trim() || !h.angle.trim()) return undefined;
+  const ideas = keptIdeas.map((idea) => h.contentIdeas[m.contentIdeas.indexOf(idea)]?.trim() ?? "");
+  if (ideas.some((idea) => !idea)) return undefined;
+  if (compliantIdeas(ideas, ruleset).length !== ideas.length) return undefined;
+  if ([h.name, h.angle, ...ideas].some((text) => devanagariShare(text) > 0)) return undefined;
+  return { name: h.name.trim(), description: h.angle.trim(), contentIdeas: ideas };
 }
 
 /**
