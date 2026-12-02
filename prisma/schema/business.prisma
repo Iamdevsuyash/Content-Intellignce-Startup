@@ -63,6 +63,8 @@ model Workspace {
   waTemplates       WaTemplate[]
   waCampaigns       WaCampaign[]
   waAuditLogs       WaAuditLog[]
+
+  payments Payment[]
 }
 
 enum WorkspaceRole {

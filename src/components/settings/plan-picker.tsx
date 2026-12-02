@@ -18,7 +18,7 @@ interface PlanCard {
   features: { key: string; label: string; pitch: string }[];
 }
 
-export function PlanPicker({ plans, current, highlight, canChange }: { plans: PlanCard[]; current: PlanId; highlight: string | null; canChange: boolean }) {
+export function PlanPicker({ plans, current, highlight, canChange, billing = false }: { plans: PlanCard[]; current: PlanId; highlight: string | null; canChange: boolean; billing?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState<PlanId | null>(null);
 
@@ -73,7 +73,11 @@ export function PlanPicker({ plans, current, highlight, canChange }: { plans: Pl
           </Card>
         );
       })}
-      <p className="text-muted-foreground text-xs md:col-span-3">Prices exclude GST. Online payment is not connected yet: switching here changes the plan immediately.</p>
+      <p className="text-muted-foreground text-xs md:col-span-3">
+        {billing
+          ? "Pay for a plan by UPI below; it starts when we confirm your payment."
+          : "Prices exclude GST. Online payment is not connected yet: switching here changes the plan immediately."}
+      </p>
     </div>
   );
 }

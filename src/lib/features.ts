@@ -45,6 +45,8 @@ export const FEATURES: Record<FeatureKey, boolean> = {
   whatsappMarketing: true,
   /** Hinglish copy of trend ideas for EVERY business (businesses whose customers speak Hindi get it regardless); see docs/plans/TRENDS.md */
   hinglishIdeas: false,
+  /** Plan payments by UPI QR, checked by a billing admin; needs `plans` on. While on, owners can no longer switch plans for free; see docs/guides/BILLING.md */
+  billing: false,
 };
 
 export type FeatureKey =
@@ -65,7 +67,8 @@ export type FeatureKey =
   | "stock"
   | "plans"
   | "whatsappMarketing"
-  | "hinglishIdeas";
+  | "hinglishIdeas"
+  | "billing";
 
 /** Where sign-in, onboarding and the demo entry land. */
 export const HOME_PATH = FEATURES.dashboard ? "/dashboard" : "/generator";

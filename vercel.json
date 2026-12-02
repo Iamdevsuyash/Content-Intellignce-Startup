@@ -4,6 +4,7 @@
     { "path": "/api/cron/trends/fetch", "schedule": "0 3 * * *" },
     { "path": "/api/cron/trends/match", "schedule": "30 3 * * *" },
     { "path": "/api/cron/insights/sync", "schedule": "0 4 * * *" },
-    { "path": "/api/cron/whatsapp", "schedule": "30 4 * * *" }
+    { "path": "/api/cron/whatsapp", "schedule": "30 4 * * *" },
+    { "path": "/api/cron/billing", "schedule": "0 5 * * *" }
   ]
 }

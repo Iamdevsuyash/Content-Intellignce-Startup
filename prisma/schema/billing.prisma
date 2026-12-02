@@ -1,0 +1,47 @@
+// Billing: plan payments made by UPI to Sitare's own QR code, checked by hand (src/lib/billing).
+// A static QR sends no confirmation, so every payment is "pending" until a billing admin finds it in the
+// bank statement and approves it. The subscription is derived from approved payments, not stored apart.
+
+/// One UPI payment for a plan period, as the business reported it and as the admin decided it.
+model Payment {
+  id          String @id @default(cuid())
+  workspaceId String
+  /// Plan id paid for (src/lib/plans.ts).
+  plan        String
+  /// Months of the plan this payment buys.
+  months      Int    @default(1)
+  /// Expected amount in paise (price x months, plus GST when configured), set by the server, never by the browser.
+  amountPaise Int
+  currency    String @default("INR")
+  /// How it was paid. Only "upi_qr" today; a gateway would add its own value.
+  method      String @default("upi_qr")
+  /// The 12-digit UPI reference (UTR) from the payer's app. Unique: one bank transfer pays for one period.
+  reference   String @unique
+  payerName   String @default("")
+  /// Payer's UPI id (VPA), optional, helps the admin match the statement line.
+  payerVpa    String @default("")
+  /// Date the business says it paid.
+  paidOn      DateTime
+  /// Storage key of the payment screenshot, if one was uploaded. Served only through the billing API.
+  proofPath   String?
+
+  /// pending | approved | rejected
+  status        String    @default("pending")
+  submittedById String?
+  reviewedById  String?
+  reviewedAt    DateTime?
+  /// Why it was rejected (shown to the business), or an admin note on approval.
+  reviewNote    String    @default("")
+  /// The plan period this payment paid for; set on approval.
+  periodStart   DateTime?
+  periodEnd     DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Restrict, not Cascade: payment records are kept for accounts even if a workspace is ever removed.
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+
+  @@index([workspaceId, createdAt])
+  @@index([status, createdAt])
+}
