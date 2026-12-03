@@ -93,9 +93,20 @@ renderer behind `src/lib/video/`. See [VIDEO_PIPELINE.md](../plans/VIDEO_PIPELIN
 
 | Variable | Default | Description |
 |---|---|---|
-| `VIDEO_RENDERER` | auto | `ffmpeg` or `shotstack`. If unset (or `auto`), ffmpeg is used when it runs, otherwise Shotstack when `SHOTSTACK_API_KEY` is set. With neither, the *Short video* option is disabled. |
+| `VIDEO_RENDERER` | auto | `ffmpeg`, `remote` or `shotstack`. If unset (or `auto`), the render worker is used when `RENDER_WORKER_URL` and `RENDER_WORKER_TOKEN` are set, otherwise ffmpeg when it runs, otherwise Shotstack when `SHOTSTACK_API_KEY` is set. With none of them, the *Short video* option is disabled. |
+| `RENDER_WORKER_URL` | unset | URL of the render worker on Cloud Run (see [CLOUD_RUN_RENDER.md](CLOUD_RUN_RENDER.md)). Needs Supabase storage. |
+| `RENDER_WORKER_TOKEN` | unset | Secret the worker was deployed with; sent as a bearer token. Both worker variables are needed. |
+| `VIDEO_RENDER_FALLBACK` | on | When the worker fails, render with local ffmpeg instead if there is one; `off` fails the render. |
 | `FFPROBE_PATH` | next to `FFMPEG_PATH`, else `ffprobe` on `PATH` | ffprobe binary, used to read uploaded video clips (length, size, rotation) and to take poster frames. Without it the browser's own measurements are used. |
-| `FFMPEG_PATH` | `ffmpeg` on `PATH` | Path to the ffmpeg binary (any build with libx264, the zoompan, xfade and overlay filters; ffmpeg 6+). |
+| `FFMPEG_PATH` | `ffmpeg` on `PATH`, else the bundled `ffmpeg-static` | Path to the ffmpeg binary (any build with libx264, the zoompan, xfade and overlay filters; ffmpeg 6+). When it is unset and no `ffmpeg` runs, the static build that ships in `node_modules/ffmpeg-static` is used, which is how videos render on Vercel. |
+| `VIDEO_DAILY_LIMIT` | no limit | Videos that can be started per UTC day, all workspaces together (new videos and new versions both count). Over it, the request gets a 429 with a plain message and image posts keep working. Sized to the free image allowance: a video uses about 6 pictures, Cloudflare's free tier gives about 60 a day. |
+| `VIDEO_DAILY_LIMIT_PER_WORKSPACE` | no limit | The same, for one workspace. |
+| `GENERATION_HANDOFF` | off | `1` lets a video run in pieces: before a stage that needs more time than the run has left (pictures and composition ask for 120 s each) it saves its progress and pauses, and the next poll of the job (`GET /api/generations/[id]`, every 1.5 s from the generator) carries on in a fresh request with a full budget. Needed on Vercel Hobby, whose 300 s limit a whole video can exceed; leave off on Docker/VM installs. Progress only advances while the owner has the page open. |
+| `VIDEO_SCENE_CONCURRENCY` | 4 | Scenes of a video drawn at once. `6` draws a typical video in one wave instead of two, saving about 35 s on Cloudflare. Videos only. |
+| `VIDEO_IMAGE_ATTEMPTS` | 3 | Pictures drawn per scene before the best is kept. `1` never redraws a scene the vision check disliked (saves ~35 s plus a review per redraw); the final quality check still runs. Videos only. |
+| `VIDEO_KEEP_LAST` | keep all | How many generated videos each workspace keeps. When a new video is saved, older generated videos (including editor renders) are deleted, file and row, so the free Supabase plan (1 GB) does not fill up. Uploaded videos and videos with a publication are never deleted. |
+| `VIDEO_VOICEOVER_DAILY_LIMIT` | no limit | Only the first N videos started each UTC day (all workspaces) are narrated; later ones are silent, and their quality check says why. A video uses about 5 TTS calls and Gemini's free tier allows about 10 a day per model. Failed and regenerated videos count. |
+| `GENERATION_BUDGET_MS` | `270000` | Time budget of one run, kept inside the host's function limit (Vercel: 300 s). ffmpeg is stopped 30 s before it ends, and a quality retry that cannot finish in what is left is skipped: the video is delivered with its report. |
 | `VIDEO_RENDER_PRESET` | `veryfast` | x264 preset. `ultrafast` renders ~2× faster with larger files (used by the tests). |
 | `SHOTSTACK_API_KEY` | unset | Key for Shotstack's Edit API (hosted rendering). Needs storage that can sign URLs (Supabase); local storage cannot. |
 | `SHOTSTACK_ENV` | `stage` | `stage` is Shotstack's free sandbox (watermarked output); `v1` is production, billed per rendered minute. Use the key that matches the environment. |

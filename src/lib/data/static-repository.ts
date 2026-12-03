@@ -297,6 +297,21 @@ export class StaticRepository implements Repository {
     return (this.generations.get(workspaceId) ?? []).slice(0, options?.limit ?? 50);
   }
 
+  async countGenerations(filter: { format?: ContentGeneration["format"]; workspaceId?: string; since: Date; before?: Date }): Promise<number> {
+    const all = filter.workspaceId ? (this.generations.get(filter.workspaceId) ?? []) : [...this.generations.values()].flat();
+    return all.filter((g) => {
+      const at = new Date(g.createdAt).getTime();
+      return (!filter.format || g.format === filter.format) && at >= filter.since.getTime() && (!filter.before || at < filter.before.getTime());
+    }).length;
+  }
+
+  async claimGenerationHandoff(workspaceId: string, generationId: string): Promise<boolean> {
+    const existing = await this.getGeneration(workspaceId, generationId);
+    if (!existing || existing.status !== "queued" || !existing.currentStage) return false;
+    await this.updateGeneration(workspaceId, generationId, { status: "running" });
+    return true;
+  }
+
   async updateGeneration(workspaceId: string, generationId: string, data: GenerationUpdate): Promise<ContentGeneration | null> {
     const existing = await this.getGeneration(workspaceId, generationId);
     if (!existing) return null;

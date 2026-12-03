@@ -14,6 +14,11 @@
  * Runs in-process (`after()` in the route handlers). Nothing here depends on that: a job queue can
  * call `runGeneration` instead without changing the API or UI. Saving progress retries network
  * failures, so a dropped connection near the end does not lose a finished post.
+ *
+ * With `GENERATION_HANDOFF=1` a video does not have to fit in one run: before a stage that needs more
+ * time than is left, the run saves its progress and returns a `queued` job with a `currentStage`, and
+ * whoever polls it next takes it over (`claimGenerationHandoff`) and runs the following stretch.
+ * The pictures and the narration are produced in parallel, the narration waiting in storage for composition.
  */
 import "server-only";
 import type { AIRequestOverrides } from "@/lib/ai/config";
@@ -42,7 +47,8 @@ import { runImageGenerationStage } from "./stages/image-generation";
 import { runQualityCheckStage } from "./stages/quality-check";
 import { runScriptStage } from "./stages/script";
 import { applyScriptToStoryboard, runStoryboardStage } from "./stages/storyboard";
-import { runVideoCompositionStage } from "./stages/video-composition";
+import { prewarmNarration, runVideoCompositionStage } from "./stages/video-composition";
+import { MAX_JOB_AGE_MS, generationBudgetMs, handoffEnabled, hasTimeForRetry, renderDeadline, shouldHandOff, shouldNarrate } from "./video-limits";
 import { runVideoScriptStage } from "./stages/video-script";
 import { applyScriptToVideoStoryboard, runVideoStoryboardStage, syncVoiceover } from "./stages/video-storyboard";
 
@@ -76,16 +82,24 @@ export async function runGeneration(workspaceId: string, generationId: string, o
   const gen = await repo.getGeneration(workspaceId, generationId);
   if (!gen) return null;
 
+  // One run has to fit the host's function limit (Vercel: 300 s); see `video-limits.ts`.
+  const deadline = Date.now() + generationBudgetMs();
   const stages: Stages = structuredClone(gen.stages);
   const feedback = { ...opts.feedback };
   const video = gen.format === "video";
+  // Pause between stages instead of running into the host's time limit (see `shouldHandOff`).
+  const handoff = video && handoffEnabled();
+  let ranStage = false;
   const scriptSchema = scriptSchemaFor(gen.format);
   const persist = (patch: Parameters<typeof repo.updateGeneration>[2] = {}) =>
     retryOnNetworkError(() => repo.updateGeneration(workspaceId, generationId, { stages: structuredClone(stages), costUsd: totalCost(stages), ...patch }));
 
   let i = GENERATION_STAGES.findIndex((s) => !isDone(stages[s]));
   if (i < 0) i = GENERATION_STAGES.length;
-  let qcRounds = 0;
+  // A run that paused before this stage left the feedback and retry count it had (`handoff`).
+  const resumed = stages[GENERATION_STAGES[i]]?.handoff;
+  let qcRounds = resumed?.qcRounds ?? 0;
+  if (resumed?.feedback) feedback[GENERATION_STAGES[i]] ??= resumed.feedback;
   let current: GenerationStage | null = null;
 
   try {
@@ -98,8 +112,15 @@ export async function runGeneration(workspaceId: string, generationId: string, o
 
     while (i < GENERATION_STAGES.length) {
       const stage = GENERATION_STAGES[i];
-      current = stage;
       const prev = stages[stage];
+      if (handoff && ranStage && shouldHandOff(stage, deadline)) {
+        // A queued job with a current stage is picked up by the next poll (`claimGenerationHandoff`).
+        current = null;
+        logTimings(generationId, stages, `paused before ${stage}`);
+        stages[stage] = { ...(prev ?? { costUsd: 0, latencyMs: 0, attempts: 0 }), status: "pending", handoff: { feedback: feedback[stage], qcRounds } };
+        return await persist({ status: "queued", currentStage: stage });
+      }
+      current = stage;
       stages[stage] = { status: "running", costUsd: prev?.costUsd ?? 0, latencyMs: 0, attempts: (prev?.attempts ?? 0) + 1, startedAt: new Date().toISOString() };
       await persist({ currentStage: stage });
 
@@ -129,14 +150,21 @@ export async function runGeneration(workspaceId: string, generationId: string, o
           break;
         }
         case "image_generation": {
-          const out = await runImageGenerationStage({
-            workspace: ctx.workspace,
-            input: gen.input,
-            generationId,
-            overrides: opts.overrides,
-            storyboard: outputOf(stages, "storyboard", storyboardSchema),
-            selection: outputOf(stages, "asset_selection", assetSelectionSchema),
-          });
+          const storyboard = outputOf(stages, "storyboard", storyboardSchema);
+          // The narration needs only the script, so it is spoken while the pictures are drawn.
+          const [out] = await Promise.all([
+            runImageGenerationStage({
+              workspace: ctx.workspace,
+              input: gen.input,
+              generationId,
+              overrides: opts.overrides,
+              storyboard,
+              selection: outputOf(stages, "asset_selection", assetSelectionSchema),
+            }),
+            video
+              ? prewarmNarration({ workspace: ctx.workspace, generationId, script: outputOf(stages, "script", scriptSchema), storyboard, tone: gen.input.tone ?? ctx.workspace.brand.tone, narrate: await shouldNarrate(gen) })
+              : undefined,
+          ]);
           const generated = out.scenes.filter((s) => s.source === "generated");
           // Report the real provider when only some scenes fell back to the placeholder.
           const shown = generated.find((s) => !s.mock) ?? generated[0];
@@ -160,7 +188,14 @@ export async function runGeneration(workspaceId: string, generationId: string, o
             images: outputOf(stages, "image_generation", imageGenerationSchema),
           };
           if (video) {
-            const r = await runVideoCompositionStage({ ...args, tone: gen.input.tone ?? ctx.workspace.brand.tone, topic: gen.input.topic, overrides: opts.overrides });
+            const r = await runVideoCompositionStage({
+              ...args,
+              tone: gen.input.tone ?? ctx.workspace.brand.tone,
+              topic: gen.input.topic,
+              overrides: opts.overrides,
+              narrate: await shouldNarrate(gen),
+              deadline: renderDeadline(deadline),
+            });
             result = { output: r.output, provider: r.renderer, model: "satori overlays", costUsd: r.costUsd };
           } else {
             const r = await runCompositionStage({ ...args, topic: gen.input.topic, overrides: opts.overrides });
@@ -187,10 +222,16 @@ export async function runGeneration(workspaceId: string, generationId: string, o
       }
 
       stages[stage] = finish(stages[stage]!, result, Date.now() - started);
+      ranStage = true;
 
       if (stage === "quality_check") {
         const report = qualityReportSchema.parse(result.output);
-        if (!report.passed && report.retryStage && qcRounds < MAX_QC_ROUNDS) {
+        // With handoff the retry gets a fresh run, so only the job's total age limits it.
+        const retryFits = handoff ? Date.now() - new Date(gen.createdAt).getTime() < MAX_JOB_AGE_MS : hasTimeForRetry(deadline, gen.format);
+        if (!report.passed && report.retryStage && qcRounds < MAX_QC_ROUNDS && !retryFits) {
+          console.warn(`[sitare/pipeline] generation ${generationId}: quality retry skipped, not enough time left; delivered with its report`);
+        }
+        if (!report.passed && report.retryStage && qcRounds < MAX_QC_ROUNDS && retryFits) {
           qcRounds++;
           feedback[report.retryStage] = report.feedback;
           if (report.retryStage === "script" && hasVisuals(stages)) {
@@ -211,6 +252,7 @@ export async function runGeneration(workspaceId: string, generationId: string, o
     }
 
     current = null;
+    logTimings(generationId, stages, "done");
     const composition = outputOf(stages, "composition", compositionSchema);
     const selection = outputOf(stages, "asset_selection", assetSelectionSchema);
     const used = selection.scenes.map((s) => s.assetId).filter((id): id is string => Boolean(id));
@@ -223,6 +265,12 @@ export async function runGeneration(workspaceId: string, generationId: string, o
     if (current && stages[current]) stages[current] = { ...stages[current]!, status: "failed", error: message, completedAt: new Date().toISOString() };
     return persist({ status: "failed", currentStage: current, error: message }).catch(() => null);
   }
+}
+
+/** One log line with where the time went, so a slow video can be diagnosed from the host's logs. */
+function logTimings(generationId: string, stages: Stages, note: string) {
+  const parts = GENERATION_STAGES.flatMap((s) => (stages[s]?.latencyMs ? [`${s} ${(stages[s]!.latencyMs / 1000).toFixed(1)}s`] : []));
+  console.info(`[sitare/pipeline] generation ${generationId} ${note}: ${parts.join(", ") || "no stage finished"}`);
 }
 
 function hasVisuals(stages: Stages) {

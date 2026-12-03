@@ -289,6 +289,8 @@ export interface StageRecord {
   error?: string;
   startedAt?: string;
   completedAt?: string;
+  /** Set while a run is paused before this stage: what the next run needs to carry on (see `GENERATION_HANDOFF`). */
+  handoff?: { feedback?: string; qcRounds: number };
 }
 
 export interface GenerationInput {
