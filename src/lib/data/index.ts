@@ -15,6 +15,11 @@ const g = globalThis as unknown as { __sitareRepo?: Repository | null; __sitareP
 /**
  * Returns the active repository. Uses PostgreSQL via Prisma when DATABASE_URL is set and the
  * client is generated; otherwise the in-memory demo dataset. The choice is cached per process.
+ *
+ * In development an unreachable database falls back to the in-memory dataset so the app still
+ * runs. In production it does not: the request fails and the next one tries again. Falling back
+ * there would serve every signed-in business the demo data and keep their writes (posts,
+ * contacts, payments) only in memory, lost on the next restart, until the process was replaced.
  */
 export async function getRepository(): Promise<Repository> {
   if (g.__sitareRepo) return g.__sitareRepo;
@@ -28,8 +33,13 @@ export async function getRepository(): Promise<Repository> {
       g.__sitareRepo = new PrismaRepository(client);
       return g.__sitareRepo;
     } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      if (process.env.NODE_ENV === "production") {
+        console.error("[sitare/data] Database unreachable; failing this request, the next one retries:", reason);
+        throw new Error("The database is unavailable. Please try again in a moment.");
+      }
       g.__sitarePrismaFailed = true;
-      console.warn("[sitare/data] DATABASE_URL set but Prisma unavailable, using demo dataset:", err instanceof Error ? err.message : err);
+      console.warn("[sitare/data] DATABASE_URL set but Prisma unavailable, using demo dataset:", reason);
     }
   }
   g.__sitareRepo = new StaticRepository();
