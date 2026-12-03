@@ -23,6 +23,24 @@ AI_FALLBACK_TO_MOCK=false        # surface provider outages instead of silent mo
 5. Short videos: Vercel functions have no ffmpeg. Set `VIDEO_RENDERER=shotstack`, `SHOTSTACK_API_KEY` (and `SHOTSTACK_ENV=v1` for unwatermarked output) with Supabase storage, or bundle a static ffmpeg build (e.g. `ffmpeg-static` plus `outputFileTracingIncludes`; untested). Without a renderer the *Short video* option is disabled and image posts work as before. A video takes ~1–3 minutes inside the routes' `maxDuration` of 300 s.
 6. Trend fetcher: `vercel.json` schedules `/api/cron/trends/fetch` hourly and `/api/cron/trends/match` every 6 hours. Set `CRON_SECRET` (and optionally `CALENDARIFIC_API_KEY`) in the project. The Hobby plan runs cron jobs at most once a day, so on Hobby change both schedules to daily (e.g. `0 3 * * *` and `30 3 * * *`) or trigger the routes from Supabase `pg_cron` + `pg_net` instead. `vercel.json` ships daily schedules because the Hobby (free) plan allows nothing more frequent and rejects the deploy otherwise; on Pro, tighten them (trends fetch `0 * * * *`, match `15 */6 * * *`, insights `30 */6 * * *`, WhatsApp `* * * * *`). On Hobby, scheduled WhatsApp campaigns start at most once a day; open campaigns still progress while their results dialog is open. The match route sets `maxDuration = 300` because it makes one LLM call per workspace.
 
+### Deploy from GitHub (CD)
+
+Every merge to `main` deploys to production from GitHub: `.github/workflows/deploy.yml` runs after the CI workflow passes on `main`, then builds and deploys with the Vercel CLI. Vercel's own Git integration blocks Git-triggered deploys whose commit author is not a member of the Vercel team (`Deployment was blocked`, e.g. a squash-merged PR by a collaborator). A CLI deploy with the project token does not depend on the commit author, so any collaborator's merge goes live. A failed CI run deploys nothing. Run it by hand from *Actions → Deploy → Run workflow*.
+
+One-time setup, by the Vercel team owner:
+
+1. Create a token at vercel.com/account/tokens.
+2. Get the IDs: run `npx vercel link` in a checkout, then read `orgId` and `projectId` from `.vercel/project.json`.
+3. Add three repository secrets (*Settings → Secrets and variables → Actions*): `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`.
+4. Run the Deploy workflow once by hand and check that the deployment completes.
+5. Only then stop the duplicate Git-triggered production deploys by adding to `vercel.json`:
+   ```json
+   "git": { "deploymentEnabled": { "main": false } }
+   ```
+   Pull-request preview deployments stay with Vercel's integration (and stay blocked for non-members; that is only the preview).
+
+Migrations are not part of this workflow: apply them first as described above, then merge.
+
 ## Docker
 
 ```dockerfile
@@ -73,7 +91,7 @@ npm run db:migrate       # creates prisma/migrations on first run; use db:push f
 npm run db:seed          # optional: demo workspace
 ```
 
-The app checks the database on the first request. If it is unreachable it logs a warning and serves Demo Mode, which is convenient for previews but may hide misconfiguration; watch the logs on first deploy.
+The app checks the database on the first request. In development an unreachable database logs a warning and serves Demo Mode. In production the request fails with "The database is unavailable" and the next request tries again, so signed-in businesses never see demo data or write only to memory. Without `DATABASE_URL` the app still runs on Demo Mode.
 
 ## Operational notes
 
