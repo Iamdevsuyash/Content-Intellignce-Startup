@@ -47,6 +47,7 @@ and the `/api/cron/insights/sync` schedule in `vercel.json`, which returns `skip
 | Customers (customer list, tips, the public customer page and its assistant) | `/customers`, `/c/[token]`, `/api/customers/*`, `/api/portal/*`, `/api/assistant/settings` | `customers` | — |
 | Appointments | `/appointments`, `/api/appointments/*` | `appointments` | — |
 | Stock & Margins | `/stock`, `/api/stock/*` | `stock` | — |
+| WhatsApp inbox (read customers' messages, reply within 24 hours) | The Inbox tab on `/whatsapp`, `/api/whatsapp/inbox/*` | `whatsappInbox` | [WHATSAPP_MARKETING](guides/WHATSAPP_MARKETING.md#inbox-flag-whatsappinbox-off) |
 | Hinglish trend ideas for every business (businesses whose customers speak Hindi get them without the flag) | `/ideas`, the trend match cron | `hinglishIdeas` | [TRENDS](plans/TRENDS.md) |
 | Paid plans (plan page, plan switch, the plan line in Settings). Every workspace is on `starter` until billing exists; the plan gates only the modules above | `/plan`, `/api/plan` | `plans` | `src/lib/plans.ts` |
 

@@ -307,6 +307,60 @@ model WaCampaignRecipient {
   @@index([status, nextAttemptAt])
 }
 
+/// One customer's chat with the business on WhatsApp (flag `whatsappInbox`). Keyed by the customer's number,
+/// so it exists whether or not that number is a saved contact (contacts are matched by phone when read).
+model WaConversation {
+  id                 String      @id @default(cuid())
+  workspaceId        String
+  workspace          Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// Digits only with country code.
+  phone              String
+  /// The customer's WhatsApp profile name, as Meta reports it with their messages.
+  profileName        String      @default("")
+  lastMessageAt      DateTime    @default(now())
+  /// The first 120 characters of the latest message, for the conversation list.
+  lastMessagePreview String      @default("")
+  /// "in" | "out"
+  lastDirection      String      @default("in")
+  /// When the customer last wrote. Free-form replies are allowed for 24 hours after it (Meta's service window).
+  lastInboundAt      DateTime?
+  /// Customer messages the business has not opened yet.
+  unreadCount        Int         @default(0)
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  messages WaMessage[]
+
+  @@unique([workspaceId, phone])
+  @@index([workspaceId, lastMessageAt])
+}
+
+/// One message in a conversation: a customer's message (in) or a reply typed in the inbox (out).
+model WaMessage {
+  id                String         @id @default(cuid())
+  workspaceId       String
+  conversationId    String
+  conversation      WaConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  /// "in" | "out"
+  direction         String
+  /// "text" | "image" | "video" | "audio" | "document" | "sticker" | "location" | "contacts" | "button" | "unsupported"
+  type              String         @default("text")
+  /// The text, or the caption of a media message (empty when it has none).
+  body              String         @default("")
+  /// Meta's wamid. Webhooks are retried, so this makes storing an incoming message idempotent.
+  providerMessageId String?        @unique
+  /// in: "received". out: "submitted" | "sent" | "delivered" | "read" | "failed"
+  status            String
+  error             String?
+  /// The user who sent a reply.
+  sentById          String?
+  /// For incoming messages, the time Meta reports.
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  @@index([conversationId, createdAt])
+}
+
 /// Who did what: account, contact and campaign actions.
 model WaAuditLog {
   id          String    @id @default(cuid())
