@@ -239,7 +239,9 @@ Write endpoints accept signed-in members (not viewers); demo visitors may use th
 | Method | Path | Body | Notes |
 |---|---|---|---|
 | `GET` | `/api/plan` | — | `{ plan, segment, plans }` |
-| `PUT` | `/api/plan` | `{ plan: "starter"\|"growth"\|"pro" }` | Owner (or demo). No payment integration yet |
+| `PUT` | `/api/plan` | `{ plan: "starter"\|"growth"\|"pro" }` | Owner (or demo). With flag `billing` on, demo only (403 otherwise): plans change through approved payments |
+
+Plan payments (`/api/billing/*`, `/api/cron/billing`, flag `billing`) are listed in [BILLING.md](../guides/BILLING.md#routes).
 
 Routes for plan-gated features return **402** with an upgrade message when the plan lacks the feature (see `src/lib/plans.ts`). Plans are separate from the product module flags in `src/lib/features.ts`.
 

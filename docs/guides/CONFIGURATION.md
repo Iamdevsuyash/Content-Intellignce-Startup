@@ -462,6 +462,12 @@ All are cleared by *Settings → Data → Reset local data*.
 | `sitare_local_session` | Local development sign-in only (`LOCAL_AUTH`): `userId.expiry.hmac`, httpOnly, 30 days. |
 | `sitare_mode` | Set to `demo` by `/demo`; the shell shows the Demo badge. No authentication is attached to it in the MVP. |
 
+## Plan payments (billing)
+
+Plan payments by UPI QR, confirmed by a billing admin. Variables `BILLING_UPI_ID`, `BILLING_PAYEE_NAME`,
+`BILLING_UPI_QR_IMAGE`, `BILLING_ADMIN_EMAILS`, `BILLING_GST_PERCENT`, `BILLING_GRACE_DAYS` and
+`BILLING_REMINDER_DAYS` are described in [BILLING.md](BILLING.md).
+
 ## Partner usage report
 
 `/usage` (and `/api/usage/export` for a CSV) shows, per workspace, the account creation date, members, people who
