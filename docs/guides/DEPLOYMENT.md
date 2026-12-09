@@ -25,7 +25,7 @@ AI_FALLBACK_TO_MOCK=false        # surface provider outages instead of silent mo
 
 ### Deploy from GitHub (CD)
 
-Every merge to `main` deploys to production from GitHub: `.github/workflows/deploy.yml` runs after the CI workflow passes on `main`, then builds and deploys with the Vercel CLI. Vercel's own Git integration blocks Git-triggered deploys whose commit author is not a member of the Vercel team (`Deployment was blocked`, e.g. a squash-merged PR by a collaborator). A CLI deploy with the project token does not depend on the commit author, so any collaborator's merge goes live. A failed CI run deploys nothing. Run it by hand from *Actions → Deploy → Run workflow*.
+Every merge to `main` deploys to production from GitHub: `.github/workflows/deploy.yml` runs after the CI workflow passes on `main`, then uploads that commit with the Vercel CLI and the project token; Vercel builds it with the project's own environment variables (a build on the GitHub runner would not see Sensitive variables such as `DATABASE_URL`, which `vercel pull` cannot download). Vercel's own Git integration blocks Git-triggered deploys whose commit author is not a member of the Vercel team (`Deployment was blocked`, e.g. a squash-merged PR by a collaborator). A CLI deploy with the project token does not depend on the commit author, so any collaborator's merge goes live. A failed CI run deploys nothing. Run it by hand from *Actions → Deploy → Run workflow*.
 
 One-time setup, by the Vercel team owner:
 
