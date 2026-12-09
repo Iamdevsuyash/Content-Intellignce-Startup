@@ -54,13 +54,9 @@ jobs:
           node-version: 22
 
       - name: Install Vercel CLI
-        run: npm install --global vercel@latest
+        run: npm install --global vercel@68.9.0
 
-      - name: Pull production settings
-        run: vercel pull --yes --environment=production --token="${{ secrets.VERCEL_TOKEN }}"
-
-      - name: Build
-        run: vercel build --prod --token="${{ secrets.VERCEL_TOKEN }}"
-
+      # Vercel builds it, not this runner: `vercel pull` cannot download Sensitive environment variables
+      # (DATABASE_URL and others come down as "[SENSITIVE]"), so a build here cannot reach the database.
       - name: Deploy
-        run: vercel deploy --prebuilt --prod --token="${{ secrets.VERCEL_TOKEN }}"
+        run: vercel deploy --prod --yes --token="${{ secrets.VERCEL_TOKEN }}"
