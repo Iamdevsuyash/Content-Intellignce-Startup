@@ -12,6 +12,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 # Never cancel a deploy that is already running; a newer merge waits for it.
 concurrency:
   group: deploy-production
@@ -20,7 +23,13 @@ concurrency:
 jobs:
   production:
     name: Deploy to Vercel (production)
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    # Only a push to main in this repository: `branches: [main]` above matches the branch NAME, so a fork's pull
+    # request from a branch called main would otherwise get here with the deploy secrets.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     env:
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
