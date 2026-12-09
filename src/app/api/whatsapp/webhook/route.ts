@@ -39,7 +39,7 @@ export async function POST(req: Request) {
     return text("Bad request", 400);
   }
   try {
-    await applyWebhookEvents(await getWaStoreForSystem(), parseWebhookPayload(body));
+    await applyWebhookEvents(await getWaStoreForSystem(), parseWebhookPayload(body), undefined, { inbox: FEATURES.whatsappInbox });
     return text("ok", 200);
   } catch (err) {
     console.error("[sitare/whatsapp-webhook]", err);

@@ -43,6 +43,8 @@ export const FEATURES: Record<FeatureKey, boolean> = {
   plans: false,
   /** Bulk WhatsApp marketing campaigns through the Meta Cloud API (/whatsapp) — part of the MVP, kept as a kill switch; see docs/guides/WHATSAPP_MARKETING.md */
   whatsappMarketing: true,
+  /** Two-way WhatsApp inbox: read customer replies, answer within 24 hours (/whatsapp, Inbox tab) — off until its migration is deployed; see docs/guides/WHATSAPP_MARKETING.md */
+  whatsappInbox: false,
   /** Hinglish copy of trend ideas for EVERY business (businesses whose customers speak Hindi get it regardless); see docs/plans/TRENDS.md */
   hinglishIdeas: false,
   /** Plan payments by UPI QR, checked by a billing admin; needs `plans` on. While on, owners can no longer switch plans for free; see docs/guides/BILLING.md */
@@ -67,6 +69,7 @@ export type FeatureKey =
   | "stock"
   | "plans"
   | "whatsappMarketing"
+  | "whatsappInbox"
   | "hinglishIdeas"
   | "billing";
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — `whatsapp-inbox`
+
+- **WhatsApp inbox** (flag `whatsappInbox`, off): customers' messages to the business's number, including replies to campaigns, are stored and shown in an Inbox tab on `/whatsapp`; the business replies inside Meta's 24-hour service window and sees delivery ticks. Needs migration `20261208090000_add_whatsapp_inbox` deployed before the flag is turned on. Idea from the MIT-licensed wacrm project; no code copied. Never run against live Meta.
+
 ## Unreleased — `trend-image-templates`
 
 - **Image posts now look like the trend they came from.** When a post starts from a trend on Content Ideas, the storyboard stage gets the trend's kind (seasonal, topic, hashtag, format, industry) as well as its name and angle, and tells the model which of the five layouts suit it and what the picture should show (for example diyas and marigolds for Diwali). The image prompt carries the same imagery cue. The composer draws a header strip across the top ("FESTIVE SEASON · Diwali shopping"), planned like the facts strip so it never overlaps the text. Solemn occasions get calm layouts only (`framed`, `split`), whatever the model picked, and a respectful "In remembrance" strip. Logic is in `src/lib/pipeline/trend-style.ts`; the strip is `compose/header-render.ts`. Posts started without a trend are unchanged; videos are not affected.
