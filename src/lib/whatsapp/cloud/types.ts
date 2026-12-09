@@ -29,6 +29,12 @@ export interface SendTemplateRequest {
   headerMedia?: { format: "IMAGE" | "VIDEO" | "DOCUMENT"; url: string };
 }
 
+/** A free-form text reply. Meta allows it only within 24 hours of the customer's last message. */
+export interface SendTextRequest {
+  to: string;
+  body: string;
+}
+
 export interface SendTemplateResult {
   /** Meta's message id (wamid); delivery webhooks refer to it. */
   messageId: string;
@@ -46,6 +52,8 @@ export interface CloudClient {
   listTemplates(creds: CloudCredentials): Promise<WaTemplateSync[]>;
   /** Hands one template message to Meta. Never retried inside the client. Throws CloudError. */
   sendTemplate(creds: CloudCredentials, req: SendTemplateRequest): Promise<SendTemplateResult>;
+  /** Hands one free-form text message to Meta (inbox replies). Never retried inside the client. Throws CloudError. */
+  sendText(creds: CloudCredentials, req: SendTextRequest): Promise<SendTemplateResult>;
 }
 
 /** A failed call, with what the retry rules need to know. The message never contains the access token. */

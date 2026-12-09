@@ -8,7 +8,7 @@
  */
 import { createHash } from "node:crypto";
 import type { WaTemplateSync } from "../types";
-import { CloudError, type CloudClient, type CloudCredentials, type PhoneNumberInfo, type SendTemplateRequest, type SendTemplateResult } from "./types";
+import { CloudError, type CloudClient, type CloudCredentials, type PhoneNumberInfo, type SendTemplateRequest, type SendTemplateResult, type SendTextRequest } from "./types";
 
 export const MOCK_TEMPLATES: WaTemplateSync[] = [
   { name: "festival_offer", language: "en", category: "MARKETING", status: "APPROVED", headerFormat: "IMAGE", headerText: "", body: "Hi {{1}}, our festival offer is on: {{2}}. Visit us this week!", footer: "Reply STOP to opt out", bodyVariables: 2 },
@@ -30,6 +30,11 @@ export function createMockCloudClient(): CloudClient {
       if (req.to.endsWith("0000")) throw new CloudError({ httpStatus: 400, code: 131026, message: "Mock: message undeliverable (number not on WhatsApp).", hadErrorBody: true });
       if (req.to.endsWith("0429")) throw new CloudError({ httpStatus: 429, code: 130429, message: "Mock: rate limit hit.", hadErrorBody: true });
       const digest = createHash("sha256").update(`${req.to}\n${req.templateName}\n${req.bodyValues.join("\u0001")}\n${Date.now()}`).digest("hex");
+      return { messageId: `wamid.mock_${digest.slice(0, 20)}`, raw: { mock: true } };
+    },
+    async sendText(_creds: CloudCredentials, req: SendTextRequest): Promise<SendTemplateResult> {
+      if (req.to.endsWith("0000")) throw new CloudError({ httpStatus: 400, code: 131026, message: "Mock: message undeliverable (number not on WhatsApp).", hadErrorBody: true });
+      const digest = createHash("sha256").update(`${req.to}\n${req.body}\n${Date.now()}\n${Math.random()}`).digest("hex");
       return { messageId: `wamid.mock_${digest.slice(0, 20)}`, raw: { mock: true } };
     },
   };

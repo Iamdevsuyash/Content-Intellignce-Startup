@@ -9,6 +9,10 @@ import type {
   WaCampaign,
   WaContact,
   WaContactInput,
+  WaConversation,
+  WaMessage,
+  WaMessageStatus,
+  WaMessageType,
   WaRecipient,
   WaTemplate,
   WaTemplateSync,
@@ -116,6 +120,34 @@ export interface AuditInput {
   detail?: Record<string, unknown>;
 }
 
+/** A customer's message from a webhook. */
+export interface InboundMessageInput {
+  phone: string;
+  profileName: string;
+  providerMessageId: string | null;
+  type: WaMessageType;
+  body: string;
+  /** ISO; Meta's timestamp. */
+  at: string;
+}
+
+/** A reply typed in the inbox, after Meta answered (or refused). */
+export interface OutboundMessageInput {
+  body: string;
+  providerMessageId: string | null;
+  status: "submitted" | "failed";
+  error: string | null;
+  sentById: string | null;
+  at: string;
+}
+
+/** The first characters of a message, for the conversation list. */
+export function messagePreview(type: WaMessageType, body: string): string {
+  const text = body.replace(/\s+/g, " ").trim();
+  const label = type === "text" ? "" : `[${type}]`;
+  return [label, text].filter(Boolean).join(" ").slice(0, 120);
+}
+
 export interface ContactImportOutcome {
   created: number;
   updated: number;
@@ -191,6 +223,24 @@ export interface WaStore {
   recoverStaleSending(olderThan: Date): Promise<number>;
   /** Moves every still-queued recipient of a campaign to `skipped` (cancel). Returns how many. */
   skipQueuedRecipients(workspaceId: string, campaignId: string, reason: string): Promise<number>;
+
+  // Inbox (flag `whatsappInbox`)
+  /**
+   * Stores a customer's message in the conversation for its number (created when new) and counts it as unread.
+   * Returns null when a message with the same provider id is already stored: Meta retries webhooks.
+   */
+  recordInboundMessage(workspaceId: string, input: InboundMessageInput): Promise<{ conversation: WaConversation; message: WaMessage } | null>;
+  /** Stores a reply in the conversation. Null when the conversation is not in this workspace. */
+  recordOutboundMessage(workspaceId: string, conversationId: string, input: OutboundMessageInput): Promise<WaMessage | null>;
+  /** Most recent first. */
+  listConversations(workspaceId: string, limit?: number): Promise<WaConversation[]>;
+  getConversation(workspaceId: string, id: string): Promise<WaConversation | null>;
+  /** The latest `limit` messages, oldest first. */
+  listMessages(workspaceId: string, conversationId: string, limit?: number): Promise<WaMessage[]>;
+  markConversationRead(workspaceId: string, id: string): Promise<void>;
+  findMessageByProviderId(workspaceId: string, providerMessageId: string): Promise<WaMessage | null>;
+  /** Compare-and-set on the status, like updateRecipient. Null when not applied. */
+  updateMessageStatus(workspaceId: string, id: string, patch: { status: WaMessageStatus; error?: string | null }, ifStatus: WaMessageStatus): Promise<WaMessage | null>;
 
   // Audit
   appendAudit(workspaceId: string, entry: AuditInput): Promise<void>;

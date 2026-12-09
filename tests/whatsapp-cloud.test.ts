@@ -241,6 +241,7 @@ function fakeClient(over: Partial<CloudClient> = {}): CloudClient {
     subscribeApp: async () => {},
     listTemplates: async () => MOCK_TEMPLATES.map((t) => ({ ...t })),
     sendTemplate: async () => ({ messageId: "wamid.x", raw: {} }),
+    sendText: async () => ({ messageId: "wamid.t", raw: {} }),
     ...over,
   };
 }
