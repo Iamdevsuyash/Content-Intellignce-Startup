@@ -38,6 +38,8 @@ export type Industry =
   | "healthcare-skin"
   | "healthcare-physician"
   | "healthcare-physio"
+  | "healthcare-homeopathy"
+  | "healthcare-ayurveda"
   | "fitness"
   | "beauty"
   | "real-estate"
@@ -53,6 +55,8 @@ export const INDUSTRIES: { value: Industry; label: string }[] = [
   { value: "healthcare-skin", label: "Healthcare / Skin & Hair" },
   { value: "healthcare-physician", label: "Healthcare / General Physician" },
   { value: "healthcare-physio", label: "Healthcare / Physiotherapy" },
+  { value: "healthcare-homeopathy", label: "Healthcare / Homeopathy" },
+  { value: "healthcare-ayurveda", label: "Healthcare / Ayurveda" },
   { value: "fitness", label: "Fitness & Wellness" },
   { value: "beauty", label: "Beauty & Skincare" },
   { value: "real-estate", label: "Real Estate" },
@@ -165,8 +169,8 @@ export interface TeamMember {
   showOnPosts: boolean;
 }
 
-/** Which rule set the compliance check applies. `nmc-india`: registered medical practitioners in India. */
-export type ComplianceRuleset = "none" | "nmc-india";
+/** Which rule set the compliance check applies. `nmc-india`: registered medical practitioners in India. `ayush-india`: homeopathy and Ayurveda clinics. */
+export type ComplianceRuleset = "none" | "nmc-india" | "ayush-india";
 
 export interface ComplianceSettings {
   ruleset: ComplianceRuleset;

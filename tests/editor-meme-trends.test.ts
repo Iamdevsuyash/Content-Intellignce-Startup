@@ -33,7 +33,7 @@ describe("meme catalogue", () => {
   });
 
   it("covers every industry with at least three formats", () => {
-    const industries = ["healthcare-dental", "healthcare-clinic", "healthcare-skin", "healthcare-physician", "healthcare-physio", "fitness", "beauty", "real-estate", "education", "restaurant", "personal-brand", "ecommerce", "finance"] as const;
+    const industries = ["healthcare-dental", "healthcare-clinic", "healthcare-skin", "healthcare-physician", "healthcare-physio", "healthcare-homeopathy", "healthcare-ayurveda", "fitness", "beauty", "real-estate", "education", "restaurant", "personal-brand", "ecommerce", "finance"] as const;
     for (const industry of industries) {
       const n = MEME_FORMATS.filter((m) => m.industries === "any" || m.industries.includes(industry)).length;
       assert.ok(n >= 3, `${industry} has ${n}`);

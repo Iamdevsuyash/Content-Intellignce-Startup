@@ -39,8 +39,9 @@ Content Ideas, AI Generator).
 1. **Compliance posture: warn only.** The compliance check flags risky wording (guarantees, superlatives,
    testimonials, before/after, price lures) and shows why, but never blocks. The doctor decides. The default
    clinic content mix still leans to education. Sections 2, 7 and 10 read "block" as "warn".
-2. **First packs: Skin & Hair and General Physician.** Dental and Physiotherapy followed on 2026-12-12; the other
-   clinic types (AYUSH, child, eye, women's health, lab/pharmacy), then non-clinic verticals, come next. (Interpreted from "Skin and Hair, skin and physican"; confirm.)
+2. **First packs: Skin & Hair and General Physician.** Dental and Physiotherapy followed on 2026-12-12, then
+   Homeopathy and Ayurveda (AYUSH, with their own `ayush-india` ruleset); the other clinic types (child, eye, women's
+   health, lab/pharmacy), then non-clinic verticals, come next. (Interpreted from "Skin and Hair, skin and physican"; confirm.)
 3. **Launch languages: English and Hindi.** Owners may still *type or speak* Hinglish anywhere; it is understood
    and transliterated to Devanagari or kept as the owner's own words. Hinglish and regional languages as an
    *output* option come after the pilot (the language model already supports them).
@@ -73,7 +74,7 @@ below are from it). It applies to registered medical practitioners (RMPs) and cl
 explicitly covers social media, messaging apps and **AI-generated promotion** (cl. 3.2, 3.5). Responsibility stays
 with the doctor even when an agency or tool produced the content (cl. 4.4). Penalties run from warning and ethics
 training to suspension and removal from the register (cl. 10.1). This is not legal advice; a medical-law adviser
-must review our ruleset before launch. AYUSH councils may have their own rules (not covered here).
+must review our ruleset before launch. AYUSH councils may have their own rules (not encoded; AYUSH clinics get the NMC patterns plus Drugs and Magic Remedies Act checks behind the `ayushRules` flag, see `src/lib/compliance`).
 
 What matters for Sitare:
 

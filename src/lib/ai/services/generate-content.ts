@@ -79,6 +79,8 @@ function defaultTopic(industry: Industry) {
     "healthcare-skin": "why sunscreen matters even on cloudy days",
     "healthcare-physician": "when a fever needs a doctor's visit",
     "healthcare-physio": "why back pain keeps coming back",
+    "healthcare-homeopathy": "what happens at a first homeopathy consultation",
+    "healthcare-ayurveda": "a simple morning routine for better digestion",
     fitness: "the one warm-up mistake that stalls progress",
     beauty: "why your skincare routine stops working after 3 months",
     "real-estate": "hidden costs when buying your first flat",
@@ -91,7 +93,7 @@ function defaultTopic(industry: Industry) {
   return map[industry] ?? "the mistake most people make";
 }
 function industryNoun(industry: Industry) {
-  const map: Partial<Record<Industry, string>> = { "healthcare-dental": "dentist", "healthcare-clinic": "doctor", "healthcare-skin": "dermatologist", "healthcare-physician": "physician", "healthcare-physio": "physiotherapist", fitness: "trainer", beauty: "dermatologist", "real-estate": "agent", education: "teacher", restaurant: "chef", finance: "advisor" };
+  const map: Partial<Record<Industry, string>> = { "healthcare-dental": "dentist", "healthcare-clinic": "doctor", "healthcare-skin": "dermatologist", "healthcare-physician": "physician", "healthcare-physio": "physiotherapist", "healthcare-homeopathy": "homeopath", "healthcare-ayurveda": "vaidya", fitness: "trainer", beauty: "dermatologist", "real-estate": "agent", education: "teacher", restaurant: "chef", finance: "advisor" };
   return map[industry] ?? "expert";
 }
 function topicNoun(topic: string) {
@@ -149,6 +151,8 @@ function buildHashtags(topic: string, industry: Industry, city: string) {
     "healthcare-skin": ["skincare", "dermatologist", "haircare", "skinhealth"],
     "healthcare-physician": ["healthtips", "generalphysician", "wellness", "preventivecare"],
     "healthcare-physio": ["physiotherapy", "backpain", "posture", "rehab"],
+    "healthcare-homeopathy": ["homeopathy", "healthtips", "wellness", "familyhealth"],
+    "healthcare-ayurveda": ["ayurveda", "dinacharya", "healthyhabits", "wellness"],
     fitness: ["fitness", "workout", "gym", "fitindia"],
     beauty: ["skincare", "beauty", "glowingskin"],
     "real-estate": ["realestate", "homebuying", "property"],

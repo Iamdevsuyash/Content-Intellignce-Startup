@@ -10,6 +10,8 @@ export const INDUSTRY_TERMS: Record<Industry, string[]> = {
   "healthcare-skin": ["skin", "dermatologist", "hair fall", "acne", "skincare"],
   "healthcare-physician": ["fever", "flu", "diabetes", "blood pressure", "health check"],
   "healthcare-physio": ["physiotherapy", "back pain", "joint pain", "sports injury"],
+  "healthcare-homeopathy": ["homeopathy", "homoeopathy", "AYUSH"],
+  "healthcare-ayurveda": ["ayurveda", "AYUSH", "panchakarma"],
   fitness: ["fitness", "gym", "workout", "yoga"],
   beauty: ["skincare", "beauty", "salon", "cosmetics"],
   "real-estate": ["real estate", "property", "housing", "home loan"],

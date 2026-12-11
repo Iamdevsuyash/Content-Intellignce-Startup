@@ -49,6 +49,8 @@ export const FEATURES: Record<FeatureKey, boolean> = {
   hinglishIdeas: false,
   /** Plan payments by UPI QR, checked by a billing admin; needs `plans` on. While on, owners can no longer switch plans for free; see docs/guides/BILLING.md */
   billing: false,
+  /** Drugs and Magic Remedies Act findings in the AYUSH (homeopathy, Ayurveda) compliance check — off until a lawyer has reviewed the rules; see docs/reference/LIMITATIONS.md */
+  ayushRules: false,
 };
 
 export type FeatureKey =
@@ -71,7 +73,8 @@ export type FeatureKey =
   | "whatsappMarketing"
   | "whatsappInbox"
   | "hinglishIdeas"
-  | "billing";
+  | "billing"
+  | "ayushRules";
 
 /** Where sign-in, onboarding and the demo entry land. */
 export const HOME_PATH = FEATURES.dashboard ? "/dashboard" : "/generator";
