@@ -92,6 +92,7 @@ export const hi: Messages = {
     "healthcare-skin": "स्किन और हेयर क्लिनिक",
     "healthcare-physician": "जनरल फ़िज़ीशियन",
     "healthcare-dental": "डेंटल क्लिनिक",
+    "healthcare-physio": "फ़िज़ियोथेरेपी क्लिनिक",
     "healthcare-clinic": "दूसरा क्लिनिक",
     fitness: "जिम, योग और वेलनेस",
     beauty: "सैलून और ब्यूटी",

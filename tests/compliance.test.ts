@@ -70,7 +70,7 @@ describe("Compliance check (nmc-india)", () => {
 
   it("gives the prompt rules and defaults to every clinic type, and to nothing else", () => {
     assert.ok(compliancePromptLines("nmc-india").some((l) => /testimonial/i.test(l)));
-    for (const clinic of ["healthcare-skin", "healthcare-physician", "healthcare-dental", "healthcare-clinic"] as const) {
+    for (const clinic of ["healthcare-skin", "healthcare-physician", "healthcare-dental", "healthcare-physio", "healthcare-clinic"] as const) {
       assert.deepEqual(complianceDefaults(clinic), { ruleset: "nmc-india", aiMark: true, doctorFooter: true }, clinic);
     }
     assert.deepEqual(complianceDefaults("restaurant"), { ruleset: "none", aiMark: false, doctorFooter: false });

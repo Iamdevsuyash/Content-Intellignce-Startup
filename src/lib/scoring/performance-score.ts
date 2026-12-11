@@ -100,6 +100,7 @@ const INDUSTRY_KEYWORDS: Record<Industry, string[]> = {
   "healthcare-clinic": ["doctor", "clinic", "health", "symptom", "patient", "treatment", "checkup", "medicine", "care"],
   "healthcare-skin": ["skin", "hair", "acne", "pimple", "dandruff", "hair fall", "sunscreen", "pigmentation", "rash", "dermatologist", "त्वचा", "बाल", "मुंहासे", "डैंड्रफ़"],
   "healthcare-physician": ["fever", "cold", "cough", "flu", "diabetes", "sugar", "blood pressure", "bp", "infection", "checkup", "symptom", "बुखार", "खांसी", "शुगर", "जांच"],
+  "healthcare-physio": ["physio", "physiotherapy", "back pain", "neck pain", "knee", "joint", "posture", "exercise", "stretch", "sciatica", "slip disc", "rehab", "injury", "कमर दर्द", "घुटने", "व्यायाम"],
   fitness: ["workout", "gym", "fitness", "protein", "muscle", "weight", "cardio", "exercise", "diet"],
   beauty: ["skin", "skincare", "glow", "hair", "makeup", "acne", "serum", "beauty"],
   "real-estate": ["home", "property", "flat", "apartment", "buy", "rent", "investment", "plot"],

@@ -11,7 +11,7 @@ import { ChoiceCard, SectionLabel } from "./fields";
 import { OnboardingShell, StepFooter } from "./shell";
 
 /** Industries with their own pack first: those are the ones Sitare knows best. */
-const ORDER: Industry[] = ["healthcare-skin", "healthcare-physician", "healthcare-dental", "healthcare-clinic", "beauty", "fitness", "education", "restaurant", "real-estate", "ecommerce", "finance", "personal-brand"];
+const ORDER: Industry[] = ["healthcare-skin", "healthcare-physician", "healthcare-dental", "healthcare-physio", "healthcare-clinic", "beauty", "fitness", "education", "restaurant", "real-estate", "ecommerce", "finance", "personal-brand"];
 
 export interface BusinessDefaults {
   industry: Industry | null;

@@ -78,6 +78,7 @@ function defaultTopic(industry: Industry) {
     "healthcare-clinic": "signs you should not ignore before a check-up",
     "healthcare-skin": "why sunscreen matters even on cloudy days",
     "healthcare-physician": "when a fever needs a doctor's visit",
+    "healthcare-physio": "why back pain keeps coming back",
     fitness: "the one warm-up mistake that stalls progress",
     beauty: "why your skincare routine stops working after 3 months",
     "real-estate": "hidden costs when buying your first flat",
@@ -90,7 +91,7 @@ function defaultTopic(industry: Industry) {
   return map[industry] ?? "the mistake most people make";
 }
 function industryNoun(industry: Industry) {
-  const map: Partial<Record<Industry, string>> = { "healthcare-dental": "dentist", "healthcare-clinic": "doctor", "healthcare-skin": "dermatologist", "healthcare-physician": "physician", fitness: "trainer", beauty: "dermatologist", "real-estate": "agent", education: "teacher", restaurant: "chef", finance: "advisor" };
+  const map: Partial<Record<Industry, string>> = { "healthcare-dental": "dentist", "healthcare-clinic": "doctor", "healthcare-skin": "dermatologist", "healthcare-physician": "physician", "healthcare-physio": "physiotherapist", fitness: "trainer", beauty: "dermatologist", "real-estate": "agent", education: "teacher", restaurant: "chef", finance: "advisor" };
   return map[industry] ?? "expert";
 }
 function topicNoun(topic: string) {
@@ -147,6 +148,7 @@ function buildHashtags(topic: string, industry: Industry, city: string) {
     "healthcare-clinic": ["doctor", "healthtips", "clinic", "wellness"],
     "healthcare-skin": ["skincare", "dermatologist", "haircare", "skinhealth"],
     "healthcare-physician": ["healthtips", "generalphysician", "wellness", "preventivecare"],
+    "healthcare-physio": ["physiotherapy", "backpain", "posture", "rehab"],
     fitness: ["fitness", "workout", "gym", "fitindia"],
     beauty: ["skincare", "beauty", "glowingskin"],
     "real-estate": ["realestate", "homebuying", "property"],

@@ -12,6 +12,7 @@ export const INDUSTRY_SUBREDDITS: Record<Industry, string[]> = {
   "healthcare-clinic": ["AskDocs"],
   "healthcare-skin": ["IndianSkincareAddicts", "SkincareAddiction"],
   "healthcare-physician": ["AskDocs", "diabetes"],
+  "healthcare-physio": ["physicaltherapy", "backpain"],
   fitness: ["Fitness", "yoga"],
   beauty: ["IndianMakeupAddicts", "MakeupAddiction"],
   "real-estate": ["IndianRealEstate", "realestate"],

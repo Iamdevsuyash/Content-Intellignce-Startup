@@ -82,6 +82,7 @@ export const en = {
     "healthcare-skin": "Skin & Hair clinic",
     "healthcare-physician": "General physician",
     "healthcare-dental": "Dental clinic",
+    "healthcare-physio": "Physiotherapy clinic",
     "healthcare-clinic": "Other clinic",
     fitness: "Gym, yoga & wellness",
     beauty: "Salon & beauty",
