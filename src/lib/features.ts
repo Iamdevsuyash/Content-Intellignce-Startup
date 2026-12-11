@@ -53,6 +53,8 @@ export const FEATURES: Record<FeatureKey, boolean> = {
   ayushRules: false,
   /** "Post on Google" under a finished image post: the post as a Google Business Profile update, posted by hand — part of the AI Generator, kept as a kill switch */
   googlePost: true,
+  /** WhatsApp tracking links on posts (/w/<code>): open a chat with the business and count the taps — off until its migration is deployed; see docs/guides/USER_GUIDE.md */
+  waLinks: false,
 };
 
 export type FeatureKey =
@@ -77,7 +79,8 @@ export type FeatureKey =
   | "hinglishIdeas"
   | "billing"
   | "ayushRules"
-  | "googlePost";
+  | "googlePost"
+  | "waLinks";
 
 /** Where sign-in, onboarding and the demo entry land. */
 export const HOME_PATH = FEATURES.dashboard ? "/dashboard" : "/generator";

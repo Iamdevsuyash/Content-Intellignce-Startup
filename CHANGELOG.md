@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — `whatsapp-tracking-links`
+
+- **WhatsApp tracking links on posts** (flag `waLinks`, off until the migration is deployed). Under a finished post, *WhatsApp link for this post* makes one short link per post, `/w/<code>`. A tap opens a WhatsApp chat with the business, with a message naming the post and a reference code (EN/HI, by the business's language), and is counted. Link-preview bots, HEAD requests and repeats from the same browser within 24 hours are not counted, and no visitor data is stored. The number is read at tap time from Settings (WhatsApp, else phone). New module `src/lib/wa-links`, table `WaLink` (migration `20261212090000_add_whatsapp_tracking_links`, RLS on), routes `/api/wa-links` and the public `/w/[code]`.
+
 ## Unreleased — `review-request`
 
 - **Google review requests in Customer Follow-ups.** A business can save its Google "write a review" link (Settings → Contact, hours & doctors; new `details.contact.reviewUrl`, not shown on posts). The Today list then suggests a *Review request* for each person who visited today or in the last 3 days, at most once in 180 days per person, after reminders and follow-ups and before check-ins. The message (English and Hindi) thanks them and asks for honest feedback on Google with the link: no stars, rewards or "happy patients" wording, so it fits Google's review policy and the clinic advertising rules. Approved WhatsApp templates use `WHATSAPP_TEMPLATE_REVIEW`, with the link as `{{4}}`. Saving the onboarding contact step never clears the link.

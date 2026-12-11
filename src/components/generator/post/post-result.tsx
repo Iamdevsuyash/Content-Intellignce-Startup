@@ -40,6 +40,7 @@ import { GooglePostPanel, type GooglePostSettings } from "./google-post-panel";
 import { PostPreview, type PreviewBusiness } from "./post-preview";
 import { PostProgress } from "./post-progress";
 import { PublishPanel } from "./publish-panel";
+import { WaLinkPanel } from "./wa-link-panel";
 
 interface Props {
   generation: ContentGeneration;
@@ -101,6 +102,7 @@ export function PostResult({ generation: g, versions, business, readOnly, platfo
                   publish={FEATURES.publishing && !readOnly ? <PublishPanel key={`publish-${g.id}`} generationId={g.id} platforms={platforms} /> : null}
                 />
                 {FEATURES.googlePost && google && script && g.outputAssetId && !isVideo(g) && <GooglePostPanel key={`google-${g.id}`} generation={g} script={script} settings={google} />}
+                {FEATURES.waLinks && g.outputAssetId && <WaLinkPanel key={`walink-${g.id}`} generationId={g.id} readOnly={readOnly} />}
                 {!readOnly && <ChangePanel key={`change-${g.id}`} generation={g} script={script} onRegenerate={onRegenerate} />}
                 <DetailsPanel generation={g} />
               </>

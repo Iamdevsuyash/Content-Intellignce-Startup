@@ -130,6 +130,11 @@ back gesture, goes from a post back to the form.
    image** (the whole post on Google's 1200×900 landscape frame, your brand colour at the sides) and **Copy Google
    text** (headline first, no hashtags or phone numbers, within 1,500 characters), the button to pick, and the
    three steps to post it as an update on Google. Clinics are told to pick "Learn more".
+   **WhatsApp link for this post** (when the `waLinks` flag is on) makes a short link, `/w/<code>`. Tapping it opens
+   a WhatsApp chat with you, with "Hi! I saw your post "…" and would like to know more. (Ref CODE)" already typed.
+   The panel shows how many people tapped it, so you can see which posts bring enquiries. Put it in your Instagram
+   bio or a story link sticker (links in Instagram captions cannot be tapped), on Facebook, in your Google update
+   or your WhatsApp status. It needs a WhatsApp or phone number in Settings.
    **Publishing (when set up on the server):** under those buttons, **Post to Instagram** (or Facebook,
    YouTube; pick one when there are several) sends it now, and **Choose a time instead** schedules it.
    Each attempt is listed (published, scheduled, or why it failed; a failed one can be sent again).

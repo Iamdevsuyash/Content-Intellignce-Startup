@@ -375,3 +375,27 @@ model WaAuditLog {
 
   @@index([workspaceId, createdAt])
 }
+
+// WhatsApp tracking links (src/lib/wa-links): a short public link on a post, /w/<code>, that opens a WhatsApp
+// chat with the business with a message naming the post, and counts the taps. Only counts, no visitor data.
+
+/// One link per post (generation). Clicks are a running count; link-preview bots and repeat taps are not counted.
+model WaLink {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  /// Short public code in the URL, also typed into the chat as the reference ("Ref K7Q2MXA").
+  code         String    @unique
+  /// The post it was made for.
+  generationId String?
+  /// What the post is about (its topic), shown to the owner and named in the chat message.
+  label        String
+  /// The message WhatsApp opens with.
+  message      String
+  clicks       Int       @default(0)
+  lastClickAt  DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@unique([workspaceId, generationId])
+  @@index([workspaceId, createdAt])
+}

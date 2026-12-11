@@ -66,6 +66,7 @@ model Workspace {
   waConversations   WaConversation[]
 
   payments Payment[]
+  waLinks  WaLink[]
 }
 
 enum WorkspaceRole {
