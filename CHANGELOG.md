@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — `review-request`
+
+- **Google review requests in Customer Follow-ups.** A business can save its Google "write a review" link (Settings → Contact, hours & doctors; new `details.contact.reviewUrl`, not shown on posts). The Today list then suggests a *Review request* for each person who visited today or in the last 3 days, at most once in 180 days per person, after reminders and follow-ups and before check-ins. The message (English and Hindi) thanks them and asks for honest feedback on Google with the link: no stars, rewards or "happy patients" wording, so it fits Google's review policy and the clinic advertising rules. Approved WhatsApp templates use `WHATSAPP_TEMPLATE_REVIEW`, with the link as `{{4}}`. Saving the onboarding contact step never clears the link.
+
 ## Unreleased — `gbp-post-format`
 
 - **Post on Google.** Under a finished image post, a *Post on Google* section turns it into a Google Business Profile update: a 1200×900 image (the whole post on a landscape frame with the brand colour at the sides, drawn in the browser), the text Google accepts (headline first, hashtags and phone numbers taken out, at most 1,500 characters, cut at a sentence end), which of Google's buttons to pick (clinics get "Learn more", because the advertising rules forbid inviting bookings or calls) and how to post it. Posting stays by hand; there is no Business Profile API connection. Logic in `src/lib/google-post`; flag `googlePost` (on, kill switch).

@@ -69,6 +69,13 @@ describe("Validation", () => {
     assert.equal(ok(parseContact(form({ whatsapp: "9876511111", mapsUrl: "https://maps.app.goo.gl/abc" }))).mapsUrl, "https://maps.app.goo.gl/abc");
   });
 
+  it("reads the Google review link only when the form has the field", () => {
+    assert.equal("reviewUrl" in ok(parseContact(form({ phone: "9876543210" }))), false, "onboarding has no review field, so it leaves the saved link alone");
+    assert.equal(ok(parseContact(form({ phone: "9876543210", reviewUrl: "https://g.page/r/abc/review" }))).reviewUrl, "https://g.page/r/abc/review");
+    assert.equal(ok(parseContact(form({ phone: "9876543210", reviewUrl: "not a link" }))).reviewUrl, "");
+    assert.equal(ok(parseContact(form({ phone: "9876543210", reviewUrl: "" }))).reviewUrl, "", "an emptied field clears it");
+  });
+
   it("parses opening hours rows and drops bad ones", () => {
     assert.deepEqual(parseHoursRow("mon,tue,wed|10:00|19:00"), { days: ["mon", "tue", "wed"], open: "10:00", close: "19:00" });
     assert.deepEqual(parseHoursRow("sat,mon|09:00|13:30")?.days, ["mon", "sat"], "days come out in week order");
@@ -121,6 +128,11 @@ describe("Running the whole flow", () => {
     assert.equal(ws.details.address.city, "Lucknow", "earlier address fields survive");
     assert.equal(ws.details.hours.length, 1);
     assert.equal(currentStep(ws), "doctors");
+
+    // A review link saved in Settings survives the onboarding contact step being saved again.
+    ws = await repo.updateWorkspace(ws.id, { details: { ...ws.details, contact: { ...ws.details.contact, reviewUrl: "https://g.page/r/abc/review" } } });
+    ws = await applyContact(repo, ws, ok(parseContact(form({ phone: "98765 43210", hours: "mon|10:00|19:00" }))));
+    assert.equal(ws.details.contact.reviewUrl, "https://g.page/r/abc/review");
 
     ws = await applyDoctors(repo, ws, ok(parseDoctors(form({ doctorName: "Dr. Anita Rao", doctorQualification: "MD (Dermatology)", doctorRegistration: "UPMC 12345", doctorShow: "1", aiMark: "on", doctorFooter: "on" }))));
     assert.equal(ws.details.team.length, 1);

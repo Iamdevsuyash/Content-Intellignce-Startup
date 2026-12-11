@@ -17,6 +17,8 @@ export interface RetentionRequest {
   defaultLanguage: RetentionLanguage;
   /** Advertising rules the business's messages are checked against. */
   complianceRuleset: ComplianceRuleset;
+  /** The business's Google review link, or "" (then no review requests are suggested). */
+  reviewUrl: string;
 }
 
 /** Shared setup for the retention routes: feature flag, workspace access, store, and business settings. */
@@ -32,6 +34,7 @@ export async function resolveRetention(req: Request, options?: { requireWrite?: 
     timeZone: workspace.timezone,
     defaultLanguage: workspace.brand.language.toLowerCase().startsWith("hi") ? "hi" : "en",
     complianceRuleset: workspace.details.compliance.ruleset,
+    reviewUrl: workspace.details.contact.reviewUrl,
   };
 }
 

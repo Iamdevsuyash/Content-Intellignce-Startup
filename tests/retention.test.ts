@@ -12,6 +12,8 @@ import { MemoryRetentionStore } from "../src/lib/retention/memory-store";
 import { buildMessage } from "../src/lib/retention/messages";
 import { formatPhone, normalizePhone, whatsappUrl } from "../src/lib/retention/phone";
 import { buildDueList, COOLDOWN_HOURS } from "../src/lib/retention/queue";
+import { templateVariables } from "../src/lib/retention/send";
+import { checkCompliance } from "../src/lib/compliance";
 import { DuplicateContactError } from "../src/lib/retention/store";
 import type { RetentionContact, RetentionOutreach } from "../src/lib/retention/types";
 import { validateContactInput, validatePatch } from "../src/lib/retention/validate";
@@ -266,6 +268,50 @@ describe("daily list", () => {
     assert.ok(item.message.startsWith("नमस्ते Priya जी"));
     assert.ok(item.whatsappUrl.startsWith("https://wa.me/919876543210?text="));
     assert.equal(decodeURIComponent(item.whatsappUrl.split("?text=")[1]), item.message);
+  });
+});
+
+describe("review requests", () => {
+  const REVIEW = "https://g.page/r/abc123/review";
+  const withLink = (contacts: RetentionContact[], history: RetentionOutreach[] = []) => buildDueList(contacts, history, { now: NOW, timeZone: TZ, clinic: "SmileCare", reviewUrl: REVIEW });
+
+  it("asks people who visited in the last few days, only when the business has a review link", () => {
+    const visited = (id: string, on: string) => contact({ id, name: id, lastVisitOn: on });
+    const items = withLink([visited("today", TODAY), visited("three", "2026-10-11"), visited("four", "2026-10-10"), visited("future", "2026-10-15")]);
+    assert.deepEqual(items.map((i) => [i.contact.id, i.kind, i.reasonDays]), [
+      ["three", "review", 3],
+      ["today", "review", 0],
+    ]);
+    assert.equal(items[1].reason, "Visited today");
+    assert.deepEqual(list([visited("today", TODAY)]), [], "no link, no review requests");
+  });
+
+  it("puts the link in the message, in English and Hindi, asking for honest feedback", () => {
+    const [en] = withLink([contact({ lastVisitOn: TODAY })]);
+    assert.equal(en.message, `Hello Priya, thank you for visiting SmileCare. If you have a minute, we would value your honest feedback on Google: ${REVIEW} Thank you.`);
+    const [hi] = withLink([contact({ lastVisitOn: TODAY, language: "hi" })]);
+    assert.ok(hi.message.startsWith("नमस्ते Priya जी") && hi.message.includes(REVIEW));
+  });
+
+  it("asks neutrally: no stars, rewards or 'happy patients', and nothing the clinic rules flag", () => {
+    for (const language of ["en", "hi"] as const) {
+      const m = buildMessage("review", contact(), language, "SmileCare", TZ, REVIEW);
+      assert.doesNotMatch(m, /star|★|reward|discount|free|happy|positive|best|सितार|इनाम|छूट|खुश/i, m);
+      assert.deepEqual(checkCompliance([m], "nmc-india"), [], m);
+    }
+  });
+
+  it("asks a person at most once in six months, and gives way to follow-ups", () => {
+    const c = contact({ lastVisitOn: TODAY });
+    assert.equal(withLink([c], [outreach("c1", "review", 24 * 179)]).length, 0);
+    assert.equal(withLink([c], [outreach("c1", "review", 24 * 181)]).length, 1);
+    assert.equal(withLink([contact({ lastVisitOn: TODAY, followUpOn: TODAY })])[0].kind, "followup");
+    // Once asked, a recall that is due is not hidden by the review rule.
+    assert.equal(withLink([contact({ lastVisitOn: "2026-10-12", recallAfterDays: 1 })], [outreach("c1", "review", 1)])[0].kind, "recall");
+  });
+
+  it("fills the review link into an approved template's fourth variable", () => {
+    assert.deepEqual(templateVariables("review", contact({ treatment: "Cleaning" }), "en", "SmileCare", TZ, REVIEW), ["Priya", "SmileCare", "Cleaning", REVIEW]);
   });
 });
 

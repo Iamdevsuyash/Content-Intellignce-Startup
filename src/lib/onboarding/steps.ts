@@ -92,6 +92,8 @@ export interface ContactValues {
   addressLine: string;
   pincode: string;
   mapsUrl: string;
+  /** Only from Settings (onboarding does not ask); undefined keeps the saved link. */
+  reviewUrl?: string;
   hours: OpeningHours[];
 }
 
@@ -122,6 +124,7 @@ export function parseContact(formData: FormData, { requireReach = true }: { requ
   if (requireReach && !phone && !whatsapp) return fail("onboarding.contact.phoneNeeded");
   const pincode = text(formData, "pincode").replace(/\D/g, "").slice(0, 6);
   const maps = text(formData, "mapsUrl").slice(0, 400);
+  const review = formData.has("reviewUrl") ? text(formData, "reviewUrl").slice(0, 400) : undefined;
   return {
     ok: true,
     value: {
@@ -130,6 +133,7 @@ export function parseContact(formData: FormData, { requireReach = true }: { requ
       addressLine: text(formData, "addressLine").slice(0, 200),
       pincode,
       mapsUrl: /^https?:\/\//i.test(maps) ? maps : "",
+      ...(review === undefined ? {} : { reviewUrl: /^https?:\/\//i.test(review) ? review : "" }),
       hours: all(formData, "hours").map(parseHoursRow).filter((h): h is OpeningHours => h !== null).slice(0, 14),
     },
   };
