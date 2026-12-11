@@ -15,8 +15,9 @@ import { failIfStale } from "@/lib/pipeline";
 import { SCENE_ASSET_TYPES } from "@/lib/pipeline/schemas";
 import { isSceneClip } from "@/lib/pipeline/stages/asset-selection";
 import { getT } from "@/lib/i18n/server";
-import { dayPart, profileGaps, workspaceIdentity } from "@/lib/theme/identity";
+import { dayPart, profileGaps, themeColors, workspaceIdentity } from "@/lib/theme/identity";
 import { getVertical, seasonalTopics } from "@/lib/verticals";
+import { googleButtonFor } from "@/lib/google-post";
 import { contentLanguageOf } from "@/lib/workspace/language";
 import { describeVideoRenderer } from "@/lib/video";
 
@@ -85,6 +86,13 @@ export default async function GeneratorPage({ searchParams }: { searchParams: Pr
   const identity = workspaceIdentity(workspace, locale);
   const hello = t(`workspace.${dayPart(new Date(), workspace.timezone)}`);
   const canEdit = ctx.mode === "authenticated" && ctx.role !== "VIEWER";
+  const regulated = workspace.details.compliance.ruleset !== "none";
+  const google = {
+    button: googleButtonFor(workspace.industry, regulated),
+    background: themeColors(workspace)[0] ?? "#ffffff",
+    hasWebsite: Boolean(workspace.details.contact.website.trim()),
+    regulated,
+  };
 
   return (
     <>
@@ -103,7 +111,8 @@ export default async function GeneratorPage({ searchParams }: { searchParams: Pr
         postTypes={pack.postTypes.map((p) => ({ id: p.id, label: p.label[locale], starter: p.starter[locale], hint: p.hint[locale] }))}
         seasonal={seasonalTopics(workspace.industry, new Date(), 4).map((s) => s.topic[locale])}
         contentLanguage={contentLanguageOf(workspace.brand.language)}
-        regulated={workspace.details.compliance.ruleset !== "none"}
+        regulated={regulated}
+        google={google}
         trend={trend ? { id: trend.id, name: trend.name } : null}
         lockedReason={lockedReason}
       />

@@ -51,6 +51,8 @@ export const FEATURES: Record<FeatureKey, boolean> = {
   billing: false,
   /** Drugs and Magic Remedies Act findings in the AYUSH (homeopathy, Ayurveda) compliance check — off until a lawyer has reviewed the rules; see docs/reference/LIMITATIONS.md */
   ayushRules: false,
+  /** "Post on Google" under a finished image post: the post as a Google Business Profile update, posted by hand — part of the AI Generator, kept as a kill switch */
+  googlePost: true,
 };
 
 export type FeatureKey =
@@ -74,7 +76,8 @@ export type FeatureKey =
   | "whatsappInbox"
   | "hinglishIdeas"
   | "billing"
-  | "ayushRules";
+  | "ayushRules"
+  | "googlePost";
 
 /** Where sign-in, onboarding and the demo entry land. */
 export const HOME_PATH = FEATURES.dashboard ? "/dashboard" : "/generator";
