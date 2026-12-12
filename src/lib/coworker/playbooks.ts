@@ -215,11 +215,12 @@ const BY_INDUSTRY = {
   },
 } satisfies Partial<Record<Industry, Playbook>>;
 
-/** Skin and general-physician clinics use the general clinic playbook until they get their own. */
+/** Skin, general-physician and physiotherapy clinics use the general clinic playbook until they get their own. */
 export const PLAYBOOKS: Record<Industry, Playbook> = {
   ...BY_INDUSTRY,
   "healthcare-skin": BY_INDUSTRY["healthcare-clinic"],
   "healthcare-physician": BY_INDUSTRY["healthcare-clinic"],
+  "healthcare-physio": BY_INDUSTRY["healthcare-clinic"],
 };
 
 export function playbookFor(industry: Industry): Playbook {

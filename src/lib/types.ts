@@ -37,6 +37,7 @@ export type Industry =
   | "healthcare-clinic"
   | "healthcare-skin"
   | "healthcare-physician"
+  | "healthcare-physio"
   | "fitness"
   | "beauty"
   | "real-estate"
@@ -51,6 +52,7 @@ export const INDUSTRIES: { value: Industry; label: string }[] = [
   { value: "healthcare-clinic", label: "Healthcare / Clinic" },
   { value: "healthcare-skin", label: "Healthcare / Skin & Hair" },
   { value: "healthcare-physician", label: "Healthcare / General Physician" },
+  { value: "healthcare-physio", label: "Healthcare / Physiotherapy" },
   { value: "fitness", label: "Fitness & Wellness" },
   { value: "beauty", label: "Beauty & Skincare" },
   { value: "real-estate", label: "Real Estate" },

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — `clinic-packs-dental-physio`
+
+- **Dental and Physiotherapy clinic packs.** Dental clinics now get their own suggestions (services, audiences, photo checklist, post types such as "What happens in a treatment" and "Children's teeth", and seasons such as winter sensitivity, festival sweets and World Oral Health Day) instead of the generic clinic pack. Physiotherapy is a new kind of business (`healthcare-physio`) in onboarding, with its own pack (exercise and posture posts, seasons such as winter joint stiffness and World Physiotherapy Day) and the clinic advertising rules. A test checks that no pack suggestion trips the clinic advertising check.
+
 ## Unreleased — `whatsapp-inbox`
 
 - **WhatsApp inbox** (flag `whatsappInbox`, off): customers' messages to the business's number, including replies to campaigns, are stored and shown in an Inbox tab on `/whatsapp`; the business replies inside Meta's 24-hour service window and sees delivery ticks. Needs migration `20261208090000_add_whatsapp_inbox` deployed before the flag is turned on. Idea from the MIT-licensed wacrm project; no code copied. Never run against live Meta.

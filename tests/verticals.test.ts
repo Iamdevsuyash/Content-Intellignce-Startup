@@ -2,10 +2,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { CONTENT_CATEGORIES, INDUSTRIES } from "../src/lib/types";
+import { checkCompliance } from "../src/lib/compliance";
 import { allowedCategories, getVertical, hasVerticalPack, seasonalTopics, type Localized } from "../src/lib/verticals";
 import { devanagariShare } from "../src/lib/workspace/language";
 
-const clinicIndustries = ["healthcare-skin", "healthcare-physician"] as const;
+const clinicIndustries = ["healthcare-skin", "healthcare-physician", "healthcare-dental", "healthcare-physio"] as const;
 
 function localizedTexts(pack: ReturnType<typeof getVertical>): { where: string; text: Localized }[] {
   return [
@@ -26,8 +27,9 @@ function localizedTexts(pack: ReturnType<typeof getVertical>): { where: string; 
 }
 
 describe("Vertical packs", () => {
-  it("has a pack for the first two clinic types and falls back for the rest", () => {
+  it("has a pack for each built clinic type and falls back for the rest", () => {
     for (const i of clinicIndustries) assert.equal(hasVerticalPack(i), true);
+    assert.equal(hasVerticalPack("healthcare-clinic"), false);
     assert.equal(hasVerticalPack("restaurant"), false);
     for (const { value } of INDUSTRIES) {
       const pack = getVertical(value);
@@ -42,6 +44,15 @@ describe("Vertical packs", () => {
       for (const { where, text } of localizedTexts(getVertical(industry))) {
         assert.ok(text.en.trim() && text.hi.trim(), `${industry} ${where}`);
         assert.ok(devanagariShare(text.hi) >= 0.5, `${industry} ${where}: "${text.hi}" is not Hindi`);
+      }
+    }
+  });
+
+  it("suggests nothing that the clinic advertising check would flag", () => {
+    for (const industry of clinicIndustries) {
+      for (const { where, text } of localizedTexts(getVertical(industry))) {
+        const found = checkCompliance([text.en, text.hi], "nmc-india").map((f) => f.ruleId);
+        assert.deepEqual(found, [], `${industry} ${where}: "${text.en}" / "${text.hi}"`);
       }
     }
   });
@@ -62,7 +73,7 @@ describe("Vertical packs", () => {
 
   it("offers clinics no promotional, testimonial or before-after posts, and everything to other businesses", () => {
     // Clinics without a pack of their own (dental, other) fall under the same advertising rules.
-    for (const industry of [...clinicIndustries, "healthcare-dental", "healthcare-clinic"] as const) {
+    for (const industry of [...clinicIndustries, "healthcare-clinic"] as const) {
       const allowed = allowedCategories(industry, CONTENT_CATEGORIES);
       for (const hidden of ["promotional", "testimonial", "before-after"] as const) assert.ok(!allowed.includes(hidden), `${industry} hides ${hidden}`);
       assert.ok(allowed.includes("educational") && allowed.includes("faq"));
@@ -74,7 +85,7 @@ describe("Vertical packs", () => {
 });
 
 describe("Seasonal topics", () => {
-  const ids = (industry: "healthcare-skin" | "healthcare-physician", iso: string, limit?: number, window?: number) => seasonalTopics(industry, new Date(`${iso}T00:00:00Z`), limit, window).map((s) => s.id);
+  const ids = (industry: (typeof clinicIndustries)[number], iso: string, limit?: number, window?: number) => seasonalTopics(industry, new Date(`${iso}T00:00:00Z`), limit, window).map((s) => s.id);
 
   it("offers what is in season, e.g. monsoon skin care in July", () => {
     const july = ids("healthcare-skin", "2026-07-10");
@@ -93,5 +104,12 @@ describe("Seasonal topics", () => {
     assert.ok(ids("healthcare-physician", "2026-12-25", 10, 120).includes("hypertension-day") === false);
     assert.ok(ids("healthcare-skin", "2026-07-10", 1).length <= 1);
     assert.deepEqual(seasonalTopics("restaurant", new Date("2026-07-10T00:00:00Z")), []);
+  });
+
+  it("knows the dental and physiotherapy seasons", () => {
+    assert.ok(ids("healthcare-dental", "2026-10-25").includes("festival-sweets"));
+    assert.equal(ids("healthcare-dental", "2026-03-18")[0], "oral-health-day");
+    assert.ok(ids("healthcare-physio", "2026-01-10").includes("winter-joints"));
+    assert.equal(ids("healthcare-physio", "2026-09-01")[0], "physio-day");
   });
 });
