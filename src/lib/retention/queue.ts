@@ -9,17 +9,24 @@ export const COOLDOWN_HOURS: Record<OutreachKind, number> = {
   appointment: 18,
   followup: 72,
   recall: 30 * 24,
+  // Ask a person for a review at most twice a year, whatever they visit for.
+  review: 180 * 24,
 };
+
+/** Review requests go out from the day of the visit until this many days after it, while it is fresh. */
+export const REVIEW_WINDOW_DAYS = 3;
 
 /** Appointments are listed from this many calendar days ahead (0 = today only, 1 = today and tomorrow). */
 const APPOINTMENT_LOOKAHEAD_DAYS = 1;
 
-const KIND_ORDER: Record<OutreachKind, number> = { appointment: 0, followup: 1, recall: 2 };
+const KIND_ORDER: Record<OutreachKind, number> = { appointment: 0, followup: 1, review: 2, recall: 3 };
 
 export interface QueueOptions {
   now: Date;
   timeZone: string;
   clinic: string;
+  /** The business's Google review link; without one, nobody is listed for a review request. */
+  reviewUrl?: string;
 }
 
 /**
@@ -36,7 +43,7 @@ export function recentlyContacted(history: RetentionOutreach[], contactId: strin
  * an upcoming appointment beats an open follow-up, which beats a return-visit recall (someone
  * with a booking is already coming, so no recall is shown).
  */
-function dueKind(c: RetentionContact, today: string, now: Date, timeZone: string): Pick<DueItem, "kind" | "overdueDays" | "reason" | "reasonCode" | "reasonDays"> | null {
+function dueKind(c: RetentionContact, today: string, now: Date, timeZone: string, canAskReview: boolean): Pick<DueItem, "kind" | "overdueDays" | "reason" | "reasonCode" | "reasonDays"> | null {
   if (c.appointmentAt) {
     const at = new Date(c.appointmentAt);
     if (at.getTime() > now.getTime()) {
@@ -58,6 +65,12 @@ function dueKind(c: RetentionContact, today: string, now: Date, timeZone: string
       reasonDays: late,
     };
   }
+  if (canAskReview && c.lastVisitOn && c.lastVisitOn <= today) {
+    const since = daysBetween(c.lastVisitOn, today);
+    if (since <= REVIEW_WINDOW_DAYS) {
+      return { kind: "review", overdueDays: 0, reason: since === 0 ? "Visited today" : `Visited ${since} day${since === 1 ? "" : "s"} ago`, reasonCode: "reviewAfterVisit", reasonDays: since };
+    }
+  }
   if (c.lastVisitOn && c.recallAfterDays) {
     const dueOn = addDays(c.lastVisitOn, c.recallAfterDays);
     if (dueOn <= today) {
@@ -73,14 +86,16 @@ function dueKind(c: RetentionContact, today: string, now: Date, timeZone: string
  * opted out are never listed; a message already opened in WhatsApp recently is not listed again
  * until its cooldown passes.
  */
-export function buildDueList(contacts: RetentionContact[], history: RetentionOutreach[], { now, timeZone, clinic }: QueueOptions): DueItem[] {
+export function buildDueList(contacts: RetentionContact[], history: RetentionOutreach[], { now, timeZone, clinic, reviewUrl = "" }: QueueOptions): DueItem[] {
   const today = localDate(now, timeZone);
   const items: DueItem[] = [];
   for (const contact of contacts) {
     if (contact.optedOutAt) continue;
-    const due = dueKind(contact, today, now, timeZone);
+    // A review request needs the link, and goes to someone only once within its cooldown.
+    const canAskReview = Boolean(reviewUrl) && !recentlyContacted(history, contact.id, "review", now);
+    const due = dueKind(contact, today, now, timeZone, canAskReview);
     if (!due || recentlyContacted(history, contact.id, due.kind, now)) continue;
-    const message = buildMessage(due.kind, contact, contact.language, clinic, timeZone);
+    const message = buildMessage(due.kind, contact, contact.language, clinic, timeZone, reviewUrl);
     items.push({ contact, ...due, message, whatsappUrl: whatsappUrl(contact.phone, message) });
   }
   return items.sort((a, b) => {

@@ -38,10 +38,13 @@ send, one person at a time. Its purpose is to find out whether clinics want this
    item each, in this priority order:
    - **Reminder**: an appointment today or tomorrow, in the workspace's timezone.
    - **Follow-up**: `followUpOn` is today or earlier.
+   - **Review request**: the last visit was today or up to 3 days ago, and the business has a Google review link
+     (Settings → Contact, hours & doctors → *Google review link*). "Visited — mark done" sets the last visit to
+     today, so the request appears straight after a follow-up is closed. Without a link, none are listed.
    - **Check-in**: `lastVisitOn + recallAfterDays` is today or earlier.
    Someone booked for a later date is not chased. Anyone opted out is never listed. After the owner opens a
-   message the person leaves the list for a cooldown (reminder 18 h, follow-up 3 days, check-in 30 days) and
-   returns only if still due.
+   message the person leaves the list for a cooldown (reminder 18 h, follow-up 3 days, review request 180 days,
+   check-in 30 days) and returns only if still due.
 3. **Message.** Plain service templates in English and Hindi (`messages.ts`), filled with first name, business
    name, treatment and date. The owner can switch language and edit the text before sending.
 4. **Send.** "Open in WhatsApp" opens `https://wa.me/<number>?text=…` (the WhatsApp app on a phone, WhatsApp Web
@@ -52,6 +55,10 @@ send, one person at a time. Its purpose is to find out whether clinics want this
 
 - **Opt-out is absolute.** An opted-out person is excluded from the list, from import updates and from
   recording new outreach (the API returns 409). Delete removes the person and their history.
+- **Review requests ask everyone the same way, for honest feedback.** Google's review policy forbids asking only
+  satisfied customers or offering anything for a review, and clinics may not solicit praise (NMC testimonial
+  rule). The template has no stars, rewards or "happy" wording, and a test checks it against the clinic
+  ruleset. Sitare does not filter who is asked by how their visit went.
 - **Templates stay plain.** No offers, discounts, claims about results or comparisons. For doctors these are
   advertising under the NMC 2026 notice (see `src/lib/compliance`); reminders and
   follow-ups to existing patients are service messages. A test asserts the templates avoid such words. When

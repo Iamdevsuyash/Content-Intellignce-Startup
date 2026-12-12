@@ -40,6 +40,8 @@ export interface SendViaApiDeps {
   cfg: ResolvedWhatsAppConfig;
   /** The approved template for this kind and language, if one is set up. */
   templateId: string | null;
+  /** The business's Google review link, for review requests. */
+  reviewUrl?: string;
   now?: Date;
 }
 
@@ -48,10 +50,13 @@ export type SendOutcome =
   | { outcome: "blocked"; reason: BlockReason; detail: string; outreach: RetentionOutreach }
   | { outcome: "failed"; detail: string; outreach: RetentionOutreach };
 
-/** Template placeholders {{1}}..{{4}}: first name, business, treatment, date/time. WhatsApp rejects empty values. */
-export function templateVariables(kind: OutreachKind, contact: RetentionContact, language: RetentionLanguage, clinic: string, timeZone: string): string[] {
-  const v = messageVars(kind, contact, language, clinic, timeZone);
-  return [v.name, v.clinic, v.treatment, v.when].map((s) => s.trim() || "-");
+/**
+ * Template placeholders {{1}}..{{4}}: first name, business, treatment, date/time; for a review request
+ * {{4}} is the review link. WhatsApp rejects empty values.
+ */
+export function templateVariables(kind: OutreachKind, contact: RetentionContact, language: RetentionLanguage, clinic: string, timeZone: string, reviewUrl = ""): string[] {
+  const v = messageVars(kind, contact, language, clinic, timeZone, reviewUrl);
+  return [v.name, v.clinic, v.treatment, kind === "review" ? v.reviewUrl : v.when].map((s) => s.trim() || "-");
 }
 
 /** Returns null when the contact is not in this workspace. */
@@ -62,7 +67,7 @@ export async function sendViaApi(deps: SendViaApiDeps, input: SendViaApiInput): 
   if (!contact) return null;
 
   const usedTemplate = Boolean(deps.templateId);
-  const message = usedTemplate ? buildMessage(input.kind, contact, input.language, deps.clinic, deps.timeZone) : input.message.trim();
+  const message = usedTemplate ? buildMessage(input.kind, contact, input.language, deps.clinic, deps.timeZone, deps.reviewUrl) : input.message.trim();
   const base = { contactId: contact.id, kind: input.kind, language: input.language, message, channel: "whatsapp-api" as const, provider: deps.provider.name };
 
   const block = async (reason: BlockReason, detail: string): Promise<SendOutcome | null> => {
@@ -88,7 +93,7 @@ export async function sendViaApi(deps: SendViaApiDeps, input: SendViaApiInput): 
       {
         to: contact.phone,
         text: message,
-        ...(deps.templateId ? { template: { id: deps.templateId, variables: templateVariables(input.kind, contact, input.language, deps.clinic, deps.timeZone) } } : {}),
+        ...(deps.templateId ? { template: { id: deps.templateId, variables: templateVariables(input.kind, contact, input.language, deps.clinic, deps.timeZone, deps.reviewUrl) } } : {}),
         ...(deps.cfg.webhookUrl ? { statusCallbackUrl: deps.cfg.webhookUrl } : {}),
       },
       deps.cfg,

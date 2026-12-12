@@ -183,7 +183,8 @@ export interface ComplianceSettings {
 export interface BusinessDetails {
   /** Sub-specialties or business kinds, free text chosen from the vertical's suggestions. */
   specialties: string[];
-  contact: { phone: string; whatsapp: string; email: string; website: string; mapsUrl: string };
+  /** `reviewUrl`: the business's "write a review" link on Google, used by review requests in Customer Follow-ups. */
+  contact: { phone: string; whatsapp: string; email: string; website: string; mapsUrl: string; reviewUrl: string };
   address: { line: string; locality: string; city: string; state: string; pincode: string };
   hours: OpeningHours[];
   /** Languages the owner's customers speak; the first is the suggested content language. */
@@ -195,7 +196,7 @@ export interface BusinessDetails {
 
 export const DEFAULT_DETAILS: BusinessDetails = {
   specialties: [],
-  contact: { phone: "", whatsapp: "", email: "", website: "", mapsUrl: "" },
+  contact: { phone: "", whatsapp: "", email: "", website: "", mapsUrl: "", reviewUrl: "" },
   address: { line: "", locality: "", city: "", state: "", pincode: "" },
   hours: [],
   customerLanguages: [],

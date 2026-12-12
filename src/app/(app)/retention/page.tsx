@@ -26,7 +26,8 @@ export default async function RetentionPage() {
   const now = new Date();
   const longestCooldown = Math.max(...Object.values(COOLDOWN_HOURS));
   const [contacts, history] = await Promise.all([store.listContacts(workspace.id), store.listOutreach(workspace.id, new Date(now.getTime() - longestCooldown * 3_600_000))]);
-  const due = buildDueList(contacts, history, { now, timeZone: workspace.timezone, clinic: workspace.name });
+  const reviewUrl = workspace.details.contact.reviewUrl;
+  const due = buildDueList(contacts, history, { now, timeZone: workspace.timezone, clinic: workspace.name, reviewUrl });
 
   return (
     <>
@@ -36,6 +37,7 @@ export default async function RetentionPage() {
           initialContacts={contacts}
           initialDue={due}
           clinic={workspace.name}
+          reviewUrl={reviewUrl}
           timeZone={workspace.timezone}
           defaultLanguage={workspace.brand.language.toLowerCase().startsWith("hi") ? "hi" : "en"}
           lockedReason={lockedReason}

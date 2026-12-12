@@ -34,7 +34,7 @@ const hoursSchema = z
 export const businessDetailsSchema = z.object({
   specialties: z.array(z.string().trim().min(1).max(80)).max(30).default([]),
   contact: z
-    .object({ phone: text(20), whatsapp: text(20), email: text(120), website: text(200), mapsUrl: text(400) })
+    .object({ phone: text(20), whatsapp: text(20), email: text(120), website: text(200), mapsUrl: text(400), reviewUrl: text(400) })
     .default(DEFAULT_DETAILS.contact),
   address: z
     .object({ line: text(200), locality: text(100), city: text(100), state: text(100), pincode: text(10) })

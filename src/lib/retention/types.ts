@@ -7,7 +7,7 @@
 export const RETENTION_LANGUAGES = ["en", "hi"] as const;
 export type RetentionLanguage = (typeof RETENTION_LANGUAGES)[number];
 
-export const OUTREACH_KINDS = ["appointment", "followup", "recall"] as const;
+export const OUTREACH_KINDS = ["appointment", "followup", "recall", "review"] as const;
 export type OutreachKind = (typeof OUTREACH_KINDS)[number];
 
 /** "confirmed": the person agreed to hear from the business. "unknown": not recorded. */
@@ -100,7 +100,7 @@ export interface OutreachUpdate {
   error?: string | null;
 }
 
-export type DueReasonCode = "appointmentToday" | "appointmentTomorrow" | "followupToday" | "followupOverdue" | "recallSince";
+export type DueReasonCode = "appointmentToday" | "appointmentTomorrow" | "followupToday" | "followupOverdue" | "recallSince" | "reviewAfterVisit";
 
 /** One line of the daily list: a contact, why they are due, and the message prepared for them. */
 export interface DueItem {

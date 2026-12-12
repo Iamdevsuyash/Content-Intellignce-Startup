@@ -49,7 +49,7 @@ export function describeWhatsAppConfig(env: Env = process.env): { enabled: boole
 /**
  * The approved template to use for a kind of message, or null (then a free-form message is sent,
  * which WhatsApp only delivers inside the 24-hour window). `WHATSAPP_TEMPLATE_<KIND>_<LANG>` beats
- * `WHATSAPP_TEMPLATE_<KIND>`; kinds are APPOINTMENT, FOLLOWUP, RECALL and languages EN, HI. The value is
+ * `WHATSAPP_TEMPLATE_<KIND>`; kinds are APPOINTMENT, FOLLOWUP, RECALL, REVIEW and languages EN, HI. The value is
  * the provider's template id (Twilio: the Content SID, `HX...`).
  */
 export function whatsAppTemplateFor(kind: OutreachKind, language: RetentionLanguage, env: Env = process.env): string | null {
