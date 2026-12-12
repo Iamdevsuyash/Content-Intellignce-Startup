@@ -126,6 +126,10 @@ back gesture, goes from a post back to the form.
 6. **Download image** / **Download video** and **Copy caption**. Narrated videos also offer
    **Download subtitles**. On phones, **Share to WhatsApp / Instagram** hands the file to the app and
    copies the caption so you can paste it.
+   **Post on Google** (image posts) gives the same post for your Google Business Profile: **Download Google
+   image** (the whole post on Google's 1200×900 landscape frame, your brand colour at the sides) and **Copy Google
+   text** (headline first, no hashtags or phone numbers, within 1,500 characters), the button to pick, and the
+   three steps to post it as an update on Google. Clinics are told to pick "Learn more".
    **Publishing (when set up on the server):** under those buttons, **Post to Instagram** (or Facebook,
    YouTube; pick one when there are several) sends it now, and **Choose a time instead** schedules it.
    Each attempt is listed (published, scheduled, or why it failed; a failed one can be sent again).

@@ -10,6 +10,7 @@ import { groupVersions, isVideo } from "./model";
 import { PostForm } from "./post-form";
 import { PostHistory } from "./post-history";
 import type { PreviewBusiness } from "./post-preview";
+import type { GooglePostSettings } from "./google-post-panel";
 import { PostResult } from "./post-result";
 
 const POLL_MS = 1500;
@@ -40,6 +41,8 @@ export interface PostStudioProps {
   trend?: { id: string; name: string } | null;
   /** When set, generating is disabled and this explains why (demo, viewer). */
   lockedReason?: string;
+  /** What a finished image post needs to become a Google Business Profile update. */
+  google?: GooglePostSettings;
 }
 
 /**
@@ -49,7 +52,7 @@ export interface PostStudioProps {
  * Each screen change is a browser history entry (`?post=<id>`), so Back and a phone's back gesture
  * return to the form instead of leaving the page, and a refresh stays on the same post.
  */
-export function PostStudio({ initialGenerations, business, photos, platforms, defaultTopic, suggestions, initialPostId, greeting, profileGap, video, defaultFormat, postTypes, seasonal, contentLanguage, regulated, trend, lockedReason }: PostStudioProps) {
+export function PostStudio({ initialGenerations, business, photos, platforms, defaultTopic, suggestions, initialPostId, greeting, profileGap, video, defaultFormat, postTypes, seasonal, contentLanguage, regulated, trend, lockedReason, google }: PostStudioProps) {
   const t = useT();
   const [generations, setGenerations] = useState(initialGenerations);
   // The post asked for in the link; else a job still running (what the owner came back for); else the form.
@@ -150,6 +153,7 @@ export function PostStudio({ initialGenerations, business, photos, platforms, de
           <PostResult
             key={active.id}
             platforms={platforms}
+            google={google}
             generation={active}
             versions={versions}
             business={business}

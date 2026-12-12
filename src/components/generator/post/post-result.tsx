@@ -36,6 +36,7 @@ import { cn } from "@/lib/utils";
 import { isActive, type RegenerateBody } from "./api";
 import { compositionOf, isVideo, placeholderNote, postFileName, reportOf, scriptOf, selectionOf, stageLabels } from "./model";
 import { FEATURES } from "@/lib/features";
+import { GooglePostPanel, type GooglePostSettings } from "./google-post-panel";
 import { PostPreview, type PreviewBusiness } from "./post-preview";
 import { PostProgress } from "./post-progress";
 import { PublishPanel } from "./publish-panel";
@@ -52,6 +53,8 @@ interface Props {
   onSelectVersion: (id: string) => void;
   /** Back to the empty form to make another post. */
   onNew: () => void;
+  /** Offered on finished image posts: the post as a Google Business Profile update. */
+  google?: GooglePostSettings;
 }
 
 /**
@@ -59,7 +62,7 @@ interface Props {
  * being made that is one progress bar; once ready it is Download/Share first, and everything else
  * (changes, details) one quiet tap away.
  */
-export function PostResult({ generation: g, versions, business, readOnly, platforms = [], onRegenerate, onSelectVersion, onNew }: Props) {
+export function PostResult({ generation: g, versions, business, readOnly, platforms = [], onRegenerate, onSelectVersion, onNew, google }: Props) {
   const t = useT();
   const script = scriptOf(g);
   const running = isActive(g);
@@ -97,6 +100,7 @@ export function PostResult({ generation: g, versions, business, readOnly, platfo
                   onRegenerate={onRegenerate}
                   publish={FEATURES.publishing && !readOnly ? <PublishPanel key={`publish-${g.id}`} generationId={g.id} platforms={platforms} /> : null}
                 />
+                {FEATURES.googlePost && google && script && g.outputAssetId && !isVideo(g) && <GooglePostPanel key={`google-${g.id}`} generation={g} script={script} settings={google} />}
                 {!readOnly && <ChangePanel key={`change-${g.id}`} generation={g} script={script} onRegenerate={onRegenerate} />}
                 <DetailsPanel generation={g} />
               </>
