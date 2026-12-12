@@ -364,7 +364,7 @@ See `docs/reference/ARCHITECTURE.md` → *Trend ingestion*.
 | `WEB_SEARCH_PROVIDER` | auto | `tavily`, `brave` or `none`. If unset, the first provider with a key is used, else none. Used by the Business Co-worker; without it the co-worker relies on the curated industry playbooks and workspace data. |
 | `TAVILY_API_KEY` | unset | Tavily search API key (free tier available). |
 | `BRAVE_SEARCH_API_KEY` | unset | Brave Search API subscription token. |
-| `NEXT_PUBLIC_SITE_URL` | request origin | Public base URL used in customer portal links (`/c/<token>`) sent over WhatsApp/SMS. Set it in production behind proxies. |
+| `NEXT_PUBLIC_SITE_URL` | request origin | Public base URL used in customer portal links (`/c/<token>`) sent over WhatsApp/SMS and in WhatsApp tracking links on posts (`/w/<code>`). Set it in production behind proxies: a tracking link is copied once and must keep working. |
 | `SITARE_DEMO_GENERATION` | auto | `true`/`false`: whether demo visitors may use the write-type features that only touch in-memory data (co-worker, customers, stock, appointments, plan switching; all behind flags that are off for the MVP). Auto = allowed only while the in-memory dataset is active. |
 
 ### Runtime

@@ -53,6 +53,7 @@ and the `/api/cron/insights/sync` schedule in `vercel.json`, which returns `skip
 | Plan payments by UPI QR, confirmed by a billing admin (needs `plans` on too) | `/plan`, `/billing-admin`, `/api/billing/*`, `/api/cron/billing` | `billing` | [BILLING](guides/BILLING.md) |
 | (part of the AI Generator, flag on as a kill switch) *Post on Google*: a finished image post as a Google Business Profile update, posted by hand | the generator result | `googlePost` | [FEATURES](reference/FEATURES.md) |
 | Drugs and Magic Remedies Act findings for homeopathy and Ayurveda clinics (off until legal review) | quality check, Follow-ups, Ideas filtering | `ayushRules` | [LIMITATIONS](reference/LIMITATIONS.md) |
+| WhatsApp tracking links on posts (off until the `WaLink` migration is deployed) | The *WhatsApp link for this post* panel under a finished post, `/api/wa-links`, the public `/w/<code>` | `waLinks` | [USER_GUIDE](guides/USER_GUIDE.md) |
 
 Pages of these modules 404 through `FeatureGate` and their API routes through `requireFeature` while the
 module's flag is off (`moduleEnabled` in `src/lib/plans.ts`).
