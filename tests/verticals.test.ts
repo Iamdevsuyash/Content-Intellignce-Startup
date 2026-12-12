@@ -2,11 +2,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { CONTENT_CATEGORIES, INDUSTRIES } from "../src/lib/types";
-import { checkCompliance } from "../src/lib/compliance";
+import { checkCompliance, complianceDefaults } from "../src/lib/compliance";
+import { FEATURES } from "../src/lib/features";
 import { allowedCategories, getVertical, hasVerticalPack, seasonalTopics, type Localized } from "../src/lib/verticals";
 import { devanagariShare } from "../src/lib/workspace/language";
 
-const clinicIndustries = ["healthcare-skin", "healthcare-physician", "healthcare-dental", "healthcare-physio"] as const;
+const clinicIndustries = ["healthcare-skin", "healthcare-physician", "healthcare-dental", "healthcare-physio", "healthcare-homeopathy", "healthcare-ayurveda"] as const;
 
 function localizedTexts(pack: ReturnType<typeof getVertical>): { where: string; text: Localized }[] {
   return [
@@ -49,11 +50,19 @@ describe("Vertical packs", () => {
   });
 
   it("suggests nothing that the clinic advertising check would flag", () => {
-    for (const industry of clinicIndustries) {
-      for (const { where, text } of localizedTexts(getVertical(industry))) {
-        const found = checkCompliance([text.en, text.hi], "nmc-india").map((f) => f.ruleId);
-        assert.deepEqual(found, [], `${industry} ${where}: "${text.en}" / "${text.hi}"`);
+    // With every rule on, including the AYUSH Drugs and Magic Remedies rules.
+    const before = FEATURES.ayushRules;
+    FEATURES.ayushRules = true;
+    try {
+      for (const industry of clinicIndustries) {
+        const { ruleset } = complianceDefaults(industry);
+        for (const { where, text } of localizedTexts(getVertical(industry))) {
+          const found = checkCompliance([text.en, text.hi], ruleset).map((f) => f.ruleId);
+          assert.deepEqual(found, [], `${industry} ${where}: "${text.en}" / "${text.hi}"`);
+        }
       }
+    } finally {
+      FEATURES.ayushRules = before;
     }
   });
 

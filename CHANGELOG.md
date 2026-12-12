@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — `ayush-rules-packs`
+
+- **Homeopathy and Ayurveda clinics.** Two new kinds of business (`healthcare-homeopathy`, `healthcare-ayurveda`) with their own packs in onboarding, and a new `ayush-india` compliance ruleset. It applies the NMC patterns (labelled as applied by Sitare) and, behind the `ayushRules` flag (off until legal review), flags claims to treat conditions listed in the Drugs and Magic Remedies Act (kidney stones, piles, diabetes, infertility and others) in English, Hindi and Hinglish, while letting education about those conditions through. Generation prompts for AYUSH clinics always avoid those claims. Changing between a clinic type under NMC and one under AYUSH keeps the doctor's own switches.
+
 ## Unreleased — `clinic-packs-dental-physio`
 
 - **Dental and Physiotherapy clinic packs.** Dental clinics now get their own suggestions (services, audiences, photo checklist, post types such as "What happens in a treatment" and "Children's teeth", and seasons such as winter sensitivity, festival sweets and World Oral Health Day) instead of the generic clinic pack. Physiotherapy is a new kind of business (`healthcare-physio`) in onboarding, with its own pack (exercise and posture posts, seasons such as winter joint stiffness and World Physiotherapy Day) and the clinic advertising rules. A test checks that no pack suggestion trips the clinic advertising check.

@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ideaRules } from "../src/lib/ai/services/discover-trends";
-import { checkCompliance, complianceAfterIndustryChange, compliancePromptLines, complianceDefaults, compliantIdeas, rulesFor } from "../src/lib/compliance";
+import { checkCompliance, complianceAfterIndustryChange, compliancePromptLines, complianceDefaults, compliantIdeas, isAyush, rulesFor } from "../src/lib/compliance";
+import { FEATURES } from "../src/lib/features";
 
 const ids = (texts: string[]) => checkCompliance(texts, "nmc-india").map((f) => f.ruleId).sort();
 
@@ -108,5 +109,73 @@ describe("Compliance when the industry changes", () => {
     assert.deepEqual(complianceAfterIndustryChange(nmc, "healthcare-skin", "restaurant"), complianceDefaults("restaurant"));
     assert.deepEqual(complianceAfterIndustryChange({ ruleset: "none", aiMark: false, doctorFooter: false }, "restaurant", "healthcare-skin"), complianceDefaults("healthcare-skin"));
     assert.equal(complianceAfterIndustryChange({ ruleset: "none", aiMark: false, doctorFooter: false }, "restaurant", "fitness"), null);
+  });
+
+  it("moves between NMC and AYUSH rules and keeps the doctor's own switches", () => {
+    assert.deepEqual(complianceAfterIndustryChange(nmc, "healthcare-skin", "healthcare-homeopathy"), { ...nmc, ruleset: "ayush-india" });
+    assert.deepEqual(complianceAfterIndustryChange({ ...nmc, ruleset: "ayush-india" }, "healthcare-ayurveda", "healthcare-dental"), nmc);
+    assert.equal(complianceAfterIndustryChange({ ...nmc, ruleset: "ayush-india" }, "healthcare-ayurveda", "healthcare-homeopathy"), null);
+  });
+});
+
+describe("Compliance check (ayush-india)", () => {
+  const withDmr = (on: boolean, run: () => void) => {
+    const before = FEATURES.ayushRules;
+    FEATURES.ayushRules = on;
+    try {
+      run();
+    } finally {
+      FEATURES.ayushRules = before;
+    }
+  };
+  const dmr = (texts: string[]) => checkCompliance(texts, "ayush-india").filter((f) => f.ruleId === "dmr_scheduled").map((f) => f.matched);
+
+  it("gives homeopathy and Ayurveda the AYUSH ruleset, with the NMC rules named as applied by Sitare", () => {
+    assert.ok(isAyush("healthcare-homeopathy") && isAyush("healthcare-ayurveda") && !isAyush("healthcare-skin"));
+    assert.deepEqual(complianceDefaults("healthcare-homeopathy"), { ruleset: "ayush-india", aiMark: true, doctorFooter: true });
+    const [superlative] = checkCompliance(["Best homeopathy clinic in Chinhat"], "ayush-india");
+    assert.equal(superlative.ruleId, "superlative");
+    assert.match(superlative.clause, /applied to AYUSH clinics by Sitare/);
+  });
+
+  it("flags claims to treat a scheduled condition in English, Hindi and Hinglish while the flag is on", () => {
+    withDmr(true, () => {
+      for (const claim of [
+        "Homeopathic treatment for kidney stones",
+        "Kidney stone treatment without surgery",
+        "We cure piles naturally",
+        "Ayurvedic medicine for diabetes",
+        "Get rid of baldness",
+        "Remedy for irregular periods",
+        "पथरी का इलाज",
+        "बवासीर की दवा",
+        "डायबिटीज़ को जड़ से ठीक करें",
+        "pathri ka ilaj",
+        "bawasir ki dawa",
+      ]) assert.equal(dmr([claim]).length, 1, claim);
+    });
+  });
+
+  it("lets education about a condition through", () => {
+    withDmr(true, () => {
+      for (const fine of [
+        "Why kidney stones form and how much water to drink",
+        "Diabetes: 5 habits that help keep sugar in range",
+        "पथरी क्यों बनती है",
+        "Treatment of seasonal allergies starts with a consultation",
+        "Homeopathy for children who fall ill often",
+      ]) assert.deepEqual(dmr([fine]), [], fine);
+    });
+  });
+
+  it("shows no Drugs and Magic Remedies finding while the flag is off, but still steers the prompt", () => {
+    withDmr(false, () => {
+      assert.deepEqual(dmr(["Homeopathic treatment for kidney stones"]), []);
+      assert.ok(!rulesFor("ayush-india").some((r) => r.id === "dmr_scheduled"));
+    });
+    withDmr(true, () => assert.ok(rulesFor("ayush-india").some((r) => r.id === "dmr_scheduled")));
+    assert.ok(compliancePromptLines("ayush-india").some((l) => /kidney stones/.test(l)));
+    assert.ok(!compliancePromptLines("nmc-india").some((l) => /kidney stones/.test(l)));
+    assert.equal(rulesFor("nmc-india").some((r) => r.id === "dmr_scheduled"), false);
   });
 });

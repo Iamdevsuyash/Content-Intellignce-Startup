@@ -43,7 +43,7 @@ export const businessDetailsSchema = z.object({
   customerLanguages: z.array(z.enum(CONTENT_LANGUAGE_CODES as [ContentLanguage, ...ContentLanguage[]])).max(5).default([]),
   team: z.array(teamMemberSchema).max(20).default([]),
   compliance: z
-    .object({ ruleset: z.enum(["none", "nmc-india"]).default("none"), aiMark: z.boolean().default(false), doctorFooter: z.boolean().default(false) })
+    .object({ ruleset: z.enum(["none", "nmc-india", "ayush-india"]).default("none"), aiMark: z.boolean().default(false), doctorFooter: z.boolean().default(false) })
     .default(DEFAULT_DETAILS.compliance),
   onboarding: z.object({ step: z.number().int().min(0).max(20).default(0), completedAt: z.string().nullable().default(null) }).default(DEFAULT_DETAILS.onboarding),
 });

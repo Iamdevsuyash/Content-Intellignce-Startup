@@ -276,7 +276,7 @@ function videoRuleChecks({ workspace, script, storyboard, selection, images, com
   checkLanguageAndCompliance(add, workspace, [script.headline, ...beats, script.supportingLine, script.cta, ...(parsedVideo?.voiceover ?? []), script.caption, ...script.hashtags]);
   checkFooter(add, workspace, video.footer, "video");
   // The identity strip is on the closing card, so it needs to stay long enough to read.
-  if (workspace.details.compliance.ruleset === "nmc-india" && video.footer.doctor) {
+  if (workspace.details.compliance.ruleset !== "none" && video.footer.doctor) {
     if (video.footer.stripSec >= MIN_IDENTITY_SEC) add("footer_duration", "Doctor identity on screen long enough", "pass", `Shown for ${video.footer.stripSec.toFixed(1)} s on the closing card.`, "composition");
     else add("footer_duration", "Doctor identity on screen long enough", "warn", `The doctor line is on screen for ${video.footer.stripSec.toFixed(1)} s; viewers need at least ${MIN_IDENTITY_SEC} s to read it. Lengthen the closing card or shorten the script.`, "storyboard");
   }
@@ -323,8 +323,9 @@ function checkLanguageAndCompliance(add: Add, workspace: Workspace, texts: strin
  */
 function checkFooter(add: Add, workspace: Workspace, footer: CompositionOutput["report"]["footer"], noun: "post" | "video" = "post") {
   const { ruleset, doctorFooter, aiMark } = workspace.details.compliance;
-  if (ruleset !== "nmc-india") return;
-  const clause = "NMC 2026 cl.";
+  if (ruleset === "none") return;
+  // AYUSH clinics get the NMC identity and AI-mark rules too, as the nearest standard (see `@/lib/compliance`).
+  const clause = ruleset === "nmc-india" ? "NMC 2026 cl." : "NMC 2026, applied to AYUSH clinics by Sitare, cl.";
   const label = `Doctor identity on the ${noun}`;
   if (!doctorFooter) add("footer_doctor", label, "warn", `The doctor footer is switched off. ${noun === "video" ? "Videos" : "Posts"} by registered doctors must show name, qualification and registration number (${clause} 3.2).`, "composition");
   else if (!footer.doctor) add("footer_doctor", label, "warn", `No doctor is set to show on posts. Add one with a registration number in Settings → Business & brand (${clause} 3.2).`, "composition");

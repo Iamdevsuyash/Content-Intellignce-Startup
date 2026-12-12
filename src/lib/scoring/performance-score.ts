@@ -101,6 +101,8 @@ const INDUSTRY_KEYWORDS: Record<Industry, string[]> = {
   "healthcare-skin": ["skin", "hair", "acne", "pimple", "dandruff", "hair fall", "sunscreen", "pigmentation", "rash", "dermatologist", "त्वचा", "बाल", "मुंहासे", "डैंड्रफ़"],
   "healthcare-physician": ["fever", "cold", "cough", "flu", "diabetes", "sugar", "blood pressure", "bp", "infection", "checkup", "symptom", "बुखार", "खांसी", "शुगर", "जांच"],
   "healthcare-physio": ["physio", "physiotherapy", "back pain", "neck pain", "knee", "joint", "posture", "exercise", "stretch", "sciatica", "slip disc", "rehab", "injury", "कमर दर्द", "घुटने", "व्यायाम"],
+  "healthcare-homeopathy": ["homeopathy", "homoeopathy", "allergy", "cold", "digestion", "acidity", "migraine", "skin", "hair fall", "sleep", "होम्योपैथी", "एलर्जी", "पाचन"],
+  "healthcare-ayurveda": ["ayurveda", "ayurvedic", "dinacharya", "ritucharya", "panchakarma", "digestion", "herbs", "routine", "diet", "आयुर्वेद", "दिनचर्या", "पाचन"],
   fitness: ["workout", "gym", "fitness", "protein", "muscle", "weight", "cardio", "exercise", "diet"],
   beauty: ["skin", "skincare", "glow", "hair", "makeup", "acne", "serum", "beauty"],
   "real-estate": ["home", "property", "flat", "apartment", "buy", "rent", "investment", "plot"],

@@ -122,7 +122,7 @@ export const MEME_FORMATS: MemeFormat[] = [
     name: "All is well",
     origin: "3 Idiots",
     faceQuery: "all is well 3 idiots meme template",
-    industries: ["healthcare-dental", "healthcare-clinic", "healthcare-skin", "healthcare-physician", "healthcare-physio", "education", "fitness"],
+    industries: ["healthcare-dental", "healthcare-clinic", "healthcare-skin", "healthcare-physician", "healthcare-physio", "healthcare-homeopathy", "healthcare-ayurveda", "education", "fitness"],
     keywords: ["all is well", "3 idiots", "rancho", "aal izz well", "three idiots", "chatur", "silencer"],
     fit: ["health", "care", "doctor", "treatment", "check", "clinic", "exam", "stress", "pain"],
     captions: {
@@ -135,7 +135,7 @@ export const MEME_FORMATS: MemeFormat[] = [
     name: "Jaadu ki jhappi",
     origin: "Munna Bhai M.B.B.S.",
     faceQuery: "munna bhai jaadu ki jhappi meme template",
-    industries: ["healthcare-dental", "healthcare-clinic", "healthcare-skin", "healthcare-physician", "healthcare-physio"],
+    industries: ["healthcare-dental", "healthcare-clinic", "healthcare-skin", "healthcare-physician", "healthcare-physio", "healthcare-homeopathy", "healthcare-ayurveda"],
     keywords: ["munna bhai", "jaadu ki jhappi", "circuit", "mbbs", "lage raho"],
     fit: ["patient", "doctor", "care", "kind", "clinic", "checkup"],
     captions: {
