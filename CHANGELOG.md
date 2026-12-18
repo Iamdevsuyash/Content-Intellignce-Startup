@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — `billing-admin-ledger`
+
+- **Billing admins get a payments ledger, can record money they received themselves, and owners see "paid until" in Settings** (all behind the existing `plans` + `billing` flags, no migration). `/billing-admin/payments` lists every payment with totals (received, this month, paying now, monthly recurring, waiting) and `/api/billing/admin/export` downloads the CSV. A form on `/billing-admin` records a UPI-to-admin, bank-transfer or cash payment: created approved with the normal period rules and plan sync, amount as typed, reference unique across all payments. `PaymentCreate` gains optional `method` and `approval`; `BillingStore` gains `listAllPayments`; `Payment.method` is now one of `upi_qr | upi_direct | bank_transfer | cash` (the column was already a string). Settings shows the plan line with a renewal reminder. Logic in `src/lib/billing/ledger.ts` and `recordReceivedPayment`; tests `billing-ledger.test.ts`. See docs/guides/BILLING.md.
+
 ## Unreleased — `whatsapp-tracking-links`
 
 - **WhatsApp tracking links on posts** (flag `waLinks`, off until the migration is deployed). Under a finished post, *WhatsApp link for this post* makes one short link per post, `/w/<code>`. A tap opens a WhatsApp chat with the business, with a message naming the post and a reference code (EN/HI, by the business's language), and is counted. Link-preview bots, HEAD requests and repeats from the same browser within 24 hours are not counted, and no visitor data is stored. The number is read at tap time from Settings (WhatsApp, else phone). New module `src/lib/wa-links`, table `WaLink` (migration `20261212090000_add_whatsapp_tracking_links`, RLS on), routes `/api/wa-links` and the public `/w/[code]`.

@@ -1,7 +1,7 @@
 import { Prisma, type Payment as PaymentRow, type PrismaClient } from "@prisma/client";
 import { normalizePlan } from "@/lib/plans";
 import { DuplicateReferenceError, type BillingStore } from "./store";
-import { PAYMENT_STATUSES, type PaymentCreate, type PaymentDecision, type PaymentRecord, type PaymentStatus } from "./types";
+import { PAYMENT_METHODS, PAYMENT_STATUSES, type PaymentCreate, type PaymentDecision, type PaymentMethod, type PaymentRecord, type PaymentStatus } from "./types";
 
 function toRecord(r: PaymentRow): PaymentRecord {
   return {
@@ -11,7 +11,7 @@ function toRecord(r: PaymentRow): PaymentRecord {
     months: r.months,
     amountPaise: r.amountPaise,
     currency: "INR",
-    method: "upi_qr",
+    method: (PAYMENT_METHODS as readonly string[]).includes(r.method) ? (r.method as PaymentMethod) : "upi_qr",
     reference: r.reference,
     payerName: r.payerName,
     payerVpa: r.payerVpa,
@@ -33,8 +33,19 @@ export class PrismaBillingStore implements BillingStore {
   constructor(private readonly db: PrismaClient) {}
 
   async createPayment(input: PaymentCreate) {
+    const { method, approval, ...fields } = input;
     try {
-      return toRecord(await this.db.payment.create({ data: { ...input, currency: "INR", method: "upi_qr", status: "pending" } }));
+      return toRecord(
+        await this.db.payment.create({
+          data: {
+            ...fields,
+            currency: "INR",
+            method: method ?? "upi_qr",
+            status: approval ? "approved" : "pending",
+            ...(approval ? { reviewedById: approval.reviewedById, reviewedAt: approval.reviewedAt, reviewNote: approval.reviewNote, periodStart: approval.periodStart, periodEnd: approval.periodEnd } : {}),
+          },
+        }),
+      );
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") throw new DuplicateReferenceError();
       throw err;
@@ -66,6 +77,10 @@ export class PrismaBillingStore implements BillingStore {
       data: { status: d.status, reviewedById: d.reviewedById, reviewedAt: d.reviewedAt, reviewNote: d.reviewNote, periodStart: d.periodStart, periodEnd: d.periodEnd },
     });
     return count === 1 ? this.getPaymentById(paymentId) : null;
+  }
+
+  async listAllPayments(limit: number) {
+    return (await this.db.payment.findMany({ orderBy: [{ paidOn: "desc" }, { createdAt: "desc" }], take: limit })).map(toRecord);
   }
 
   async listBilledWorkspaceIds() {

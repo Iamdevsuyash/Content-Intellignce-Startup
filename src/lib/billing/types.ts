@@ -3,6 +3,17 @@ import type { PlanId } from "@/lib/plans";
 export const PAYMENT_STATUSES = ["pending", "approved", "rejected"] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
+/**
+ * How a payment reached us. `upi_qr` is the owner paying the shown QR and reporting the UTR (needs approval);
+ * the others are recorded by a billing admin for money received directly, and are approved on entry.
+ */
+export const PAYMENT_METHODS = ["upi_qr", "upi_direct", "bank_transfer", "cash"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+/** Methods a billing admin can record by hand. */
+export const ADMIN_RECORD_METHODS = ["upi_direct", "bank_transfer", "cash"] as const;
+export type AdminRecordMethod = (typeof ADMIN_RECORD_METHODS)[number];
+export const METHOD_LABEL: Record<PaymentMethod, string> = { upi_qr: "UPI QR (owner reported)", upi_direct: "UPI (recorded by admin)", bank_transfer: "Bank transfer", cash: "Cash" };
+
 /** How many months one payment can buy. Monthly is the recurring default. */
 export const BILLING_MONTH_OPTIONS = [1, 3, 12] as const;
 export type BillingMonths = (typeof BILLING_MONTH_OPTIONS)[number];
@@ -15,8 +26,8 @@ export interface Payment {
   months: number;
   amountPaise: number;
   currency: "INR";
-  method: "upi_qr";
-  /** 12-digit UPI reference (UTR). */
+  method: PaymentMethod;
+  /** 12-digit UPI reference (UTR); for a bank transfer or cash entered by an admin, the bank reference or receipt number. */
   reference: string;
   payerName: string;
   payerVpa: string;
@@ -48,6 +59,10 @@ export interface PaymentCreate {
   paidOn: Date;
   proofPath: string | null;
   submittedById: string | null;
+  /** Default `upi_qr`. */
+  method?: PaymentMethod;
+  /** Set when an admin records money already received: the payment is created approved, in one step. */
+  approval?: Pick<PaymentDecision, "reviewedById" | "reviewedAt" | "reviewNote" | "periodStart" | "periodEnd">;
 }
 
 export interface PaymentDecision {

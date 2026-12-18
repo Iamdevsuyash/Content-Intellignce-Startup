@@ -13,6 +13,10 @@ import { normalizePlan, PLANS } from "@/lib/plans";
 import { getRepository } from "@/lib/data";
 import { FEATURES } from "@/lib/features";
 import { requireWorkspace } from "@/lib/auth/session";
+import { subscriptionNote } from "@/lib/billing/ledger";
+import { billingDeps, billingEnabled } from "@/lib/billing/server";
+import { getSubscription } from "@/lib/billing/service";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Settings" };
 /** Saving the post language or place re-matches trends after the response (see `after()` in the action). */
@@ -35,6 +39,14 @@ export default async function SettingsPage() {
   ]);
   // Keep the current logo selectable even if its asset type was later changed.
   const area = await initialLocationFor(workspace);
+  // What the owner has paid for and until when. Never lets a billing problem (for example the migration not applied yet) break Settings.
+  const planNote =
+    billingEnabled() && ctx.mode === "authenticated"
+      ? await billingDeps(workspace.id)
+          .then((deps) => getSubscription(deps, workspace.id))
+          .then(subscriptionNote)
+          .catch(() => null)
+      : null;
   const logos = currentLogo && !logoAssets.some((a) => a.id === currentLogo.id) ? [currentLogo, ...logoAssets] : logoAssets;
 
   return (
@@ -44,6 +56,7 @@ export default async function SettingsPage() {
         <Link href="/plan" className="hover:bg-muted mb-6 flex items-center justify-between rounded-lg border px-4 py-3 text-sm">
           <span>
             Plan: <span className="font-medium">{PLANS[normalizePlan(workspace.plan)].name}</span>
+            {planNote && <span className={cn("text-muted-foreground", planNote.tone === "warn" && "text-amber-600", planNote.tone === "bad" && "text-red-600")}> · {planNote.text}</span>}
           </span>
           <span className="text-primary">Compare plans →</span>
         </Link>

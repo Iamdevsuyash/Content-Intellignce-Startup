@@ -66,10 +66,41 @@ says payment is not set up.
 | `GET` | `/api/billing/payments/[id]/proof` | Member or admin | The screenshot |
 | `GET` | `/api/billing/admin/payments?status=` | Billing admin | Payments by status, default `pending` |
 | `POST` | `/api/billing/admin/payments/[id]` | Billing admin | `{ decision: "approve"\|"reject", note }` |
+| `POST` | `/api/billing/admin/record` | Billing admin | Record money received directly (see below); created approved |
+| `GET` | `/api/billing/admin/export` | Billing admin | Every payment, any status, as CSV |
 | `GET` | `/api/cron/billing` | Cron (`CRON_SECRET`) | Moves lapsed workspaces to `starter` |
 
 While `billing` is on, `PUT /api/plan` no longer switches a real workspace's plan (403): the plan changes
 only through an approved payment. The demo workspace can still switch freely.
+
+## Ledger, recording payments yourself, and the Settings line
+
+**All payments (`/billing-admin/payments`, Billing admins).** Every payment ever entered, any status, newest first, with
+totals: received (all time and this month, by the day the money arrived), businesses paying now, monthly recurring
+(each paying business's current payment spread over its months), and what is waiting for approval. **Download CSV**
+(`/api/billing/admin/export`) gives the same rows for reviews and reports. Totals count approved payments only and are
+as recorded, so GST is included in amounts charged by QR when `BILLING_GST_PERCENT` was set.
+
+**Record a payment you received yourself (`/billing-admin`, form at the bottom).** For money that came to you
+directly instead of through the owner's QR screen: UPI to you, a bank transfer, cash. Because the admin saw the
+money, the payment is created **approved**, gets its period by the same rules as an approval (renewals continue from the
+current end, a plan switch converts unused time), and the workspace plan is synced. Fields:
+
+| Field | Notes |
+|---|---|
+| Business, plan, months | Months 1 to 12. |
+| How it was paid | `upi_direct` needs the 12-digit UTR; `bank_transfer` and `cash` take any reference up to 40 characters (bank reference or receipt number). |
+| Amount received | Whole rupees actually received. Pre-filled with the list price (plus GST), and **it is what is stored**, so a discount shows as it was. |
+| Money arrived on | Not in the future and not over a year ago. The period starts that day for a first payment, so an old payment can already be over (the plan then stays on `starter`). |
+| Reference | Unique across all payments, including owners' QR payments, so the same money cannot be entered twice. |
+
+The form asks to confirm before saving. There is no undo in the app: a wrong entry has to be corrected in the
+database, so check the amount and reference first.
+
+**Settings.** With `plans` and `billing` on, the plan line in Settings says where the plan stands once a business has
+paid: "Starter · paid until 18 Jan 2027", amber from `BILLING_REMINDER_DAYS` before the end ("renews in 4 days") and during
+grace, red once it has ended. A business that never paid sees nothing extra, and if billing cannot be read (for
+example the migration is not applied yet) Settings opens as before without the line.
 
 ## Not decided yet
 
