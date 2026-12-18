@@ -35,6 +35,8 @@ export interface BillingStore {
    * double click) cannot approve it twice. Returns null when it was already decided.
    */
   decidePayment(paymentId: string, decision: PaymentDecision): Promise<PaymentRecord | null>;
+  /** Across workspaces, newest first, every status: the admin's ledger and CSV. */
+  listAllPayments(limit: number): Promise<PaymentRecord[]>;
   /** Across workspaces: every workspace with at least one approved payment, for the expiry cron. */
   listBilledWorkspaceIds(): Promise<string[]>;
 }

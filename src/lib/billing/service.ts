@@ -19,7 +19,7 @@ import { FILE_EXTENSIONS, UploadError, validateImageUpload } from "@/lib/assets/
 import type { BillingConfig } from "./config";
 import { amountPaise, normaliseReference, periodForApproval, subscriptionFrom, VPA_PATTERN } from "./rules";
 import { isDuplicateReference, type BillingStore } from "./store";
-import { BILLING_MONTH_OPTIONS, type Payment, type PaymentRecord, type Subscription } from "./types";
+import { ADMIN_RECORD_METHODS, BILLING_MONTH_OPTIONS, type AdminRecordMethod, type Payment, type PaymentRecord, type Subscription } from "./types";
 
 export class BillingError extends Error {
   constructor(
@@ -185,6 +185,79 @@ export async function decidePayment(deps: BillingDeps, input: DecideInput): Prom
   if (!decided) throw new BillingError("This payment was already decided.", 409);
   const { subscription } = await syncWorkspacePlan(deps, payment.workspaceId);
   return { payment: toPublicPayment(decided), subscription };
+}
+
+/** Largest single payment an admin can record, in rupees: a typo guard (an extra zero), not a business rule. */
+export const MAX_RECORDED_INR = 500_000;
+export const MAX_RECORDED_MONTHS = 12;
+
+export interface RecordReceivedInput {
+  workspaceId: string;
+  adminId: string;
+  plan: PlanId;
+  months: number;
+  method: AdminRecordMethod;
+  /** Rupees actually received (GST included), whole rupees. */
+  amountInr: number;
+  /** UTR for UPI (12 digits); bank reference or receipt number for a bank transfer or cash. */
+  reference: string;
+  payerName: string;
+  /** yyyy-mm-dd, the day the money arrived. */
+  paidOn: string;
+  note?: string;
+}
+
+/**
+ * A billing admin records money that reached Sitare outside the owner's QR flow (a UPI payment made to the
+ * admin, a bank transfer, cash). The admin is the one who saw the money, so the payment is created approved,
+ * with the same period rules as an approval, and the workspace plan is synced. The amount is what the admin
+ * typed (it can differ from the list price), unlike a QR payment whose amount the server fixes.
+ */
+export async function recordReceivedPayment(deps: BillingDeps, input: RecordReceivedInput): Promise<{ payment: Payment; subscription: Subscription }> {
+  if (!(ADMIN_RECORD_METHODS as readonly string[]).includes(input.method)) throw new BillingError("Choose how the money was received.");
+  if (!Number.isInteger(input.months) || input.months < 1 || input.months > MAX_RECORDED_MONTHS) throw new BillingError(`Months must be between 1 and ${MAX_RECORDED_MONTHS}.`);
+  if (!Number.isInteger(input.amountInr) || input.amountInr < 1) throw new BillingError("Enter the amount received in whole rupees.");
+  if (input.amountInr > MAX_RECORDED_INR) throw new BillingError("That amount looks too large. Check for an extra zero.");
+
+  const reference = input.method === "upi_direct" ? normaliseReference(input.reference) : input.reference.trim().replace(/\s+/g, " ");
+  if (!reference) throw new BillingError(input.method === "upi_direct" ? "Enter the 12-digit UPI reference (UTR)." : "Enter the bank reference or receipt number.");
+  if (reference.length > 40) throw new BillingError("The reference is too long (40 characters at most).");
+
+  const payerName = input.payerName.trim().replace(/\s+/g, " ");
+  if (payerName.length < 2 || payerName.length > 80) throw new BillingError("Enter who paid.");
+
+  const paidOn = parseDay(input.paidOn);
+  const now = nowOf(deps);
+  if (!paidOn) throw new BillingError("Enter the date the money arrived.");
+  if (paidOn.getTime() > now.getTime() + DAY_MS) throw new BillingError("The date can't be in the future.");
+  if (paidOn.getTime() < now.getTime() - 400 * DAY_MS) throw new BillingError("That date is over a year ago. Check it.");
+
+  const ws = await deps.workspaces.getWorkspace(input.workspaceId);
+  if (!ws) throw new BillingError("That business does not exist.", 404);
+
+  const current = await getSubscription(deps, input.workspaceId);
+  const period = periodForApproval({ plan: input.plan, months: input.months, approvedAt: paidOn, current });
+  try {
+    const created = await deps.store.createPayment({
+      workspaceId: input.workspaceId,
+      plan: input.plan,
+      months: input.months,
+      amountPaise: input.amountInr * 100,
+      reference,
+      payerName,
+      payerVpa: "",
+      paidOn,
+      proofPath: null,
+      submittedById: input.adminId,
+      method: input.method,
+      approval: { reviewedById: input.adminId, reviewedAt: now, reviewNote: (input.note ?? "").trim().slice(0, 500), periodStart: period.start, periodEnd: period.end },
+    });
+    const { subscription } = await syncWorkspacePlan(deps, input.workspaceId);
+    return { payment: toPublicPayment(created), subscription };
+  } catch (err) {
+    if (isDuplicateReference(err)) throw new BillingError("That reference is already recorded.", 409);
+    throw err;
+  }
 }
 
 /** For the daily cron: brings every billed workspace's plan in line with its subscription. */

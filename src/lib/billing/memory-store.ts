@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { DuplicateReferenceError, type BillingStore } from "./store";
-import type { PaymentCreate, PaymentDecision, PaymentRecord, PaymentStatus } from "./types";
+import { PAYMENT_METHODS, type PaymentCreate, type PaymentDecision, type PaymentRecord, type PaymentStatus } from "./types";
 
 /** In-process store for the demo workspace, database-less runs and tests. */
 export class MemoryBillingStore implements BillingStore {
@@ -15,20 +15,20 @@ export class MemoryBillingStore implements BillingStore {
       months: input.months,
       amountPaise: input.amountPaise,
       currency: "INR",
-      method: "upi_qr",
+      method: input.method && PAYMENT_METHODS.includes(input.method) ? input.method : "upi_qr",
       reference: input.reference,
       payerName: input.payerName,
       payerVpa: input.payerVpa,
       paidOn: input.paidOn.toISOString(),
       proofPath: input.proofPath,
       hasProof: Boolean(input.proofPath),
-      status: "pending",
+      status: input.approval ? "approved" : "pending",
       submittedById: input.submittedById,
-      reviewedById: null,
-      reviewedAt: null,
-      reviewNote: "",
-      periodStart: null,
-      periodEnd: null,
+      reviewedById: input.approval?.reviewedById ?? null,
+      reviewedAt: input.approval?.reviewedAt.toISOString() ?? null,
+      reviewNote: input.approval?.reviewNote ?? "",
+      periodStart: input.approval?.periodStart?.toISOString() ?? null,
+      periodEnd: input.approval?.periodEnd?.toISOString() ?? null,
       createdAt: new Date().toISOString(),
     };
     this.rows.set(row.id, row);
@@ -65,6 +65,10 @@ export class MemoryBillingStore implements BillingStore {
       periodEnd: d.periodEnd?.toISOString() ?? null,
     });
     return { ...r };
+  }
+
+  async listAllPayments(limit: number) {
+    return this.sorted([...this.rows.values()]).slice(0, limit);
   }
 
   async listBilledWorkspaceIds() {
