@@ -4,6 +4,7 @@ import { getRepository } from "@/lib/data";
 import { getStorage, type UploadTarget } from "@/lib/storage";
 import type { Asset } from "@/lib/types";
 import { extractPoster, hasFfprobe, probeVideo } from "@/lib/video/probe";
+import { pruneOldVideos } from "./video-retention";
 import { FILE_EXTENSIONS, UploadError, validateImageUpload, type AssetMetadata } from "./upload";
 import { MAX_VIDEO_UPLOAD_BYTES, VIDEO_EXTENSIONS, validateVideoMeta, type ClientVideoMeta, type VideoMimeType } from "./video-upload";
 
@@ -82,7 +83,7 @@ export async function saveGeneratedAsset(
   await storage.put(storagePath, file.bytes, file.mimeType);
   try {
     const repo = await getRepository();
-    return await repo.createAsset(workspaceId, {
+    const created = await repo.createAsset(workspaceId, {
       type: "generated",
       source: "generated",
       storagePath,
@@ -94,6 +95,9 @@ export async function saveGeneratedAsset(
       tags: metadata.tags.slice(0, 20),
       attribution: null,
     });
+    // Free-storage housekeeping; a failure here must never fail the video that was just made.
+    if (file.mimeType.startsWith("video/")) await pruneOldVideos(workspaceId).catch((err) => console.warn("[sitare/assets] video cleanup failed", err));
+    return created;
   } catch (err) {
     await storage.delete(storagePath).catch(() => undefined);
     throw err;

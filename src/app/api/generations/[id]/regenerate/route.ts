@@ -2,9 +2,12 @@ import { after } from "next/server";
 import { z } from "zod";
 import { resolveAIOverrides } from "@/lib/ai/workspace-secrets";
 import { ApiError, fail, ok, parseBody, resolveWorkspaceFromRequest } from "@/lib/api";
+import { getRepository } from "@/lib/data";
 import {
   MAX_ACTIVE_PER_WORKSPACE,
   RegenerateError,
+  VideoLimitError,
+  assertVideoAllowed,
   countActiveGenerations,
   createRegeneration,
   runGeneration,
@@ -46,6 +49,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const overrides = await resolveAIOverrides(req.headers, workspaceId);
     if ((await countActiveGenerations(workspaceId)) >= MAX_ACTIVE_PER_WORKSPACE) {
       throw new ApiError(`At most ${MAX_ACTIVE_PER_WORKSPACE} posts can be generated at once; wait for one to finish.`, 429);
+    }
+
+    // A new version of a video spends the same pictures and voice as a new video.
+    if ((await (await getRepository()).getGeneration(workspaceId, id))?.format === "video") {
+      await assertVideoAllowed(workspaceId).catch((err) => {
+        throw err instanceof VideoLimitError ? new ApiError(err.message, 429) : err;
+      });
     }
 
     let generation;

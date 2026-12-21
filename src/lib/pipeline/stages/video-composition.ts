@@ -8,6 +8,7 @@
  * All creative decisions were made upstream; the renderer only executes the timeline.
  */
 import type { AIRequestOverrides } from "@/lib/ai/config";
+import { resolveSpeechConfig } from "@/lib/ai/speech";
 import { readAssetBytes, saveGeneratedAsset } from "@/lib/assets/service";
 import { getRepository } from "@/lib/data";
 import { getStorage } from "@/lib/storage";
@@ -36,7 +37,7 @@ import { generationFolder } from "./image-generation";
 import { reviewComposedFrames, stillOfScene, type ReviewFrameInput } from "./frame-review";
 import { prepareMusic } from "./music";
 import { sceneLines, timingWithVoice, voiceLeadSec, voiceLines } from "./video-storyboard";
-import { speakVoiceover } from "./voiceover";
+import { clearVoiceCache, prewarmVoiceover, speakVoiceover, type VoiceCache } from "./voiceover";
 
 /** Narration track sample rate (what Gemini TTS produces). */
 const NARRATION_RATE = 24_000;
@@ -62,6 +63,10 @@ export interface VideoCompositionStageInput {
   /** What the video is about, for the frame review (the headline when absent). */
   topic?: string;
   overrides?: AIRequestOverrides;
+  /** Speak the voiceover (default). False keeps this video silent, e.g. when today's free narrations are used up. */
+  narrate?: boolean;
+  /** Epoch ms by which rendering has to be done; ffmpeg is stopped then instead of running into the host's time limit. */
+  deadline?: number;
 }
 
 export interface VideoCompositionResult {
@@ -70,12 +75,36 @@ export interface VideoCompositionResult {
   costUsd: number;
 }
 
-export async function runVideoCompositionStage({ workspace, generationId, script, storyboard, selection, images, tone, topic, overrides }: VideoCompositionStageInput): Promise<VideoCompositionResult> {
+/** What the narrator says in this video; empty for a script without voiceover (and for non-video scripts). */
+export function narrationLines(script: PostScript, storyboard: Storyboard): string[] {
+  const videoScript = videoScriptSchema.safeParse(script).data;
+  return videoScript ? voiceLines(videoScript, Boolean(storyboard.endCard)) : [];
+}
+
+/** Spoken lines wait here between `prewarmNarration` (while pictures are drawn) and composition. */
+const voiceCacheFor = (workspaceId: string, generationId: string): VoiceCache => ({ folder: generationFolder(workspaceId, generationId) });
+
+/**
+ * Speak the narration now, in parallel with the picture stage: it needs only the script, and
+ * composition then finds the lines ready. Does nothing when this video is not narrated. Never throws.
+ */
+export async function prewarmNarration({ workspace, generationId, script, storyboard, tone, narrate = true }: Pick<VideoCompositionStageInput, "workspace" | "generationId" | "script" | "storyboard" | "tone" | "narrate">): Promise<void> {
+  const lines = narrationLines(script, storyboard);
+  if (!narrate || !lines.length || !resolveSpeechConfig()) return;
+  await prewarmVoiceover(lines, tone, workspace.brand.voice, voiceCacheFor(workspace.id, generationId));
+}
+
+export async function runVideoCompositionStage({ workspace, generationId, script, storyboard, selection, images, tone, topic, overrides, narrate = true, deadline }: VideoCompositionStageInput): Promise<VideoCompositionResult> {
   const canvas = { width: storyboard.width, height: storyboard.height };
   const videoScript = videoScriptSchema.safeParse(script).data;
-  const spoken = videoScript ? voiceLines(videoScript, Boolean(storyboard.endCard)) : [];
-  // The voice is synthesized while the frames are composed.
-  const voicePromise = spoken.length ? speakVoiceover(spoken, tone, workspace.brand.voice) : Promise.resolve(null);
+  const spoken = narrationLines(script, storyboard);
+  const voiceCache = voiceCacheFor(workspace.id, generationId);
+  // The voice is ready if the picture stage already spoke it; otherwise it is synthesized while the frames are composed.
+  const voicePromise: ReturnType<typeof speakVoiceover> = !spoken.length
+    ? Promise.resolve(null)
+    : narrate
+      ? speakVoiceover(spoken, tone, workspace.brand.voice, voiceCache)
+      : Promise.resolve(resolveSpeechConfig() ? { error: "today's free voiceovers are used up and renew tomorrow" } : null);
   // So is the music, sized for the planned length (the voice may stretch scenes; the track is looped or cut to fit).
   const plannedSec = storyboard.scenes.reduce((sum, s) => sum + (s.durationSec ?? 4), 0) + (storyboard.endCard?.durationSec ?? 0);
   const musicPromise = workspace.brand.musicEnabled ? prepareMusic(tone, plannedSec) : Promise.resolve(null);
@@ -142,6 +171,7 @@ export async function runVideoCompositionStage({ workspace, generationId, script
   // Scenes are re-timed so every line can be spoken before the next cross-fade.
   const voice = await voicePromise;
   const clips = voice && "clips" in voice ? voice.clips : null;
+  if (clips) await clearVoiceCache(spoken, tone, workspace.brand.voice, voiceCache);
   if (clips && videoScript) {
     const timing = timingWithVoice(sceneLines(videoScript), clips.map((c) => durationOf(c.audio)), Boolean(storyboard.endCard));
     timing.scenes.forEach((d, i) => (timelineScenes[i].durationSec = d));
@@ -170,7 +200,7 @@ export async function runVideoCompositionStage({ workspace, generationId, script
 
   const folder = generationFolder(workspace.id, generationId);
   const stamp = Date.now();
-  const video = await renderVideo(timeline, { publishFolder: `${folder}/render-${stamp}` });
+  const video = await renderVideo(timeline, { publishFolder: `${folder}/render-${stamp}`, deadline });
 
   const storagePath = `${folder}/video-${stamp}.mp4`;
   const asset = await saveGeneratedAsset(

@@ -1,0 +1,17 @@
+{
+  "name": "sitare-render-worker",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Renders Sitare video timelines with ffmpeg; built for Cloud Run (see docs/guides/CLOUD_RUN_RENDER.md).",
+  "type": "module",
+  "scripts": {
+    "start": "node --conditions=react-server --import tsx worker/render/server.ts"
+  },
+  "dependencies": {
+    "server-only": "^0.0.1",
+    "tsx": "^4.23.13"
+  },
+  "engines": {
+    "node": ">=20.9"
+  }
+}

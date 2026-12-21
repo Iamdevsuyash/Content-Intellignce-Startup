@@ -7,6 +7,7 @@
  */
 import "server-only";
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { availableParallelism, tmpdir } from "node:os";
 import path from "node:path";
@@ -27,9 +28,34 @@ const MAX_THREADS = 4;
 
 const available = new Map<string, Promise<boolean>>();
 
-/** The ffmpeg binary to use (`FFMPEG_PATH`, else `ffmpeg` on PATH), or null when it does not run. */
+/**
+ * The ffmpeg binary to use: `FFMPEG_PATH`, else `ffmpeg` on PATH, else the static build bundled
+ * with `ffmpeg-static` (what serverless hosts such as Vercel have). Null when none runs.
+ */
 export async function findFfmpeg(): Promise<string | null> {
-  const bin = process.env.FFMPEG_PATH?.trim() || "ffmpeg";
+  const candidates = [process.env.FFMPEG_PATH?.trim() || "ffmpeg"];
+  // `FFMPEG_NO_BUNDLED=1` (the test script) keeps the bundled build out, so a machine without a real ffmpeg skips the render tests as before.
+  if (!process.env.FFMPEG_PATH?.trim() && process.env.FFMPEG_NO_BUNDLED !== "1") candidates.push("bundled");
+  for (const candidate of candidates) {
+    const bin = candidate === "bundled" ? await bundledFfmpeg() : candidate;
+    if (bin && (await runs(bin))) return bin;
+  }
+  return null;
+}
+
+/**
+ * Whether videos can be rendered, for pages deciding to offer them. Unlike `findFfmpeg` it does not run
+ * the bundled build: on Vercel that binary is only shipped with the render routes, not with the pages,
+ * so running it there would always fail and hide the video option. The render route itself still
+ * fails with a clear message if the binary turns out to be missing.
+ */
+export async function ffmpegAvailable(): Promise<boolean> {
+  if (await findFfmpeg()) return true;
+  if (process.env.FFMPEG_PATH?.trim() || process.env.FFMPEG_NO_BUNDLED === "1") return false;
+  return Boolean(await bundledFfmpeg());
+}
+
+function runs(bin: string): Promise<boolean> {
   if (!available.has(bin)) {
     available.set(
       bin,
@@ -39,7 +65,35 @@ export async function findFfmpeg(): Promise<string | null> {
       ),
     );
   }
-  return (await available.get(bin)) ? bin : null;
+  return available.get(bin)!;
+}
+
+async function bundledFfmpeg(): Promise<string | null> {
+  return (await loadBundled()).path;
+}
+
+async function loadBundled(): Promise<{ path: string | null; error: string | null }> {
+  try {
+    const mod = (await import("ffmpeg-static")) as { default?: string | null };
+    return { path: mod.default ?? null, error: null };
+  } catch (err) {
+    return { path: null, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/** Everything that decides whether videos can be made here, for the status route and the logs. No secrets. */
+export async function inspectFfmpeg() {
+  const bundled = await loadBundled();
+  const configured = process.env.FFMPEG_PATH?.trim() || "ffmpeg";
+  return {
+    configuredBinary: configured,
+    configuredBinaryRuns: await runs(configured),
+    bundledDisabledByEnv: process.env.FFMPEG_NO_BUNDLED === "1",
+    bundledPath: bundled.path,
+    bundledFileExists: bundled.path ? existsSync(bundled.path) : false,
+    bundledImportError: bundled.error,
+    platform: `${process.platform}/${process.arch}`,
+  };
 }
 
 export const ffmpegRenderer: VideoRenderer = {

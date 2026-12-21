@@ -8,7 +8,7 @@
  */
 import type { Motion, Transition } from "@/lib/pipeline/schemas";
 
-export type VideoRendererName = "ffmpeg" | "shotstack";
+export type VideoRendererName = "ffmpeg" | "shotstack" | "remote";
 
 export interface TimelineImage {
   bytes: Uint8Array;
