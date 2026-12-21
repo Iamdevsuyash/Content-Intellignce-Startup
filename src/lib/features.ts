@@ -39,8 +39,8 @@ export const FEATURES: Record<FeatureKey, boolean> = {
   appointments: false,
   /** Stock & margins (/stock) — built on main, off for the MVP */
   stock: false,
-  /** Paid plans: plan page, plan switch, upgrade prompts (/plan) — built on main, off until billing exists */
-  plans: false,
+  /** Paid plans: plan page, plan switch, upgrade prompts (/plan) — on now that billing exists */
+  plans: true,
   /** Bulk WhatsApp marketing campaigns through the Meta Cloud API (/whatsapp) — part of the MVP, kept as a kill switch; see docs/guides/WHATSAPP_MARKETING.md */
   whatsappMarketing: true,
   /** Two-way WhatsApp inbox: read customer replies, answer within 24 hours (/whatsapp, Inbox tab) — off until its migration is deployed; see docs/guides/WHATSAPP_MARKETING.md */
@@ -48,7 +48,7 @@ export const FEATURES: Record<FeatureKey, boolean> = {
   /** Hinglish copy of trend ideas for EVERY business (businesses whose customers speak Hindi get it regardless); see docs/plans/TRENDS.md */
   hinglishIdeas: false,
   /** Plan payments by UPI QR, checked by a billing admin; needs `plans` on. While on, owners can no longer switch plans for free; see docs/guides/BILLING.md */
-  billing: false,
+  billing: true,
   /** Drugs and Magic Remedies Act findings in the AYUSH (homeopathy, Ayurveda) compliance check — off until a lawyer has reviewed the rules; see docs/reference/LIMITATIONS.md */
   ayushRules: false,
   /** "Post on Google" under a finished image post: the post as a Google Business Profile update, posted by hand — part of the AI Generator, kept as a kill switch */

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased — `enable-billing`
+
+- **Plans and billing are on** (`plans`, `billing` flags). The billing migration is applied on the live database. Needs `BILLING_UPI_ID` (or `BILLING_UPI_QR_IMAGE`) and `BILLING_ADMIN_EMAILS` in the environment, or owners see "payment isn't set up". Real workspaces can no longer switch plans for free: the plan changes through an approved payment. See docs/guides/BILLING.md.
+
 ## Unreleased — `billing-admin-ledger`
 
 - **Billing admins get a payments ledger, can record money they received themselves, and owners see "paid until" in Settings** (all behind the existing `plans` + `billing` flags, no migration). `/billing-admin/payments` lists every payment with totals (received, this month, paying now, monthly recurring, waiting) and `/api/billing/admin/export` downloads the CSV. A form on `/billing-admin` records a UPI-to-admin, bank-transfer or cash payment: created approved with the normal period rules and plan sync, amount as typed, reference unique across all payments. `PaymentCreate` gains optional `method` and `approval`; `BillingStore` gains `listAllPayments`; `Payment.method` is now one of `upi_qr | upi_direct | bank_transfer | cash` (the column was already a string). Settings shows the plan line with a renewal reminder. Logic in `src/lib/billing/ledger.ts` and `recordReceivedPayment`; tests `billing-ledger.test.ts`. See docs/guides/BILLING.md.
