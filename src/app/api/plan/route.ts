@@ -19,14 +19,16 @@ export async function GET(req: Request) {
 }
 
 /**
- * Changes the plan. Billing is not integrated yet, so this is the owner's (or a demo visitor's)
- * switch; when payments arrive, this is called from the payment webhook instead.
+ * Changes the plan directly. Without billing (flag `billing` off) this is the owner's (or a demo
+ * visitor's) free switch. With billing on, a real workspace's plan changes only when a billing admin
+ * approves its payment (src/lib/billing), so this switch is left to the demo workspace alone.
  */
 export async function PUT(req: Request) {
   try {
     if (!FEATURES.plans) throw new ApiError("Not found", 404);
-    const { workspaceId, role } = await resolveWorkspaceFromRequest(req, { requireWrite: true, allowDemoWrite: true });
-    if (role !== "OWNER" && role !== "VIEWER") throw new ApiError("Only the workspace owner can change the plan", 403);
+    const { workspaceId, role, isDemo } = await resolveWorkspaceFromRequest(req, { requireWrite: true, allowDemoWrite: true });
+    if (!isDemo && FEATURES.billing) throw new ApiError("Plans change when your payment is confirmed. Pay for the plan on this page.", 403);
+    if (!isDemo && role !== "OWNER") throw new ApiError("Only the workspace owner can change the plan", 403);
     const { plan } = await parseBody(req, z.object({ plan: z.enum(PLAN_IDS) }));
     const ws = await (await getRepository()).updateWorkspace(workspaceId, { plan });
     return ok({ plan: normalizePlan(ws.plan) });

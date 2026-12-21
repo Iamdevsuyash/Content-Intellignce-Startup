@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { retentionApi } from "./api";
 import type { BoardSettings } from "./retention-board";
 
-const KIND_LABEL = { appointment: "retention.kindAppointment", followup: "retention.kindFollowup", recall: "retention.kindRecall" } as const;
+const KIND_LABEL = { appointment: "retention.kindAppointment", followup: "retention.kindFollowup", recall: "retention.kindRecall", review: "retention.kindReview" } as const;
 const LANGUAGE_LABEL: Record<RetentionLanguage, MessageKey> = { en: "common.english", hi: "common.hindi" };
 const PROVIDER_LABEL: Record<string, string> = { twilio: "Twilio WhatsApp", mock: "test mode, nothing is really sent" };
 
@@ -34,6 +34,8 @@ function reasonText(item: DueItem, t: TFunction): string {
       return item.reasonDays === 1 ? t("retention.reasonFollowupOverdueOne") : t("retention.reasonFollowupOverdue", { n: item.reasonDays });
     case "recallSince":
       return t("retention.reasonRecallSince", { n: item.reasonDays });
+    case "reviewAfterVisit":
+      return item.reasonDays === 0 ? t("retention.reasonReviewToday") : item.reasonDays === 1 ? t("retention.reasonReviewYesterday") : t("retention.reasonReviewSince", { n: item.reasonDays });
   }
 }
 
@@ -88,7 +90,7 @@ function DueCard({ item, settings, onChanged }: { item: DueItem; settings: Board
 
   const changeLanguage = (next: RetentionLanguage) => {
     setLanguage(next);
-    setMessage(buildMessage(kind, contact, next, settings.clinic, settings.timeZone));
+    setMessage(buildMessage(kind, contact, next, settings.clinic, settings.timeZone, settings.reviewUrl));
   };
 
   /** Opens WhatsApp first (a popup must come straight from the tap), then records the send. */

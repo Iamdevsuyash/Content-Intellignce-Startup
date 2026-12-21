@@ -1,4 +1,5 @@
 import type { Workspace, WorkspaceLocation } from "@/lib/types";
+import { customerLanguagesFor, wantsHinglish } from "@/lib/workspace/language";
 import { defaultLanguages } from "./location/pincode";
 import { cityRegionKey, parseLocation } from "./location/resolve";
 import type { TrendPlace } from "./location/types";
@@ -25,6 +26,15 @@ export function placeOf(workspace: Pick<Workspace, "location">, area?: Workspace
   const parsed = parseLocation(workspace.location);
   if (!parsed.city || !parsed.regionCode) return null;
   return { key: cityRegionKey(parsed.regionCode, parsed.city), city: parsed.city, stateCode: parsed.regionCode, languages: defaultLanguages(parsed.regionCode) };
+}
+
+/**
+ * Whether this business sees its trend ideas in Hinglish: its post language plus the languages its
+ * customers speak (the service area's list, else onboarding's plus the location's defaults).
+ */
+export function showsTrendsInHinglish(workspace: Pick<Workspace, "location" | "brand" | "details">, area?: WorkspaceLocation | null): boolean {
+  const languages = customerLanguagesFor(workspace, area, area ? [] : (placeOf(workspace, null)?.languages ?? []));
+  return wantsHinglish(workspace.brand.language, languages);
 }
 
 /** The country, and for an Indian business its state and city regions. */

@@ -47,3 +47,29 @@ export function devanagariShare(text: string): number {
   const deva = text.match(/\p{Script=Devanagari}/gu) ?? [];
   return deva.length / letters.length;
 }
+
+/**
+ * Whether the business's trend ideas should be shown in Hinglish (Hindi in Roman script, mixed with
+ * the English words people really say). True when the business names Hinglish as its language, or
+ * its customers speak Hindi and it posts in English or Hindi. The trend matcher then writes a
+ * Hinglish copy next to the English text, and Content Ideas opens in Hinglish.
+ */
+export function wantsHinglish(brandLanguage: string, customerLanguages: readonly string[] = []): boolean {
+  if (brandLanguage.trim().toLowerCase() === "hinglish") return true;
+  const posts = contentLanguageOf(brandLanguage);
+  return (posts === "en" || posts === "hi") && customerLanguages.includes("hi");
+}
+
+/**
+ * The languages the business's customers speak, for choosing the trend language. The service area's
+ * list wins when one is saved: it starts from the state's languages and the owner can change it in
+ * Settings. Without one, the languages from onboarding plus the defaults for the free-text location.
+ */
+export function customerLanguagesFor(
+  workspace: { details: { customerLanguages: readonly string[] } },
+  area: { customerLanguages: readonly string[] } | null | undefined,
+  placeLanguages: readonly string[] = [],
+): string[] {
+  if (area) return [...area.customerLanguages];
+  return [...new Set([...workspace.details.customerLanguages, ...placeLanguages])];
+}

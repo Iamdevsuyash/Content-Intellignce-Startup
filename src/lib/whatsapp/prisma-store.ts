@@ -1,8 +1,9 @@
-import type { Prisma, PrismaClient, WaAccount as AccountRow, WaAuditLog as AuditRow, WaCampaign as CampaignRow, WaCampaignRecipient as RecipientRow, WaContact as ContactRow, WaTemplate as TemplateRow } from "@prisma/client";
+import type { Prisma, PrismaClient, WaAccount as AccountRow, WaAuditLog as AuditRow, WaCampaign as CampaignRow, WaCampaignRecipient as RecipientRow, WaContact as ContactRow, WaConversation as ConversationRow, WaMessage as MessageRow, WaTemplate as TemplateRow } from "@prisma/client";
 import { applyContactPatch, applyImportRow } from "./contact-rules";
 import {
   DuplicateContactError,
   PhoneNumberInUseError,
+  messagePreview,
   statsFrom,
   type AccountPatch,
   type AccountSave,
@@ -11,11 +12,13 @@ import {
   type CampaignPatch,
   type ContactImportOutcome,
   type ContactPatch,
+  type InboundMessageInput,
+  type OutboundMessageInput,
   type RecipientCreate,
   type RecipientPatch,
   type WaStore,
 } from "./store";
-import type { Audience, CampaignStats, CampaignStatus, ConsentStatus, RecipientStatus, VariableSpec, WaAccount, WaAuditEntry, WaCampaign, WaContact, WaContactInput, WaHeaderFormat, WaRecipient, WaTemplate, WaTemplateSync } from "./types";
+import type { Audience, CampaignStats, CampaignStatus, ConsentStatus, RecipientStatus, VariableSpec, WaAccount, WaAuditEntry, WaCampaign, WaContact, WaContactInput, WaConversation, WaHeaderFormat, WaMessage, WaMessageStatus, WaMessageType, WaRecipient, WaTemplate, WaTemplateSync } from "./types";
 
 const iso = (d: Date | null | undefined) => d?.toISOString() ?? null;
 const date = (s: string | null | undefined) => (s ? new Date(s) : null);
@@ -70,6 +73,37 @@ function contactColumns(c: WaContact): Prisma.WaContactUncheckedUpdateInput {
     consentAt: date(c.consentAt),
     consentSource: c.consentSource,
     optedOutAt: date(c.optedOutAt),
+  };
+}
+
+function toConversation(r: ConversationRow): WaConversation {
+  return {
+    id: r.id,
+    workspaceId: r.workspaceId,
+    phone: r.phone,
+    profileName: r.profileName,
+    lastMessageAt: r.lastMessageAt.toISOString(),
+    lastMessagePreview: r.lastMessagePreview,
+    lastDirection: r.lastDirection === "out" ? "out" : "in",
+    lastInboundAt: iso(r.lastInboundAt),
+    unreadCount: r.unreadCount,
+    createdAt: r.createdAt.toISOString(),
+  };
+}
+
+function toMessage(r: MessageRow): WaMessage {
+  return {
+    id: r.id,
+    workspaceId: r.workspaceId,
+    conversationId: r.conversationId,
+    direction: r.direction === "out" ? "out" : "in",
+    type: r.type as WaMessageType,
+    body: r.body,
+    providerMessageId: r.providerMessageId,
+    status: r.status as WaMessageStatus,
+    error: r.error,
+    sentById: r.sentById,
+    createdAt: r.createdAt.toISOString(),
   };
 }
 
@@ -436,6 +470,74 @@ export class PrismaWaStore implements WaStore {
   }
 
   // Audit
+  // Inbox
+  async recordInboundMessage(workspaceId: string, input: InboundMessageInput) {
+    const at = new Date(input.at);
+    try {
+      return await this.db.$transaction(async (tx) => {
+        const conv = await tx.waConversation.upsert({
+          where: { workspaceId_phone: { workspaceId, phone: input.phone } },
+          create: { workspaceId, phone: input.phone, lastMessageAt: at },
+          update: {},
+        });
+        // A repeated wamid violates the unique index and rolls the whole transaction back (caught below).
+        const message = await tx.waMessage.create({
+          data: { workspaceId, conversationId: conv.id, direction: "in", type: input.type, body: input.body, providerMessageId: input.providerMessageId, status: "received", createdAt: at },
+        });
+        const newest = at >= conv.lastMessageAt;
+        const updated = await tx.waConversation.update({
+          where: { id: conv.id },
+          data: {
+            unreadCount: { increment: 1 },
+            ...(input.profileName ? { profileName: input.profileName } : {}),
+            ...(!conv.lastInboundAt || at > conv.lastInboundAt ? { lastInboundAt: at } : {}),
+            ...(newest ? { lastMessageAt: at, lastMessagePreview: messagePreview(input.type, input.body), lastDirection: "in" } : {}),
+          },
+        });
+        return { conversation: toConversation(updated), message: toMessage(message) };
+      });
+    } catch (err) {
+      if (isUniqueViolation(err)) return null;
+      throw err;
+    }
+  }
+  async recordOutboundMessage(workspaceId: string, conversationId: string, input: OutboundMessageInput) {
+    const at = new Date(input.at);
+    return this.db.$transaction(async (tx) => {
+      const conv = await tx.waConversation.findFirst({ where: { id: conversationId, workspaceId } });
+      if (!conv) return null;
+      const message = await tx.waMessage.create({
+        data: { workspaceId, conversationId, direction: "out", type: "text", body: input.body, providerMessageId: input.providerMessageId, status: input.status, error: input.error, sentById: input.sentById, createdAt: at },
+      });
+      await tx.waConversation.update({ where: { id: conversationId }, data: { lastMessageAt: at, lastMessagePreview: messagePreview("text", input.body), lastDirection: "out" } });
+      return toMessage(message);
+    });
+  }
+  async listConversations(workspaceId: string, limit = 100) {
+    return (await this.db.waConversation.findMany({ where: { workspaceId }, orderBy: { lastMessageAt: "desc" }, take: limit })).map(toConversation);
+  }
+  async getConversation(workspaceId: string, id: string) {
+    const r = await this.db.waConversation.findFirst({ where: { id, workspaceId } });
+    return r ? toConversation(r) : null;
+  }
+  async listMessages(workspaceId: string, conversationId: string, limit = 200) {
+    const rows = await this.db.waMessage.findMany({ where: { workspaceId, conversationId }, orderBy: { createdAt: "desc" }, take: limit });
+    return rows.reverse().map(toMessage);
+  }
+  async markConversationRead(workspaceId: string, id: string) {
+    await this.db.waConversation.updateMany({ where: { id, workspaceId }, data: { unreadCount: 0 } });
+  }
+  async findMessageByProviderId(workspaceId: string, providerMessageId: string) {
+    const r = await this.db.waMessage.findFirst({ where: { workspaceId, providerMessageId } });
+    return r ? toMessage(r) : null;
+  }
+  async updateMessageStatus(workspaceId: string, id: string, patch: { status: WaMessageStatus; error?: string | null }, ifStatus: WaMessageStatus) {
+    const { count } = await this.db.waMessage.updateMany({ where: { id, workspaceId, status: ifStatus }, data: { status: patch.status, ...(patch.error !== undefined ? { error: patch.error } : {}) } });
+    if (count === 0) return null;
+    const r = await this.db.waMessage.findFirst({ where: { id, workspaceId } });
+    return r ? toMessage(r) : null;
+  }
+
   async appendAudit(workspaceId: string, entry: AuditInput) {
     await this.db.waAuditLog.create({ data: { workspaceId, actorId: entry.actorId, action: entry.action, entityType: entry.entityType, entityId: entry.entityId ?? null, detail: json(entry.detail ?? {}) } });
   }

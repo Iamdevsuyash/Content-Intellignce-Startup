@@ -47,7 +47,13 @@ and the `/api/cron/insights/sync` schedule in `vercel.json`, which returns `skip
 | Customers (customer list, tips, the public customer page and its assistant) | `/customers`, `/c/[token]`, `/api/customers/*`, `/api/portal/*`, `/api/assistant/settings` | `customers` | — |
 | Appointments | `/appointments`, `/api/appointments/*` | `appointments` | — |
 | Stock & Margins | `/stock`, `/api/stock/*` | `stock` | — |
+| WhatsApp inbox (read customers' messages, reply within 24 hours) | The Inbox tab on `/whatsapp`, `/api/whatsapp/inbox/*` | `whatsappInbox` | [WHATSAPP_MARKETING](guides/WHATSAPP_MARKETING.md#inbox-flag-whatsappinbox-off) |
+| Hinglish trend ideas for every business (businesses whose customers speak Hindi get them without the flag) | `/ideas`, the trend match cron | `hinglishIdeas` | [TRENDS](plans/TRENDS.md) |
 | Paid plans (plan page, plan switch, the plan line in Settings). Every workspace is on `starter` until billing exists; the plan gates only the modules above | `/plan`, `/api/plan` | `plans` | `src/lib/plans.ts` |
+| Plan payments by UPI QR, confirmed by a billing admin (needs `plans` on too) | `/plan`, `/billing-admin`, `/api/billing/*`, `/api/cron/billing` | `billing` | [BILLING](guides/BILLING.md) |
+| (part of the AI Generator, flag on as a kill switch) *Post on Google*: a finished image post as a Google Business Profile update, posted by hand | the generator result | `googlePost` | [FEATURES](reference/FEATURES.md) |
+| Drugs and Magic Remedies Act findings for homeopathy and Ayurveda clinics (off until legal review) | quality check, Follow-ups, Ideas filtering | `ayushRules` | [LIMITATIONS](reference/LIMITATIONS.md) |
+| WhatsApp tracking links on posts (off until the `WaLink` migration is deployed) | The *WhatsApp link for this post* panel under a finished post, `/api/wa-links`, the public `/w/<code>` | `waLinks` | [USER_GUIDE](guides/USER_GUIDE.md) |
 
 Pages of these modules 404 through `FeatureGate` and their API routes through `requireFeature` while the
 module's flag is off (`moduleEnabled` in `src/lib/plans.ts`).

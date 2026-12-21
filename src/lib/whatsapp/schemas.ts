@@ -22,3 +22,9 @@ export const campaignBody = z.object({
 });
 
 export const launchBody = z.union([z.object({ mode: z.literal("now") }), z.object({ mode: z.literal("schedule"), at: z.string().max(40) })]);
+
+/** An inbox reply; length and the 24-hour window are checked by inbox.ts. */
+export const replyBody = z.object({ text: z.string().max(5000) });
+
+/** Test mode only: a customer message to fake. */
+export const simulateInboundBody = z.object({ phone: z.string().max(40), text: z.string().max(2000), name: z.string().max(100).optional() });

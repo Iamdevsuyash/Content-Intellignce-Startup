@@ -26,7 +26,7 @@ Content Ideas, AI Generator).
 | 3 — Rest of the app uses it (generator, composer facts strip, compliance, Ideas, landing) | 🔶 mostly; PWA install, WhatsApp share and weather signals open |
 | 4 — Pilot with 5–10 clinics | not started; needs a paid AI key |
 
-**Done and tested** (`npm run check` green): Devanagari typesetting in the composer (sharp/Pango); language model and per-post language; `Workspace.details` (JSON column and migration); vertical packs for Skin & Hair and General Physician with seasonal topics; compliance ruleset, prompt rules and quality-check warnings; the facts strip (doctor identity, contact, AI mark) on image posts and, as timeline layers, on videos; Hindi/English interface (`src/lib/i18n`) for onboarding, sign-in, navigation, the Create-a-post form and Settings → Contact, hours & doctors; the five-step onboarding flow; a per-business look and feel (brand colours drive the whole interface in light and dark, the business's logo or initials and name replace Sitare's in the shell, clinic wording in navigation, a welcome header with the owner's title, phone bottom navigation, live palette preview in onboarding; see ARCHITECTURE.md); Google and email-link sign-in; clinic-aware Ideas (rules in the idea prompts, restricted categories hidden, "in season" strip).
+**Done and tested** (`npm run check` green): Devanagari typesetting in the composer (sharp/Pango); language model and per-post language; `Workspace.details` (JSON column and migration); vertical packs for Skin & Hair, General Physician, Dental and Physiotherapy (the last two added 2026-12-12, with a new `healthcare-physio` industry) with seasonal topics; compliance ruleset, prompt rules and quality-check warnings; the facts strip (doctor identity, contact, AI mark) on image posts and, as timeline layers, on videos; Hindi/English interface (`src/lib/i18n`) for onboarding, sign-in, navigation, the Create-a-post form and Settings → Contact, hours & doctors; the five-step onboarding flow; a per-business look and feel (brand colours drive the whole interface in light and dark, the business's logo or initials and name replace Sitare's in the shell, clinic wording in navigation, a welcome header with the owner's title, phone bottom navigation, live palette preview in onboarding; see ARCHITECTURE.md); Google and email-link sign-in; clinic-aware Ideas (rules in the idea prompts, restricted categories hidden, "in season" strip).
 
 **Deviations from the plan:** details are one JSON column on `Workspace`, not separate `BusinessDetails`/`TeamMember` tables (nothing queries inside them yet); i18n is a small typed catalog, not next-intl (no dependency, no routing change, Hindi keys checked at compile time); the Hinglish output language is deferred as decided.
 
@@ -39,8 +39,9 @@ Content Ideas, AI Generator).
 1. **Compliance posture: warn only.** The compliance check flags risky wording (guarantees, superlatives,
    testimonials, before/after, price lures) and shows why, but never blocks. The doctor decides. The default
    clinic content mix still leans to education. Sections 2, 7 and 10 read "block" as "warn".
-2. **First packs: Skin & Hair and General Physician.** Dental, physio and the other clinic types, then non-clinic
-   verticals, follow after the pilot. (Interpreted from "Skin and Hair, skin and physican"; confirm.)
+2. **First packs: Skin & Hair and General Physician.** Dental and Physiotherapy followed on 2026-12-12, then
+   Homeopathy and Ayurveda (AYUSH, with their own `ayush-india` ruleset); the other clinic types (child, eye, women's
+   health, lab/pharmacy), then non-clinic verticals, come next. (Interpreted from "Skin and Hair, skin and physican"; confirm.)
 3. **Launch languages: English and Hindi.** Owners may still *type or speak* Hinglish anywhere; it is understood
    and transliterated to Devanagari or kept as the owner's own words. Hinglish and regional languages as an
    *output* option come after the pilot (the language model already supports them).
@@ -73,7 +74,7 @@ below are from it). It applies to registered medical practitioners (RMPs) and cl
 explicitly covers social media, messaging apps and **AI-generated promotion** (cl. 3.2, 3.5). Responsibility stays
 with the doctor even when an agency or tool produced the content (cl. 4.4). Penalties run from warning and ethics
 training to suspension and removal from the register (cl. 10.1). This is not legal advice; a medical-law adviser
-must review our ruleset before launch. AYUSH councils may have their own rules (not covered here).
+must review our ruleset before launch. AYUSH councils may have their own rules (not encoded; AYUSH clinics get the NMC patterns plus Drugs and Magic Remedies Act checks behind the `ayushRules` flag, see `src/lib/compliance`).
 
 What matters for Sitare:
 

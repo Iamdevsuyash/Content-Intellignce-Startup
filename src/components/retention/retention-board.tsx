@@ -21,12 +21,16 @@ export interface BoardSettings {
   readOnly: boolean;
   /** The WhatsApp API provider's name when sending through it is set up (opt-in), else null. */
   apiProvider: string | null;
+  /** The business's Google review link, put into review requests. */
+  reviewUrl: string;
 }
 
 interface RetentionBoardProps {
   initialContacts: RetentionContact[];
   initialDue: DueItem[];
   clinic: string;
+  /** The business's Google review link, or "" when it has none. */
+  reviewUrl?: string;
   timeZone: string;
   defaultLanguage: RetentionLanguage;
   /** When set, edits are disabled and this explains why. */
@@ -35,13 +39,13 @@ interface RetentionBoardProps {
   apiProvider?: string | null;
 }
 
-export function RetentionBoard({ initialContacts, initialDue, clinic, timeZone, defaultLanguage, lockedReason, apiProvider = null }: RetentionBoardProps) {
+export function RetentionBoard({ initialContacts, initialDue, clinic, reviewUrl = "", timeZone, defaultLanguage, lockedReason, apiProvider = null }: RetentionBoardProps) {
   const t = useT();
   const [contacts, setContacts] = useState(initialContacts);
   const [due, setDue] = useState(initialDue);
   const [editing, setEditing] = useState<RetentionContact | "new" | null>(null);
   const [importing, setImporting] = useState(false);
-  const settings: BoardSettings = { clinic, timeZone, defaultLanguage, readOnly: Boolean(lockedReason), apiProvider };
+  const settings: BoardSettings = { clinic, timeZone, defaultLanguage, readOnly: Boolean(lockedReason), apiProvider, reviewUrl };
 
   /** Refetches both lists; every change goes through the API so the list rules stay on the server. */
   const reload = useCallback(async () => {

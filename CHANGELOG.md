@@ -8,6 +8,38 @@
 - **Faster videos on hosts with a time limit:** `VIDEO_SCENE_CONCURRENCY` and `VIDEO_IMAGE_ATTEMPTS` (both off unless set, videos only) draw all scenes at once and skip picture redraws.
 - **Old videos are cleaned up:** `VIDEO_KEEP_LAST=5` makes each workspace keep only its newest 5 generated videos; older ones are deleted (file and row) when a new video is saved. Off unless set; uploads and published videos are never deleted. Logic in `src/lib/assets/video-retention.ts`.
 
+## Unreleased — `enable-billing`
+
+- **Plans and billing are on** (`plans`, `billing` flags). The billing migration is applied on the live database. Needs `BILLING_UPI_ID` (or `BILLING_UPI_QR_IMAGE`) and `BILLING_ADMIN_EMAILS` in the environment, or owners see "payment isn't set up". Real workspaces can no longer switch plans for free: the plan changes through an approved payment. See docs/guides/BILLING.md.
+
+## Unreleased — `billing-admin-ledger`
+
+- **Billing admins get a payments ledger, can record money they received themselves, and owners see "paid until" in Settings** (all behind the existing `plans` + `billing` flags, no migration). `/billing-admin/payments` lists every payment with totals (received, this month, paying now, monthly recurring, waiting) and `/api/billing/admin/export` downloads the CSV. A form on `/billing-admin` records a UPI-to-admin, bank-transfer or cash payment: created approved with the normal period rules and plan sync, amount as typed, reference unique across all payments. `PaymentCreate` gains optional `method` and `approval`; `BillingStore` gains `listAllPayments`; `Payment.method` is now one of `upi_qr | upi_direct | bank_transfer | cash` (the column was already a string). Settings shows the plan line with a renewal reminder. Logic in `src/lib/billing/ledger.ts` and `recordReceivedPayment`; tests `billing-ledger.test.ts`. See docs/guides/BILLING.md.
+
+## Unreleased — `whatsapp-tracking-links`
+
+- **WhatsApp tracking links on posts** (flag `waLinks`, off until the migration is deployed). Under a finished post, *WhatsApp link for this post* makes one short link per post, `/w/<code>`. A tap opens a WhatsApp chat with the business, with a message naming the post and a reference code (EN/HI, by the business's language), and is counted. Link-preview bots, HEAD requests and repeats from the same browser within 24 hours are not counted, and no visitor data is stored. The number is read at tap time from Settings (WhatsApp, else phone). New module `src/lib/wa-links`, table `WaLink` (migration `20261212090000_add_whatsapp_tracking_links`, RLS on), routes `/api/wa-links` and the public `/w/[code]`.
+
+## Unreleased — `review-request`
+
+- **Google review requests in Customer Follow-ups.** A business can save its Google "write a review" link (Settings → Contact, hours & doctors; new `details.contact.reviewUrl`, not shown on posts). The Today list then suggests a *Review request* for each person who visited today or in the last 3 days, at most once in 180 days per person, after reminders and follow-ups and before check-ins. The message (English and Hindi) thanks them and asks for honest feedback on Google with the link: no stars, rewards or "happy patients" wording, so it fits Google's review policy and the clinic advertising rules. Approved WhatsApp templates use `WHATSAPP_TEMPLATE_REVIEW`, with the link as `{{4}}`. Saving the onboarding contact step never clears the link.
+
+## Unreleased — `gbp-post-format`
+
+- **Post on Google.** Under a finished image post, a *Post on Google* section turns it into a Google Business Profile update: a 1200×900 image (the whole post on a landscape frame with the brand colour at the sides, drawn in the browser), the text Google accepts (headline first, hashtags and phone numbers taken out, at most 1,500 characters, cut at a sentence end), which of Google's buttons to pick (clinics get "Learn more", because the advertising rules forbid inviting bookings or calls) and how to post it. Posting stays by hand; there is no Business Profile API connection. Logic in `src/lib/google-post`; flag `googlePost` (on, kill switch).
+
+## Unreleased — `ayush-rules-packs`
+
+- **Homeopathy and Ayurveda clinics.** Two new kinds of business (`healthcare-homeopathy`, `healthcare-ayurveda`) with their own packs in onboarding, and a new `ayush-india` compliance ruleset. It applies the NMC patterns (labelled as applied by Sitare) and, behind the `ayushRules` flag (off until legal review), flags claims to treat conditions listed in the Drugs and Magic Remedies Act (kidney stones, piles, diabetes, infertility and others) in English, Hindi and Hinglish, while letting education about those conditions through. Generation prompts for AYUSH clinics always avoid those claims. Changing between a clinic type under NMC and one under AYUSH keeps the doctor's own switches.
+
+## Unreleased — `clinic-packs-dental-physio`
+
+- **Dental and Physiotherapy clinic packs.** Dental clinics now get their own suggestions (services, audiences, photo checklist, post types such as "What happens in a treatment" and "Children's teeth", and seasons such as winter sensitivity, festival sweets and World Oral Health Day) instead of the generic clinic pack. Physiotherapy is a new kind of business (`healthcare-physio`) in onboarding, with its own pack (exercise and posture posts, seasons such as winter joint stiffness and World Physiotherapy Day) and the clinic advertising rules. A test checks that no pack suggestion trips the clinic advertising check.
+
+## Unreleased — `whatsapp-inbox`
+
+- **WhatsApp inbox** (flag `whatsappInbox`, off): customers' messages to the business's number, including replies to campaigns, are stored and shown in an Inbox tab on `/whatsapp`; the business replies inside Meta's 24-hour service window and sees delivery ticks. Needs migration `20261208090000_add_whatsapp_inbox` deployed before the flag is turned on. Idea from the MIT-licensed wacrm project; no code copied. Never run against live Meta.
+
 ## Unreleased — `trend-image-templates`
 
 - **Image posts now look like the trend they came from.** When a post starts from a trend on Content Ideas, the storyboard stage gets the trend's kind (seasonal, topic, hashtag, format, industry) as well as its name and angle, and tells the model which of the five layouts suit it and what the picture should show (for example diyas and marigolds for Diwali). The image prompt carries the same imagery cue. The composer draws a header strip across the top ("FESTIVE SEASON · Diwali shopping"), planned like the facts strip so it never overlaps the text. Solemn occasions get calm layouts only (`framed`, `split`), whatever the model picked, and a respectful "In remembrance" strip. Logic is in `src/lib/pipeline/trend-style.ts`; the strip is `compose/header-render.ts`. Posts started without a trend are unchanged; videos are not affected.

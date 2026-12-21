@@ -11,13 +11,15 @@
  *
  * The signature is checked before anything is parsed or changed. Every event finds its workspace through the
  * receiving phone number id, so a STOP sent to one business's number opts the sender out of that business only.
+ * With the inbox on (flag `whatsappInbox`), every customer message is also stored in its conversation, and
+ * delivery statuses of inbox replies are tracked like those of campaign messages.
  * Written to the documented format and tested against it; never run against live Meta traffic.
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { isOptOutText } from "./consent";
 import { advanceRecipientStatus } from "./status";
 import type { RecipientPatch, WaStore } from "./store";
-import type { WaRecipient } from "./types";
+import type { RecipientStatus, WaMessageStatus, WaMessageType, WaRecipient } from "./types";
 
 export class WebhookVerificationError extends Error {
   constructor(message: string) {
@@ -64,7 +66,18 @@ export type WebhookEvent =
       billable?: boolean;
       pricingCategory?: string;
     }
-  | { kind: "inbound"; phoneNumberId: string; from: string; text: string; messageId?: string };
+  | {
+      kind: "inbound";
+      phoneNumberId: string;
+      from: string;
+      /** The text, a media caption, a button's label or a location; "" when there is none. */
+      text: string;
+      type: WaMessageType;
+      /** The sender's WhatsApp profile name ("" when Meta sent none). */
+      profileName?: string;
+      at?: string | null;
+      messageId?: string;
+    };
 
 const STATUSES = new Set(["sent", "delivered", "read", "failed"]);
 
@@ -77,7 +90,53 @@ interface RawValue {
     errors?: { code?: number; title?: string; message?: string; error_data?: { details?: string } }[];
     pricing?: { billable?: boolean; category?: string };
   }[];
-  messages?: { id?: string; from?: string; type?: string; text?: { body?: string }; button?: { text?: string }; interactive?: { button_reply?: { title?: string } } }[];
+  contacts?: { wa_id?: string; profile?: { name?: string } }[];
+  messages?: RawMessage[];
+}
+
+interface RawMedia {
+  caption?: string;
+  filename?: string;
+}
+interface RawMessage {
+  id?: string;
+  from?: string;
+  timestamp?: string;
+  type?: string;
+  text?: { body?: string };
+  button?: { text?: string };
+  interactive?: { button_reply?: { title?: string }; list_reply?: { title?: string } };
+  image?: RawMedia;
+  video?: RawMedia;
+  document?: RawMedia;
+  audio?: RawMedia;
+  sticker?: RawMedia;
+  location?: { latitude?: number; longitude?: number; name?: string; address?: string };
+  contacts?: { name?: { formatted_name?: string } }[];
+}
+
+const MEDIA = new Set(["image", "video", "document", "audio", "sticker"]);
+/** Not messages a person reads: a reaction to an earlier message, or a notice such as a number change. */
+const IGNORED = new Set(["reaction", "system", "ephemeral"]);
+
+/** A message's type and readable content, or null when it is not one to show. */
+function messageContent(m: RawMessage): { type: WaMessageType; text: string } | null {
+  const type = m.type ?? (m.text ? "text" : "");
+  if (IGNORED.has(type)) return null;
+  if (type === "text") return m.text?.body === undefined ? null : { type: "text", text: m.text.body };
+  if (type === "button") return { type: "button", text: m.button?.text ?? "" };
+  if (type === "interactive") return { type: "button", text: m.interactive?.button_reply?.title ?? m.interactive?.list_reply?.title ?? "" };
+  if (MEDIA.has(type)) {
+    const media = m[type as "image"];
+    return { type: type as WaMessageType, text: media?.caption ?? media?.filename ?? "" };
+  }
+  if (type === "location") {
+    const l = m.location;
+    const where = [l?.name, l?.address].filter(Boolean).join(", ");
+    return { type: "location", text: where || (l?.latitude !== undefined && l?.longitude !== undefined ? `${l.latitude}, ${l.longitude}` : "") };
+  }
+  if (type === "contacts") return { type: "contacts", text: (m.contacts ?? []).map((c) => c.name?.formatted_name).filter(Boolean).join(", ") };
+  return { type: "unsupported", text: "" };
 }
 
 const atOf = (ts: string | undefined) => (ts && /^\d+$/.test(ts) ? new Date(Number(ts) * 1000).toISOString() : null);
@@ -105,10 +164,11 @@ export function parseWebhookPayload(body: unknown): WebhookEvent[] {
           ...(s.pricing ? { billable: s.pricing.billable, pricingCategory: s.pricing.category } : {}),
         });
       }
+      const names = new Map((change.value.contacts ?? []).map((c) => [c.wa_id ?? "", c.profile?.name ?? ""]));
       for (const m of change.value.messages ?? []) {
-        const text = m.text?.body ?? m.button?.text ?? m.interactive?.button_reply?.title;
-        if (!m.from || text === undefined) continue;
-        out.push({ kind: "inbound", phoneNumberId, from: m.from.replace(/\D/g, ""), text, messageId: m.id });
+        const content = messageContent(m);
+        if (!m.from || !content) continue;
+        out.push({ kind: "inbound", phoneNumberId, from: m.from.replace(/\D/g, ""), text: content.text, type: content.type, profileName: names.get(m.from) ?? "", at: atOf(m.timestamp), messageId: m.id });
       }
     }
   }
@@ -120,6 +180,8 @@ export interface WebhookSummary {
   /** Status events that changed nothing: repeats, out-of-order, or for rows not (yet) known. */
   statusesIgnored: number;
   optOuts: number;
+  /** Customer messages stored in the inbox (repeats of an already stored message are not counted). */
+  messagesStored: number;
   /** Events for a phone number no workspace has connected. */
   unknownAccount: number;
 }
@@ -131,8 +193,13 @@ const FIELD_FOR: Record<string, keyof RecipientPatch> = { sent: "sentAt", delive
  * written compare-and-set, so repeated or out-of-order callbacks are harmless and concurrent ones cannot regress
  * a message. "Delivered" and "read" exist only because Meta said so.
  */
-export async function applyWebhookEvents(store: WaStore, events: WebhookEvent[], now: () => Date = () => new Date()): Promise<WebhookSummary> {
-  const summary: WebhookSummary = { statusesApplied: 0, statusesIgnored: 0, optOuts: 0, unknownAccount: 0 };
+export interface WebhookOptions {
+  /** Store customer messages and track reply statuses (flag `whatsappInbox`). Off: only STOP and campaign statuses are handled. */
+  inbox?: boolean;
+}
+
+export async function applyWebhookEvents(store: WaStore, events: WebhookEvent[], now: () => Date = () => new Date(), options: WebhookOptions = {}): Promise<WebhookSummary> {
+  const summary: WebhookSummary = { statusesApplied: 0, statusesIgnored: 0, optOuts: 0, messagesStored: 0, unknownAccount: 0 };
   for (const e of events) {
     const account = await store.findAccountByPhoneNumberId(e.phoneNumberId);
     if (!account) {
@@ -141,7 +208,11 @@ export async function applyWebhookEvents(store: WaStore, events: WebhookEvent[],
     }
     const ws = account.workspaceId;
     if (e.kind === "inbound") {
-      if (!isOptOutText(e.text)) continue;
+      if (options.inbox) {
+        const stored = await store.recordInboundMessage(ws, { phone: e.from, profileName: e.profileName ?? "", providerMessageId: e.messageId ?? null, type: e.type, body: e.text, at: e.at ?? now().toISOString() });
+        if (stored) summary.messagesStored++;
+      }
+      if ((e.type !== "text" && e.type !== "button") || !isOptOutText(e.text)) continue;
       const changed = await store.optOutByPhone(ws, e.from);
       if (changed > 0) {
         summary.optOuts += changed;
@@ -149,7 +220,7 @@ export async function applyWebhookEvents(store: WaStore, events: WebhookEvent[],
       }
       continue;
     }
-    const applied = await applyStatus(store, ws, e, now);
+    const applied = (await applyStatus(store, ws, e, now)) || (options.inbox === true && (await applyMessageStatus(store, ws, e)));
     if (applied) summary.statusesApplied++;
     else summary.statusesIgnored++;
   }
@@ -176,6 +247,19 @@ async function applyStatus(store: WaStore, ws: string, e: Extract<WebhookEvent, 
     if (Object.keys(patch).length === 0) return false;
     // Compare-and-set on the status we read: a concurrent callback makes this miss, and we read again.
     if (await store.updateRecipient(ws, row.id, patch, row.status)) return next !== null;
+  }
+  return false;
+}
+
+/** A delivery status for an inbox reply. Same forward-only, compare-and-set rules as campaign recipients. */
+async function applyMessageStatus(store: WaStore, ws: string, e: Extract<WebhookEvent, { kind: "status" }>): Promise<boolean> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const msg = await store.findMessageByProviderId(ws, e.messageId);
+    if (!msg || msg.direction !== "out") return false;
+    const next = advanceRecipientStatus(msg.status as RecipientStatus, e.status);
+    if (!next) return false;
+    const patch = next === "failed" ? { status: next as WaMessageStatus, error: e.error ?? "WhatsApp reported that this message failed." } : { status: next as WaMessageStatus };
+    if (await store.updateMessageStatus(ws, msg.id, patch, msg.status)) return true;
   }
   return false;
 }

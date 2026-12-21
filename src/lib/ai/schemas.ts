@@ -75,6 +75,8 @@ export const trendMatchSchema = z.object({
       name: z.string().min(1),
       angle: z.string(),
       contentIdeas: z.array(z.string()).max(5),
+      /** The same name, angle and ideas in Hinglish, when asked for; a malformed block is dropped, not fatal. */
+      hinglish: z.object({ name: z.string().min(1), angle: z.string().min(1), contentIdeas: z.array(z.string()).max(5) }).optional().catch(undefined),
       hashtags: z.array(z.string()).max(8).default([]),
       platforms: z.array(platformSchema).default([]),
     }),

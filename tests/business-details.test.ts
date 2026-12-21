@@ -86,6 +86,6 @@ describe("Business details", () => {
     assert.equal(updated.details.contact.phone, "9876543210");
     assert.deepEqual(updated.details.specialties, ["Acne"], "other details survive a partial update");
     assert.deepEqual((await repo.getWorkspace(b.id))?.details, DEFAULT_DETAILS);
-    assert.deepEqual(DEFAULT_DETAILS.contact, { phone: "", whatsapp: "", email: "", website: "", mapsUrl: "" }, "defaults are never mutated");
+    assert.deepEqual(DEFAULT_DETAILS.contact, { phone: "", whatsapp: "", email: "", website: "", mapsUrl: "", reviewUrl: "" }, "defaults are never mutated");
   });
 });

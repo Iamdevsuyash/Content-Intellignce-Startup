@@ -3,6 +3,7 @@ import { applyContactPatch, applyImportRow } from "./contact-rules";
 import {
   DuplicateContactError,
   PhoneNumberInUseError,
+  messagePreview,
   statsFrom,
   type AccountPatch,
   type AccountSave,
@@ -11,11 +12,13 @@ import {
   type CampaignPatch,
   type ContactImportOutcome,
   type ContactPatch,
+  type InboundMessageInput,
+  type OutboundMessageInput,
   type RecipientCreate,
   type RecipientPatch,
   type WaStore,
 } from "./store";
-import type { CampaignStats, CampaignStatus, RecipientStatus, WaAccount, WaAuditEntry, WaCampaign, WaContact, WaContactInput, WaRecipient, WaTemplate, WaTemplateSync } from "./types";
+import type { CampaignStats, CampaignStatus, RecipientStatus, WaAccount, WaAuditEntry, WaCampaign, WaContact, WaContactInput, WaConversation, WaMessage, WaMessageStatus, WaRecipient, WaTemplate, WaTemplateSync } from "./types";
 
 interface AccountRow extends WaAccount {
   secretEnc: string;
@@ -32,6 +35,8 @@ export class MemoryWaStore implements WaStore {
   private campaigns = new Map<string, WaCampaign>();
   private recipients = new Map<string, WaRecipient>();
   private audit: WaAuditEntry[] = [];
+  private conversations = new Map<string, WaConversation>();
+  private messages = new Map<string, WaMessage>();
 
   private publicAccount(row: AccountRow): WaAccount {
     const { secretEnc: _secret, ...rest } = row;
@@ -354,6 +359,57 @@ export class MemoryWaStore implements WaStore {
   }
 
   // Audit
+  // Inbox
+  async recordInboundMessage(workspaceId: string, input: InboundMessageInput) {
+    if (input.providerMessageId && [...this.messages.values()].some((m) => m.providerMessageId === input.providerMessageId)) return null;
+    let conv = [...this.conversations.values()].find((c) => c.workspaceId === workspaceId && c.phone === input.phone);
+    if (!conv) {
+      conv = { id: randomUUID(), workspaceId, phone: input.phone, profileName: "", lastMessageAt: input.at, lastMessagePreview: "", lastDirection: "in", lastInboundAt: null, unreadCount: 0, createdAt: iso(new Date()) };
+      this.conversations.set(conv.id, conv);
+    }
+    const message: WaMessage = { id: randomUUID(), workspaceId, conversationId: conv.id, direction: "in", type: input.type, body: input.body, providerMessageId: input.providerMessageId, status: "received", error: null, sentById: null, createdAt: input.at };
+    this.messages.set(message.id, message);
+    if (input.profileName) conv.profileName = input.profileName;
+    conv.unreadCount++;
+    if (!conv.lastInboundAt || input.at > conv.lastInboundAt) conv.lastInboundAt = input.at;
+    if (input.at >= conv.lastMessageAt) Object.assign(conv, { lastMessageAt: input.at, lastMessagePreview: messagePreview(input.type, input.body), lastDirection: "in" });
+    return { conversation: clone(conv), message: clone(message) };
+  }
+  async recordOutboundMessage(workspaceId: string, conversationId: string, input: OutboundMessageInput) {
+    const conv = this.conversations.get(conversationId);
+    if (!conv || conv.workspaceId !== workspaceId) return null;
+    const message: WaMessage = { id: randomUUID(), workspaceId, conversationId, direction: "out", type: "text", body: input.body, providerMessageId: input.providerMessageId, status: input.status, error: input.error, sentById: input.sentById, createdAt: input.at };
+    this.messages.set(message.id, message);
+    Object.assign(conv, { lastMessageAt: input.at, lastMessagePreview: messagePreview("text", input.body), lastDirection: "out" });
+    return clone(message);
+  }
+  async listConversations(workspaceId: string, limit = 100) {
+    return clone([...this.conversations.values()].filter((c) => c.workspaceId === workspaceId).sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt)).slice(0, limit));
+  }
+  async getConversation(workspaceId: string, id: string) {
+    const c = this.conversations.get(id);
+    return c && c.workspaceId === workspaceId ? clone(c) : null;
+  }
+  async listMessages(workspaceId: string, conversationId: string, limit = 200) {
+    const rows = [...this.messages.values()].filter((m) => m.workspaceId === workspaceId && m.conversationId === conversationId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    return clone(rows.slice(-limit));
+  }
+  async markConversationRead(workspaceId: string, id: string) {
+    const c = this.conversations.get(id);
+    if (c && c.workspaceId === workspaceId) c.unreadCount = 0;
+  }
+  async findMessageByProviderId(workspaceId: string, providerMessageId: string) {
+    const m = [...this.messages.values()].find((x) => x.workspaceId === workspaceId && x.providerMessageId === providerMessageId);
+    return m ? clone(m) : null;
+  }
+  async updateMessageStatus(workspaceId: string, id: string, patch: { status: WaMessageStatus; error?: string | null }, ifStatus: WaMessageStatus) {
+    const m = this.messages.get(id);
+    if (!m || m.workspaceId !== workspaceId || m.status !== ifStatus) return null;
+    m.status = patch.status;
+    if (patch.error !== undefined) m.error = patch.error;
+    return clone(m);
+  }
+
   async appendAudit(workspaceId: string, entry: AuditInput) {
     this.audit.push({ id: randomUUID(), workspaceId, actorId: entry.actorId, action: entry.action, entityType: entry.entityType, entityId: entry.entityId ?? null, detail: clone(entry.detail ?? {}), createdAt: iso(new Date()) });
   }

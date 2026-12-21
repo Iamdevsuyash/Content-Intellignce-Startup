@@ -159,3 +159,40 @@ export interface CampaignStats {
   /** Messages Meta reported as billable. */
   billable: number;
 }
+
+/** Inbox (flag `whatsappInbox`): a customer's chat with the business, keyed by the customer's number. */
+export interface WaConversation {
+  id: string;
+  workspaceId: string;
+  /** Digits only with country code. */
+  phone: string;
+  /** The customer's WhatsApp profile name ("" when Meta sent none). */
+  profileName: string;
+  lastMessageAt: string;
+  lastMessagePreview: string;
+  lastDirection: "in" | "out";
+  /** ISO; when the customer last wrote. Free-form replies are allowed for 24 hours after it. */
+  lastInboundAt: string | null;
+  unreadCount: number;
+  createdAt: string;
+}
+
+export type WaMessageType = "text" | "image" | "video" | "audio" | "document" | "sticker" | "location" | "contacts" | "button" | "unsupported";
+
+/** in: "received". out: what Meta last reported about the reply. */
+export type WaMessageStatus = "received" | "submitted" | "sent" | "delivered" | "read" | "failed";
+
+export interface WaMessage {
+  id: string;
+  workspaceId: string;
+  conversationId: string;
+  direction: "in" | "out";
+  type: WaMessageType;
+  /** The text, or a media message's caption ("" when none). */
+  body: string;
+  providerMessageId: string | null;
+  status: WaMessageStatus;
+  error: string | null;
+  sentById: string | null;
+  createdAt: string;
+}

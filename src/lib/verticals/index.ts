@@ -3,8 +3,12 @@
  * checklist) used by onboarding, the generator and Ideas. See `docs/plans/ONBOARDING.md` §6.
  */
 import type { ContentCategory, Industry } from "@/lib/types";
+import { AYURVEDA } from "./ayurveda";
+import { DENTAL } from "./dental";
 import { GENERAL_PHYSICIAN } from "./general-physician";
 import { genericPack } from "./generic";
+import { HOMEOPATHY } from "./homeopathy";
+import { PHYSIO } from "./physio";
 import { SKIN_HAIR } from "./skin-hair";
 import type { Localized, SeasonalTopic, VerticalPack } from "./types";
 
@@ -13,6 +17,10 @@ export type { Localized, PostType, SeasonalTopic, VerticalPack } from "./types";
 const PACKS: Partial<Record<Industry, VerticalPack>> = {
   "healthcare-skin": SKIN_HAIR,
   "healthcare-physician": GENERAL_PHYSICIAN,
+  "healthcare-dental": DENTAL,
+  "healthcare-physio": PHYSIO,
+  "healthcare-homeopathy": HOMEOPATHY,
+  "healthcare-ayurveda": AYURVEDA,
 };
 
 /** The pack for an industry; industries without their own get the generic one. */

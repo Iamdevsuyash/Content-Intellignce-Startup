@@ -12,6 +12,7 @@ import { waApi } from "./api";
 import { CampaignsPanel } from "./campaigns-panel";
 import { ConnectionPanel } from "./connection-panel";
 import { ContactsPanel } from "./contacts-panel";
+import { InboxPanel } from "./inbox-panel";
 
 export interface BoardContext {
   overview: WaOverview;
@@ -25,9 +26,11 @@ interface WhatsappBoardProps {
   timeZone: string;
   /** When set, changes are disabled and this explains why. */
   lockedReason?: string;
+  /** Show the Inbox tab (flag `whatsappInbox`, read on the server). */
+  inbox?: boolean;
 }
 
-export function WhatsappBoard({ initial, timeZone, lockedReason }: WhatsappBoardProps) {
+export function WhatsappBoard({ initial, timeZone, lockedReason, inbox = false }: WhatsappBoardProps) {
   const t = useT();
   const [overview, setOverview] = useState(initial);
   const readOnly = Boolean(lockedReason);
@@ -77,8 +80,9 @@ export function WhatsappBoard({ initial, timeZone, lockedReason }: WhatsappBoard
         </p>
       </div>
 
-      <Tabs defaultValue={connected ? "campaigns" : "connection"}>
+      <Tabs defaultValue={connected ? (inbox ? "inbox" : "campaigns") : "connection"}>
         <TabsList>
+          {inbox && <TabsTrigger value="inbox">Inbox</TabsTrigger>}
           <TabsTrigger value="campaigns">
             Campaigns <span className="ml-1.5 opacity-60">{overview.campaigns.length}</span>
           </TabsTrigger>
@@ -90,6 +94,11 @@ export function WhatsappBoard({ initial, timeZone, lockedReason }: WhatsappBoard
             {!connected && <Badge variant="outline" className="ml-1.5">Set up</Badge>}
           </TabsTrigger>
         </TabsList>
+        {inbox && (
+          <TabsContent value="inbox" className="mt-4">
+            <InboxPanel {...ctx} />
+          </TabsContent>
+        )}
         <TabsContent value="campaigns" className="mt-4">
           <CampaignsPanel {...ctx} optedIn={optedIn} />
         </TabsContent>

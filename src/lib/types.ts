@@ -37,6 +37,9 @@ export type Industry =
   | "healthcare-clinic"
   | "healthcare-skin"
   | "healthcare-physician"
+  | "healthcare-physio"
+  | "healthcare-homeopathy"
+  | "healthcare-ayurveda"
   | "fitness"
   | "beauty"
   | "real-estate"
@@ -51,6 +54,9 @@ export const INDUSTRIES: { value: Industry; label: string }[] = [
   { value: "healthcare-clinic", label: "Healthcare / Clinic" },
   { value: "healthcare-skin", label: "Healthcare / Skin & Hair" },
   { value: "healthcare-physician", label: "Healthcare / General Physician" },
+  { value: "healthcare-physio", label: "Healthcare / Physiotherapy" },
+  { value: "healthcare-homeopathy", label: "Healthcare / Homeopathy" },
+  { value: "healthcare-ayurveda", label: "Healthcare / Ayurveda" },
   { value: "fitness", label: "Fitness & Wellness" },
   { value: "beauty", label: "Beauty & Skincare" },
   { value: "real-estate", label: "Real Estate" },
@@ -163,8 +169,8 @@ export interface TeamMember {
   showOnPosts: boolean;
 }
 
-/** Which rule set the compliance check applies. `nmc-india`: registered medical practitioners in India. */
-export type ComplianceRuleset = "none" | "nmc-india";
+/** Which rule set the compliance check applies. `nmc-india`: registered medical practitioners in India. `ayush-india`: homeopathy and Ayurveda clinics. */
+export type ComplianceRuleset = "none" | "nmc-india" | "ayush-india";
 
 export interface ComplianceSettings {
   ruleset: ComplianceRuleset;
@@ -177,7 +183,8 @@ export interface ComplianceSettings {
 export interface BusinessDetails {
   /** Sub-specialties or business kinds, free text chosen from the vertical's suggestions. */
   specialties: string[];
-  contact: { phone: string; whatsapp: string; email: string; website: string; mapsUrl: string };
+  /** `reviewUrl`: the business's "write a review" link on Google, used by review requests in Customer Follow-ups. */
+  contact: { phone: string; whatsapp: string; email: string; website: string; mapsUrl: string; reviewUrl: string };
   address: { line: string; locality: string; city: string; state: string; pincode: string };
   hours: OpeningHours[];
   /** Languages the owner's customers speak; the first is the suggested content language. */
@@ -189,7 +196,7 @@ export interface BusinessDetails {
 
 export const DEFAULT_DETAILS: BusinessDetails = {
   specialties: [],
-  contact: { phone: "", whatsapp: "", email: "", website: "", mapsUrl: "" },
+  contact: { phone: "", whatsapp: "", email: "", website: "", mapsUrl: "", reviewUrl: "" },
   address: { line: "", locality: "", city: "", state: "", pincode: "" },
   hours: [],
   customerLanguages: [],
@@ -460,6 +467,9 @@ export interface DailyMetric {
 export type TrendType = "topic" | "hashtag" | "format" | "industry" | "seasonal";
 export type TrendLabel = "Rising" | "Growing" | "Exploding" | "Early Opportunity";
 
+/** A trend's wording in Hinglish: everyday Hindi in Roman letters, as local customers type it. */
+export type TrendHinglish = { name: string; description: string; contentIdeas: string[] };
+
 export interface Trend {
   id: string;
   name: string;
@@ -476,6 +486,8 @@ export interface Trend {
   platforms: Platform[];
   peakWindow?: string;
   contentIdeas: string[];
+  /** The name, description and ideas in Hinglish (flag `hinglishIdeas`); ideas pair with `contentIdeas` by position. */
+  hinglish?: TrendHinglish;
   relatedHashtags: string[];
   /** "seed" for the demo/seeded dataset, "live" for trends matched from fetched signals. */
   origin?: TrendOrigin;

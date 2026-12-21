@@ -34,7 +34,7 @@ const hoursSchema = z
 export const businessDetailsSchema = z.object({
   specialties: z.array(z.string().trim().min(1).max(80)).max(30).default([]),
   contact: z
-    .object({ phone: text(20), whatsapp: text(20), email: text(120), website: text(200), mapsUrl: text(400) })
+    .object({ phone: text(20), whatsapp: text(20), email: text(120), website: text(200), mapsUrl: text(400), reviewUrl: text(400) })
     .default(DEFAULT_DETAILS.contact),
   address: z
     .object({ line: text(200), locality: text(100), city: text(100), state: text(100), pincode: text(10) })
@@ -43,7 +43,7 @@ export const businessDetailsSchema = z.object({
   customerLanguages: z.array(z.enum(CONTENT_LANGUAGE_CODES as [ContentLanguage, ...ContentLanguage[]])).max(5).default([]),
   team: z.array(teamMemberSchema).max(20).default([]),
   compliance: z
-    .object({ ruleset: z.enum(["none", "nmc-india"]).default("none"), aiMark: z.boolean().default(false), doctorFooter: z.boolean().default(false) })
+    .object({ ruleset: z.enum(["none", "nmc-india", "ayush-india"]).default("none"), aiMark: z.boolean().default(false), doctorFooter: z.boolean().default(false) })
     .default(DEFAULT_DETAILS.compliance),
   onboarding: z.object({ step: z.number().int().min(0).max(20).default(0), completedAt: z.string().nullable().default(null) }).default(DEFAULT_DETAILS.onboarding),
 });

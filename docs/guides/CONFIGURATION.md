@@ -150,7 +150,7 @@ behind `WhatsAppProvider` in `src/lib/retention/providers`.
 | `TWILIO_AUTH_TOKEN` | none | Twilio Auth Token; it authenticates sends and signs webhook calls. |
 | `WHATSAPP_FROM` | none | The business's WhatsApp sender number with country code (`+14155238886`, `whatsapp:+14155238886` and `14155238886` are the same). |
 | `WHATSAPP_WEBHOOK_URL` | none | The public https URL of `/api/retention/webhook`. Sent to Twilio as each message's status callback and used to verify signatures (Twilio signs the exact URL it called). Without it every webhook call is refused. Also enter it as the sender's "when a message comes in" URL in the Twilio console so STOP replies arrive. |
-| `WHATSAPP_TEMPLATE_<KIND>[_<LANG>]` | none | The approved template for `APPOINTMENT`, `FOLLOWUP` or `RECALL`, optionally per language (`_EN`, `_HI`); the language-specific one wins. Twilio: the Content SID (`HX...`). Variables are `{{1}}` first name, `{{2}}` business, `{{3}}` treatment (`-` when empty), `{{4}}` date or time (`-` when none). With no template, the message goes as free-form text, which WhatsApp delivers only within 24 hours of the person's last message to the business; outside that window the send fails and is logged as failed. |
+| `WHATSAPP_TEMPLATE_<KIND>[_<LANG>]` | none | The approved template for `APPOINTMENT`, `FOLLOWUP`, `RECALL` or `REVIEW`, optionally per language (`_EN`, `_HI`); the language-specific one wins. Twilio: the Content SID (`HX...`). Variables are `{{1}}` first name, `{{2}}` business, `{{3}}` treatment (`-` when empty), `{{4}}` date or time (`-` when none), or for `REVIEW` the Google review link. With no template, the message goes as free-form text, which WhatsApp delivers only within 24 hours of the person's last message to the business; outside that window the send fails and is logged as failed. |
 | `TWILIO_BASE_URL` | `https://api.twilio.com` | Override for tests or a proxy. |
 | `WHATSAPP_WEBHOOK_SECRET` | `mock-secret` | Mock provider only: the key its test webhooks are signed with. |
 
@@ -375,7 +375,7 @@ See `docs/reference/ARCHITECTURE.md` → *Trend ingestion*.
 | `WEB_SEARCH_PROVIDER` | auto | `tavily`, `brave` or `none`. If unset, the first provider with a key is used, else none. Used by the Business Co-worker; without it the co-worker relies on the curated industry playbooks and workspace data. |
 | `TAVILY_API_KEY` | unset | Tavily search API key (free tier available). |
 | `BRAVE_SEARCH_API_KEY` | unset | Brave Search API subscription token. |
-| `NEXT_PUBLIC_SITE_URL` | request origin | Public base URL used in customer portal links (`/c/<token>`) sent over WhatsApp/SMS. Set it in production behind proxies. |
+| `NEXT_PUBLIC_SITE_URL` | request origin | Public base URL used in customer portal links (`/c/<token>`) sent over WhatsApp/SMS and in WhatsApp tracking links on posts (`/w/<code>`). Set it in production behind proxies: a tracking link is copied once and must keep working. |
 | `SITARE_DEMO_GENERATION` | auto | `true`/`false`: whether demo visitors may use the write-type features that only touch in-memory data (co-worker, customers, stock, appointments, plan switching; all behind flags that are off for the MVP). Auto = allowed only while the in-memory dataset is active. |
 
 ### Runtime
@@ -472,3 +472,25 @@ All are cleared by *Settings → Data → Reset local data*.
 |---|---|
 | `sitare_local_session` | Local development sign-in only (`LOCAL_AUTH`): `userId.expiry.hmac`, httpOnly, 30 days. |
 | `sitare_mode` | Set to `demo` by `/demo`; the shell shows the Demo badge. No authentication is attached to it in the MVP. |
+
+## Plan payments (billing)
+
+Plan payments by UPI QR, confirmed by a billing admin. Variables `BILLING_UPI_ID`, `BILLING_PAYEE_NAME`,
+`BILLING_UPI_QR_IMAGE`, `BILLING_ADMIN_EMAILS`, `BILLING_GST_PERCENT`, `BILLING_GRACE_DAYS` and
+`BILLING_REMINDER_DAYS` are described in [BILLING.md](BILLING.md).
+
+## Partner usage report
+
+`/usage` (and `/api/usage/export` for a CSV) shows, per workspace, the account creation date, members, people who
+made content in the last 28 days, actions per week for the last four weeks, lifetime counts (posts, photos, customers,
+follow-ups, campaigns) and the last active date. It is read-only (SELECTs only) and reads across every workspace through the
+server's database connection, so it is off by default.
+
+| Variable | Default | Description |
+|---|---|---|
+| `USAGE_ADMIN_EMAILS` | unset | Comma-separated emails (case-insensitive) of signed-in users who may open the report. Unset or empty = nobody; everyone else, signed in or not, gets 404. Sign up with each listed email first so nobody else can register it. |
+| `USAGE_TEAM_EMAILS` | unset | Comma-separated owner emails (case-insensitive) whose workspaces are flagged "demo or team" and hidden unless `?all=1`. The demo workspace is always flagged. Unset = only the demo workspace. Not tied to `USAGE_ADMIN_EMAILS`, so an admin can own a real partner's workspace. |
+
+Query options: `?asof=YYYY-MM-DD` (as of the end of that day, India time), `?anon=1` (names, emails and city replaced by "Partner A, B, ..." for
+screenshots), `?noemail=1` (keep names, cities and figures, hide only the owner emails; ignored with `anon=1`), `?all=1` (include demo and team accounts). "Active" means the business created something; sign-ins and page views are
+not recorded in the app database (Supabase Auth keeps `last_sign_in_at`, see `docs/phase-2/03_Design_Partners.md`).

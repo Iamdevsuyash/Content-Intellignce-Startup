@@ -26,7 +26,7 @@ export default async function WhatsappPage() {
     <>
       <PageHeader title={t("nav.whatsapp")} description={t("nav.descWhatsapp")} />
       <div className="mx-auto max-w-5xl">
-        <WhatsappBoard initial={overview} timeZone={workspace.timezone} lockedReason={lockedReason} />
+        <WhatsappBoard initial={overview} timeZone={workspace.timezone} lockedReason={lockedReason} inbox={FEATURES.whatsappInbox} />
       </div>
     </>
   );

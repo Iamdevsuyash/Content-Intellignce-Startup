@@ -38,6 +38,7 @@ export async function POST(req: Request) {
         provider: getWhatsAppProvider(cfg),
         cfg,
         templateId: whatsAppTemplateFor(input.kind, input.language),
+        reviewUrl: ctx.reviewUrl,
       },
       input,
     );

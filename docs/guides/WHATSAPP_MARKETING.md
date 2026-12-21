@@ -86,6 +86,39 @@ with a tunnel (for example `ngrok http 3000`), set the webhook to the tunnel URL
 `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN` and `WHATSAPP_TOKEN_KEY`. Send one message to yourself and confirm: the wamid is stored,
 `sent`/`delivered`/`read` callbacks arrive and move the row forward, and a STOP reply opts you out.
 
+## Inbox (flag `whatsappInbox`, off)
+
+A two-way inbox in the same page (an **Inbox** tab): customers' messages to the business's number, including replies to
+campaigns, and the business's answers. The idea came from the open-source WhatsApp CRM
+[wacrm](https://github.com/ArnasDon/wacrm) (MIT); it is written fresh on this module's store, webhook and Cloud client,
+so no wacrm code is included.
+
+- **Receiving.** The webhook stores every customer message in the conversation for that number: text, button and list
+  replies, and for photos, videos, voice notes, documents, stickers, locations and shared contacts a label plus the
+  caption, file name or place. Media files are not downloaded; the inbox says to open WhatsApp to see them. Reactions and
+  system notices are skipped. Meta retries webhooks, so a message is stored once, keyed by its id. The customer's WhatsApp
+  profile name is kept, and a conversation shows a saved contact's name when the number matches one. A number that is not a
+  contact is **not** added to Contacts: a message is not marketing consent.
+- **STOP** still opts the sender out as before, and the message is also stored. Only a text or button reply counts; a
+  photo captioned "STOP" does not.
+- **Replying.** Meta allows a free-form message only within **24 hours of the customer's last message** (the customer
+  service window). Inside it the business types a reply; outside it the box is disabled and explains that only an approved
+  template can be sent (from Campaigns). The server checks the window too, so the API refuses with `409`. Replying is
+  service, not marketing, so it is allowed whatever the contact's marketing consent is.
+- **Delivery.** A reply shows a clock until Meta reports it, then one tick (sent), two (delivered), blue (read), or a
+  failure with Meta's reason. Statuses move forward only, like campaign messages. A refused reply is stored as failed with
+  Meta's reason; a timeout says the message may or may not have arrived and is never re-sent by itself. An expired token
+  marks the account invalid.
+- **Updates.** The open tab checks for new messages every 10 seconds (no websockets).
+- **Test mode** (`WHATSAPP_MARKETING_PROVIDER=mock`): a "pretend a customer writes" bar feeds a message through the same
+  handler real webhooks use. Mock replies stay at the clock because nothing reports their delivery.
+
+**Turning it on.** Deploy migration `20261208090000_add_whatsapp_inbox` (tables `WaConversation` and `WaMessage`, RLS on,
+no policy) **before** setting `whatsappInbox: true` in `src/lib/features.ts`. With the flag on and the tables missing,
+every webhook call would fail with `500`, and Meta would keep retrying, which also holds up STOP and delivery handling.
+While the flag is off the webhook does not touch the new tables and the inbox routes answer `404`. No new environment
+variables are needed. The Meta app's webhook must be subscribed to the `messages` field (already required for campaigns).
+
 ## Rules and why
 
 - **Only opted-in contacts are messaged.** Consent is `opted_in` (with timestamp and source), `unknown` or `opted_out`. New and
@@ -153,6 +186,7 @@ Subscription billing and Meta charges are independent: there is no coupling to a
 | `…/credentials.ts`, `connection.ts` | Encrypted token handling; connect / disconnect / template sync |
 | `…/campaigns.ts`, `processor.ts` | Draft, preview, launch, schedule, cancel, resume; the batch worker |
 | `…/webhook.ts`, `contacts.ts`, `api.ts`, `schemas.ts`, `overview.ts` | Webhook verify/parse/apply; contact service; route helpers; page data |
+| `…/inbox.ts`, `src/components/whatsapp/inbox-panel.tsx` | Inbox: 24-hour window, reply sending, conversation list and thread; the Inbox tab |
 | `src/app/api/whatsapp/**`, `src/app/api/cron/whatsapp/` | HTTP routes (see [API.md](API.md)) and the worker cron |
 | `src/app/(app)/whatsapp/`, `src/components/whatsapp/` | The page |
 | `tests/whatsapp-*.test.ts` | See [TESTING.md](TESTING.md) |
@@ -172,6 +206,12 @@ pricing capture, tenant-scoped opt-out, token secrecy, Meta request/response sha
 The UI was exercised in headless Edge with seeded data and mocked API replies (rendering, editor preview, review gating, results, filters, no horizontal scroll at phone
 width) and the real page in demo mode.
 
+Inbox: parsing of every message type Meta documents, storing each message once, tenant separation, the flag-off path, the 24-hour window, reply
+success, refusal, timeout and expired token, forward-only reply statuses, and the signed webhook route are covered by `tests/whatsapp-inbox.test.ts`. The
+Inbox tab was run in headless Edge, signed in with a local account on in-memory data and the mock provider: messages arriving, unread counts, opening a
+chat, replies by Enter and by button, a two-line reply. The closed-window state of the page was not shown in the browser (it needs 24 hours; the rule
+is unit-tested).
+
 **Not verified:** any call to the live Meta API; template approval; the 24-hour window and Meta's tier / per-user marketing limits; delivery callbacks from Meta;
 Embedded Signup; the PostgreSQL store against a real database (it type-checks and mirrors the memory store, which the contract tests cover); signed-in
 browser flows against the real API (local sign-in is unavailable).
@@ -186,4 +226,6 @@ browser flows against the real API (local sign-in is unavailable).
 - Segments are tag-based. There is no saved-segment object or rule builder.
 - Per-recipient results are capped at 200 rows per view in the dialog (the API pages up to 500).
 - The campaign list loads every campaign's counts; fine for hundreds of campaigns, not tens of thousands.
-- No inbound conversation inbox: only STOP-style replies are acted on. Other replies are ignored (and not stored).
+- The inbox (flag `whatsappInbox`) is off by default. While it is off, only STOP-style replies are acted on; other replies are ignored and not stored.
+- Inbox: no media download or sending, no assignment to team members, no notes or quick replies, no search, and no automatic replies. The list shows the
+  latest 100 conversations and a thread its latest 200 messages. Campaign messages a customer received are not shown in their conversation.

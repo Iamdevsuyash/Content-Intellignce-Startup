@@ -47,6 +47,9 @@ function scriptedClient(script: (req: SendTemplateRequest, call: number) => stri
       if (out instanceof Error) throw out;
       return { messageId: out, raw: { ok: true } };
     },
+    sendText: async () => {
+      throw new Error("campaigns never send free-form text");
+    },
   };
   return { client, sends };
 }

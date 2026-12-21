@@ -63,6 +63,11 @@ export function DetailsSettings({ workspace, lockedReason }: { workspace: Worksp
               <Label htmlFor="mapsUrl">{t("onboarding.contact.maps")}</Label>
               <Input id="mapsUrl" name="mapsUrl" defaultValue={details.contact.mapsUrl} inputMode="url" maxLength={400} placeholder="https://maps.app.goo.gl/…" />
             </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="reviewUrl">{t("settings.details.reviewUrl")}</Label>
+              <Input id="reviewUrl" name="reviewUrl" defaultValue={details.contact.reviewUrl} inputMode="url" maxLength={400} placeholder="https://g.page/r/…/review" aria-describedby="reviewUrl-hint" />
+              <p id="reviewUrl-hint" className="text-xs text-muted-foreground">{t("settings.details.reviewUrlHint")}</p>
+            </div>
           </div>
 
           <HoursEditor defaultHours={details.hours} />

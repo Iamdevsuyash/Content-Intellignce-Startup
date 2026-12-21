@@ -105,9 +105,11 @@ describe("payload parsing", () => {
     assert.deepEqual(events, [
       { kind: "status", phoneNumberId: PNID_A, messageId: "wamid.1", status: "delivered", at: "2026-10-19T10:00:00.000Z", billable: true, pricingCategory: "marketing" },
       { kind: "status", phoneNumberId: PNID_A, messageId: "wamid.2", status: "failed", at: "2026-10-19T10:01:00.000Z", errorCode: "131026", error: "Not on WhatsApp" },
-      { kind: "inbound", phoneNumberId: PNID_A, from: "919876543210", text: "STOP", messageId: "wamid.in1" },
-      { kind: "inbound", phoneNumberId: PNID_A, from: "919123456780", text: "Stop promotions", messageId: "wamid.in2" },
-      { kind: "inbound", phoneNumberId: PNID_A, from: "919555500000", text: "Yes", messageId: "wamid.in3" },
+      { kind: "inbound", phoneNumberId: PNID_A, from: "919876543210", text: "STOP", type: "text", profileName: "", at: null, messageId: "wamid.in1" },
+      { kind: "inbound", phoneNumberId: PNID_A, from: "919123456780", text: "Stop promotions", type: "button", profileName: "", at: null, messageId: "wamid.in2" },
+      { kind: "inbound", phoneNumberId: PNID_A, from: "919555500000", text: "Yes", type: "button", profileName: "", at: null, messageId: "wamid.in3" },
+      // Kept for the inbox (a photo without a caption); never treated as an opt-out.
+      { kind: "inbound", phoneNumberId: PNID_A, from: "919555500001", text: "", type: "image", profileName: "", at: null, messageId: "wamid.in4" },
     ]);
   });
 
@@ -226,7 +228,7 @@ describe("applying events", () => {
     const sends: unknown[] = [];
     await processDueWork({
       store,
-      client: { provider: "meta", validateConnection: async () => ({ displayPhone: "", verifiedName: "", qualityRating: null }), subscribeApp: async () => {}, listTemplates: async () => [], sendTemplate: async (_c, r) => (sends.push(r), { messageId: "x", raw: {} }) },
+      client: { provider: "meta", validateConnection: async () => ({ displayPhone: "", verifiedName: "", qualityRating: null }), subscribeApp: async () => {}, listTemplates: async () => [], sendTemplate: async (_c, r) => (sends.push(r), { messageId: "x", raw: {} }), sendText: async (_c, r) => (sends.push(r), { messageId: "y", raw: {} }) },
       workspaceId: A,
     });
     assert.equal(sends.length, 0);

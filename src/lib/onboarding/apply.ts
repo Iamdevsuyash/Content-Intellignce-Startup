@@ -102,7 +102,7 @@ export async function applyOffering(repo: Repository, workspace: Workspace, v: O
 function contactPatch(workspace: Workspace, v: ContactValues): Partial<BusinessDetails> {
   const { contact, address } = workspace.details;
   return {
-    contact: { ...contact, phone: v.phone, whatsapp: v.whatsapp, mapsUrl: v.mapsUrl },
+    contact: { ...contact, phone: v.phone, whatsapp: v.whatsapp, mapsUrl: v.mapsUrl, ...(v.reviewUrl === undefined ? {} : { reviewUrl: v.reviewUrl }) },
     address: { ...address, line: v.addressLine, pincode: v.pincode },
     hours: v.hours,
   };

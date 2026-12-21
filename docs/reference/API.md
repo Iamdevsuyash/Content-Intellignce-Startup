@@ -239,7 +239,9 @@ Write endpoints accept signed-in members (not viewers); demo visitors may use th
 | Method | Path | Body | Notes |
 |---|---|---|---|
 | `GET` | `/api/plan` | — | `{ plan, segment, plans }` |
-| `PUT` | `/api/plan` | `{ plan: "starter"\|"growth"\|"pro" }` | Owner (or demo). No payment integration yet |
+| `PUT` | `/api/plan` | `{ plan: "starter"\|"growth"\|"pro" }` | Owner (or demo). With flag `billing` on, demo only (403 otherwise): plans change through approved payments |
+
+Plan payments (`/api/billing/*`, `/api/cron/billing`, flag `billing`) are listed in [BILLING.md](../guides/BILLING.md#routes).
 
 Routes for plan-gated features return **402** with an upgrade message when the plan lacks the feature (see `src/lib/plans.ts`). Plans are separate from the product module flags in `src/lib/features.ts`.
 
@@ -285,6 +287,15 @@ Responses are `{data}` or `{error}` like the rest of the API. Tokens are never r
 - `GET|POST /api/whatsapp/webhook`: called by Meta, no session. `GET` answers the subscribe handshake when `hub.verify_token` matches. `POST` verifies `X-Hub-Signature-256` (HMAC-SHA256 of the raw body with `META_APP_SECRET`) before reading anything: `403` and no change on failure; statuses move forward only, pricing is recorded, a whole-message STOP opts the sender out in the workspace owning the receiving number; `404` when off, `400` for non-JSON, `500` on a store error so Meta retries.
 - `GET /api/cron/whatsapp`: the worker (requires `Authorization: Bearer $CRON_SECRET`).
 
+Inbox (flag `whatsappInbox`; `404` when off):
+
+- `GET /api/whatsapp/inbox`: conversations, newest first (at most 100), each with `contactName` (a saved contact with the same number, or `null`), `unreadCount` and `window: {open, closesAt}`.
+- `GET /api/whatsapp/inbox/{id}`: `{conversation, messages, contact, window}`, the latest 200 messages oldest first.
+- `POST /api/whatsapp/inbox/{id}/read`: sets the unread count to zero.
+- `POST /api/whatsapp/inbox/{id}/messages` `{text}` → `201` with the stored message. `409` when more than 24 hours have passed since the customer last wrote, or no account is connected; `400` empty or over 4,096 characters; `503` provider off. A message Meta refuses is still `201`, with `status: "failed"` and `error`.
+- `POST /api/whatsapp/inbox/simulate` `{phone, text, name?}`: a pretend customer message, only with `WHATSAPP_MARKETING_PROVIDER=mock`.
+- With the flag on, the webhook also stores customer messages (each Meta message id once) and applies delivery statuses to replies.
+
 ## Other routes
 
 | Route | Behaviour |
@@ -299,3 +310,9 @@ Responses are `{data}` or `{error}` like the rest of the API. Tokens are never r
 // 404
 { "error": "Post not found" }
 ```
+
+## Partner usage report (admin only; `USAGE_ADMIN_EMAILS`)
+
+### `GET /api/usage/export`
+CSV of per-workspace usage, one row per business (same columns as the `/usage` page). Query: `asof=YYYY-MM-DD`, `anon=1`, `noemail=1`, `all=1`.
+Returns `404` unless the signed-in user's email is in `USAGE_ADMIN_EMAILS`, and `503` when no database is configured. Read-only.

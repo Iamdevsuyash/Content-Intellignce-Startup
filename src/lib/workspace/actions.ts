@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { rematchWorkspaceTrends } from "@/lib/trends";
 import { complianceAfterIndustryChange } from "@/lib/compliance";
 import { getRepository } from "@/lib/data";
 import { resolveActiveWorkspace } from "@/lib/auth/session";
@@ -37,6 +39,12 @@ export async function updateWorkspaceProfileAction(_prev: unknown, formData: For
     const rules = complianceAfterIndustryChange(ctx.workspace.details.compliance, ctx.workspace.industry, parsed.data.industry);
     if (rules) update.details = { compliance: rules };
     await repo.updateWorkspace(ctx.workspace.id, update);
+    // The post language and the place decide the trends and their language: refresh them now.
+    const old = ctx.workspace;
+    if (parsed.data.language !== old.brand.language || parsed.data.location !== old.location || parsed.data.industry !== old.industry) {
+      const workspaceId = old.id;
+      after(() => rematchWorkspaceTrends(workspaceId));
+    }
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to save workspace" };
   }

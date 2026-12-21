@@ -2,7 +2,8 @@
  * Meta WhatsApp Business Platform Cloud API (https://developers.facebook.com/docs/whatsapp/cloud-api).
  *
  * - Send: `POST /{version}/{phone-number-id}/messages` with a Bearer token and a `type: "template"` body
- *   (`template.name`, `template.language.code`, `components` with header media and body text parameters).
+ *   (`template.name`, `template.language.code`, `components` with header media and body text parameters), or a
+ *   `type: "text"` body (`text.body`) for inbox replies inside the customer's 24-hour service window.
  *   Success answers `{ messages: [{ id: "wamid..." }] }`; errors answer `{ error: { message, code, ... } }`.
  * - Templates: `GET /{waba-id}/message_templates?fields=name,language,category,status,components`, paged by cursor.
  * - Phone number: `GET /{phone-number-id}?fields=display_phone_number,verified_name,quality_rating`.
@@ -16,7 +17,7 @@ import { createHmac } from "node:crypto";
 import type { MetaFailure } from "../errors";
 import { countPlaceholders } from "../templates";
 import type { WaHeaderFormat, WaTemplateSync } from "../types";
-import { CloudError, type CloudClient, type CloudCredentials, type PhoneNumberInfo, type SendTemplateRequest, type SendTemplateResult } from "./types";
+import { CloudError, type CloudClient, type CloudCredentials, type PhoneNumberInfo, type SendTemplateRequest, type SendTemplateResult, type SendTextRequest } from "./types";
 
 export const DEFAULT_GRAPH_URL = "https://graph.facebook.com";
 export const DEFAULT_GRAPH_VERSION = "v23.0";
@@ -53,6 +54,11 @@ export function buildTemplatePayload(req: SendTemplateRequest) {
     type: "template",
     template: { name: req.templateName, language: { code: req.language }, ...(components.length ? { components } : {}) },
   };
+}
+
+/** The JSON body of a free-form text message. Link previews stay off: a reply should look exactly as typed. */
+export function buildTextPayload(req: SendTextRequest) {
+  return { messaging_product: "whatsapp", recipient_type: "individual", to: req.to, type: "text", text: { preview_url: false, body: req.body } };
 }
 
 interface RawComponent {
@@ -130,6 +136,14 @@ export function createMetaCloudClient(opts: MetaClientOptions = {}): CloudClient
     return parsed;
   }
 
+  async function sendMessage(creds: CloudCredentials, payload: unknown): Promise<SendTemplateResult> {
+    const r = (await call(creds, `/${encodeURIComponent(creds.phoneNumberId)}/messages`, { method: "POST", body: payload })) as { messages?: { id?: string }[] };
+    const id = r.messages?.[0]?.id;
+    // Meta accepted the HTTP call but gave no id: we cannot track it, and it may have been sent.
+    if (!id) throw new CloudError({ message: "WhatsApp accepted the request but returned no message id.", hadErrorBody: false, network: true });
+    return { messageId: id, raw: r };
+  }
+
   return {
     provider: "meta",
 
@@ -165,11 +179,11 @@ export function createMetaCloudClient(opts: MetaClientOptions = {}): CloudClient
     },
 
     async sendTemplate(creds, req): Promise<SendTemplateResult> {
-      const r = (await call(creds, `/${encodeURIComponent(creds.phoneNumberId)}/messages`, { method: "POST", body: buildTemplatePayload(req) })) as { messages?: { id?: string }[] };
-      const id = r.messages?.[0]?.id;
-      // Meta accepted the HTTP call but gave no id: we cannot track it, and it may have been sent.
-      if (!id) throw new CloudError({ message: "WhatsApp accepted the request but returned no message id.", hadErrorBody: false, network: true });
-      return { messageId: id, raw: r };
+      return sendMessage(creds, buildTemplatePayload(req));
+    },
+
+    async sendText(creds, req): Promise<SendTemplateResult> {
+      return sendMessage(creds, buildTextPayload(req));
     },
   };
 }

@@ -90,6 +90,9 @@ Derivations: `opportunityScore = 0.30·trendScore + 0.25·min(growth/90,1)·100 
 ### ChatMessage
 Reserved for persisting Strategist conversations server-side (`role`, `content`, `createdAt`). The MVP keeps chat in the browser; the table exists for the upgrade.
 
+### Payment
+Plan payments by UPI QR (`billing.prisma`, `src/lib/billing`, flag `billing`): `plan`, `months`, `amountPaise` (set by the server), `reference` (12-digit UTR, unique), `payerName`, `payerVpa`, `paidOn`, `proofPath?` (screenshot in storage), `status` (pending · approved · rejected), `reviewedById`, `reviewedAt`, `reviewNote`, and on approval `periodStart`/`periodEnd`. There is no subscription table: the subscription is worked out from approved periods, and `Workspace.plan` is kept in step with it. `ON DELETE RESTRICT` to Workspace, so payment records are never removed with it. RLS on with no policy. See [BILLING.md](../guides/BILLING.md).
+
 ## Reference lists
 
 | List | Values |
